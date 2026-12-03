@@ -1,0 +1,6 @@
+Canonical: https://openaw.org/.well-known/security.txt
+Contact: mailto:security@aitherium.com
+Contact: https://github.com/Aitherium/aither/security/advisories
+Expires: 2027-06-01T00:00:00Z
+Policy: https://aitherium.com/privacy
+Preferred-Languages: en

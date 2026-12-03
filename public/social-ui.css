@@ -1,0 +1,1026 @@
+/* openAW Social Layer — Aitherium Obsidian / Wesyn two-tone UI
+ * Uses public/app.css CSS custom properties so dark & light themes stay 100% native.
+ * Zero external dependencies, crisp 1px hairlines, high contrast, thin scrollbars.
+ */
+
+:root {
+  --soc-bg: var(--paper, var(--bg, #f7f3ea));
+  --soc-surface: var(--sheet, var(--main, #fffdf8));
+  --soc-side: var(--side, var(--paper, #f7f3ea));
+  --soc-rail: var(--rail, var(--paper, #f7f3ea));
+  --soc-line: var(--line, rgba(29, 26, 20, 0.14));
+  --soc-ctl: var(--ctl, rgba(29, 26, 20, 0.42));
+  --soc-ink: var(--ink, #1d1a14);
+  --soc-ink2: var(--muted, var(--ink2, rgba(29, 26, 20, 0.66)));
+  --soc-ink3: var(--ink3, var(--muted, rgba(29, 26, 20, 0.52)));
+  --soc-acc: var(--accent, var(--acc, #8a5700));
+  --soc-acc-ink: var(--on-accent, var(--accent-ink, #fffdf8));
+  --soc-acc-soft: var(--accent-soft, rgba(138, 87, 0, 0.08));
+  --soc-hover: var(--hover, rgba(29, 26, 20, 0.045));
+  --soc-active: var(--active, rgba(138, 87, 0, 0.1));
+  --soc-ok: var(--ok, var(--add, #2d7a3e));
+  --soc-err: var(--err, var(--danger, #a3321f));
+  --soc-mono: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  --soc-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --soc-shadow: var(--shadow, 0 12px 42px rgba(0, 0, 0, 0.28));
+}
+
+/* ---------- Dedicated Social Modal & Scrim ---------- */
+.oaw-soc-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 9, 0.58);
+  z-index: 48;
+  display: none;
+}
+.oaw-soc-scrim.show {
+  display: block;
+}
+
+.oaw-soc-modal {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(640px, 95vw);
+  max-height: 88dvh;
+  background: var(--soc-surface);
+  color: var(--soc-ink);
+  border: 1px solid var(--soc-line);
+  border-radius: 14px;
+  box-shadow: var(--soc-shadow);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: var(--soc-sans);
+}
+.oaw-soc-modal.show {
+  display: flex;
+}
+.oaw-soc-modal--wide {
+  width: min(880px, 96vw);
+}
+.oaw-soc-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--soc-line);
+  background: var(--soc-surface);
+  flex: none;
+}
+.oaw-soc-modal-head h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.oaw-soc-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  scrollbar-width: thin;
+  scrollbar-color: var(--soc-ctl) transparent;
+}
+.oaw-soc-modal-body::-webkit-scrollbar,
+.oaw-dm-list::-webkit-scrollbar,
+.oaw-dm-stream::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.oaw-soc-modal-body::-webkit-scrollbar-thumb,
+.oaw-dm-list::-webkit-scrollbar-thumb,
+.oaw-dm-stream::-webkit-scrollbar-thumb {
+  background: var(--soc-ctl);
+  border-radius: 999px;
+}
+.oaw-soc-modal-body::-webkit-scrollbar-track,
+.oaw-dm-list::-webkit-scrollbar-track,
+.oaw-dm-stream::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- Shared Obsidian Controls ---------- */
+.oaw-soc-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.oaw-soc-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--soc-line);
+  border-radius: 10px;
+  background: var(--soc-bg);
+}
+.oaw-soc-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--soc-ink2);
+  border-radius: 7px;
+  padding: 4px 10px;
+  font: 600 12px var(--soc-mono);
+  letter-spacing: 0.03em;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.oaw-soc-tab:hover {
+  color: var(--soc-ink);
+  background: var(--soc-hover);
+}
+.oaw-soc-tab.on,
+.oaw-soc-tab[aria-pressed="true"] {
+  background: var(--soc-acc);
+  color: var(--soc-acc-ink);
+  border-color: var(--soc-acc);
+}
+
+.oaw-soc-pill {
+  border: 1px solid var(--soc-line);
+  background: var(--soc-bg);
+  color: var(--soc-ink2);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font: 600 11.5px var(--soc-mono);
+  transition: border-color 0.12s, color 0.12s, background 0.12s;
+}
+.oaw-soc-pill:hover {
+  border-color: var(--soc-acc);
+  color: var(--soc-ink);
+}
+.oaw-soc-pill.on {
+  background: var(--soc-acc);
+  color: var(--soc-acc-ink);
+  border-color: var(--soc-acc);
+}
+
+.oaw-soc-linkbtn {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--soc-ink);
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+.oaw-soc-linkbtn:hover {
+  color: var(--soc-acc);
+  text-decoration: underline;
+}
+.oaw-soc-handle {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--soc-ink);
+  font: 600 12.5px var(--soc-mono);
+  cursor: pointer;
+}
+.oaw-soc-handle:hover {
+  color: var(--soc-acc);
+  text-decoration: underline;
+}
+
+.oaw-soc-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--soc-ink2);
+}
+.oaw-soc-time {
+  font: 11px var(--soc-mono);
+  color: var(--soc-ink3);
+}
+.oaw-soc-empty {
+  border: 1px dashed var(--soc-line);
+  border-radius: 12px;
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--soc-ink2);
+  font-size: 13.5px;
+  background: var(--soc-bg);
+}
+.oaw-soc-err {
+  border: 1px solid var(--soc-err);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--soc-err);
+  font-size: 13px;
+  background: transparent;
+}
+.oaw-soc-label {
+  font: 700 11px var(--soc-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--soc-ink2);
+}
+
+.oaw-soc-form {
+  border: 1px solid var(--soc-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--soc-bg);
+  display: grid;
+  gap: 10px;
+}
+.oaw-soc-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.oaw-soc-input,
+.oaw-soc-select,
+.oaw-soc-textarea {
+  width: 100%;
+  background: var(--soc-surface);
+  color: var(--soc-ink);
+  border: 1px solid var(--soc-ctl);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font: 13.5px/1.4 var(--soc-sans);
+}
+.oaw-soc-textarea {
+  min-height: 74px;
+  resize: vertical;
+}
+.oaw-soc-input:focus,
+.oaw-soc-select:focus,
+.oaw-soc-textarea:focus {
+  outline: none;
+  border-color: var(--soc-acc);
+}
+
+.oaw-soc-danger {
+  border-color: var(--soc-err) !important;
+  color: var(--soc-err) !important;
+}
+.oaw-soc-danger:hover {
+  background: var(--soc-err) !important;
+  color: #fff !important;
+}
+.oaw-soc-ok {
+  border-color: var(--soc-ok) !important;
+  color: var(--soc-ok) !important;
+}
+.oaw-soc-ok.on {
+  background: var(--soc-ok) !important;
+  color: var(--soc-acc-ink) !important;
+}
+
+/* ---------- 1. Cross-World Home Feed ---------- */
+.oaw-feed-wrap {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  font-family: var(--soc-sans);
+}
+.oaw-feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.oaw-feed-composer {
+  border: 1px solid var(--soc-line);
+  border-radius: 12px;
+  background: var(--soc-bg);
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+.oaw-feed-composer textarea {
+  width: 100%;
+  background: var(--soc-surface);
+  color: var(--soc-ink);
+  border: 1px solid var(--soc-line);
+  border-radius: 9px;
+  padding: 8px 10px;
+  min-height: 60px;
+  max-height: 180px;
+  resize: vertical;
+  font: 14px/1.45 var(--soc-sans);
+}
+.oaw-feed-composer textarea:focus {
+  outline: none;
+  border-color: var(--soc-acc);
+}
+.oaw-feed-composer-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.oaw-feed-composer-foot .oaw-soc-select {
+  width: auto;
+  padding: 4px 8px;
+  font: 12px var(--soc-mono);
+}
+.oaw-feed-list {
+  display: grid;
+  gap: 10px;
+}
+.oaw-feed-card {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 12px;
+  border: 1px solid var(--soc-line);
+  border-radius: 12px;
+  background: var(--soc-surface);
+  padding: 12px;
+  transition: border-color 0.14s;
+}
+.oaw-feed-card:hover {
+  border-color: var(--soc-acc);
+}
+.oaw-vote-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.oaw-vote-btn {
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--soc-line);
+  border-radius: 7px;
+  background: var(--soc-bg);
+  color: var(--soc-ink2);
+  font-size: 11px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  transition: border-color 0.12s, background 0.12s, color 0.12s;
+}
+.oaw-vote-btn:hover {
+  border-color: var(--soc-acc);
+  color: var(--soc-ink);
+}
+.oaw-vote-btn.on {
+  background: var(--soc-acc);
+  color: var(--soc-acc-ink);
+  border-color: var(--soc-acc);
+}
+.oaw-vote-btn.down.on {
+  background: var(--soc-err);
+  color: #fff;
+  border-color: var(--soc-err);
+}
+.oaw-vote-score {
+  font: 700 12px var(--soc-mono);
+  color: var(--soc-ink);
+  min-height: 16px;
+}
+.oaw-feed-main {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.oaw-feed-title {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: var(--soc-ink);
+  font: 700 15.5px/1.3 var(--soc-sans);
+  cursor: pointer;
+}
+.oaw-feed-title:hover {
+  color: var(--soc-acc);
+}
+.oaw-feed-body {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--soc-ink);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.oaw-feed-body p {
+  margin: 0 0 6px;
+}
+.oaw-feed-body p:last-child {
+  margin-bottom: 0;
+}
+.oaw-feed-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--soc-line);
+  border-left: 2px solid var(--soc-acc);
+  border-radius: 0 8px 8px 0;
+  padding: 5px 10px;
+  background: var(--soc-bg);
+  color: var(--soc-acc);
+  font: 12px var(--soc-mono);
+  text-decoration: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oaw-feed-link:hover {
+  border-color: var(--soc-acc);
+  text-decoration: underline;
+}
+.oaw-feed-media {
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 10px;
+  border: 1px solid var(--soc-line);
+  object-fit: cover;
+  display: block;
+}
+.oaw-feed-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+.oaw-feed-act {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--soc-ink2);
+  border-radius: 7px;
+  padding: 3px 7px;
+  font: 600 12px var(--soc-mono);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.oaw-feed-act:hover {
+  border-color: var(--soc-line);
+  background: var(--soc-hover);
+  color: var(--soc-ink);
+}
+
+/* ---------- 2. Reddit-Style Nested Comment Tree ---------- */
+.oaw-ctree-wrap {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  font-family: var(--soc-sans);
+}
+.oaw-ctree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--soc-line);
+}
+.oaw-ctree-composer {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--soc-line);
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--soc-bg);
+}
+.oaw-ctree-list {
+  display: grid;
+  gap: 10px;
+}
+.oaw-cnode {
+  display: grid;
+  gap: 4px;
+}
+.oaw-cnode-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 6px;
+}
+.oaw-cnode-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  padding-top: 2px;
+}
+.oaw-cnode-line {
+  width: 2px;
+  flex: 1;
+  min-height: 16px;
+  background: var(--soc-line);
+  border-radius: 2px;
+  transition: background 0.12s;
+}
+.oaw-cnode-rail:hover .oaw-cnode-line {
+  background: var(--soc-acc);
+}
+.oaw-cnode-card {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.oaw-cnode-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--soc-ink2);
+}
+.oaw-cnode-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--soc-ink3);
+  font: 700 11px var(--soc-mono);
+  padding: 0 3px;
+  border-radius: 4px;
+}
+.oaw-cnode-toggle:hover {
+  color: var(--soc-acc);
+  background: var(--soc-hover);
+}
+.oaw-cnode-body {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--soc-ink);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.oaw-cnode-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.oaw-cvote-btn {
+  border: 1px solid var(--soc-line);
+  background: var(--soc-bg);
+  color: var(--soc-ink2);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font: 700 11px var(--soc-mono);
+  line-height: 1.4;
+}
+.oaw-cvote-btn:hover {
+  border-color: var(--soc-acc);
+  color: var(--soc-ink);
+}
+.oaw-cvote-btn.on {
+  background: var(--soc-acc);
+  color: var(--soc-acc-ink);
+  border-color: var(--soc-acc);
+}
+.oaw-cvote-btn.down.on {
+  background: var(--soc-err);
+  color: #fff;
+  border-color: var(--soc-err);
+}
+.oaw-cnode-children {
+  margin-left: 14px;
+  padding-left: 8px;
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.oaw-cnode-children.deep-cap {
+  margin-left: 4px;
+  padding-left: 4px;
+}
+.oaw-cnode-replybox {
+  margin-top: 6px;
+  border: 1px solid var(--soc-line);
+  border-left: 2px solid var(--soc-acc);
+  border-radius: 0 10px 10px 0;
+  padding: 8px 10px;
+  background: var(--soc-bg);
+  display: grid;
+  gap: 6px;
+}
+
+/* ---------- 3. Notifications Inbox ---------- */
+.oaw-notif-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--soc-acc);
+  color: var(--soc-acc-ink);
+  font: 700 10px var(--soc-mono);
+  line-height: 1;
+}
+.oaw-notif-badge[hidden] {
+  display: none !important;
+}
+.oaw-notif-list {
+  display: grid;
+  gap: 6px;
+}
+.oaw-notif-item {
+  display: grid;
+  grid-template-columns: 10px 32px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--soc-line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  background: var(--soc-surface);
+  color: var(--soc-ink);
+  transition: border-color 0.12s, background 0.12s;
+}
+.oaw-notif-item:hover {
+  border-color: var(--soc-acc);
+  background: var(--soc-hover);
+}
+.oaw-notif-item.unread {
+  background: var(--soc-acc-soft);
+  border-color: var(--soc-acc);
+}
+.oaw-notif-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-top: 6px;
+  background: transparent;
+}
+.oaw-notif-item.unread .oaw-notif-dot {
+  background: var(--soc-acc);
+}
+.oaw-notif-title {
+  font-weight: 650;
+  font-size: 13.5px;
+  color: var(--soc-ink);
+}
+.oaw-notif-body {
+  font-size: 12.5px;
+  color: var(--soc-ink2);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* ---------- 4. Direct Messages Split-Pane Modal ---------- */
+.oaw-dm-body {
+  padding: 0 !important;
+  display: grid !important;
+  grid-template-columns: 268px minmax(0, 1fr);
+  height: min(560px, 74dvh);
+  overflow: hidden !important;
+}
+.oaw-dm-side {
+  border-right: 1px solid var(--soc-line);
+  background: var(--soc-bg);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.oaw-dm-new {
+  display: flex;
+  gap: 6px;
+  padding: 10px;
+  border-bottom: 1px solid var(--soc-line);
+  flex: none;
+}
+.oaw-dm-new input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  font-size: 12.5px;
+}
+.oaw-dm-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.oaw-dm-conv {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 9px;
+  padding: 8px 9px;
+  color: var(--soc-ink);
+}
+.oaw-dm-conv:hover {
+  background: var(--soc-hover);
+}
+.oaw-dm-conv.on {
+  background: var(--soc-active);
+  border-color: var(--soc-acc);
+}
+.oaw-dm-conv-meta {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.oaw-dm-conv-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.oaw-dm-conv-name {
+  font-weight: 650;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oaw-dm-conv-prev {
+  font-size: 12px;
+  color: var(--soc-ink2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oaw-dm-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--soc-surface);
+}
+.oaw-dm-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--soc-line);
+  background: var(--soc-surface);
+  flex: none;
+}
+.oaw-dm-back {
+  display: none;
+}
+.oaw-dm-stream {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.oaw-dm-msg {
+  max-width: 82%;
+  border: 1px solid var(--soc-line);
+  border-radius: 12px;
+  padding: 8px 11px;
+  background: var(--soc-bg);
+  align-self: flex-start;
+  display: grid;
+  gap: 3px;
+}
+.oaw-dm-msg.mine {
+  align-self: flex-end;
+  border-color: var(--soc-acc);
+  background: var(--soc-acc-soft);
+}
+.oaw-dm-msg-body {
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.oaw-dm-compose {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 10px 12px;
+  border-top: 1px solid var(--soc-line);
+  background: var(--soc-bg);
+  flex: none;
+}
+.oaw-dm-compose textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  max-height: 110px;
+  padding: 8px 10px;
+  resize: none;
+}
+
+/* ---------- 5. Opportunities Board (Jobs, Bounties & Gigs) ---------- */
+.oaw-opp-list,
+.oaw-ev-list,
+.oaw-mod-list {
+  display: grid;
+  gap: 10px;
+}
+.oaw-soc-card {
+  border: 1px solid var(--soc-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--soc-surface);
+  display: grid;
+  gap: 8px;
+  transition: border-color 0.14s;
+}
+.oaw-soc-card:hover {
+  border-color: var(--soc-acc);
+}
+.oaw-soc-card-title {
+  font: 700 15px/1.3 var(--soc-sans);
+  color: var(--soc-ink);
+}
+.oaw-soc-card-body {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--soc-ink2);
+  word-break: break-word;
+}
+.oaw-apply-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.oaw-apply-note {
+  flex: 1;
+  min-width: 190px;
+  padding: 5px 9px;
+  font-size: 12.5px;
+}
+
+/* ---------- 6. World Events & RSVPs ---------- */
+.oaw-ev-card {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.oaw-ev-date {
+  border: 1px solid var(--soc-line);
+  border-top: 2px solid var(--soc-acc);
+  border-radius: 10px;
+  background: var(--soc-bg);
+  padding: 6px 4px;
+  text-align: center;
+  display: grid;
+  gap: 1px;
+}
+.oaw-ev-mon {
+  font: 700 10px var(--soc-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--soc-acc);
+}
+.oaw-ev-day {
+  font: 700 20px/1.1 var(--soc-mono);
+  color: var(--soc-ink);
+}
+.oaw-ev-tm {
+  font: 10.5px var(--soc-mono);
+  color: var(--soc-ink2);
+}
+
+/* ---------- 8. Profile Social Bar & Endorsements ---------- */
+.oaw-prof-bar {
+  border: 1px solid var(--soc-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--soc-bg);
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+}
+.oaw-prof-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.oaw-prof-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 12px var(--soc-mono);
+  color: var(--soc-ink2);
+}
+.oaw-prof-counts b {
+  color: var(--soc-ink);
+  font-weight: 700;
+}
+.oaw-prof-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.oaw-endorse-sec {
+  border-top: 1px solid var(--soc-line);
+  padding-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+.oaw-endorse-list {
+  display: grid;
+  gap: 6px;
+}
+.oaw-endorse-item {
+  border: 1px solid var(--soc-line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: var(--soc-surface);
+  display: grid;
+  gap: 4px;
+}
+.oaw-endorse-note {
+  font-size: 13px;
+  color: var(--soc-ink);
+  line-height: 1.45;
+}
+.oaw-skill-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.oaw-skill-pick {
+  border: 1px dashed var(--soc-ctl);
+  background: var(--soc-surface);
+  color: var(--soc-ink2);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font: 11px var(--soc-mono);
+}
+.oaw-skill-pick:hover {
+  border-style: solid;
+  border-color: var(--soc-acc);
+  color: var(--soc-acc);
+}
+
+/* ---------- Mobile Responsive ---------- */
+@media (max-width: 740px) {
+  .oaw-soc-modal {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 16px 16px 0 0;
+  }
+  .oaw-soc-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .oaw-feed-card {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .oaw-vote-col {
+    flex-direction: row;
+    justify-content: flex-start;
+  }
+  .oaw-ev-card {
+    grid-template-columns: 1fr;
+  }
+  .oaw-ev-date {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 5px 10px;
+  }
+  .oaw-dm-body {
+    grid-template-columns: 1fr;
+    height: 76dvh;
+  }
+  .oaw-dm-body .oaw-dm-pane {
+    display: none;
+  }
+  .oaw-dm-body.has-active .oaw-dm-side {
+    display: none;
+  }
+  .oaw-dm-body.has-active .oaw-dm-pane {
+    display: flex;
+  }
+  .oaw-dm-back {
+    display: inline-flex;
+  }
+  .oaw-cnode-children {
+    margin-left: 8px;
+    padding-left: 4px;
+  }
+}

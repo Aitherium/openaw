@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Start Here · 5-Track Onboarding Hub · openAW</title>
+<meta name="description" content="Choose your track on openAW: Never Wrote Code, Small Business Owner, Consultant / MSP / Field Partner, Developer / Builder, or CTO / Security Architect.">
+<link rel="canonical" href="https://www.openaw.org/start">
+<meta name="robots" content="index, follow">
+<meta property="og:site_name" content="openAW — Open Access World">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Start Here · 5-Track Onboarding Hub · openAW">
+<meta property="og:description" content="Spot your track in 5 seconds: zero-code PWAs, private SMB AI, MSP partner stacks, awdk tool packs, or zero-trust enterprise architecture.">
+<meta property="og:url" content="https://www.openaw.org/start">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/start.css?v=20261201c">
+<script defer src="/constellation-bar.js"></script>
+<script type="module" src="/start.js"></script>
+</head>
+<body>
+<a class="skip" href="#track-panel">Skip to selected track</a>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/">open<span>AW</span><span class="badge">start</span></a>
+    <nav class="topnav" aria-label="Primary">
+      <a href="/">Home</a>
+      <a href="/discord">Discord Agents</a>
+      <a href="/core">Core vs. Pro</a>
+      <a href="/partners">Partners</a>
+      <a href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Aionyn Sign-In</a>
+      <a href="https://developer.aitherium.com" target="_blank" rel="noopener noreferrer">Developers</a>
+      <a class="btn-primary" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Get Started Free</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" aria-labelledby="hero-title">
+    <p class="eyebrow">openAW Academy · 5-Track Self-Select Hub</p>
+    <h1 id="hero-title">Pick your track. Ship something real today.</h1>
+    <p class="lede">Whether you have never written a line of code or you architect air-gapped GPU fleets, choose the path built for you — with copyable commands, a 3-step live checklist, and a shot-by-shot video walkthrough.</p>
+  </section>
+
+  <section class="selector" aria-label="Choose your onboarding track">
+    <div class="track-tabs" role="tablist" aria-label="Onboarding tracks">
+      <button type="button" class="track-tab is-active" role="tab" id="tab-zero-code" aria-selected="true" aria-controls="panel-zero-code" data-track="zero-code">
+        <span class="tab-num">01</span>
+        <span class="tab-title">Never Wrote Code</span>
+        <span class="tab-meta">5 min · Free PWA</span>
+      </button>
+      <button type="button" class="track-tab" role="tab" id="tab-smb" aria-selected="false" aria-controls="panel-smb" data-track="smb" tabindex="-1">
+        <span class="tab-num">02</span>
+        <span class="tab-title">Small Business Owner</span>
+        <span class="tab-meta">7 min · 0 B to Cloud</span>
+      </button>
+      <button type="button" class="track-tab" role="tab" id="tab-partner" aria-selected="false" aria-controls="panel-partner" data-track="partner" tabindex="-1">
+        <span class="tab-num">03</span>
+        <span class="tab-title">Consultant / MSP / Partner</span>
+        <span class="tab-meta">10 min · 100% Retainers</span>
+      </button>
+      <button type="button" class="track-tab" role="tab" id="tab-builder" aria-selected="false" aria-controls="panel-builder" data-track="builder" tabindex="-1">
+        <span class="tab-num">04</span>
+        <span class="tab-title">Developer / Builder</span>
+        <span class="tab-meta">12 min · Ship a Pack</span>
+      </button>
+      <button type="button" class="track-tab" role="tab" id="tab-cto" aria-selected="false" aria-controls="panel-cto" data-track="cto" tabindex="-1">
+        <span class="tab-num">05</span>
+        <span class="tab-title">CTO / Security Architect</span>
+        <span class="tab-meta">15 min · Zero-Trust</span>
+      </button>
+    </div>
+  </section>
+
+  <div id="track-panel" tabindex="-1">
+    <!-- TRACK 1: NEVER WROTE CODE -->
+    <article class="track-panel" id="panel-zero-code" role="tabpanel" aria-labelledby="tab-zero-code" data-track="zero-code">
+      <div class="track-head">
+        <div>
+          <p class="track-kicker">Track 01 · Zero-Code Path</p>
+          <h2>Never Wrote Code</h2>
+        </div>
+        <div class="progress-pill" data-progress-for="zero-code">0 / 3 complete</div>
+      </div>
+
+      <div class="who-box">
+        <strong>Is this you?</strong> You want AI that searches cleanly, cites real sources, and builds apps you can actually install on your laptop or phone — without opening a terminal or paying a monthly subscription.
+      </div>
+
+      <div class="panel-grid">
+        <section class="steps-col" aria-label="3-step checklist">
+          <h3>3-Step Live Checklist</h3>
+          <ol class="checklist">
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="zero-code-1">
+                <span><strong>1. Sign in free with Aionyn</strong> — Create your private Aitherium ID vault (OIDC + PKCE, zero ad tracking).</span>
+              </label>
+              <div class="step-actions">
+                <a class="action-link" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Open Aionyn Vault</a>
+                <div class="cmd-row">
+                  <code>https://aionyn.aitherium.com</code>
+                  <button type="button" class="copy-btn" data-copy="https://aionyn.aitherium.com">Copy</button>
+                </div>
+              </div>
+            </li>
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="zero-code-2">
+                <span><strong>2. Run openAW Search &amp; Deep Research</strong> — Ask any real question and get a synthesized brief with clickable source citations.</span>
+              </label>
+              <div class="step-actions">
+                <a class="action-link" href="https://www.openaw.org" target="_blank" rel="noopener noreferrer">Launch openAW Search</a>
+                <div class="cmd-row">
+                  <code>Compare 2026 home solar battery payback periods with cited sources</code>
+                  <button type="button" class="copy-btn" data-copy="Compare 2026 home solar battery payback periods with cited sources">Copy prompt</button>
+                </div>
+              </div>
+            </li>
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="zero-code-3">
+                <span><strong>3. Describe-to-Build an installable PWA</strong> — Describe an app in plain English, click Install App to pin it to your desktop/phone, and optionally add the <code>awdesk</code> companion.</span>
+              </label>
+              <div class="step-actions">
+                <div class="cmd-row">
+                  <code>Build a weekly meal &amp; grocery budget planner with running totals, dark mode, and CSV export</code>
+                  <button type="button" class="copy-btn" data-copy="Build a weekly meal &amp; grocery budget planner with running totals, dark mode, and CSV export">Copy prompt</button>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <aside class="video-col" aria-label="Video tutorial">
+          <div class="video-card" data-embed-slug="openaw-track-1-zero-code">
+            <div class="video-stage">
+              <span class="video-badge">Track 1 Video · 5:00</span>
+              <h4>Your First AI App in 5 Minutes (Zero Code)</h4>
+              <p class="video-sub">Aionyn sign-in → cited Deep Research → installed standalone PWA → optional <code>awdesk</code> card.</p>
+              <div class="video-slot" data-video-url="">
+                <span class="play-mark" aria-hidden="true">▶</span>
+                <span>Walkthrough video recording in progress · <a href="/core">Explore Core vs. Pro →</a></span>
+              </div>
+            </div>
+            <div class="chapters">
+              <h5>Walkthrough Outline</h5>
+              <ul>
+                <li><span>0:00</span><span class="ch-txt">Hook: Blank browser to installed desktop app</span></li>
+                <li><span>0:25</span><span class="ch-txt">Free Aionyn Vault sign-in (OIDC + PKCE)</span></li>
+                <li><span>1:15</span><span class="ch-txt">openAW Search &amp; Deep Research with live citations</span></li>
+                <li><span>2:20</span><span class="ch-txt">Describe-to-Build &amp; install standalone PWA</span></li>
+                <li><span>3:55</span><span class="ch-txt">Optional: <code>awdesk</code> desktop Decision Cards</span></li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </article>
+
+    <!-- TRACK 2: SMALL BUSINESS OWNER -->
+    <article class="track-panel" id="panel-smb" role="tabpanel" aria-labelledby="tab-smb" data-track="smb" hidden>
+      <div class="track-head">
+        <div>
+          <p class="track-kicker">Track 02 · Sovereign SMB Operations</p>
+          <h2>Small Business Owner</h2>
+        </div>
+        <div class="progress-pill" data-progress-for="smb">0 / 3 complete</div>
+      </div>
+
+      <div class="who-box">
+        <strong>Is this you?</strong> You run a real business (trades, clinic, retail, accounting, agency) and want AI handling invoices, quotes, and scheduling on your own office PC — with <strong>0 bytes</strong> of customer data uploaded to third-party clouds.
+      </div>
+
+      <div class="panel-grid">
+        <section class="steps-col" aria-label="3-step checklist">
+          <h3>3-Step Live Checklist</h3>
+          <ol class="checklist">
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="smb-1">
+                <span><strong>1. Claim the Free Aionyn Business Bundle</strong> — Create your company workspace and unlock the 5 shipped SMB Field Kit packs (<code>smb-order-intake</code>, <code>smb-lead-response</code>, <code>smb-invoicing</code>, <code>smb-customer-followup</code>, <code>smb-ops-desk</code>) with zero per-seat SaaS lock-in.</span>
+              </label>
+              <div class="step-actions">
+                <a class="action-link" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Claim Business Bundle</a>
+                <a class="action-link" href="/partners#field-kit">Explore the 5 SMB Field Kit Packs →</a>
+              </div>
+            </li>
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="smb-2">
+                <span><strong>2. Run 1-line <code>awnix</code> / <code>aither-start</code></strong> — Auto-detects your PC hardware, verifies SHA-256, and pulls a local model (no reboot, reversible uninstall).</span>
+              </label>
+              <div class="step-actions">
+                <div class="cmd-row">
+                  <code>irm https://get.aitherium.com/awnix.ps1 | iex</code>
+                  <button type="button" class="copy-btn" data-copy="irm https://get.aitherium.com/awnix.ps1 | iex">Copy Win</button>
+                </div>
+                <div class="cmd-row">
+                  <code>curl -fsSL https://get.aitherium.com/start.sh | sh</code>
+                  <button type="button" class="copy-btn" data-copy="curl -fsSL https://get.aitherium.com/start.sh | sh">Copy Mac/Linux</button>
+                </div>
+              </div>
+            </li>
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="smb-3">
+                <span><strong>3. Approve a real order/invoice via <code>awdesk</code> Decision Card</strong> — Drop an invoice or quote into your local inbox, verify line items on the card, click Approve — <strong>0 bytes sent to cloud</strong> with a replayable <code>.anb</code> receipt.</span>
+              </label>
+              <div class="step-actions">
+                <div class="cmd-row">
+                  <code>adk pack install ./awpack/packs/smb-invoicing &amp;&amp; adk pack enable smb-invoicing &amp;&amp; awdesk status</code>
+                  <button type="button" class="copy-btn" data-copy="adk pack install ./awpack/packs/smb-invoicing && adk pack enable smb-invoicing && awdesk status">Copy</button>
+                </div>
+                <div class="cmd-row">
+                  <code>adk pack install ./awpack/packs/smb-order-intake ./awpack/packs/smb-ops-desk &amp;&amp; adk pack enable smb-order-intake smb-ops-desk</code>
+                  <button type="button" class="copy-btn" data-copy="adk pack install ./awpack/packs/smb-order-intake ./awpack/packs/smb-ops-desk && adk pack enable smb-order-intake smb-ops-desk">Copy</button>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <aside class="video-col" aria-label="Video tutorial">
+          <div class="video-card" data-embed-slug="openaw-track-2-smb-owner">
+            <div class="video-stage">
+              <span class="video-badge">Track 2 Video · 7:00</span>
+              <h4>Private AI Operations on Your Own PC in 7 Minutes</h4>
+              <p class="video-sub">Aionyn Business Bundle → 1-line <code>awnix</code> install → live local invoice approval on <code>awdesk</code>.</p>
+              <div class="video-slot" data-video-url="">
+                <span class="play-mark" aria-hidden="true">▶</span>
+                <span>Walkthrough video recording in progress · <a href="/core">Explore Core vs. Pro →</a></span>
+              </div>
+            </div>
+            <div class="chapters">
+              <h5>Walkthrough Outline</h5>
+              <ul>
+                <li><span>0:00</span><span class="ch-txt">The SaaS seat-tax &amp; client-privacy trap</span></li>
+                <li><span>0:35</span><span class="ch-txt">Free Aionyn Business Bundle activation</span></li>
+                <li><span>1:40</span><span class="ch-txt">1-line <code>awnix</code> / <code>aither-start</code> local setup</span></li>
+                <li><span>3:25</span><span class="ch-txt">Live <code>awdesk</code> Decision Card invoice approval (0 B cloud)</span></li>
+                <li><span>5:20</span><span class="ch-txt">Expanding to SalesCompel CRM or Field Partners</span></li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </article>
+
+    <!-- TRACK 3: CONSULTANT / MSP / FIELD PARTNER -->
+    <article class="track-panel" id="panel-partner" role="tabpanel" aria-labelledby="tab-partner" data-track="partner" hidden>
+      <div class="track-head">
+        <div>
+          <p class="track-kicker">Track 03 · Founding Field Partner Lane</p>
+          <h2>Consultant / MSP / Field Partner</h2>
+        </div>
+        <div class="progress-pill" data-progress-for="partner">0 / 3 complete</div>
+      </div>
+
+      <div class="who-box">
+        <strong>Is this you?</strong> You advise SMBs or mid-market teams, manage IT/security stacks, and want to deliver sovereign AI + CRM + zero-trust security while keeping <strong>100% of your retainers</strong> plus <strong>80–90% royalties</strong> on packs you publish.
+      </div>
+
+      <div class="panel-grid">
+        <section class="steps-col" aria-label="3-step checklist">
+          <h3>3-Step Live Checklist</h3>
+          <ol class="checklist">
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="partner-1">
+                <span><strong>1. Claim your Founding Field Partner slot</strong> — Apply on openAW Field Partners (Global Day 1, 100% retainers kept, 80–90% AitherShop pack royalties) and review multi-tenant templates in the Partner Portal.</span>
+              </label>
+              <div class="step-actions">
+                <a class="action-link" href="/partners">Open Aither Field Partners Hub →</a>
+                <a class="action-link" href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Partner Portal Docs ↗</a>
+              </div>
+            </li>
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="partner-2">
+                <span><strong>2. Deploy the 5 SMB Field Kit packs + <code>SalesCompel</code> + SecOps Suite</strong> — Install <code>smb-order-intake</code>, <code>smb-lead-response</code>, <code>smb-invoicing</code>, <code>smb-customer-followup</code>, and <code>smb-ops-desk</code> alongside Apache-2.0 CRM, <code>zeroauthy</code> OIDC/MFA, <code>AitherMesh</code>, and fail-closed <code>awwall</code>.</span>
+              </label>
+              <div class="step-actions">
+                <div class="cmd-row">
+                  <code>for p in smb-order-intake smb-lead-response smb-invoicing smb-customer-followup smb-ops-desk; do adk pack install "./awpack/packs/$p" &amp;&amp; adk pack enable "$p"; done &amp;&amp; awwall check --policy client.yaml</code>
+                  <button type="button" class="copy-btn" data-copy='for p in smb-order-intake smb-lead-response smb-invoicing smb-customer-followup smb-ops-desk; do adk pack install "./awpack/packs/$p" && adk pack enable "$p"; done && awwall check --policy client.yaml'>Copy</button>
+                </div>
+              </div>
+            </li>
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="partner-3">
+                <span><strong>3. Launch a White-Label Company Room</strong> — Brand the client workspace with your agency identity, wire executive Decision Cards, and keep 100% retainers + 80–90% AitherShop pack royalties.</span>
+              </label>
+              <div class="step-actions">
+                <div class="cmd-row">
+                  <code>adk partner room init --brand "Your MSP" --client acme-hvac</code>
+                  <button type="button" class="copy-btn" data-copy="adk partner room init --brand &quot;Your MSP&quot; --client acme-hvac">Copy</button>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <aside class="video-col" aria-label="Video tutorial">
+          <div class="video-card" data-embed-slug="openaw-track-3-partner-msp">
+            <div class="video-stage">
+              <span class="video-badge">Track 3 Video · 10:00</span>
+              <h4>Deploy Sovereign Client Stacks &amp; Keep 100% Retainers</h4>
+              <p class="video-sub">Founding Partner Portal → <code>smb.*</code> + SalesCompel + SecOps Suite → White-Label Company Room.</p>
+              <div class="video-slot" data-video-url="">
+                <span class="play-mark" aria-hidden="true">▶</span>
+                <span>Walkthrough video recording in progress · <a href="/deck">Open Pitch Deck →</a></span>
+              </div>
+            </div>
+            <div class="chapters">
+              <h5>Walkthrough Outline</h5>
+              <ul>
+                <li><span>0:00</span><span class="ch-txt">Partner economics: 100% retainers + 80–90% royalties</span></li>
+                <li><span>0:45</span><span class="ch-txt">Claiming your Founding Partner slot</span></li>
+                <li><span>2:00</span><span class="ch-txt">Deploying <code>smb.*</code> packs + Apache-2.0 SalesCompel CRM</span></li>
+                <li><span>4:40</span><span class="ch-txt">Standing up SecOps Suite / Security Stack (Zscaler/Okta replacement)</span></li>
+                <li><span>7:30</span><span class="ch-txt">White-Label Company Room &amp; client handoff</span></li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </article>
+
+    <!-- TRACK 4: DEVELOPER / BUILDER / PUBLISHER -->
+    <article class="track-panel" id="panel-builder" role="tabpanel" aria-labelledby="tab-builder" data-track="builder" hidden>
+      <div class="track-head">
+        <div>
+          <p class="track-kicker">Track 04 · awdk &amp; AitherShop Publisher</p>
+          <h2>Developer / Builder / Publisher</h2>
+        </div>
+        <div class="progress-pill" data-progress-for="builder">0 / 3 complete</div>
+      </div>
+
+      <div class="who-box">
+        <strong>Is this you?</strong> You build with Google Antigravity, Claude Code, or Codex and want to write one typed <code>awdk</code> tool pack, test it locally, and publish it to AitherShop for 80–90% creator royalties.
+      </div>
+
+      <div class="panel-grid">
+        <section class="steps-col" aria-label="3-step checklist">
+          <h3>3-Step Live Checklist</h3>
+          <ol class="checklist">
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="builder-1">
+                <span><strong>1. Bootstrap local <code>awdk</code> runtime</strong> — Wire your local model, credentials, and verify every endpoint is green.</span>
+              </label>
+              <div class="step-actions">
+                <div class="cmd-row">
+                  <code>adk onboard --quick &amp;&amp; adk doctor</code>
+                  <button type="button" class="copy-btn" data-copy="adk onboard --quick &amp;&amp; adk doctor">Copy</button>
+                </div>
+              </div>
+            </li>
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="builder-2">
+                <span><strong>2. Connect your AI IDE / Harness</strong> — Install the <code>aitherium</code> plugin in Google Antigravity, or connect Claude Code / Codex via routed MCP.</span>
+              </label>
+              <div class="step-actions">
+                <a class="action-link" href="https://github.com/Aitherium/antigravity-plugin-aitherium" target="_blank" rel="noopener noreferrer">Antigravity Plugin Repo</a>
+                <div class="cmd-row">
+                  <code>adk antigravity setup &amp;&amp; adk tools list</code>
+                  <button type="button" class="copy-btn" data-copy="adk antigravity setup &amp;&amp; adk tools list">Copy</button>
+                </div>
+              </div>
+            </li>
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="builder-3">
+                <span><strong>3. Scaffold, validate, live-test &amp; publish</strong> — Run static <code>PKA001–PKA009</code> checks, live load-test with <code>dev</code>, bundle with <code>build</code>, and publish on AitherShop.</span>
+              </label>
+              <div class="step-actions">
+                <div class="cmd-row">
+                  <code>adk pack new my-pack &amp;&amp; adk pack validate &amp;&amp; adk pack dev &amp;&amp; adk pack build</code>
+                  <button type="button" class="copy-btn" data-copy="adk pack new my-pack &amp;&amp; adk pack validate &amp;&amp; adk pack dev &amp;&amp; adk pack build">Copy</button>
+                </div>
+                <a class="action-link" href="https://developer.aitherium.com" target="_blank" rel="noopener noreferrer">Publish on Developer Portal</a>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <aside class="video-col" aria-label="Video tutorial">
+          <div class="video-card" data-embed-slug="openaw-track-4-builder-publisher">
+            <div class="video-stage">
+              <span class="video-badge">Track 4 Video · 12:00</span>
+              <h4>Build, Validate &amp; Ship a Paid Tool Pack in 12 Minutes</h4>
+              <p class="video-sub"><code>adk onboard --quick</code> → Antigravity / Claude Code / Codex → <code>new</code> / <code>validate</code> / <code>dev</code> / <code>build</code> → AitherShop.</p>
+              <div class="video-slot" data-video-url="">
+                <span class="play-mark" aria-hidden="true">▶</span>
+                <span>Walkthrough video recording in progress · <a href="/core">Interactive Stack Demo →</a></span>
+              </div>
+            </div>
+            <div class="chapters">
+              <h5>Walkthrough Outline</h5>
+              <ul>
+                <li><span>0:00</span><span class="ch-txt">Write once, run across every agent harness</span></li>
+                <li><span>0:40</span><span class="ch-txt"><code>adk onboard --quick</code> &amp; <code>adk doctor</code></span></li>
+                <li><span>2:30</span><span class="ch-txt">Wiring Google Antigravity, Claude Code &amp; Codex</span></li>
+                <li><span>4:30</span><span class="ch-txt"><code>adk pack new</code>, <code>validate</code> (PKA001–PKA009), &amp; <code>dev</code></span></li>
+                <li><span>8:15</span><span class="ch-txt"><code>adk pack build</code> &amp; publishing to AitherShop</span></li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </article>
+
+    <!-- TRACK 5: ENGINEERING LEADER / CTO / SECURITY ARCHITECT -->
+    <article class="track-panel" id="panel-cto" role="tabpanel" aria-labelledby="tab-cto" data-track="cto" hidden>
+      <div class="track-head">
+        <div>
+          <p class="track-kicker">Track 05 · Enterprise &amp; Sovereign Architecture</p>
+          <h2>Engineering Leader / CTO / Security Architect</h2>
+        </div>
+        <div class="progress-pill" data-progress-for="cto">0 / 3 complete</div>
+      </div>
+
+      <div class="who-box">
+        <strong>Is this you?</strong> You own security posture, compliance, and platform architecture. You need fail-closed RBAC, WireGuard mTLS, deterministic egress allowlists, air-gapped GPU inference, and replayable audit logs.
+      </div>
+
+      <div class="panel-grid">
+        <section class="steps-col" aria-label="3-step checklist">
+          <h3>3-Step Architecture Review</h3>
+          <ol class="checklist">
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="cto-1">
+                <span><strong>1. Review Fail-Closed Licensing &amp; RBAC Tool Tiers</strong> — Core installs start with <strong>40+ local hardware &amp; IDE tools</strong> (<code>public</code>). Commercial tool packs and Enterprise operator tools remain fail-closed behind Aionyn OIDC entitlements and per-node Ed25519 licenses.</span>
+              </label>
+              <div class="step-actions">
+                <a class="action-link" href="/core">Compare Core vs. Enterprise Licensing</a>
+                <a class="action-link" href="/deck">Launch Architecture Pitch Deck</a>
+              </div>
+            </li>
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="cto-2">
+                <span><strong>2. Verify Fail-Closed Egress, Identity &amp; ShadowBroker OSINT</strong> — Enforce <code>awwall</code> host allowlists, inspect <strong>SecOps Suite</strong> (Private CA, LDAP, SAML, Aionyn OIDC, Apache-2.0 <code>zeroauthy</code>), and launch <strong>ShadowBroker</strong> (66 live OSINT layers across 6 tactical domains in an Obsidian Radial Command Console).</span>
+              </label>
+              <div class="step-actions">
+                <a class="action-link" href="https://shadowbroker.aitherium.com/" target="_blank" rel="noopener noreferrer">Launch ShadowBroker Console ↗</a>
+                <div class="cmd-row">
+                  <code>awwall explain api.stripe.com &amp;&amp; awwall explain exfil.untrusted.test</code>
+                  <button type="button" class="copy-btn" data-copy="awwall explain api.stripe.com && awwall explain exfil.untrusted.test">Copy</button>
+                </div>
+              </div>
+            </li>
+            <li class="step-item">
+              <label class="step-check">
+                <input type="checkbox" data-step="cto-3">
+                <span><strong>3. Scope Air-Gapped <code>awzeal</code> Plane 1 Appliances &amp; <code>.anb</code> Audit Trails</strong> — Run minimal-TCB GPU LLM inference + unified full-duplex audio (<code>0.011 ms</code> VAD, zero-copy GPU Phoneme Ear QA, Kokoro + Chatterbox-Turbo + Whisper) on licensed <code>aither-core</code> hardware with replayable <code>.anb</code> Agent Notebooks.</span>
+              </label>
+              <div class="step-actions">
+                <a class="action-link" href="/partners">Aither Field Partners Hub</a>
+                <a class="action-link" href="https://developer.aitherium.com" target="_blank" rel="noopener noreferrer">Architecture Docs</a>
+                <a class="action-link" href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Scope Appliance Pilot</a>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <aside class="video-col" aria-label="Video tutorial">
+          <div class="video-card" data-embed-slug="openaw-track-5-cto-security">
+            <div class="video-stage">
+              <span class="video-badge">Track 5 Architecture · 15:00</span>
+              <h4>Zero-Trust Architecture Deep Dive</h4>
+              <p class="video-sub">Fail-closed RBAC tiers · private WireGuard mTLS · <code>awwall</code> egress allowlists · SecOps Suite · licensed air-gapped GPUs · <code>.anb</code> notebooks.</p>
+              <div class="video-slot" data-video-url="">
+                <span class="play-mark" aria-hidden="true">▶</span>
+                <span>Architecture walkthrough recording in progress · <a href="/deck">Open Pitch Deck →</a></span>
+              </div>
+            </div>
+            <div class="chapters">
+              <h5>Walkthrough Outline</h5>
+              <ul>
+                <li><span>0:00</span><span class="ch-txt">Why enterprise AI pilots fail security review</span></li>
+                <li><span>0:55</span><span class="ch-txt">Fail-closed RBAC &amp; per-node Ed25519 tool licensing</span></li>
+                <li><span>3:35</span><span class="ch-txt">AitherMesh WireGuard overlay &amp; Private CA mTLS</span></li>
+                <li><span>6:20</span><span class="ch-txt"><code>awwall</code> declarative fail-closed egress</span></li>
+                <li><span>8:45</span><span class="ch-txt">SecOps Suite &amp; Security Stack (Private CA / LDAP / SAML)</span></li>
+                <li><span>11:15</span><span class="ch-txt">Air-gapped GPU appliances &amp; <code>.anb</code> audit trails</span></li>
+              </ul>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </article>
+  </div>
+
+  <!-- PERSISTENT COMMUNITY & NEXT-STEP BAR -->
+  <section class="community-bar" aria-label="Community and next steps">
+    <div class="community-head">
+      <h3>Ready for your next step?</h3>
+      <p>Every track connects to the same sovereign identity, open repositories, and live engineering community.</p>
+    </div>
+    <nav class="community-links" aria-label="Ecosystem links">
+      <a class="comm-btn primary" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Aionyn Sign-In</a>
+      <a class="comm-btn" href="/discord">Discord Agents</a>
+      <a class="comm-btn" href="https://aitherium.com/discord" target="_blank" rel="noopener noreferrer">Discord Community</a>
+      <a class="comm-btn" href="https://github.com/Aitherium" target="_blank" rel="noopener noreferrer">GitHub (Aitherium)</a>
+      <a class="comm-btn" href="/partners">Field Partners</a>
+      <a class="comm-btn" href="https://developer.aitherium.com" target="_blank" rel="noopener noreferrer">Developer Portal</a>
+      <a class="comm-btn" href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Partner Docs</a>
+    </nav>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <span>openAW — Open Access World · Built on AitherOS &amp; Aitherium</span>
+    <span><a href="/">Home</a> · <a href="/discord">Discord Agents</a> · <a href="/partners">Partners</a> · <a href="/core">Core</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></span>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

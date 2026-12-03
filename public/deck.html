@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AitherOS · Sovereign AI Operating System · Pitch Deck</title>
+<meta name="description" content="AitherOS = Windows = macOS = RHEL. awnix OS kernel, awzeal zero-libc inference kernel, awsh shell, awdk SDK, AitherDesktop Living Desktop, and Aither default daemon.">
+<link rel="canonical" href="https://www.openaw.org/deck">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/deck.css">
+<script type="module" src="/deck.js"></script>
+</head>
+<body>
+
+<header class="deck-chrome">
+  <a class="brand" href="/core">Aither<span>OS</span><span class="pill">Pitch Deck</span></a>
+  <div class="chrome-right">
+    <span class="slide-counter" id="slide-counter">01 / 10</span>
+    <button type="button" class="btn" id="btn-prev" aria-label="Previous slide">← Prev</button>
+    <button type="button" class="btn btn-gold" id="btn-next" aria-label="Next slide">Next →</button>
+    <button type="button" class="btn" id="btn-print">Export PDF</button>
+  </div>
+</header>
+
+<div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+
+<main class="deck-stage">
+
+  <!-- SLIDE 1: HERO THESIS -->
+  <section class="slide is-active" aria-label="Slide 1">
+    <p class="kicker">Aitherium · Sovereign AI Operating System</p>
+    <h1>AitherOS = Windows = macOS = <span class="gold-text">RHEL</span>.</h1>
+    <p class="lede">Every computing era created a new operating system. AI still runs inside rented browser tabs. We built the complete sovereign OS stack — from immutable bare-metal Linux (<code>awnix</code>) and a zero-libc inference kernel (<code>awzeal</code>) up to a Living Desktop (<code>AitherDesktop</code>).</p>
+    <div class="grid-4">
+      <div class="panel highlight"><span class="metric-num gold">1 / 62</span><span class="metric-lbl">Aither in Core · 62 Forge agents (paid / Enterprise)</span></div>
+      <div class="panel"><span class="metric-num em">40+ / 2,543</span><span class="metric-lbl">Core local tools · Paid packs &amp; Enterprise catalog</span></div>
+      <div class="panel"><span class="metric-num">Core / 314</span><span class="metric-lbl">Free local OS · 314 full Enterprise services</span></div>
+      <div class="panel"><span class="metric-num gold">0 B</span><span class="metric-lbl">Data forced off your hardware</span></div>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: OS PARITY MATRIX -->
+  <section class="slide" aria-label="Slide 2">
+    <p class="kicker">01 · Full-Stack Operating System Parity</p>
+    <h2>Not a Chatbot. Every Layer of a Real OS.</h2>
+    <p class="lede">Map AitherOS 1-to-1 against the operating systems that built the last four decades of computing.</p>
+    <table class="parity-table">
+      <thead>
+        <tr>
+          <th>OS Layer</th>
+          <th class="col-aither">AitherOS</th>
+          <th>RHEL / Linux</th>
+          <th>Windows</th>
+          <th>macOS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>OS Kernel &amp; Base</strong></td>
+          <td class="col-aither"><code>awnix</code> (immutable bootc)</td>
+          <td>Linux / bootc</td>
+          <td>NT Kernel</td>
+          <td>XNU / Darwin</td>
+        </tr>
+        <tr>
+          <td><strong>Inference Kernel</strong></td>
+          <td class="col-aither"><code>awzeal</code> (zero-libc minimal-TCB)</td>
+          <td>CUDA / llama.cpp</td>
+          <td>DirectML</td>
+          <td>Metal / CoreML</td>
+        </tr>
+        <tr>
+          <td><strong>Shell &amp; Harness</strong></td>
+          <td class="col-aither"><code>awsh</code> (multi-harness shell)</td>
+          <td>bash / zsh</td>
+          <td>PowerShell</td>
+          <td>zsh</td>
+        </tr>
+        <tr>
+          <td><strong>SDK &amp; Runtime</strong></td>
+          <td class="col-aither"><code>awdk</code> (Python + routed MCP)</td>
+          <td>Python / libc</td>
+          <td>.NET / WinRT</td>
+          <td>Swift / Cocoa</td>
+        </tr>
+        <tr>
+          <td><strong>Desktop / GUI</strong></td>
+          <td class="col-aither"><code>AitherDesktop</code> (Living Desktop)</td>
+          <td>GNOME / KDE</td>
+          <td>Windows 11 Shell</td>
+          <td>Aqua / Finder</td>
+        </tr>
+        <tr>
+          <td><strong>Default Daemon</strong></td>
+          <td class="col-aither"><code>Aither</code> (Prime Spirit daemon)</td>
+          <td>systemd</td>
+          <td>Service Host</td>
+          <td>launchd</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- SLIDE 3: AWZEAL INFERENCE KERNEL -->
+  <section class="slide" aria-label="Slide 3">
+    <p class="kicker em">02 · The Inference Kernel</p>
+    <h2><code>awzeal</code>: Zero-Libc, Minimal-TCB Neural Compute.</h2>
+    <p class="lede">Other AI stacks drag gigabytes of Python, glibc, and opaque containers between your silicon and your model. <code>awzeal</code> sits directly above the OS kernel as a minimal Trusted Computing Base.</p>
+    <div class="grid-3">
+      <div class="panel highlight">
+        <h3>Zero-Libc Minimal TCB</h3>
+        <p>Raw syscall boundary + native CUDA kernels (<code>libawzeal_cuda.so</code>, <code>libawzeal_bonsai.so</code>). Dramatically smaller attack surface and deterministic memory behavior.</p>
+      </div>
+      <div class="panel">
+        <h3>MicroScheduler Priority Lanes</h3>
+        <p>Live interactive UI &amp; voice calls tag <code>X-Priority: critical</code> (~8ms dispatch) so they never stall behind background batch queues or 14s VRAM contention.</p>
+      </div>
+      <div class="panel">
+        <h3>Beyond Plain Inference</h3>
+        <p>Native CUDA Qwen3-VL vision, Training-Free Hidden-State Edit Layer (<code>/v1/edits</code>), and Native CUDA World Model (<code>/v1/world/*</code>) — signed end-to-end with <code>awseal</code> (Ed25519).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 4: AITHERDESKTOP LIVING DESKTOP -->
+  <section class="slide" aria-label="Slide 4">
+    <p class="kicker">03 · The GUI Layer</p>
+    <h2><code>AitherDesktop</code>: macOS / Windows 11 Polish + Composable <code>aw*</code> Stack.</h2>
+    <p class="lede">Normal people shouldn't live in a terminal. <code>AitherDesktop</code> brings a native Living Desktop, composable app dock, and interactive Decision Cards to <code>awnix</code>, Windows, macOS, and the browser.</p>
+    <div class="desktop-mock">
+      <div class="mock-menubar">
+        <span>● AitherDesktop · Living OS</span>
+        <span>awzeal: RTX 5090 + DGX Spark · Mesh: 4 peers · Voice: chatterbox:aither</span>
+      </div>
+      <div class="mock-body">
+        <div class="mock-win">
+          <div class="mock-win-title">Decision Card · Live Interactive Demo</div>
+          <p><strong>Aither</strong> staged <code>www.openaw.org/core</code> (43/43 D1 tests green, preview HTTP 200). Ready to promote to production?</p>
+          <div class="mock-card-btns">
+            <button type="button" class="btn btn-gold" data-card-action="approve">Approve &amp; Ship</button>
+            <button type="button" class="btn" data-card-action="hold">Hold in Preview</button>
+          </div>
+          <p id="mock-card-status" class="card-status">Click a button above to test the Decision Card flow.</p>
+        </div>
+        <div class="mock-win">
+          <div class="mock-win-title">Composable aw* Stack (1-Click Install)</div>
+          <p>• <code>awdk</code> + <code>awnode</code> — local GPU &amp; MCP body<br>
+             • <code>AitherBrowser</code> — untethered local Chromium<br>
+             • <code>ForgeIDE</code> — CodeGraph + <code>awgit</code> leases<br>
+             • <code>Eusyra</code> / <code>Plutus</code> / <code>TaxDesk</code> — modular studios</p>
+        </div>
+      </div>
+      <div class="mock-dock">
+        <span class="dock-item active">Aither</span>
+        <span class="dock-item">Workspace</span>
+        <span class="dock-item">openAW</span>
+        <span class="dock-item">ForgeIDE</span>
+        <span class="dock-item">AitherBrowser</span>
+        <span class="dock-item">Eusyra</span>
+        <span class="dock-item">Plutus</span>
+        <span class="dock-item">AitherShop</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 5: AWNIX + AWBOOT BARE METAL -->
+  <section class="slide" aria-label="Slide 5">
+    <p class="kicker em">04 · Bare-Metal &amp; Fleet Provisioning</p>
+    <h2>Plug Into Gigabit LAN. Provisioned in 60 Seconds.</h2>
+    <p class="lede"><code>awnix</code> is an immutable <code>bootc</code> Linux OS paired with <code>awboot</code> (built-in ProxyDHCP + TFTP + HTTP Boot + remote <code>inst.sshd</code> console + automatic error log telemetry).</p>
+    <pre class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://192.168.1.112:8141
+$ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
+  [proxydhcp] mac=9c:bf:0d:02:47:dd ipxe=True -> http://192.168.1.112:8141/boot/9c:bf:0d:02:47:dd.ipxe
+  [http]      streaming container.tar 2087M @ 105 MB/s (19s) -> /tmp/awnix-container
+  [inst.sshd] remote console LIVE at root@192.168.1.194 (zero screen-reading, auto %onerror log upload)
+  [bootc]     switched to localhost/awnix-hypr:latest · atomic rollback via greenboot armed</pre>
+  </section>
+
+  <!-- SLIDE 6: AWSH + AWDK + AITHER DAEMON -->
+  <section class="slide" aria-label="Slide 6">
+    <p class="kicker">05 · One Shell, One SDK, One Default Spirit</p>
+    <h2><code>awsh</code> + <code>awdk</code> + <code>Aither</code> Daemon</h2>
+    <div class="grid-3">
+      <div class="panel">
+        <h3><code>awsh</code> (Shell)</h3>
+        <p>One control shell that spawns, steers, and resumes Aither, Claude Code, Codex, Gemini CLI, or local model harnesses over one unified backend router.</p>
+      </div>
+      <div class="panel">
+        <h3><code>awdk</code> (SDK)</h3>
+        <p>Open-source Python agent toolkit: build, validate, and bundle versioned toolpacks (<code>adk pack</code>) with strict manifest &amp; secret gates.</p>
+      </div>
+      <div class="panel highlight">
+        <h3><code>Aither</code> (Default Daemon)</h3>
+        <p>Always-on default spirit included in Core — orchestrates any licensed specialist Forge agents you add (62-agent paid/Enterprise roster), scheduled <code>awrise</code> wakes, and WireGuard mesh peers.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 7: TOP 8 CORE VS PREMIUM -->
+  <section class="slide" aria-label="Slide 7">
+    <p class="kicker">06 · Commercial Ladder (Live at openaw.org/core)</p>
+    <h2>Free Sovereign Core. High-Margin Premium Upgrades.</h2>
+    <div class="grid-2">
+      <div class="panel">
+        <h3 class="em-text">Included in Core Install ($0 Forever)</h3>
+        <p>1. <strong>AitherOS Workspace &amp; Relay</strong> (Aither spirit + encrypted chat + memory)<br>
+           2. <strong>openAW + AitherSearch</strong> (private search + PWA builder)<br>
+           3. <strong>Aionyn Identity &amp; Lockbox Vault</strong> (free OIDC + vault)<br>
+           4. <strong>awdesk + AitherBrowser + awconnect</strong><br>
+           5. <strong>awnode &amp; awdk Core</strong> (40+ local hardware &amp; IDE tools)<br>
+           6. <strong>ForgeIDE</strong> (CodeGraph + <code>awgit</code> leases)<br>
+           7. <strong>AitherMesh, AitherZero &amp; awboot</strong><br>
+           8. <strong>Wesyn &amp; Aither Spaces</strong></p>
+      </div>
+      <div class="panel highlight">
+        <h3 class="gold-text">Premium Upgrades (AitherShop · 241 SKUs)</h3>
+        <p>1. <strong>Aither Pass</strong> ($20/mo) + Hosted Credits ($10/$25)<br>
+           2. <strong>Deep Research Studio</strong> ($39 Lifetime / $29/mo)<br>
+           3. <strong>Eusyra Studio &amp; Media Forge</strong> ($39–$249/mo · Pro $210/mo)<br>
+           4. <strong>AitherCanvas</strong> ($49/mo spatial workflows)<br>
+           5. <strong>Plutus Markets</strong> ($29/mo or $149 once · Coming Soon)<br>
+           6. <strong>TaxDesk</strong> ($199/mo local 1040/1099-B · Coming Soon)<br>
+           7. <strong>Specialist Forge Agents &amp; 68 MCP Packs</strong> (62-agent catalog · 2,090+ tools · $5–$199/mo)<br>
+           8. <strong>Enterprise Appliances, 406 Operator Tools &amp; Rooms</strong> ($299–$12k/mo)</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 8: SOVEREIGN SECURITY -->
+  <section class="slide" aria-label="Slide 8">
+    <p class="kicker em">07 · Sovereign Security &amp; Enterprise Moat</p>
+    <h2>Pull-Only 3-Fabric Mesh &amp; Hardened Base Appliance.</h2>
+    <div class="grid-3">
+      <div class="panel">
+        <h3><code>aither-core</code> Appliance</h3>
+        <p>Ships with <code>AITHER_AI_ENABLED=false</code> by default, loopback-guarded Layer 2 controls, and explicit agent workload policy enforcement.</p>
+      </div>
+      <div class="panel highlight">
+        <h3>3-Fabric Pull-Only Mesh</h3>
+        <p>Zero inbound management ports on customer boxes. Managed observability is strictly read-only with customer-owned cryptographic <code>break_trust</code>.</p>
+      </div>
+      <div class="panel">
+        <h3>Fail-Closed Egress</h3>
+        <p><code>awwall</code> allowlists + <code>awseal</code> Ed25519 provenance + zero plaintext secrets in prompts, logs, or commits.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 9: BUSINESS MODEL & GTM -->
+  <section class="slide" aria-label="Slide 9">
+    <p class="kicker">08 · Unit Economics &amp; Go-To-Market</p>
+    <h2>Zero Subsidized GPU Burn. Four Compounding Channels.</h2>
+    <div class="grid-2">
+      <div class="panel">
+        <h3>1. Zero-CAC Local Wedge</h3>
+        <p>Users run Core on their own GPUs and unified-memory boxes for $0. We never subsidize free-tier cloud inference tokens.</p>
+      </div>
+      <div class="panel">
+        <h3>2. Self-Serve Studios &amp; Pass</h3>
+        <p>Instant Stripe checkout in AitherShop ($20/mo Aither Pass, $39 Lifetime Deep Research, $39–$249/mo Media &amp; Creator Studios).</p>
+      </div>
+      <div class="panel">
+        <h3>3. MSP &amp; Field Partner Channel</h3>
+        <p>Consultants deploy <code>awnix</code> + <code>aither-core</code> appliances for SMBs, keeping 100% of retainers while Aitherium collects recurring suite licenses.</p>
+      </div>
+      <div class="panel highlight">
+        <h3>4. Sovereign Enterprise &amp; Defense</h3>
+        <p>Air-gapped / on-prem appliances ($299–$12,000/mo), Secure MCP Hosting ($19/mo), and dedicated Company Rooms ($999–$2,999/mo).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 10: CTA -->
+  <section class="slide" aria-label="Slide 10">
+    <p class="kicker">09 · Live Today</p>
+    <h2>Own Your Intelligence. Boot <span class="gold-text">AitherOS</span> Today.</h2>
+    <p class="lede">Everything in this deck is built, running on live hardware, and verifiable right now.</p>
+    <div class="grid-3">
+      <div class="panel highlight">
+        <h3>Core vs. Premium One-Pager</h3>
+        <p>Explore all 16 apps &amp; services with interactive stack demos.</p>
+        <p class="mt-10"><a href="/core">www.openaw.org/core →</a></p>
+      </div>
+      <div class="panel">
+        <h3>5-Track Onboarding Hub</h3>
+        <p>Zero-code, SMB, MSP Partner, Developer, or CTO security track.</p>
+        <p class="mt-10"><a href="/start">www.openaw.org/start →</a></p>
+      </div>
+      <div class="panel">
+        <h3>Install in 60 Seconds</h3>
+        <p><code>pip install awdk &amp;&amp; adk onboard --quick</code></p>
+        <p class="mt-10"><a href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Sign in with Aionyn →</a></p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="deck-footer">
+  <span>Use ← / → or Space to navigate · Press Export PDF for slide handout</span>
+  <div class="dots" id="deck-dots" aria-label="Slide indicators"></div>
+  <a href="/core">Back to /core One-Pager</a>
+</footer>
+
+</body>
+</html>

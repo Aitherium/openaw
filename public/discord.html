@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Discord Agent Fleet · Free Aither After Approval + Forge Specialists · openAW</title>
+<meta name="description" content="Put Aither in your Discord server free ($0/mo) after registering your Aionyn / openAW account, registering your Discord server, and receiving openAW owner approval. Add Atlas, Demiurge, Lyra & the Forge Fleet on demand.">
+<link rel="canonical" href="https://www.openaw.org/discord">
+<meta name="robots" content="index, follow">
+<meta property="og:site_name" content="openAW — Open Access World">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Discord Agent Fleet · Free Aither After Approval + Forge Specialists · openAW">
+<meta property="og:description" content="Register with Aionyn / openAW, validate your Discord server for owner approval to unlock Aither at $0/mo, compose your Forge agent squad, and choose Managed Autoscaling or $0/mo Self-Host.">
+<meta property="og:url" content="https://www.openaw.org/discord">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/discord.css?v=20261202c">
+<script defer src="/constellation-bar.js"></script>
+<script type="module" src="/discord.js?v=20261202c"></script>
+</head>
+<body>
+<a class="skip" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/">
+      <img class="brand-mark" src="/logos/openaw.svg" alt="" width="24" height="24">
+      <span>open<span class="brand-accent">AW</span></span>
+      <span class="brand-badge">discord fleet</span>
+    </a>
+    <nav class="topnav" aria-label="Primary">
+      <a href="/">Home</a>
+      <a href="/start">Start Here</a>
+      <a class="is-current" href="/discord" aria-current="page">Discord Agents</a>
+      <a href="/partners">Partners</a>
+      <a href="/core">Core vs. Pro</a>
+      <a href="https://aitherium.com/shop" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
+      <a class="btn btn-primary" href="#step-validate">Connect Server</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main-content" class="wrap">
+  <!-- HERO & HONEST VALUE EXCHANGE BANNER -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-grid">
+      <div>
+        <p class="eyebrow eyebrow-ok">Discord Agent Fleet · Free Aither After Approval + 21 Forge Specialists</p>
+        <h1 id="hero-title">Put Aither in your Discord free. Add Atlas, Demiurge, Lyra &amp; the Forge Fleet on demand.</h1>
+        <p class="hero-lede">
+          <strong>Aither is $0/mo free</strong> once you <strong>(1) register your Aionyn / openAW account</strong>,
+          <strong>(2) register &amp; validate your Discord server on openaw.org</strong>, and
+          <strong>(3) receive owner approval in openAW</strong>. Compose an on-demand squad of 21 specialist Forge
+          agents and choose <strong>Managed Autoscaling</strong> or <strong>$0/mo Self-Host</strong> with <code>awdiscord</code>.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#step-validate">1. Sign In &amp; Register Server</a>
+          <a class="btn" href="#step-roster">2. Pick Forge Agents</a>
+          <a class="btn" href="#step-inference">3. Hosted vs. Self-Host</a>
+          <a class="btn" href="#step-plan">4. Try Zero-PII Rating Proof</a>
+        </div>
+      </div>
+
+      <aside class="honest-card" aria-label="Honest value exchange and free Aither eligibility">
+        <div class="honest-head">
+          <span class="honest-title" id="honest-headline">Why Aither is $0/mo (After Approval) — No Hidden Catch</span>
+          <span class="status-pill is-ok">0 PII Stored</span>
+        </div>
+        <p class="honest-copy" id="honest-summary">
+          Aither is <strong>$0/mo free</strong> once you register your Aionyn / openAW account, register &amp; validate
+          your Discord server on openaw.org, and receive owner approval in openAW. We never sell your server logs,
+          DMs, or message dumps — in return, members occasionally tap <strong>👍 / 👎</strong> to send strictly anonymized
+          quality ratings (zero user IDs, zero server IDs, zero message text). Self-host anytime to opt out 100%.
+        </p>
+        <div class="eligibility-strip" id="eligibility-strip" aria-label="3 steps to unlock free Aither">
+          <div class="elig-step">
+            <strong>01 · Aionyn Account</strong>
+            Sign in or register free on Aionyn / openaw.org.
+          </div>
+          <div class="elig-step">
+            <strong>02 · Register Discord</strong>
+            Submit your Guild ID &amp; Discord handle in Step 1.
+          </div>
+          <div class="elig-step">
+            <strong>03 · Owner Approval</strong>
+            Approved in openAW → Free Aither ($0/mo) unlocks.
+          </div>
+        </div>
+        <div class="honest-columns">
+          <div class="honest-box">
+            <span class="honest-box-k is-ok">Stored (Anonymous Only)</span>
+            <ul id="honest-stored-list">
+              <li><code>agent_id</code> &amp; <code>rating</code> (up/down)</li>
+              <li><code>inference_mode</code> &amp; <code>latency_bucket</code></li>
+              <li>Optional quality <code>tag</code> &amp; timestamp</li>
+            </ul>
+          </div>
+          <div class="honest-box">
+            <span class="honest-box-k is-danger">Never Stored or Sold</span>
+            <ul id="honest-never-list">
+              <li>Zero Discord user IDs or handles</li>
+              <li>Zero Guild / channel IDs or IPs</li>
+              <li>Zero prompts, DMs, or message text</li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="kpi-strip" aria-label="Discord Agent Fleet highlights">
+      <div class="kpi-card">
+        <span class="kpi-val is-ok">$0/mo</span>
+        <span class="kpi-lbl">Aither free after Aionyn signup + Discord owner approval</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-val is-accent">22 Agents</span>
+        <span class="kpi-lbl">Aither + 21 real Forge specialists via <code>/ask</code></span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-val is-cyan">2 Lanes</span>
+        <span class="kpi-lbl">Managed Autoscaling GPU or $0 Self-Host CLI</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-val is-ok">0 PII</span>
+        <span class="kpi-lbl">Strictly anonymized 👍/👎 feedback ledger</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 1: REGISTER & VALIDATE YOUR DISCORD SERVER -->
+  <section class="section" id="step-validate" aria-labelledby="step1-heading">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Step 1 · Aionyn Account + Discord Server Registration</p>
+        <h2 id="step1-heading">Register &amp; Validate Your Discord Server for Approval</h2>
+        <p class="section-sub">Sign in with your Aionyn / openAW account, register your Discord Guild ID to mint a verification code (<code>oaw-verify-...</code>), and track live owner approval right here.</p>
+      </div>
+      <span class="status-pill" id="server-status-pill">Sign-In Required to Register</span>
+    </div>
+
+    <!-- Unauthenticated Gate Banner -->
+    <div class="auth-gate-banner" id="auth-gate-banner" role="region" aria-label="Aionyn sign-in required">
+      <div class="auth-gate-copy">
+        <h3>Aionyn / openAW Sign-In Required to Register Your Discord Server</h3>
+        <p>Aither is free ($0/mo) after you register your account in Aionyn / openaw.org, register your Discord server, and get owner approval. You can still browse all 22 Forge agents, pricing, Self-Host CLI commands, and the live Zero-PII rating demo below right now.</p>
+      </div>
+      <div class="auth-gate-actions">
+        <a class="btn btn-primary" href="/auth/aitherium/start?screen_hint=signup&amp;next=/discord" id="btn-signin-aionyn">Create / Sign In with Aionyn</a>
+        <a class="btn" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Aionyn Portal ↗</a>
+      </div>
+    </div>
+
+    <!-- Signed-In Identity Bar -->
+    <div class="auth-signedin-bar" id="auth-signedin-bar" hidden>
+      <div class="auth-id-left">
+        <span class="status-pill is-ok">Signed In</span>
+        <span class="auth-id-login" id="auth-user-login">@member</span>
+        <span class="status-pill" id="auth-user-provider">aionyn</span>
+        <span class="status-pill is-accent" id="auth-admin-badge" hidden>Owner / Site Admin · Approval Queue Enabled</span>
+      </div>
+      <span class="field-hint">Your Discord registrations are tied to this Aionyn / openAW account.</span>
+    </div>
+
+    <div class="step1-grid">
+      <div class="card-panel">
+        <div class="form-error" id="validate-error" role="alert" hidden></div>
+
+        <form id="server-validate-form" novalidate>
+          <div class="form-row">
+            <div class="field">
+              <label for="f-server-name">Server Name <span class="req">*</span></label>
+              <input id="f-server-name" name="server_name" type="text" required minlength="2" maxlength="100" placeholder="Aither Builders Guild">
+              <span class="field-hint">Human-readable name for your Discord community or workspace.</span>
+            </div>
+            <div class="field">
+              <div class="field-label-row">
+                <label for="f-guild-id">Discord Guild ID <span class="req">*</span></label>
+                <button type="button" class="inline-helper-btn" id="btn-fill-demo">Fill Demo Guild ID</button>
+              </div>
+              <input id="f-guild-id" name="guild_id" class="is-mono" type="text" inputmode="numeric" required pattern="^\d{17,20}$" maxlength="20" placeholder="123456789012345678">
+              <span class="field-hint">17–20 digit snowflake: Discord Settings → Advanced → Developer Mode → right-click server → Copy Server ID.</span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="f-discord-handle">Your Discord Handle (optional)</label>
+              <input id="f-discord-handle" name="discord_handle" class="is-mono" type="text" maxlength="64" placeholder="@yourhandle">
+              <span class="field-hint">Helps the openAW owner match your Discord server request quickly.</span>
+            </div>
+            <div class="field">
+              <label for="f-invite-url">Discord Invite URL (optional)</label>
+              <input id="f-invite-url" name="invite_url" type="url" maxlength="200" placeholder="https://discord.gg/your-server">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="f-openaw-space">openAW Space Slug (optional)</label>
+              <input id="f-openaw-space" name="openaw_space" class="is-mono" type="text" maxlength="64" placeholder="openaw">
+            </div>
+            <div class="field">
+              <label for="f-owner-email">Owner Email (optional, approval notices only)</label>
+              <input id="f-owner-email" name="owner_email" type="email" maxlength="160" placeholder="ops@yourcommunity.org">
+            </div>
+          </div>
+
+          <label class="consent-box" for="f-feedback-consent">
+            <input id="f-feedback-consent" name="feedback_consent" type="checkbox" checked>
+            <span>
+              <strong>Honest Free-Tier Exchange:</strong> Once approved by an openAW owner, allow members to tap optional 👍 / 👎 ratings on Aither responses using strictly anonymized quality ratings (zero user IDs, zero server IDs, zero message text). Uncheck anytime when running Self-Host.
+            </span>
+          </label>
+
+          <div class="form-submit-row">
+            <button type="submit" class="btn btn-primary" id="btn-validate-submit">Register Server &amp; Request Approval</button>
+            <span class="form-privacy">Authenticated via Aionyn · <code>POST /api/discord/servers/validate</code></span>
+          </div>
+        </form>
+      </div>
+
+      <!-- Validation Receipt & Bot Checklist -->
+      <aside class="card-panel" id="server-receipt-card" aria-live="polite">
+        <div class="receipt-head">
+          <h3 id="receipt-heading">Server Verification &amp; Approval Receipt</h3>
+          <span class="status-pill is-accent" id="receipt-status-badge">Awaiting Registration</span>
+        </div>
+
+        <div id="receipt-empty-note">
+          <p class="section-sub">Sign in with Aionyn and submit your Guild ID on the left to mint a verification code (<code>oaw-verify-...</code>) and enter the openAW owner approval queue for free hosted Aither.</p>
+        </div>
+
+        <div id="receipt-populated" hidden>
+          <div class="verify-code-box">
+            <code id="receipt-verify-code">oaw-verify-000000000000</code>
+            <button type="button" class="copy-btn" id="btn-copy-verify">Copy Code</button>
+          </div>
+          <div class="receipt-kv">
+            <div class="kv-cell">
+              <span class="kv-k">Server</span>
+              <span class="kv-v" id="receipt-server-name">—</span>
+            </div>
+            <div class="kv-cell">
+              <span class="kv-k">Guild ID</span>
+              <span class="kv-v" id="receipt-guild-id">—</span>
+            </div>
+            <div class="kv-cell">
+              <span class="kv-k">Approval Status</span>
+              <span class="kv-v is-accent" id="receipt-approval-text">pending_approval</span>
+            </div>
+            <div class="kv-cell">
+              <span class="kv-k">Free Aither ($0/mo)</span>
+              <span class="kv-v" id="receipt-unlock-text">Pending Owner Approval</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="plan-section-title">Discord Developer Portal &amp; Approval Checklist</p>
+        <ol class="checklist" id="receipt-checklist">
+          <li><span class="step-bullet">01</span><span>Sign in or register your free <strong>Aionyn / openAW</strong> account so your server ties to a verified owner identity.</span></li>
+          <li><span class="step-bullet">02</span><span>Register your Discord Guild ID above to enter the openAW <strong>Owner Approval Queue</strong> (status starts as <code>pending_approval</code>).</span></li>
+          <li><span class="step-bullet">03</span><span>In Discord Developer Portal, grant minimal scopes (<code>bot</code> + <code>applications.commands</code>) and keep Message Content Intent <strong>off</strong> if using explicit <code>/ask</code> commands.</span></li>
+          <li><span class="step-bullet">04</span><span>Once approved in openAW, <strong>Free Hosted Aither ($0/mo)</strong> unlocks automatically — or run Self-Host <code>awdiscord</code> right away!</span></li>
+        </ol>
+      </aside>
+    </div>
+
+    <!-- My Registered Servers & Approval Status (visible when signed in) -->
+    <div class="servers-panel" id="my-servers-section" hidden>
+      <div class="panel-header-row">
+        <div>
+          <h3>My Registered Servers &amp; Approval Status</h3>
+          <span class="field-hint">Live status from <code>GET /api/discord/servers/mine</code> — select any server to generate its Step 4 install plan.</span>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-refresh-mine">Refresh Status</button>
+      </div>
+      <div class="table-scroll">
+        <table class="servers-table" aria-label="My registered Discord servers">
+          <thead>
+            <tr>
+              <th>Server</th>
+              <th>Guild ID</th>
+              <th>Verification Code</th>
+              <th>Approval Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="my-servers-tbody">
+            <tr><td colspan="5">No Discord servers registered on this account yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Owner Approval Queue (visible ONLY when signed in as site admin / hub owner) -->
+    <div class="owner-queue-panel" id="owner-queue-section" hidden>
+      <div class="panel-header-row">
+        <div>
+          <p class="eyebrow">Owner / Site Admin Console</p>
+          <h3>Owner Approval Queue</h3>
+          <span class="field-hint">Review registered Discord servers from <code>GET /api/discord/servers</code> and approve or reject Free Aither ($0/mo) access.</span>
+        </div>
+        <div class="filter-pills" id="queue-filters" role="tablist" aria-label="Filter approval queue">
+          <button type="button" class="filter-pill is-active" data-queue-filter="all" role="tab" aria-selected="true">All</button>
+          <button type="button" class="filter-pill" data-queue-filter="pending_approval" role="tab" aria-selected="false">Pending</button>
+          <button type="button" class="filter-pill" data-queue-filter="approved" role="tab" aria-selected="false">Approved</button>
+          <button type="button" class="filter-pill" data-queue-filter="rejected" role="tab" aria-selected="false">Rejected</button>
+        </div>
+      </div>
+
+      <div class="queue-note-row">
+        <input id="owner-approval-notes" type="text" maxlength="240" placeholder="Optional approval / rejection note attached to the next decision…">
+        <button type="button" class="btn btn-sm" id="btn-refresh-queue">Refresh Queue</button>
+      </div>
+
+      <div class="table-scroll">
+        <table class="servers-table" aria-label="Owner approval queue">
+          <thead>
+            <tr>
+              <th>Server &amp; Owner</th>
+              <th>Guild ID</th>
+              <th>Discord Handle</th>
+              <th>Status</th>
+              <th>Owner Decision</th>
+            </tr>
+          </thead>
+          <tbody id="owner-queue-tbody">
+            <tr><td colspan="5">Loading approval queue…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- BUILDER FLOW: STEPS 2 & 3 + STICKY LIVE SUMMARY DOCK -->
+  <div class="builder-flow">
+    <!-- STEP 2: INTERACTIVE FORGE AGENT ROSTER BUILDER -->
+    <section class="section" id="step-roster" aria-labelledby="step2-heading">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow eyebrow-ok">Step 2 · Interactive Forge Agent Roster Builder</p>
+          <h2 id="step2-heading">Compose Your Discord Squad (<code>install aither, atlas, …</code>)</h2>
+          <p class="section-sub"><strong>Aither</strong> is pre-selected at <strong>$0/mo (free after Aionyn registration &amp; owner approval)</strong>. Toggle any of the 21 specialist Forge agents on or off — pricing, SKUs, and <code>awdiscord</code> CLI commands update live.</p>
+        </div>
+        <span class="status-pill is-ok" id="roster-sync-pill">22 Forge Agents Ready</span>
+      </div>
+
+      <div class="roster-toolbar">
+        <div class="filter-pills" id="family-filters" role="tablist" aria-label="Filter agents by family">
+          <button type="button" class="filter-pill is-active" data-family="all" role="tab" aria-selected="true">All (22)</button>
+          <button type="button" class="filter-pill" data-family="core" role="tab" aria-selected="false">Core</button>
+          <button type="button" class="filter-pill" data-family="engineering_security" role="tab" aria-selected="false">Engineering &amp; Security</button>
+          <button type="button" class="filter-pill" data-family="research_docs" role="tab" aria-selected="false">Research &amp; Docs</button>
+          <button type="button" class="filter-pill" data-family="creative" role="tab" aria-selected="false">Creative</button>
+          <button type="button" class="filter-pill" data-family="revenue_ops" role="tab" aria-selected="false">Revenue &amp; Ops</button>
+        </div>
+        <span class="status-pill is-accent" id="selected-count-pill">1 agent selected · $0/mo</span>
+      </div>
+
+      <div class="preset-row" aria-label="Quick squad presets">
+        <span class="preset-label">Quick Squad Presets</span>
+        <div class="preset-bar">
+          <button type="button" class="preset-btn is-active" data-preset="aither_free">Aither Only — Free After Approval ($0/mo)</button>
+          <button type="button" class="preset-btn" data-preset="dev_squad">Dev Squad: Aither + Atlas + Demiurge + Athena</button>
+          <button type="button" class="preset-btn" data-preset="growth_research">Growth &amp; Research: Aither + Lyra + Hera + Vera</button>
+        </div>
+      </div>
+
+      <div class="roster-grid" id="roster-grid" aria-live="polite">
+        <!-- Populated instantly on module boot from static fallback and hydrated from GET /api/discord/roster -->
+      </div>
+    </section>
+
+    <!-- STEP 3: EXECUTION & INFERENCE MODE -->
+    <section class="section" id="step-inference" aria-labelledby="step3-heading">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow eyebrow-cyan">Step 3 · Execution &amp; Inference Mode</p>
+          <h2 id="step3-heading">Managed Autoscaling vs. $0/mo Self-Host</h2>
+          <p class="section-sub">Run on Aitherium's managed 24/7 bot with autoscaling GPU bursts (free Aither unlocks once approved in openAW), or run <code>awdiscord</code> directly on your own machine immediately at $0/mo.</p>
+        </div>
+        <span class="status-pill is-cyan" id="active-mode-pill">Mode: Hosted Bot — Aither Free</span>
+      </div>
+
+      <div class="lanes-grid">
+        <!-- Lane 1: Managed Bot + Autoscaling On-Demand Inference -->
+        <div class="lane-box">
+          <div class="lane-head">
+            <h3>Lane A · Managed Bot + Autoscaling On-Demand Inference</h3>
+            <span class="status-pill is-accent">24/7 Hosted</span>
+          </div>
+
+          <div class="hosted-cards" id="hosted-modes-grid">
+            <!-- Populated from inference_modes (lane === 'hosted') -->
+          </div>
+
+          <div class="credits-strip" id="credits-strip">
+            <span><strong>Pay-as-you-go Burst Credits:</strong> Need temporary extra GPU capacity without upgrading tiers? Top up anytime:</span>
+            <div class="credits-links" id="credits-links">
+              <a class="btn btn-sm" href="https://aitherium.com/shop?sku=credits_10" target="_blank" rel="noopener noreferrer">$10 Hosted Credits ↗</a>
+              <a class="btn btn-sm" href="https://aitherium.com/shop?sku=credits_25" target="_blank" rel="noopener noreferrer">$25 Hosted Credits ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lane 2: Self-Host Bot & Local Inference -->
+        <div class="lane-box is-selfhost">
+          <div class="lane-head">
+            <h3>Lane B · Self-Host Bot &amp; Local Inference</h3>
+            <span class="status-pill is-ok">$0/mo · Ready Immediately</span>
+          </div>
+
+          <div id="selfhost-mode-slot">
+            <!-- Populated from inference_modes (lane === 'self_host') -->
+          </div>
+
+          <pre class="selfhost-cli-preview" id="selfhost-cli-preview">pip install "awdiscord[gateway]"
+awdiscord setup
+awdiscord run
+# In Discord: /selfhost  ·  /model setup
+# Local backends: awzeal · Bonsai-27B · Ollama · LM Studio · vLLM</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- STICKY LIVE SUMMARY DOCK -->
+    <div class="sticky-summary" id="sticky-summary" role="region" aria-label="Live Discord agent selection summary">
+      <div class="summary-left">
+        <div class="summary-agents" id="summary-agents-line">install aither</div>
+        <div class="summary-meta" id="summary-meta-line">
+          <strong>Aither: $0/mo (after approval)</strong> · Paid specialists: $0/mo · Inference: Hosted Bot — Aither Free ($0/mo)
+        </div>
+      </div>
+      <div class="summary-right">
+        <div class="summary-total">
+          <span class="summary-total-val is-free" id="summary-total-val">$0/mo</span>
+          <span class="summary-total-sub" id="summary-total-sub">1 agent · Hosted Free</span>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-generate-plan">Generate Install Plan &amp; Commands</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4: GENERATED INSTALL PLAN + LIVE ZERO-PII FEEDBACK DEMO -->
+  <section class="section" id="step-plan" aria-labelledby="step4-heading">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow eyebrow-blurple">Step 4 · Install Plan &amp; Zero-PII Rating Proof</p>
+        <h2 id="step4-heading">Generated Install Commands, Approval Status &amp; Live Anonymized Rating Demo</h2>
+        <p class="section-sub">Generate a real server install manifest via <code>POST /api/discord/servers/:guildId/install</code> (showing <strong>PENDING OWNER APPROVAL</strong> vs. <strong>APPROVED &amp; READY</strong>), and test the exact zero-PII rating endpoint.</p>
+      </div>
+    </div>
+
+    <div class="step4-grid">
+      <!-- LEFT: Generated Install Plan -->
+      <article class="plan-pane" aria-labelledby="plan-pane-title">
+        <div class="pane-bar">
+          <span class="pane-title" id="plan-pane-title">Server Install Manifest &amp; CLI Bundle</span>
+          <span class="status-pill" id="plan-status-pill">Ready to Generate</span>
+        </div>
+        <div class="pane-body">
+          <div class="form-error" id="plan-error" role="alert" hidden></div>
+
+          <div class="plan-placeholder" id="plan-placeholder">
+            <p>Click <strong>Generate Install Plan &amp; Commands</strong> after signing in with Aionyn and registering your Guild ID to build your server-specific install manifest, live owner approval status, itemized AitherShop checkout links, <code>.env</code> config, and <code>awdiscord</code> commands.</p>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-generate-plan-secondary">Generate Install Plan &amp; Commands</button>
+              <a class="btn btn-sm" href="/auth/aitherium/start?screen_hint=signup&amp;next=/discord" id="btn-plan-signin">Create / Sign In with Aionyn</a>
+            </div>
+          </div>
+
+          <div id="plan-output" hidden>
+            <div class="activation-banner is-pending" id="plan-activation-banner">
+              <div class="activation-banner-head">
+                <strong id="plan-activation-title">PENDING OWNER APPROVAL</strong>
+                <span class="status-pill is-accent" id="plan-activation-pill">pending_owner_approval</span>
+              </div>
+              <p id="plan-activation-note">Free hosted Aither activates automatically once approved by an openAW owner. Self-host awdiscord works right away on your own hardware.</p>
+            </div>
+
+            <div class="receipt-kv">
+              <div class="kv-cell">
+                <span class="kv-k">Install ID</span>
+                <span class="kv-v" id="plan-install-id">—</span>
+              </div>
+              <div class="kv-cell">
+                <span class="kv-k">Guild ID</span>
+                <span class="kv-v" id="plan-guild-id">—</span>
+              </div>
+              <div class="kv-cell">
+                <span class="kv-k">Inference Mode</span>
+                <span class="kv-v is-accent" id="plan-mode-name">—</span>
+              </div>
+              <div class="kv-cell">
+                <span class="kv-k">Monthly Total</span>
+                <span class="kv-v is-ok" id="plan-monthly-total">$0/mo</span>
+              </div>
+            </div>
+
+            <div>
+              <p class="plan-section-title">Itemized Pricing &amp; AitherShop Checkout Links</p>
+              <div class="sku-list" id="plan-sku-list"></div>
+            </div>
+
+            <div>
+              <p class="plan-section-title">awdiscord CLI Setup Commands</p>
+              <div class="code-block-wrap">
+                <div class="code-block-head">
+                  <span>Terminal · awdiscord</span>
+                  <button type="button" class="copy-btn" id="btn-copy-cli">Copy Commands</button>
+                </div>
+                <pre class="code-pre" id="plan-cli-pre"></pre>
+              </div>
+            </div>
+
+            <div>
+              <p class="plan-section-title">Generated .env Configuration</p>
+              <div class="code-block-wrap">
+                <div class="code-block-head">
+                  <span>.env · Server Config</span>
+                  <button type="button" class="copy-btn" id="btn-copy-env">Copy .env</button>
+                </div>
+                <pre class="code-pre" id="plan-env-pre"></pre>
+              </div>
+            </div>
+
+            <div>
+              <p class="plan-section-title">Discord Slash Command Setup</p>
+              <div class="code-block-wrap">
+                <div class="code-block-head">
+                  <span>In Your Discord Channel</span>
+                  <button type="button" class="copy-btn" id="btn-copy-slash">Copy Slash Setup</button>
+                </div>
+                <pre class="code-pre" id="plan-slash-pre"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- RIGHT: Live Zero-PII Anonymized Feedback Demo Widget -->
+      <article class="feedback-pane" aria-labelledby="feedback-pane-title">
+        <div class="pane-bar">
+          <span class="pane-title" id="feedback-pane-title">Live Anonymized Rating Demo · Zero PII</span>
+          <span class="status-pill is-ok" id="feedback-status-pill">pii_stored: false</span>
+        </div>
+        <div class="pane-body">
+          <div class="discord-mock" aria-label="Sample Discord reply from Aither">
+            <div class="discord-slash-line">
+              <span>Slash Command:</span>
+              <code>/ask persona:aither How do I lock down local MCP egress with awwall?</code>
+            </div>
+            <div class="discord-msg-head">
+              <span class="discord-avatar" aria-hidden="true">Ai</span>
+              <span class="discord-author">Aither</span>
+              <span class="discord-app-tag">APP</span>
+              <span class="discord-time">Today · #engineering</span>
+            </div>
+            <p class="discord-msg-body">
+              Add your allowed hosts to <code>client.yaml</code> and run <code>awwall check --policy client.yaml</code>.
+              Every unlisted outbound host is blocked fail-closed at the local daemon boundary before any tool call runs.
+            </p>
+            <div class="feedback-controls">
+              <div class="feedback-tag-row" role="group" aria-label="Optional rating tag">
+                <button type="button" class="tag-pill is-active" data-feedback-tag="helpful">tag: helpful</button>
+                <button type="button" class="tag-pill" data-feedback-tag="accurate">tag: accurate</button>
+                <button type="button" class="tag-pill" data-feedback-tag="too_long">tag: too_long</button>
+              </div>
+              <div class="feedback-btn-row">
+                <button type="button" class="btn btn-ok btn-sm" id="btn-rate-up">👍 Helpful</button>
+                <button type="button" class="btn btn-danger-soft btn-sm" id="btn-rate-down">👎 Needs Work</button>
+                <span class="field-hint" id="feedback-hint">Click either button to send a real anonymous rating (works without sign-in).</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <p class="plan-section-title">Exact JSON Returned by <code>POST /api/discord/feedback</code></p>
+            <pre class="feedback-json-pre" id="feedback-json-output" aria-live="polite">{
+  "status": "awaiting_click",
+  "endpoint": "POST /api/discord/feedback",
+  "guarantee": "Zero user IDs, zero guild IDs, zero IP addresses, zero message text stored."
+}</pre>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <span>openAW — Open Access World · Discord Agent Fleet · Built on AitherOS</span>
+    <span>
+      <a href="/">Home</a> ·
+      <a href="/start">Start Here</a> ·
+      <a href="/discord">Discord Agents</a> ·
+      <a href="/partners">Field Partners</a> ·
+      <a href="/core">Core vs. Pro</a> ·
+      <a href="https://aitherium.com/shop" target="_blank" rel="noopener noreferrer">AitherShop</a> ·
+      <a href="/terms.html">Terms</a> ·
+      <a href="/privacy.html">Privacy</a>
+    </span>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

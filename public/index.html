@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>openAW — Open Access World</title>
+<meta name="description" content="openAW (Open Access World) — search the open web, run Deep Research, build and install standalone apps, and collaborate with open-source communities.">
+<link rel="canonical" href="https://www.openaw.org/">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+<meta property="og:site_name" content="openAW — Open Access World">
+<meta property="og:type" content="website">
+<meta property="og:title" content="openAW — Open Access World">
+<meta property="og:description" content="Open Access World: open web search, Deep Research, installable apps, awpack, and open-source communities.">
+<meta property="og:url" content="https://www.openaw.org/">
+<meta property="og:image" content="https://www.openaw.org/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f7f3ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0c0a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="stylesheet" href="/app.css?v=20261203g">
+<link rel="stylesheet" href="/markdown-core.css?v=20261201r">
+<link rel="stylesheet" href="/social-ui.css?v=20261201r">
+<link rel="modulepreload" href="/search-core.js">
+<link rel="modulepreload" href="/ecosystem-catalog.js">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://www.openaw.org/#website","name":"openAW","alternateName":"Open Access World","url":"https://www.openaw.org/","description":"Open Access World — open web search, Deep Research, installable apps, and open-source communities.","publisher":{"@id":"https://www.openaw.org/#org"}},{"@type":"Organization","@id":"https://www.openaw.org/#org","name":"openAW","alternateName":"Open Access World","url":"https://www.openaw.org/","logo":"https://www.openaw.org/favicon.svg"}]}</script>
+<script type="module" src="/home-entry.js"></script>
+<script src="/constellation-bar.js?v=20261203g" defer></script>
+<script src="/markdown-core.js?v=20261201r" defer></script>
+<script src="/social-ui.js?v=20261201r" defer></script>
+<script src="/app.js?v=20261203g" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="banner demo-only" role="note">Demo mode · sample data · nothing is saved · press ? for shortcuts</div>
+<div class="app">
+  <h1 class="sr-only">openAW</h1>
+  <div class="drawer" id="drawer"><nav class="rail" id="rail" aria-label="Projects"></nav><nav class="side" id="side" aria-label="Channels"></nav></div>
+  <main class="main" id="main" tabindex="-1"></main>
+  <aside class="members" id="members" aria-label="People"></aside>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
+<div class="scrim" id="scrim"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+
+<div id="signin" hidden>
+  <div class="signin">
+    <section class="sbox" aria-labelledby="si-title">
+      <div class="si-top">
+        <span class="chip g">Free Account</span>
+        <button class="linkbtn si-close" type="button" data-act="browse" aria-label="Browse without signing in">Browse first ✕</button>
+      </div>
+      <img class="lg-img" src="/logos/openaw.svg" alt="openAW" width="52" height="52">
+      <h2 id="si-title" style="margin:0;font-size:24px;letter-spacing:-.02em;font-weight:600">Create your free openAW account</h2>
+      <p id="si-sub">One free account for AI Search, Deep Research, App Builder, Git &amp; awflow Studio, private projects, and MCP tokens.</p>
+      <div class="si-tabs" role="tablist" aria-label="Create account or sign in">
+        <button class="si-tab on" id="si-tab-signup" type="button" role="tab" aria-selected="true" data-act="authmode" data-mode="signup">Create free account</button>
+        <button class="si-tab" id="si-tab-signin" type="button" role="tab" aria-selected="false" data-act="authmode" data-mode="signin">Sign in</button>
+      </div>
+      <div id="si-how" class="si-how">
+        <b>How it works (takes ~15 seconds):</b> Check the two boxes below, then continue with <b>Email / Passkey (Aionyn ID)</b> — sends a 1-click activation link with no password needed. Your openAW account is created automatically; you can optionally link GitHub later in Settings for repository verification.
+      </div>
+      <div id="si-error" class="si-error" role="alert" hidden></div>
+      <div id="si-wait" class="si-wait" role="status" aria-live="polite" hidden></div>
+      <form id="si-form" method="post" action="/auth/aitherium/start" novalidate>
+        <input type="hidden" name="screen_hint" id="si-screen-hint" value="signup">
+        <label class="chk" id="si-chk-age"><input type="checkbox" name="age18" value="yes" required><span>I am 18 or older</span></label>
+        <label class="chk" id="si-chk-terms"><input type="checkbox" name="terms" value="yes" required><span>I agree to the <a href="/terms.html">Terms</a> and <a href="/privacy.html">Privacy Policy</a></span></label>
+        <div id="turnstile" class="cf-turnstile" data-theme="auto" hidden></div>
+        <button class="btn primary" id="si-aionyn-btn" type="submit" formaction="/auth/aitherium/start">Create free account with Email / Passkey</button>
+      </form>
+      <div class="si-switch" id="si-switch-row">Already have an account? <button class="linkbtn" type="button" data-act="authmode" data-mode="signin">Sign in</button></div>
+      <button class="linkbtn" type="button" data-act="browse">Continue browsing as a visitor (read-only)</button>
+      <p class="fine">Powered by <a href="https://aionyn.aitherium.com/" target="_blank" rel="noopener noreferrer">Aionyn Vault &amp; AitherIdentity</a> (OIDC + PKCE); openAW only reads your basic profile and never stores upstream tokens. Optional GitHub repo linking is available inside Settings after sign-in.</p>
+      <nav class="fine" aria-label="Public pages">Explore: <a href="/one">AitherOne (Free)</a> · <a href="/grants">GrantDesk &amp; Global Law</a> · <a href="/grants#ontology">Auto Ontology</a> · <a href="/#app=taxdesk">TaxDesk</a> · <a href="/start">Start Here</a> · <a href="/discord">Discord Agents</a> · <a href="/partners">Field Partners</a> · <a href="/core">Core vs. Pro</a> · <a href="/p/openaw">openAW</a> · <a href="/p/aitherium">Aitherium</a> · <a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a></nav>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:16px">openAW needs JavaScript for chat. You can still browse <a href="/one">AitherOne</a>, <a href="/grants">GrantDesk &amp; Global Law</a>, <a href="/grants#ontology">Auto Ontology</a>, <a href="/start">Start Here</a>, <a href="/discord">Discord Agents</a>, <a href="/partners">Aither Field Partners</a>, <a href="/core">Core vs. Pro</a>, <a href="/p/openaw">public updates</a>, or <a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a>.</p></noscript>
+</body>
+</html>

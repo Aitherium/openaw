@@ -1,0 +1,14 @@
+# Local / private Wrangler configuration (copy from wrangler.example.toml)
+wrangler.toml
+.wrangler/
+.dev.vars
+.dev.vars.*
+
+# Dependencies & build output
+node_modules/
+dist/
+public/downloads/
+
+# Python cache
+scripts/__pycache__/
+*.pyc

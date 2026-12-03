@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: SQLite D1 Test Suite (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify public hygiene & license headers
+        run: |
+          set -euo pipefail
+          test ! -e wrangler.toml
+          test ! -e .dev.vars
+          test -f LICENSE
+          test -f wrangler.example.toml
+          grep -q "SPDX-License-Identifier: Apache-2.0" public/constellation-bar.js
+          python3 -c "import sqlite3; print('sqlite3', sqlite3.sqlite_version)"
+
+      - name: Run real-SQLite D1 test suite
+        run: npm test

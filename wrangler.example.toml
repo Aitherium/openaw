@@ -1,0 +1,135 @@
+# openAW (openaw.org) — Example Cloudflare Workers Configuration
+# =====================================================================
+# Copy this file to `wrangler.toml` (gitignored) and replace every placeholder
+# value with your own Cloudflare account, D1 database, and OIDC/Turnstile IDs.
+#
+# Never commit real `wrangler.toml` files, `.dev.vars`, or Cloudflare secrets.
+#
+# Secrets (set via `wrangler secret put <NAME>`, never committed):
+#   - GITHUB_CLIENT_SECRET
+#   - GITHUB_WEBHOOK_SECRET
+#   - TURNSTILE_SECRET
+#   - AITHERIUM_OIDC_CLIENT_SECRET
+#   - SESSION_SECRET
+
+name = "openaw"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+# account_id = "YOUR_ACCOUNT_ID"
+workers_dev = false
+preview_urls = false
+
+routes = [
+  { pattern = "openaw.example.org", custom_domain = true },
+  { pattern = "www.openaw.example.org", custom_domain = true },
+]
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+persist = true
+invocation_logs = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "openaw"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "ChannelRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ChannelRoom"]
+
+[[ratelimits]]
+name = "RL_WRITE"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "RL_AUTH"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "RL_MCP"
+namespace_id = "1003"
+simple = { limit = 120, period = 60 }
+
+[vars]
+APP_ORIGIN = "https://www.openaw.example.org"
+APP_VERSION = "beta-1"
+API_ORIGIN = "https://api.example.org"
+GATEWAY_ORIGIN = "https://mcp.example.org"
+WEIGHTS_ORIGIN = "https://weights.example.org"
+AWZEAL_RUNTIME = "awzeal-edge-v1"
+GITHUB_CLIENT_ID = "YOUR_GITHUB_CLIENT_ID"
+MIN_GITHUB_ACCOUNT_DAYS = "7"
+TURNSTILE_SITE_KEY = "YOUR_TURNSTILE_SITE_KEY"
+
+# ── Preview environment ──────────────────────────────────────────────────────
+[env.preview]
+name = "openaw-preview"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "openaw-preview.example.org", custom_domain = true }]
+
+[env.preview.observability]
+enabled = true
+head_sampling_rate = 1
+
+[env.preview.observability.logs]
+enabled = true
+head_sampling_rate = 1
+persist = true
+invocation_logs = true
+
+[env.preview.assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "openaw-preview"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[[env.preview.durable_objects.bindings]]
+name = "ROOMS"
+class_name = "ChannelRoom"
+
+[[env.preview.ratelimits]]
+name = "RL_WRITE"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
+[[env.preview.ratelimits]]
+name = "RL_AUTH"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
+
+[[env.preview.ratelimits]]
+name = "RL_MCP"
+namespace_id = "1003"
+simple = { limit = 120, period = 60 }
+
+[env.preview.vars]
+APP_ORIGIN = "https://openaw-preview.example.org"
+APP_VERSION = "beta-1-preview"
+API_ORIGIN = "https://api.example.org"
+GATEWAY_ORIGIN = "https://mcp.example.org"
+WEIGHTS_ORIGIN = "https://weights.example.org"
+AWZEAL_RUNTIME = "awzeal-edge-v1"
+MIN_GITHUB_ACCOUNT_DAYS = "7"
+NOINDEX = "1"

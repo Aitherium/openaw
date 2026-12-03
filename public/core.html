@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Core Install vs. Premium · Top 8 Apps & Services · openAW</title>
+<meta name="description" content="One-page breakdown of what you get out of the box with AitherOS Core Install (free, local-first) versus Aither Pass and Premium upgrades on openAW.">
+<link rel="canonical" href="https://www.openaw.org/core">
+<meta name="robots" content="index, follow">
+<meta property="og:site_name" content="openAW — Open Access World">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Core Install vs. Premium · Top 8 Apps & Services · openAW">
+<meta property="og:description" content="Everything included free in the local-first Core Install alongside the 8 flagship Premium upgrades and Enterprise Sovereign Appliances.">
+<meta property="og:url" content="https://www.openaw.org/core">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/core.css">
+<script defer src="/constellation-bar.js"></script>
+<script type="module" src="/core.js?v=20261201c"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/">open<span>AW</span><span class="badge">core + pro</span></a>
+    <nav class="topnav" aria-label="Primary">
+      <a href="/">Home</a>
+      <a href="/start">Start Here</a>
+      <a href="/partners">Partners</a>
+      <a href="https://shadowbroker.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker</a>
+      <a href="https://aitherium.com/shop" target="_blank" rel="noopener noreferrer">AitherShop</a>
+      <a href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Aionyn Sign-In</a>
+      <a class="btn-primary" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Install Core Free</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" aria-labelledby="hero-title">
+    <p class="eyebrow">Aitherium Constellation · One-Pager</p>
+    <h1 id="hero-title">What You Get With Core Install — And When You Go Premium.</h1>
+    <p class="lede">Start local-first for $0 on your own hardware with 1 default spirit (<strong>Aither</strong>), 8 core apps, and 40+ built-in local tools. Upgrade only when you want specialist Forge agents, commercial MCP tool packs, Deep Research, studio media pipelines, finance/tax automation, or sovereign enterprise appliances.</p>
+    <div class="hero-actions">
+      <a class="btn-primary" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Start Free with Aionyn</a>
+      <a class="btn-secondary" href="/deck">Launch Interactive Pitch Deck →</a>
+      <a class="btn-secondary" href="https://aitherium.com/shop" target="_blank" rel="noopener noreferrer">Aither Pass ($20/mo)</a>
+      <button type="button" class="btn-secondary" id="btn-print">Print 1-Pager PDF</button>
+    </div>
+
+    <div class="stats-strip" aria-label="Core Install versus full paid and enterprise catalog">
+      <div class="stat-cell"><span class="stat-num">1 / 62</span><span class="stat-lbl">Aither in Core · 62 Forge agents (paid / Enterprise)</span></div>
+      <div class="stat-cell"><span class="stat-num">40+ / 2,543</span><span class="stat-lbl">Core local tools · 68 paid packs &amp; Enterprise</span></div>
+      <div class="stat-cell"><span class="stat-num">Core / 314</span><span class="stat-lbl">Free local OS · 314 full Enterprise services</span></div>
+      <div class="stat-cell"><span class="stat-num">97 / 106</span><span class="stat-lbl">Composable aw* bricks &amp; portable skills</span></div>
+      <div class="stat-cell"><span class="stat-num">0 B</span><span class="stat-lbl">Data forced off your hardware</span></div>
+    </div>
+  </section>
+
+  <!-- OS PARITY & INTERACTIVE STACK DEMO -->
+  <section class="stack-demo" aria-labelledby="stack-heading">
+    <div class="tier-head">
+      <div>
+        <p class="tier-kicker premium">Operating System Architecture</p>
+        <h2 id="stack-heading">AitherOS = Windows = macOS = RHEL</h2>
+      </div>
+      <p class="tier-sub">Not a wrapper or a chatbot — a complete sovereign operating system layer.</p>
+    </div>
+
+    <div class="parity-wrap">
+      <table class="parity-table" aria-label="Operating system layer comparison">
+        <thead>
+          <tr>
+            <th>Layer</th>
+            <th class="col-aither">AitherOS</th>
+            <th>Linux / RHEL</th>
+            <th>Windows</th>
+            <th>macOS</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Kernel / Base OS</strong></td>
+            <td class="col-aither"><code>awnix</code></td>
+            <td>Linux / bootc</td>
+            <td>NT Kernel</td>
+            <td>XNU / Darwin</td>
+          </tr>
+          <tr>
+            <td><strong>Shell / Harness</strong></td>
+            <td class="col-aither"><code>awsh</code></td>
+            <td>bash / zsh</td>
+            <td>PowerShell</td>
+            <td>zsh</td>
+          </tr>
+          <tr>
+            <td><strong>SDK / Runtime</strong></td>
+            <td class="col-aither"><code>awdk</code></td>
+            <td>Python / libc</td>
+            <td>.NET / WinRT</td>
+            <td>Swift / Cocoa</td>
+          </tr>
+          <tr>
+            <td><strong>Desktop / GUI</strong></td>
+            <td class="col-aither"><code>AitherDesktop</code> (Living Desktop + <code>aw*</code> stack)</td>
+            <td>GNOME / KDE</td>
+            <td>Windows 11 Shell</td>
+            <td>Aqua / Finder</td>
+          </tr>
+          <tr>
+            <td><strong>Inference &amp; Voice Runtime</strong></td>
+            <td class="col-aither"><code>awzeal</code> Plane 1 (minimal-TCB CUDA/TensorRT · LLM + <code>0.011 ms</code> VAD + GPU Phoneme Ear QA + Kokoro / Chatterbox-Turbo / Whisper full-duplex audio)</td>
+            <td>CUDA / llama.cpp</td>
+            <td>DirectML</td>
+            <td>CoreML / Metal</td>
+          </tr>
+          <tr>
+            <td><strong>Threat Intercept &amp; OSINT</strong></td>
+            <td class="col-aither"><a href="https://shadowbroker.aitherium.com/" target="_blank" rel="noopener noreferrer"><code>ShadowBroker</code></a> (Obsidian Radial Command Console · 66 live OSINT layers across 6 tactical domains)</td>
+            <td>Third-party SIEM</td>
+            <td>Defender / Sentinel</td>
+            <td>Third-party SaaS</td>
+          </tr>
+          <tr>
+            <td><strong>Default Agent &amp; Daemon</strong></td>
+            <td class="col-aither"><code>Aither</code> (<code>awdk</code> daemon)</td>
+            <td>systemd</td>
+            <td>Service Host</td>
+            <td>launchd</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="demo-console" aria-label="Interactive AitherOS stack demo">
+      <div class="demo-tabs" role="tablist" aria-label="AitherOS stack layers">
+        <button type="button" class="demo-tab is-active" role="tab" aria-selected="true" data-demo="awnix">01 · awnix (Kernel)</button>
+        <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo="awsh">02 · awsh (Shell)</button>
+        <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo="awdk">03 · awdk (SDK)</button>
+        <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo="aither">04 · Aither (Daemon)</button>
+      </div>
+      <div class="demo-screen">
+        <div class="demo-bar">
+          <span class="demo-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="demo-title" id="demo-title">awnix — immutable bootc OS &amp; LAN PXE provisioning</span>
+          <button type="button" class="cmd-copy" id="demo-replay">Replay</button>
+        </div>
+        <pre class="demo-pre" id="demo-output" aria-live="polite"></pre>
+        <div class="demo-foot">
+          <span id="demo-caption">Boots bare metal over LAN via awboot or imports into WSL2 in one line — zero cloud dependency.</span>
+          <a href="/start">Run it on your hardware →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="filter-bar">
+    <div class="filter-pills" role="group" aria-label="Filter offerings">
+      <button type="button" class="pill is-active" data-filter="all" aria-pressed="true">Show All (16)</button>
+      <button type="button" class="pill" data-filter="core" aria-pressed="false">Core Install · Free (8)</button>
+      <button type="button" class="pill" data-filter="premium" aria-pressed="false">Premium Upgrades (8)</button>
+    </div>
+    <span class="tier-sub">Canonical pricing grounded in Aitherium Master Catalog</span>
+  </div>
+
+  <!-- TIER 1: CORE INSTALL -->
+  <section class="tier-section" data-tier="core" aria-labelledby="core-heading">
+    <div class="tier-head">
+      <div>
+        <p class="tier-kicker core">Included in Core Install · $0 Forever</p>
+        <h2 id="core-heading">Top 8 Core Apps &amp; Services</h2>
+      </div>
+      <p class="tier-sub">Runs locally via <code>awdk</code>, <code>awnix</code>, or <code>awdesk</code> — your models, your disk, your keys.</p>
+    </div>
+
+    <div class="card-grid">
+      <article class="card">
+        <div class="card-top"><span class="card-num">01</span><span class="tag tag-core">Included · 1 Agent</span></div>
+        <h3>AitherOS Workspace &amp; Relay</h3>
+        <p>Local-first workspace with your default <strong>Aither</strong> spirit, encrypted Relay chat (Discord-mirrored rooms &amp; DMs), persistent memory, and scheduled <code>awrise</code> wakes. Specialist agents unlock separately.</p>
+        <div class="card-foot"><span>Aither Core (1 spirit)</span><a href="https://app.aitherium.com/" target="_blank" rel="noopener noreferrer">Open →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">02</span><span class="tag tag-core">Included · Free</span></div>
+        <h3>openAW + AitherSearch</h3>
+        <p>Private web, OSINT, and platform search paired with Describe-to-Build installable PWAs and the full Constellation launcher.</p>
+        <div class="card-foot"><span>openaw.org</span><a href="/">Launch →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">03</span><span class="tag tag-core">Included · Free</span></div>
+        <h3>Aionyn Identity &amp; Lockbox</h3>
+        <p>Zero-cost encrypted password vault plus one-click Aitherium OIDC single sign-on activating all 7 Constellation services.</p>
+        <div class="card-foot"><span>OIDC + Vault</span><a href="https://aionyn.aitherium.com/" target="_blank" rel="noopener noreferrer">Sign In →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">04</span><span class="tag tag-core">Included · Free</span></div>
+        <h3>awdesk, AitherBrowser &amp; awconnect</h3>
+        <p>Native Win/Mac/Linux tray companion with human-confirmed Decision Cards, untethered local Chromium (<code>pilot_*</code>), and browser bridge.</p>
+        <div class="card-foot"><span>Local desktop</span><a href="/start">Setup →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">05</span><span class="tag tag-core">MIT · 40+ Core Tools</span></div>
+        <h3>awnode &amp; awdk Core</h3>
+        <p>Open-source Python agent runtime and local hardware MCP server with 40+ built-in tools (GPU, Ollama/vLLM, ComfyUI, local files) plus read-only MCP Portal catalog browsing. Commercial packs unlock separately.</p>
+        <div class="card-foot"><span>40+ core · packs paid</span><a href="/#app=mcp-portal">Browse Catalog →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">06</span><span class="tag tag-core">Included · Preview</span></div>
+        <h3>ForgeIDE</h3>
+        <p>Local-first agentic coding workspace wired with CodeGraph call-graph symbol intelligence, <code>awgit</code> concurrent file leases, and review gates.</p>
+        <div class="card-foot"><span>CodeGraph + awgit</span><a href="/#app=forge-ide">Preview →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">07</span><span class="tag tag-core">Open Source</span></div>
+        <h3>AitherMesh, AitherZero &amp; awboot</h3>
+        <p>Private WireGuard overlay (<code>10.77.0.0/16</code>), LAN UEFI PXE/HTTP bare-metal provisioning, and PowerShell 7+ fleet automation playbooks.</p>
+        <div class="card-foot"><span>Fleet &amp; LAN PXE</span><a href="/#app=aithermesh">Details →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">08</span><span class="tag tag-core">Included · Free</span></div>
+        <h3>Wesyn &amp; Aither Spaces</h3>
+        <p>Reputation-based open network for public Aither Spaces pages, community worlds, project RFCs, and Discord-mirrored forums.</p>
+        <div class="card-foot"><span>wesyn.aitherium.com</span><a href="https://wesyn.aitherium.com/" target="_blank" rel="noopener noreferrer">Visit →</a></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- TIER 2: PREMIUM UPGRADES -->
+  <section class="tier-section" data-tier="premium" aria-labelledby="premium-heading">
+    <div class="tier-head">
+      <div>
+        <p class="tier-kicker premium">Premium Upgrades · AitherShop</p>
+        <h2 id="premium-heading">Top 8 Premium &amp; Enterprise Upgrades</h2>
+      </div>
+      <p class="tier-sub">Unlock individual studios, specialist agents, or bundle with <strong>Aither Pass ($20/mo)</strong>.</p>
+    </div>
+
+    <div class="card-grid">
+      <article class="card">
+        <div class="card-top"><span class="card-num">P1</span><span class="tag tag-premium">$20/mo</span></div>
+        <h3>Aither Pass + Hosted Credits</h3>
+        <p>All-access subscription across the storefront pass pool (<code>aither_pass_monthly</code>) and entitled MCP packs, plus pay-as-you-go Hosted Credits ($10 / $25) for cloud burst.</p>
+        <div class="card-foot"><span>Self-serve</span><a href="https://aitherium.com/shop" target="_blank" rel="noopener noreferrer">Get Pass →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">P2</span><span class="tag tag-premium">$39 Lifetime · $29/mo</span></div>
+        <h3>Deep Research Studio</h3>
+        <p>Multi-angle keyless web sweeps, cached page extraction, citable findings knowledge graph, and publication-ready Markdown/PDF/DOCX dossiers.</p>
+        <div class="card-foot"><span>awpack/deep-research</span><a href="https://aitherium.com/shop" target="_blank" rel="noopener noreferrer">Unlock →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">P3</span><span class="tag tag-premium">$39–$249/mo</span></div>
+        <h3>Eusyra Studio &amp; Media Forge</h3>
+        <p>Creator studio and rendering engine for narrated films, music, 3D VRM avatars, ComfyUI/Sana pipelines, LoRA training, and LUT/EXR grading.</p>
+        <div class="card-foot"><span>Iris $39 · Pro $210</span><a href="https://eusyra.aitherium.com/" target="_blank" rel="noopener noreferrer">Open Studio →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">P4</span><span class="tag tag-premium">$49/mo</span></div>
+        <h3>AitherCanvas</h3>
+        <p>Collaborative spatial canvas for visual multi-agent workflows, architecture diagrams, film storyboards, and live interactive artifacts.</p>
+        <div class="card-foot"><span>canvas_seat_monthly</span><a href="/#app=aithercanvas">Preview →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">P5</span><span class="tag tag-soon">Coming Soon · $29/mo</span></div>
+        <h3>Plutus Markets</h3>
+        <p>Broker &amp; prediction-market mirror, live news catalyst forecasts, <code>awpredict</code> World Model, Co-Pilot Decision Cards, and 1099-B wash-sale bridge.</p>
+        <div class="card-foot"><span>$29/mo or $149 once</span><a href="https://aitherium.com/shop" target="_blank" rel="noopener noreferrer">Waitlist →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">P6</span><span class="tag tag-soon">Coming Soon · $199/mo</span></div>
+        <h3>TaxDesk</h3>
+        <p>Privacy-first local 1040 &amp; Schedule C preparation: W-2/1099/broker lot ingestion, bank/receipt categorization, and CPA-ready DOCX/XLSX packages.</p>
+        <div class="card-foot"><span>Local-only tax prep</span><a href="https://aitherium.com/shop" target="_blank" rel="noopener noreferrer">Waitlist →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">P7</span><span class="tag tag-premium">$5–$199/mo</span></div>
+        <h3>Specialist Agents, MCP Packs &amp; Prometheus</h3>
+        <p>License specialist Forge agents from the 62-agent roster ($9–$199/mo), unlock 2,090+ MCP tools across 68 commercial tool packs ($5–$199/mo), and add the <code>awpredict</code> World Engine ($29/mo).</p>
+        <div class="card-foot"><span>62 agents · 68 packs (paid)</span><a href="/#app=mcp-portal">Browse Catalog →</a></div>
+      </article>
+
+      <article class="card">
+        <div class="card-top"><span class="card-num">P8</span><span class="tag tag-premium">$299–$12,000/mo</span></div>
+        <h3>Enterprise Appliances, ShadowBroker &amp; Rooms</h3>
+        <p>Hardened <code>aither-core</code> Base Security Appliance, <code>awzeal</code> Plane 1 unified voice + Ear QA, <a href="https://shadowbroker.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker</a> threat intercept (66 OSINT layers), 406 enterprise MCP tools, and white-label Company Rooms ($999–$2,999/mo).</p>
+        <div class="card-foot"><span>Self-host / Partners</span><a href="/partners">Field Partners →</a></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="install-band" aria-label="Install Core in one command">
+    <div>
+      <h2>Install Core on Your Own Box in 60 Seconds</h2>
+      <p>Run local inference, <code>awnode</code>, and the full Core stack with zero cloud lock-in — or pick your guided track on <a href="/start">openAW Start Here</a>.</p>
+    </div>
+    <div class="cmd-box">
+      <code>pip install awdk &amp;&amp; adk onboard --quick</code>
+      <button type="button" class="cmd-copy" data-copy="pip install awdk && adk onboard --quick">Copy</button>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap site-footer">
+  <span>openAW · Aitherium Constellation · Local-First Sovereign AI</span>
+  <span><a href="/start">5-Track Onboarding</a> · <a href="/partners">Field Partners</a> · <a href="https://shadowbroker.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></span>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "openAW — Open Access World",
+  "short_name": "openAW",
+  "description": "Open Access World — search, Deep Research, installable apps, and open-source communities.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f3ea",
+  "theme_color": "#f7f3ea",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

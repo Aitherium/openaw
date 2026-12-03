@@ -1,0 +1,265 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+import worker from '../src/worker.js'
+import { renderOgPermalink } from '../src/social/social-api.js'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const APP_ROOT = join(HERE, '..')
+const PUBLIC_DIR = join(APP_ROOT, 'public')
+
+const ORIGIN = 'https://www.openaw.org'
+
+const PY_BRIDGE = `
+import json, sqlite3, sys
+conn = sqlite3.connect(":memory:")
+conn.row_factory = sqlite3.Row
+for line in sys.stdin:
+    req = json.loads(line)
+    op = req["op"]
+    try:
+        if op == "exec":
+            conn.executescript(req["sql"])
+            conn.commit()
+            out = {"ok": True}
+        elif op == "query":
+            cur = conn.execute(req["sql"], req.get("args", []))
+            mode = req["mode"]
+            if mode == "first":
+                row = cur.fetchone()
+                out = {"ok": True, "result": dict(row) if row else None}
+            elif mode == "all":
+                rows = [dict(r) for r in cur.fetchall()]
+                out = {"ok": True, "results": rows}
+            else:
+                conn.commit()
+                out = {"ok": True, "changes": cur.rowcount}
+        else:
+            out = {"ok": False, "error": "unknown op"}
+    except Exception as e:
+        out = {"ok": False, "error": str(e)}
+    sys.stdout.write(json.dumps(out) + "\\n")
+    sys.stdout.flush()
+`
+
+function createSqliteD1() {
+  const proc = spawn('python3', ['-c', PY_BRIDGE], { stdio: ['pipe', 'pipe', 'pipe'] })
+  let buf = ''
+  const pending = []
+  proc.stdout.setEncoding('utf8')
+  proc.stdout.on('data', (chunk) => {
+    buf += chunk
+    let idx
+    while ((idx = buf.indexOf('\n')) !== -1) {
+      const line = buf.slice(0, idx)
+      buf = buf.slice(idx + 1)
+      const job = pending.shift()
+      if (job) job.resolve(JSON.parse(line))
+    }
+  })
+  const send = (payload) => new Promise((resolve, reject) => {
+    pending.push({ resolve, reject })
+    proc.stdin.write(JSON.stringify(payload) + '\n')
+  })
+  return {
+    prepare(sql) {
+      let args = []
+      const stmt = {
+        bind(...a) { args = a.map((v) => (v === undefined ? null : v)); return stmt },
+        async first() {
+          const r = await send({ op: 'query', mode: 'first', sql, args })
+          if (!r.ok) throw new Error(r.error)
+          return r.result
+        },
+        async all() {
+          const r = await send({ op: 'query', mode: 'all', sql, args })
+          if (!r.ok) throw new Error(r.error)
+          return { results: r.results }
+        },
+        async run() {
+          const r = await send({ op: 'query', mode: 'run', sql, args })
+          if (!r.ok) throw new Error(r.error)
+          return { success: true, meta: { changes: r.changes } }
+        },
+      }
+      return stmt
+    },
+    async exec(sql) {
+      const r = await send({ op: 'exec', sql })
+      if (!r.ok) throw new Error(r.error)
+    },
+    close() { proc.kill() },
+  }
+}
+
+test('GET/OPTIONS /constellation-bar.js serves CORS + cross-origin CORP headers and valid 8+1 pill config', async () => {
+  const barText = readFileSync(join(PUBLIC_DIR, 'constellation-bar.js'), 'utf8')
+  const env = {
+    APP_ORIGIN: ORIGIN,
+    ASSETS: {
+      async fetch(req) {
+        const u = new URL(req.url)
+        if (u.pathname === '/constellation-bar.js') {
+          return new Response(barText, { status: 200, headers: { 'content-type': 'application/javascript' } })
+        }
+        return new Response('not found', { status: 404 })
+      },
+    },
+  }
+
+  const optRes = await worker.fetch(new Request(`${ORIGIN}/constellation-bar.js`, { method: 'OPTIONS' }), env, {})
+  assert.equal(optRes.status, 204)
+  assert.equal(optRes.headers.get('access-control-allow-origin'), '*')
+  assert.equal(optRes.headers.get('cross-origin-resource-policy'), 'cross-origin')
+
+  const getRes = await worker.fetch(new Request(`${ORIGIN}/constellation-bar.js`, { method: 'GET' }), env, {})
+  assert.equal(getRes.status, 200)
+  assert.match(getRes.headers.get('content-type') || '', /application\/javascript/)
+  assert.equal(getRes.headers.get('access-control-allow-origin'), '*')
+  assert.equal(getRes.headers.get('cross-origin-resource-policy'), 'cross-origin')
+  const body = await getRes.text()
+  assert.ok(body.includes('SPDX-License-Identifier: Apache-2.0'), 'constellation-bar.js must carry Apache-2.0 SPDX carve-out header')
+
+  const m = body.match(/var CONSTELLATION_BAR = (\{[\s\S]*?\});/)
+  assert.ok(m, 'constellation-bar.js must declare parseable CONSTELLATION_BAR JSON')
+  const cfg = JSON.parse(m[1])
+  assert.equal(cfg.pills.length, 8)
+  const byId = Object.fromEntries(cfg.pills.map((p) => [p.id, p.href]))
+  assert.deepEqual(byId, {
+    home: 'https://aitherium.com/',
+    workspaces: 'https://app.aitherium.com/',
+    openaw: 'https://www.openaw.org/',
+    developers: 'https://developer.aitherium.com/',
+    partners: 'https://www.openaw.org/partners',
+    discord: 'https://www.openaw.org/discord',
+    shadowbroker: 'https://shadowbroker.aitherium.com/',
+    foundation: 'https://aitherium.org/',
+  })
+  assert.equal(cfg.aionyn.label, 'Aionyn Vault')
+  assert.equal(cfg.aionyn.href, 'https://aionyn.aitherium.com/')
+  assert.ok(cfg.registry && cfg.registry.public_bricks > 0)
+
+  for (const bad of ['PTnskaWc', 'aitherium.com/forum', 'aitherium.com/ecosystem', 'eusyra.aitherium.com', 'shop.aitherium.com/packs', 'AitherOS/config']) {
+    assert.equal(body.includes(bad), false, `constellation-bar.js must not contain ${bad}`)
+  }
+})
+
+test('Zero expiring PTnskaWc invites and zero dead aitherium.com/forum/ links across openaw-app', () => {
+  const files = [
+    'public/app.js',
+    'public/ecosystem-catalog.js',
+    'public/constellation-bar.js',
+    'public/index.html',
+    'src/worker.js',
+  ]
+  for (const rel of files) {
+    const text = readFileSync(join(APP_ROOT, rel), 'utf8')
+    assert.equal(text.includes('PTnskaWc'), false, `${rel} must not reference expiring Discord invite PTnskaWc`)
+  }
+  const catalogText = readFileSync(join(PUBLIC_DIR, 'ecosystem-catalog.js'), 'utf8')
+  assert.equal(catalogText.includes('aitherium.com/forum'), false, 'ecosystem-catalog.js must not contain dead aitherium.com/forum/')
+
+  const appJs = readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8')
+  assert.ok(appJs.includes('const COLLECTIVE_DISCORD_INVITE = "https://aitherium.com/discord/";'))
+})
+
+test('Aionyn / Email & Passkey is the single front door; GitHub OAuth is demoted to Settings repo linking', () => {
+  const indexHtml = readFileSync(join(PUBLIC_DIR, 'index.html'), 'utf8')
+  assert.ok(indexHtml.includes('action="/auth/aitherium/start"'))
+  assert.equal(indexHtml.includes('/auth/github/start'), false, 'index.html must not expose /auth/github/start at signup')
+  assert.equal(indexHtml.includes('si-github-btn'), false, 'index.html must not render si-github-btn')
+
+  const termsHtml = readFileSync(join(PUBLIC_DIR, 'terms.html'), 'utf8')
+  assert.equal(termsHtml.includes('You sign in with a GitHub account'), false, 'terms.html stale GitHub login copy must be updated')
+  assert.ok(termsHtml.includes('Aionyn / AitherIdentity'))
+
+  const appJs = readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8')
+  assert.equal(appJs.includes('/auth/github/start'), false, 'app.js must not submit to /auth/github/start')
+  assert.equal(appJs.includes('Sign in with a git host'), false, 'app.js legacy git host CTA must be removed')
+  assert.ok(appJs.includes('/auth/github/link/start'), 'Settings optional GitHub repo linking must remain available')
+
+  for (const htmlFile of ['index.html', 'start.html', 'partners.html', 'discord.html', 'core.html', 'grants.html', 'one.html', 'terms.html', 'privacy.html']) {
+    const html = readFileSync(join(PUBLIC_DIR, htmlFile), 'utf8')
+    assert.ok(html.includes('/constellation-bar.js'), `${htmlFile} must mount /constellation-bar.js`)
+  }
+})
+
+test('SSR /s/occupysaas and /p/aitherium-security mount constellation-bar.js and direct ecosystem cross-links', async () => {
+  const db = createSqliteD1()
+  try {
+    await db.exec(`
+      CREATE TABLE projects (
+        id TEXT PRIMARY KEY,
+        slug TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        repo_full_name TEXT DEFAULT '',
+        visibility TEXT DEFAULT 'public',
+        is_hub INTEGER DEFAULT 0,
+        position INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT '2026-12-01T00:00:00Z'
+      );
+      CREATE TABLE channels (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        key TEXT NOT NULL,
+        name TEXT NOT NULL,
+        topic TEXT DEFAULT '',
+        indexable INTEGER DEFAULT 1,
+        position INTEGER DEFAULT 0
+      );
+      CREATE TABLE threads (
+        id TEXT PRIMARY KEY,
+        channel_id TEXT NOT NULL,
+        project_id TEXT NOT NULL,
+        author_id TEXT,
+        kind TEXT DEFAULT 'post',
+        title TEXT NOT NULL,
+        body TEXT DEFAULT '',
+        lane TEXT,
+        status TEXT,
+        tags TEXT DEFAULT '[]',
+        reply_count INTEGER DEFAULT 0,
+        vote_count INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT '2026-12-01T00:00:00Z',
+        updated_at TEXT DEFAULT '2026-12-01T00:00:00Z',
+        last_activity_at TEXT DEFAULT '2026-12-01T00:00:00Z',
+        deleted_at TEXT
+      );
+      INSERT INTO projects (id, slug, name, description, visibility) VALUES
+        ('p_occ', 'occupysaas', 'OccupySaaS', 'Open-source alternatives to predatory SaaS.', 'public'),
+        ('p_sec', 'aitherium-security', 'Aitherium Security', 'Live AitherThreatFeed advisories and RFCs.', 'public');
+    `)
+
+    const env = { APP_ORIGIN: ORIGIN, DB: db }
+    const requiredLinks = [
+      '/constellation-bar.js',
+      'https://developer.aitherium.com/partners',
+      'https://aionyn.aitherium.com/',
+      'https://aitherium.org/',
+      'https://shadowbroker.aitherium.com/',
+      'https://www.openaw.org/discord',
+    ]
+
+    const occRes = await renderOgPermalink(env, new URL(`${ORIGIN}/s/occupysaas`))
+    assert.equal(occRes.status, 200)
+    const occHtml = await occRes.text()
+    for (const needle of [...requiredLinks, 'https://github.com/occupysaas/salescompel', 'https://github.com/occupysaas/zeroauthy']) {
+      assert.ok(occHtml.includes(needle), `/s/occupysaas missing ${needle}`)
+    }
+
+    const secRes = await worker.fetch(new Request(`${ORIGIN}/p/aitherium-security`), env, {})
+    assert.equal(secRes.status, 200)
+    const secHtml = await secRes.text()
+    for (const needle of [...requiredLinks, 'https://github.com/Aitherium/openaw']) {
+      assert.ok(secHtml.includes(needle), `/p/aitherium-security missing ${needle}`)
+    }
+    const indexHtml = readFileSync(join(PUBLIC_DIR, 'index.html'), 'utf8')
+    assert.ok(indexHtml.includes('https://github.com/Aitherium/openaw'), 'index.html must link to https://github.com/Aitherium/openaw')
+  } finally {
+    db.close()
+  }
+})

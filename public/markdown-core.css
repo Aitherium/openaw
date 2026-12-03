@@ -1,0 +1,350 @@
+/* openAW Markdown + Safe HTML Styles — Aitherium Obsidian Palette
+ * Uses Obsidian CSS variables (--line, --ink, --ink2, --acc, --side, --mono)
+ * with seamless fallbacks to openAW app.css tokens (--accent, --muted, --paper, --sheet, --hover).
+ */
+
+/* Reset white-space on rendered Markdown blocks even inside pre-wrap message containers */
+.md-body,
+.md-h1,
+.md-h2,
+.md-h3,
+.md-h4,
+.md-h5,
+.md-h6,
+.md-table-wrap,
+.md-table,
+.md-body p,
+.md-body ul,
+.md-body ol,
+.md-body blockquote,
+.md-body details,
+.md-body hr,
+.x > p,
+.x > ul,
+.x > ol,
+.x > blockquote,
+.x > details,
+.x > hr,
+.wiki-body p,
+.wiki-body ul,
+.wiki-body ol,
+.wiki-body blockquote,
+.wiki-body details,
+.wiki-body hr {
+  white-space: normal;
+}
+
+/* Headings */
+.md-h1,
+.md-h2,
+.md-h3,
+.md-h4,
+.md-h5,
+.md-h6 {
+  color: var(--ink, #1d1a14);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  margin: 0.9em 0 0.4em;
+}
+
+.md-h1:first-child,
+.md-h2:first-child,
+.md-h3:first-child,
+.md-h4:first-child,
+.md-h5:first-child,
+.md-h6:first-child {
+  margin-top: 0;
+}
+
+.md-h1 {
+  font-size: 1.45em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--line, rgba(29, 26, 20, 0.12));
+}
+
+.md-h2 {
+  font-size: 1.25em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--line, rgba(29, 26, 20, 0.12));
+}
+
+.md-h3 {
+  font-size: 1.12em;
+}
+
+.md-h4 {
+  font-size: 1.02em;
+}
+
+.md-h5 {
+  font-size: 0.94em;
+  color: var(--ink2, var(--muted, #66706a));
+}
+
+.md-h6 {
+  font-size: 0.86em;
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink2, var(--muted, #66706a));
+}
+
+/* Paragraphs */
+.md-body p,
+.x > p,
+.wiki-body p {
+  margin: 0 0 0.65em;
+  line-height: 1.58;
+  color: var(--ink, #1d1a14);
+}
+
+.md-body p:last-child,
+.x > p:last-child,
+.wiki-body p:last-child {
+  margin-bottom: 0;
+}
+
+/* Links */
+.md-body a,
+.x a,
+.wiki-body a {
+  color: var(--acc, var(--accent, #8a5700));
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--acc, var(--accent, #8a5700)) 45%, transparent);
+  text-underline-offset: 2px;
+  word-break: break-word;
+  transition: color 0.12s ease, text-decoration-color 0.12s ease;
+}
+
+.md-body a:hover,
+.x a:hover,
+.wiki-body a:hover {
+  text-decoration-color: var(--acc, var(--accent, #8a5700));
+}
+
+/* Lists */
+.md-body ul,
+.md-body ol,
+.x ul,
+.x ol,
+.wiki-body ul,
+.wiki-body ol {
+  margin: 0.45em 0 0.65em;
+  padding-left: 1.55em;
+  color: var(--ink, #1d1a14);
+}
+
+.md-body ul,
+.x ul,
+.wiki-body ul {
+  list-style: disc;
+}
+
+.md-body ol,
+.x ol,
+.wiki-body ol {
+  list-style: decimal;
+}
+
+.md-body li,
+.x li,
+.wiki-body li {
+  margin: 0.22em 0;
+  line-height: 1.52;
+}
+
+.md-body li > ul,
+.md-body li > ol,
+.x li > ul,
+.x li > ol,
+.wiki-body li > ul,
+.wiki-body li > ol {
+  margin: 0.25em 0;
+}
+
+.md-task {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  color: var(--ink2, var(--muted, #66706a));
+  margin-right: 2px;
+}
+
+.md-task-done {
+  color: var(--acc, var(--accent, #8a5700));
+}
+
+/* Blockquotes */
+.md-body blockquote,
+.x blockquote,
+.wiki-body blockquote {
+  margin: 0.65em 0;
+  padding: 0.45em 0.9em;
+  border-left: 3px solid var(--acc, var(--accent, #8a5700));
+  background: var(--side, var(--paper, #f7f3ea));
+  color: var(--ink2, var(--muted, #66706a));
+  border-radius: 0 8px 8px 0;
+}
+
+.md-body blockquote p,
+.x blockquote p,
+.wiki-body blockquote p {
+  color: inherit;
+}
+
+.md-body blockquote > :first-child,
+.x blockquote > :first-child,
+.wiki-body blockquote > :first-child {
+  margin-top: 0;
+}
+
+.md-body blockquote > :last-child,
+.x blockquote > :last-child,
+.wiki-body blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* GFM & Safe HTML Tables */
+.md-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 0.7em 0;
+  border: 1px solid var(--line, rgba(29, 26, 20, 0.12));
+  border-radius: 10px;
+  background: var(--side, var(--paper, #f7f3ea));
+}
+
+.md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  line-height: 1.45;
+  color: var(--ink, #1d1a14);
+}
+
+.md-table th,
+.md-table td {
+  padding: 7px 11px;
+  text-align: left;
+  border-bottom: 1px solid var(--line, rgba(29, 26, 20, 0.12));
+  border-right: 1px solid var(--line, rgba(29, 26, 20, 0.12));
+  vertical-align: top;
+}
+
+.md-table th:last-child,
+.md-table td:last-child {
+  border-right: 0;
+}
+
+.md-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.md-table thead th {
+  background: var(--side, var(--paper, #f7f3ea));
+  color: var(--ink, #1d1a14);
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.86em;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.md-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--line, rgba(29, 26, 20, 0.12)) 35%, transparent);
+}
+
+.md-table .md-align-left {
+  text-align: left;
+}
+
+.md-table .md-align-center {
+  text-align: center;
+}
+
+.md-table .md-align-right {
+  text-align: right;
+}
+
+/* Images */
+.md-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: 460px;
+  object-fit: contain;
+  margin: 0.6em 0;
+  border: 1px solid var(--line, rgba(29, 26, 20, 0.12));
+  border-radius: 10px;
+  background: var(--side, var(--paper, #f7f3ea));
+}
+
+/* Details / Summary */
+.md-body details,
+.x details,
+.wiki-body details {
+  margin: 0.65em 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line, rgba(29, 26, 20, 0.12));
+  border-radius: 10px;
+  background: var(--side, var(--paper, #f7f3ea));
+  color: var(--ink, #1d1a14);
+}
+
+.md-body details > summary,
+.x details > summary,
+.wiki-body details > summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--ink, #1d1a14);
+  list-style-position: inside;
+  user-select: none;
+}
+
+.md-body details[open] > summary,
+.x details[open] > summary,
+.wiki-body details[open] > summary {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line, rgba(29, 26, 20, 0.12));
+  color: var(--acc, var(--accent, #8a5700));
+}
+
+/* Horizontal rules */
+.md-body hr,
+.x hr,
+.wiki-body hr {
+  border: 0;
+  border-top: 1px solid var(--line, rgba(29, 26, 20, 0.12));
+  margin: 1em 0;
+}
+
+/* Inline formatting helpers */
+.md-body del,
+.x del,
+.wiki-body del,
+.md-body s,
+.x s,
+.wiki-body s {
+  color: var(--ink2, var(--muted, #66706a));
+}
+
+.md-body mark,
+.x mark,
+.wiki-body mark {
+  background: color-mix(in srgb, var(--acc, var(--accent, #8a5700)) 18%, transparent);
+  color: var(--ink, #1d1a14);
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+.md-body kbd,
+.x kbd,
+.wiki-body kbd {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.85em;
+  padding: 1px 5px;
+  border: 1px solid var(--line, rgba(29, 26, 20, 0.12));
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--side, var(--paper, #f7f3ea));
+  color: var(--ink2, var(--muted, #66706a));
+}
