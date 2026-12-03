@@ -31,9 +31,15 @@
         try { b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
       }
     });
-    document.querySelectorAll(".gd-mob-item[data-tab]").forEach((b) => {
+    document.querySelectorAll(".gd-mob-item[data-tab], .gd-mob-pop [data-tab]").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
     });
+    const more = document.querySelector(".gd-mob-more");
+    if (more) {
+      const hasMoreTab = ["osint", "audit", "kb"].includes(tab);
+      const sum = more.querySelector("summary");
+      if (sum) sum.classList.toggle("active", hasMoreTab);
+    }
     document.querySelectorAll(".gd-panel").forEach((p) => {
       p.classList.toggle("active", p.id === `panel-${tab}`);
     });
@@ -54,9 +60,17 @@
     activateTab(VALID_TABS.has(raw) ? raw : "radar", false);
   }
 
-  // Tab switching (top bar + mobile bottom bar)
-  document.querySelectorAll(".gd-tab, .gd-mob-item[data-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => activateTab(btn.dataset.tab, true));
+  // Tab switching (top bar + mobile bottom bar + More menu)
+  document.querySelectorAll(".gd-tab, [data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activateTab(btn.dataset.tab, true);
+      document.querySelectorAll("details.gd-mob-more[open], details.gd-apps-menu[open]").forEach((d) => d.removeAttribute("open"));
+    });
+  });
+  document.addEventListener("click", (ev) => {
+    document.querySelectorAll("details.gd-mob-more[open], details.gd-apps-menu[open]").forEach((d) => {
+      if (!d.contains(ev.target)) d.removeAttribute("open");
+    });
   });
   window.addEventListener("hashchange", syncTabFromHash);
 

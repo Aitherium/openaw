@@ -2435,7 +2435,7 @@ export async function renderOgPermalink(env, urlInput, deps = {}) {
 <meta name="theme-color" content="#07080b">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/seo.css">
-<script defer src="/constellation-bar.js"></script>
+<script defer src="/constellation-bar.js?v=20261203h"></script>
 <meta http-equiv="refresh" content="0;url=${esc(hashRoute)}">
 <script>window.location.replace(${safeJsTarget});</script>
 </head>

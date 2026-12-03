@@ -209,8 +209,9 @@ test('ECOSYSTEM_CATALOG contains deep-research awpack and live ecosystem doors w
   // Live-verified URLs must not point at Hostinger parked domains
   const eusyra = ECOSYSTEM_CATALOG.ecosystem.find((e) => e.id === 'eusyra')
   const aionyn = ECOSYSTEM_CATALOG.ecosystem.find((e) => e.id === 'aionyn')
-  assert.equal(eusyra.url, 'https://eusyra.aitherium.com/')
+  assert.equal(eusyra.url, 'https://eusyra.com/')
   assert.equal(aionyn.url, 'https://aionyn.aitherium.com/')
+  assert.ok(Array.isArray(ECOSYSTEM_CATALOG.constellationDiscord) && ECOSYSTEM_CATALOG.constellationDiscord.length === 5, 'expected 5 Constellation Discord communities')
   // Strictly 3 top-level communities (openaw, aitherium, wesyn) + explicit tier & clean appCategory
   const validCommunities = new Set(['openaw', 'aitherium', 'wesyn'])
   for (const item of ECOSYSTEM_CATALOG.ecosystem) {

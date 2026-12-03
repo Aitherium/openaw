@@ -45,9 +45,14 @@
         try { b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
       }
     });
-    document.querySelectorAll(".one-mob-item[data-tab]").forEach((b) => {
+    document.querySelectorAll(".one-mob-item[data-tab], .one-mob-pop [data-tab]").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
     });
+    const more = document.querySelector(".one-mob-more");
+    if (more) {
+      const sum = more.querySelector("summary");
+      if (sum) sum.classList.toggle("active", tab === "graph");
+    }
     document.querySelectorAll(".one-panel").forEach((p) => {
       p.classList.toggle("active", p.id === `panel-${tab}`);
     });
@@ -64,8 +69,16 @@
     activateTab(VALID_TABS.has(raw) ? raw : "notebooks", false);
   }
 
-  document.querySelectorAll(".one-tab, .one-mob-item[data-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => activateTab(btn.dataset.tab, true));
+  document.querySelectorAll(".one-tab, [data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activateTab(btn.dataset.tab, true);
+      document.querySelectorAll("details.one-mob-more[open], details.one-apps-menu[open]").forEach((d) => d.removeAttribute("open"));
+    });
+  });
+  document.addEventListener("click", (ev) => {
+    document.querySelectorAll("details.one-mob-more[open], details.one-apps-menu[open]").forEach((d) => {
+      if (!d.contains(ev.target)) d.removeAttribute("open");
+    });
   });
   window.addEventListener("hashchange", syncTabFromHash);
 

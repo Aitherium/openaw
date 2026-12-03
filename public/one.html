@@ -6,8 +6,8 @@
   <title>AitherOne — Free Collaborative Notebooks, Docs &amp; Databases · Aitherium × openAW</title>
   <meta name="description" content="AitherOne on openAW — free for openAW members through Aitherium. Collaborative notebooks, versioned Markdown docs, structured databases, and agent tracked-change proposals.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/one.css?v=20261203c">
-  <script defer src="/constellation-bar.js"></script>
+  <link rel="stylesheet" href="/one.css?v=20261203h">
+  <script defer src="/constellation-bar.js?v=20261203h"></script>
 </head>
 <body>
   <header class="one-topbar">
@@ -15,13 +15,23 @@
       <a href="/" class="one-home-link">← openAW</a>
       <span class="one-sep">/</span>
       <span class="one-title">AitherOne</span>
-      <span class="one-badge">Free · openAW Members</span>
-      <div class="one-cross-links">
+      <span class="one-badge">Free</span>
+      <div class="one-cross-links one-desk-only">
         <a href="/grants" class="one-cross">GrantDesk</a>
         <a href="/grants#law" class="one-cross">Global Law</a>
         <a href="/grants#ontology" class="one-cross">Ontology</a>
         <a href="/#app=taxdesk" class="one-cross">TaxDesk</a>
       </div>
+      <details class="one-apps-menu">
+        <summary class="one-cross" aria-label="Aitherium Apps">Apps ▾</summary>
+        <div class="one-apps-pop" role="menu">
+          <a href="/grants">GrantDesk</a>
+          <a href="/grants#law">Global Law</a>
+          <a href="/grants#ontology">Auto Ontology</a>
+          <a href="/#app=taxdesk">TaxDesk</a>
+          <a href="/">openAW Home</a>
+        </div>
+      </details>
     </div>
     <nav class="one-nav" role="tablist" aria-label="AitherOne workspace">
       <button class="one-tab active" role="tab" aria-selected="true" data-tab="notebooks" type="button">Notebooks &amp; Docs</button>
@@ -32,12 +42,8 @@
   </header>
 
   <main class="one-shell">
-    <section class="one-status-bar" aria-label="AitherOne workspace stats">
-      <div class="one-stat">
-        <span class="one-stat-label">Access Tier</span>
-        <strong class="one-ok">Free for openAW members (Aitherium)</strong>
-      </div>
-      <div class="one-stat">
+    <section class="one-top-strip" aria-label="AitherOne workspace stats">
+      <div class="one-stat one-stat-ws-keep">
         <span class="one-stat-label">Workspace</span>
         <div class="one-ws-row">
           <select id="sel-project" aria-label="Workspace">
@@ -48,14 +54,23 @@
           </select>
         </div>
       </div>
-      <div class="one-stat">
-        <span class="one-stat-label">Notebooks &amp; Docs</span>
-        <strong id="st-counts">Loading…</strong>
-      </div>
-      <div class="one-stat">
-        <span class="one-stat-label">Connected Agents</span>
-        <strong>Lyra · Vera · Vesta</strong>
-      </div>
+      <details class="one-info-wrap">
+        <summary class="one-info-sum"><span>Free · openAW · Lyra, Vera, Vesta</span><span>Stats ▾</span></summary>
+        <div class="one-status-bar">
+          <div class="one-stat">
+            <span class="one-stat-label">Access Tier</span>
+            <strong class="one-ok">Free for openAW members (Aitherium)</strong>
+          </div>
+          <div class="one-stat">
+            <span class="one-stat-label">Notebooks &amp; Docs</span>
+            <strong id="st-counts">Loading…</strong>
+          </div>
+          <div class="one-stat">
+            <span class="one-stat-label">Connected Agents</span>
+            <strong>Lyra · Vera · Vesta</strong>
+          </div>
+        </div>
+      </details>
     </section>
 
     <div id="one-toast" class="one-toast" role="status" aria-live="polite" hidden></div>
@@ -68,7 +83,7 @@
             <h2>Collaborative Notebooks</h2>
             <span class="one-pill one-pill-ok">Aitherium Free</span>
           </div>
-          <p class="one-muted">OneNote-style notebooks scoped to your openAW Space. Sign in to create notebooks; all public Space notebooks are open to read.</p>
+          <p class="one-muted">Scoped to your openAW Space. Public notebooks are readable by all; sign in to create.</p>
           <form id="form-nb" class="one-row">
             <input id="inp-nb-title" type="text" placeholder="New notebook title (e.g. Q1 Grant Research)" required>
             <input id="inp-nb-desc" type="text" placeholder="Short description (optional)">
@@ -96,7 +111,7 @@
               <a id="btn-export-md" class="one-btn-link" href="#" hidden>Export .md</a>
             </div>
           </div>
-          <p id="editor-meta" class="one-muted">Select any document on the left to inspect its Markdown, version history, and comments — or edit and save a new revision.</p>
+          <p id="editor-meta" class="one-muted">Select a document to inspect Markdown, revisions, and comments.</p>
           <form id="form-doc-save" class="one-col">
             <input id="inp-edit-title" type="text" placeholder="Document title" disabled>
             <textarea id="inp-edit-md" rows="12" placeholder="Select a document to read or edit Markdown…" disabled></textarea>
@@ -122,8 +137,8 @@
     <section class="one-panel" id="panel-databases">
       <div class="one-grid-2">
         <div class="one-card">
-          <h2>Structured Databases (Notion-Style Tables)</h2>
-          <p class="one-muted">Typed tables for grant pipelines, ontology registries, compliance calendars, and project trackers — queryable by humans and MCP agents.</p>
+          <h2>Structured Databases</h2>
+          <p class="one-muted">Typed tables for pipelines, ontologies, and trackers — queryable by humans and MCP agents.</p>
           <form id="form-db-new" class="one-row">
             <input id="inp-db-name" type="text" placeholder="New database name (e.g. Foundation Deadlines)" required>
             <input id="inp-db-cols" type="text" placeholder="Columns (comma-separated, e.g. Funder,Deadline,Status)">
@@ -137,7 +152,7 @@
             <h2 id="db-table-title">Select a Database</h2>
             <span class="one-pill" id="db-row-badge">0 rows</span>
           </div>
-          <p id="db-table-desc" class="one-muted">Pick a database to view rows or append new structured entries.</p>
+          <p id="db-table-desc" class="one-muted">Pick a database to view rows or append entries.</p>
           <div class="one-table-wrap" id="out-db-table"></div>
           <hr class="one-hr">
           <h3>Append Row</h3>
@@ -156,7 +171,7 @@
           <h2>Agent Tracked-Change Proposals (Lyra · Vera · Vesta)</h2>
           <span class="one-pill one-pill-ok">Human-in-the-Loop</span>
         </div>
-        <p class="one-muted">Agents never silently overwrite workspace documents. Proposed edits land here for one-click Accept (writes a new versioned revision) or Reject.</p>
+        <p class="one-muted">Agents propose edits here for 1-click Accept or Reject — zero silent overwrites.</p>
         <div id="out-proposals" class="one-feed"></div>
       </div>
     </section>
@@ -166,7 +181,7 @@
       <div class="one-grid-2">
         <div class="one-card">
           <h2>Aitherium Apps on openAW</h2>
-          <p class="one-muted">AitherOne, GrantDesk (Vesta), Global Law, Auto Ontology, and TaxDesk share one openAW identity and Streamable HTTP MCP spine.</p>
+          <p class="one-muted">AitherOne, GrantDesk, Global Law, Auto Ontology, and TaxDesk share one openAW identity &amp; MCP spine.</p>
           <div class="one-feed">
             <div class="one-item">
               <div class="one-item-title"><a href="/one">AitherOne (Notebooks, Docs &amp; Databases)</a> <span class="one-pill one-pill-ok">Free · openAW</span></div>
@@ -193,7 +208,7 @@
 
         <div class="one-card">
           <h2>Connect Any Agent via openAW MCP</h2>
-          <p class="one-muted">Use the same openAW Bearer PAT (`adk login`) to read/write AitherOne notebooks, structured tables, and tracked-change proposals alongside GrantDesk &amp; Global Law.</p>
+          <p class="one-muted">Use your openAW Bearer PAT (<code>adk login</code>) for notebooks, tables, proposals, GrantDesk &amp; Global Law.</p>
           <pre class="one-pre">{
   "mcpServers": {
     "openaw": {
@@ -216,9 +231,18 @@
     <button type="button" class="one-mob-item active" data-tab="notebooks"><b>📓</b><span>Docs</span></button>
     <button type="button" class="one-mob-item" data-tab="databases"><b>📊</b><span>Tables</span></button>
     <button type="button" class="one-mob-item" data-tab="proposals"><b>✓</b><span>Review</span></button>
-    <a href="/grants" class="one-mob-item"><b>§</b><span>Grants</span></a>
+    <details class="one-mob-more">
+      <summary class="one-mob-item"><b>⋯</b><span>More</span></summary>
+      <div class="one-mob-pop" role="menu">
+        <button type="button" data-tab="graph">Aitherium Apps &amp; MCP</button>
+        <a href="/grants">GrantDesk</a>
+        <a href="/grants#law">Global Law</a>
+        <a href="/grants#ontology">Auto Ontology</a>
+        <a href="/#app=taxdesk">TaxDesk</a>
+      </div>
+    </details>
   </nav>
 
-  <script src="/one.js?v=20261202c" defer></script>
+  <script src="/one.js?v=20261203h" defer></script>
 </body>
 </html>

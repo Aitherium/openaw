@@ -258,8 +258,47 @@ test('SSR /s/occupysaas and /p/aitherium-security mount constellation-bar.js and
       assert.ok(secHtml.includes(needle), `/p/aitherium-security missing ${needle}`)
     }
     const indexHtml = readFileSync(join(PUBLIC_DIR, 'index.html'), 'utf8')
+    assert.ok(indexHtml.includes('https://github.com/Aitherium/openaw'), 'index.html must link to Aitherium/openaw')
+
+    const discordHtml = readFileSync(join(PUBLIC_DIR, 'discord.html'), 'utf8')
+    for (const needle of [
+      'Constellation Discord Network',
+      'https://discord.gg/xMv9hHKkkh',
+      'https://discord.gg/jQBzFWsbPG',
+      'https://discord.gg/yqrNGtm2jG',
+      'https://discord.gg/3SWYFzzBz4',
+      'https://discord.gg/GMbqjgtGh7',
+      '1470279244113510466',
+      '1572092290275614751',
+      '1572098096093995028',
+      '1572094533145985105',
+      '1572106292145950720',
+      '/s/openaw',
+      '/s/aionyn',
+      '/s/wesyn',
+      '/s/eusyra',
+    ]) {
+      assert.ok(discordHtml.includes(needle), `discord.html missing Constellation Discord reference: ${needle}`)
+    }
     assert.ok(indexHtml.includes('https://github.com/Aitherium/openaw'), 'index.html must link to https://github.com/Aitherium/openaw')
   } finally {
     db.close()
+  }
+})
+
+test('Strict CSP hygiene, versioned constellation-bar includes, mobile offsets & 1-tap Aitherium apps', () => {
+  for (const htmlFile of ['index.html', 'start.html', 'partners.html', 'discord.html', 'core.html', 'grants.html', 'one.html']) {
+    const html = readFileSync(join(PUBLIC_DIR, htmlFile), 'utf8')
+    assert.ok(html.includes('/constellation-bar.js?v='), `${htmlFile} must reference versioned /constellation-bar.js?v=`)
+    assert.equal(/\son(?:click|change|submit|input|load)\s*=/i.test(html), false, `${htmlFile} must not use inline on* event handlers`)
+    const inlineScripts = [...html.matchAll(/<script\b([^>]*)>/gi)].filter((m) => !/\bsrc=/i.test(m[1]) && !/application\/ld\+json/i.test(m[1]))
+    assert.equal(inlineScripts.length, 0, `${htmlFile} must not contain inline executable <script> tags`)
+  }
+  const appCss = readFileSync(join(PUBLIC_DIR, 'app.css'), 'utf8')
+  assert.ok(appCss.includes('calc(100dvh - var(--banner) - var(--tabbar) - var(--aither-cbar-h, 0px))'), 'mobile .app height must subtract --aither-cbar-h')
+  assert.ok(appCss.includes('calc(var(--banner) + var(--aither-cbar-h, 0px))'), 'mobile .drawer/.members top must include --aither-cbar-h')
+  const appJs = readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8')
+  for (const needle of ['href="/one"', 'href="/grants"', 'href="/grants#law"', 'href="/grants#ontology"', 'data-slug="taxdesk"']) {
+    assert.ok(appJs.includes(needle), `app.js must provide direct access to ${needle}`)
   }
 })

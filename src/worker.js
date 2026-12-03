@@ -6047,7 +6047,7 @@ function page(env, { title, description, path, index = true, ld = [], body, ogTy
 <meta name="theme-color" content="#07080b">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="${SEO_CSS_HREF}">
-<script defer src="/constellation-bar.js"></script>
+<script defer src="/constellation-bar.js?v=20261203h"></script>
 ${ld.map((o) => `<script type="application/ld+json">${ldJson(o)}<\/script>`).join("\n")}
 </head>
 <body>

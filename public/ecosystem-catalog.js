@@ -5,6 +5,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
     "packs": 19,
     "ecosystem": 25,
     "aionyn_services": 12,
+    "constellation_discord": 5,
     "mcp_modules": 358,
     "mcp_tools": 2749,
     "shop_items": 241,
@@ -624,11 +625,13 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "category": "Creator Studio",
       "status": "Live (beta)",
       "comingSoon": false,
-      "domainNote": "Live at eusyra.aitherium.com · eusyra.com DNS cutover pending",
+      "domainNote": "Live at eusyra.com · Official Discord discord.gg/GMbqjgtGh7",
       "summary": "The Aitherium image, film, music, and pack design studio & store — built on Media Forge ops and Aither Spaces.",
-      "url": "https://eusyra.aitherium.com/",
+      "url": "https://eusyra.com/",
       "secondaryUrl": "https://studio.aitherium.com/",
       "secondaryLabel": "Aitherium Studio",
+      "discordInviteUrl": "https://discord.gg/GMbqjgtGh7",
+      "discordGuildId": "1572106292145950720",
       "openawRoute": "/#app=eusyra",
       "repoUrl": "https://github.com/Aitherium/eusyra-studio",
       "projectSlug": "openaw",
@@ -647,7 +650,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "aithershop",
         "aithercanvas"
       ],
-      "keywords": "eusyra studio creators store sticker packs emoji soundboard film music design iris media forge eusyra.com",
+      "keywords": "eusyra studio creators store sticker packs emoji soundboard film music design iris media forge eusyra.com discord",
       "shopId": "agent.iris",
       "shopSale": "self_serve",
       "shopPrice": "$39/mo",
@@ -1115,9 +1118,11 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "category": "Open Network & Identity",
       "status": "Live (beta)",
       "comingSoon": false,
-      "domainNote": "Live at aionyn.aitherium.com · aionyn.com DNS cutover pending",
+      "domainNote": "Live at aionyn.aitherium.com · Official Discord discord.gg/yqrNGtm2jG",
       "summary": "The open network where reputation is earned: public Aither Spaces, community worlds, forums, Lockbox vault, and one-click Aitherium OIDC identity.",
       "url": "https://aionyn.aitherium.com/",
+      "discordInviteUrl": "https://discord.gg/yqrNGtm2jG",
+      "discordGuildId": "1572098096093995028",
       "openawRoute": "/#app=aionyn",
       "repoUrl": "https://github.com/Aitherium/aionyn",
       "projectSlug": "openaw",
@@ -1139,7 +1144,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "developers",
         "aitheros-enterprise"
       ],
-      "keywords": "aionyn aionyn.com identity oidc sso lockbox password vault badges certifications creator bundle business bundle",
+      "keywords": "aionyn aionyn.com identity oidc sso lockbox password vault badges certifications creator bundle business bundle discord",
       "community": "openaw",
       "tier": "project",
       "appCategory": "Network & Commerce"
@@ -1229,11 +1234,13 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "category": "Open Network",
       "status": "Live (beta)",
       "comingSoon": false,
-      "domainNote": "Network live at wesyn.aitherium.com · open-source home at wesyn.org",
+      "domainNote": "Network live at wesyn.aitherium.com · open-source home at wesyn.org · Official Discord discord.gg/3SWYFzzBz4",
       "summary": "The open library — curated knowledge, guides, skills, blueprints, research, and reusable community packs.",
       "url": "https://wesyn.aitherium.com/",
       "secondaryUrl": "https://wesyn.org/",
       "secondaryLabel": "wesyn.org",
+      "discordInviteUrl": "https://discord.gg/3SWYFzzBz4",
+      "discordGuildId": "1572094533145985105",
       "openawRoute": "/#app=wesyn",
       "repoUrl": "https://github.com/Aitherium/wesyn",
       "projectSlug": "wesyn",
@@ -1261,7 +1268,11 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "line": "The one account every service below uses.",
         "url": "https://app.aitherium.com/",
         "price": "free",
-        "always": true
+        "always": true,
+        "discordGuildId": "1470279244113510466",
+        "discordChannelId": "1470279245006766205",
+        "discordChannelUrl": "https://discord.com/channels/1470279244113510466/1470279245006766205",
+        "discordInviteUrl": "https://discord.gg/xMv9hHKkkh"
       },
       {
         "id": "wesyn",
@@ -1269,7 +1280,14 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "line": "Your profile and communities on the open network.",
         "url": "https://wesyn.aitherium.com/",
         "price": "free",
-        "always": false
+        "always": false,
+        "repoUrl": "https://github.com/Aitherium/wesyn",
+        "projectUrl": "https://www.openaw.org/p/wesyn",
+        "spaceUrl": "https://www.openaw.org/s/wesyn",
+        "discordGuildId": "1572094533145985105",
+        "discordChannelId": "1572094533934522451",
+        "discordChannelUrl": "https://discord.com/channels/1572094533145985105/1572094533934522451",
+        "discordInviteUrl": "https://discord.gg/3SWYFzzBz4"
       },
       {
         "id": "openaw",
@@ -1277,7 +1295,15 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "line": "Open Access World — search, Deep Research, installable apps, and open communities.",
         "url": "https://www.openaw.org/auth/aitherium/start",
         "price": "free",
-        "always": false
+        "always": false,
+        "repoUrl": "https://github.com/Aitherium/openaw",
+        "license": "AGPL-3.0",
+        "projectUrl": "https://www.openaw.org/p/openaw",
+        "spaceUrl": "https://www.openaw.org/s/openaw",
+        "discordGuildId": "1572092290275614751",
+        "discordChannelId": "1572092290816549067",
+        "discordChannelUrl": "https://discord.com/channels/1572092290275614751/1572092290816549067",
+        "discordInviteUrl": "https://discord.gg/jQBzFWsbPG"
       },
       {
         "id": "eusyra",
@@ -1285,7 +1311,13 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "line": "Make films and music with the studio.",
         "url": "https://eusyra.com/",
         "price": "free",
-        "always": false
+        "always": false,
+        "projectUrl": "https://www.openaw.org/p/eusyra",
+        "spaceUrl": "https://www.openaw.org/s/eusyra",
+        "discordGuildId": "1572106292145950720",
+        "discordChannelId": "1572106292841947138",
+        "discordChannelUrl": "https://discord.com/channels/1572106292145950720/1572106292841947138",
+        "discordInviteUrl": "https://discord.gg/GMbqjgtGh7"
       },
       {
         "id": "spaces",
@@ -1386,5 +1418,77 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "price": "free"
       }
     ]
-  }
+  },
+  "constellationDiscord": [
+    {
+      "id": "aitherium",
+      "name": "Aitherium Collective",
+      "tagline": "Main Aitherium ecosystem community, announcements, and AitherOS builder guild.",
+      "url": "https://aitherium.com/",
+      "projectUrl": "https://www.openaw.org/p/aitherium",
+      "spaceUrl": "https://www.openaw.org/s/aitherium",
+      "aitherSpaceUrl": "https://aitherium.com/spaces/view/?h=aither",
+      "discordGuildId": "1470279244113510466",
+      "discordChannelId": "1470279245006766205",
+      "discordChannelUrl": "https://discord.com/channels/1470279244113510466/1470279245006766205",
+      "discordInviteUrl": "https://discord.gg/xMv9hHKkkh"
+    },
+    {
+      "id": "openaw",
+      "name": "openAW",
+      "tagline": "Open Access World — open-source project hub, MCP directory, Deep Research, and communities (AGPL-3.0).",
+      "url": "https://www.openaw.org/",
+      "repoUrl": "https://github.com/Aitherium/openaw",
+      "license": "AGPL-3.0",
+      "projectUrl": "https://www.openaw.org/p/openaw",
+      "spaceUrl": "https://www.openaw.org/s/openaw",
+      "aitherSpaceUrl": "https://aitherium.com/spaces/view/?h=openaw",
+      "discordGuildId": "1572092290275614751",
+      "discordChannelId": "1572092290816549067",
+      "discordChannelUrl": "https://discord.com/channels/1572092290275614751/1572092290816549067",
+      "discordInviteUrl": "https://discord.gg/jQBzFWsbPG"
+    },
+    {
+      "id": "aionyn",
+      "name": "Aionyn",
+      "tagline": "One sovereign Aitherium OIDC identity, free Lockbox vault, and Aither Spaces.",
+      "url": "https://aionyn.aitherium.com/",
+      "repoUrl": "https://github.com/Aitherium/aionyn",
+      "projectUrl": "https://www.openaw.org/p/aionyn",
+      "spaceUrl": "https://www.openaw.org/s/aionyn",
+      "aitherSpaceUrl": "https://aitherium.com/spaces/view/?h=aionyn",
+      "discordGuildId": "1572098096093995028",
+      "discordChannelId": "1572098097100755096",
+      "discordChannelUrl": "https://discord.com/channels/1572098096093995028/1572098097100755096",
+      "discordInviteUrl": "https://discord.gg/yqrNGtm2jG"
+    },
+    {
+      "id": "wesyn",
+      "name": "Wesyn",
+      "tagline": "The open library — curated knowledge, guides, skills, blueprints, and community packs.",
+      "url": "https://wesyn.aitherium.com/",
+      "secondaryUrl": "https://wesyn.org/",
+      "repoUrl": "https://github.com/Aitherium/wesyn",
+      "projectUrl": "https://www.openaw.org/p/wesyn",
+      "spaceUrl": "https://www.openaw.org/s/wesyn",
+      "aitherSpaceUrl": "https://aitherium.com/spaces/view/?h=wesyn",
+      "discordGuildId": "1572094533145985105",
+      "discordChannelId": "1572094533934522451",
+      "discordChannelUrl": "https://discord.com/channels/1572094533145985105/1572094533934522451",
+      "discordInviteUrl": "https://discord.gg/3SWYFzzBz4"
+    },
+    {
+      "id": "eusyra",
+      "name": "Eusyra",
+      "tagline": "Creator studio & media platform — AI video, Media Forge, DarkMatter 3D films, and watch pages.",
+      "url": "https://eusyra.com/",
+      "projectUrl": "https://www.openaw.org/p/eusyra",
+      "spaceUrl": "https://www.openaw.org/s/eusyra",
+      "aitherSpaceUrl": "https://aitherium.com/spaces/view/?h=eusyra",
+      "discordGuildId": "1572106292145950720",
+      "discordChannelId": "1572106292841947138",
+      "discordChannelUrl": "https://discord.com/channels/1572106292145950720/1572106292841947138",
+      "discordInviteUrl": "https://discord.gg/GMbqjgtGh7"
+    }
+  ]
 });

@@ -633,14 +633,27 @@ def load_aionyn() -> dict[str, Any]:
             continue
         sid_str = str(sid)
         live_ids.add(sid_str)
-        services.append({
+        entry: dict[str, Any] = {
             "id": sid_str,
             "name": str(svc.get("name") or sid),
             "line": str(svc.get("line") or ""),
             "url": url,
             "price": str(svc.get("price") or "free"),
             "always": bool(svc.get("always", False)),
-        })
+        }
+        for src_k, dst_k in (
+            ("repo_url", "repoUrl"),
+            ("license", "license"),
+            ("project_url", "projectUrl"),
+            ("space_url", "spaceUrl"),
+            ("discord_guild_id", "discordGuildId"),
+            ("discord_channel_id", "discordChannelId"),
+            ("discord_channel_url", "discordChannelUrl"),
+            ("discord_invite_url", "discordInviteUrl"),
+        ):
+            if svc.get(src_k):
+                entry[dst_k] = str(svc[src_k])
+        services.append(entry)
     bundles = []
     for bid, b in (raw.get("bundles") or {}).items():
         bundles.append({
@@ -651,6 +664,108 @@ def load_aionyn() -> dict[str, Any]:
             "price": str(b.get("price") or "free"),
         })
     return {"services": services, "bundles": bundles}
+
+
+def load_constellation_discord() -> list[dict[str, Any]]:
+    """Load the official Aitherium Constellation Discord Network from ecosystem.yaml."""
+    defaults = [
+        {
+            "id": "aitherium",
+            "name": "Aitherium Collective",
+            "tagline": "Main Aitherium ecosystem community, announcements, and AitherOS builder guild.",
+            "url": "https://aitherium.com/",
+            "projectUrl": "https://www.openaw.org/p/aitherium",
+            "spaceUrl": "https://www.openaw.org/s/aitherium",
+            "aitherSpaceUrl": "https://aitherium.com/spaces/view/?h=aither",
+            "discordGuildId": "1470279244113510466",
+            "discordChannelId": "1470279245006766205",
+            "discordChannelUrl": "https://discord.com/channels/1470279244113510466/1470279245006766205",
+            "discordInviteUrl": "https://discord.gg/xMv9hHKkkh",
+        },
+        {
+            "id": "openaw",
+            "name": "openAW",
+            "tagline": "Open Access World — open-source project hub, MCP directory, Deep Research, and communities (AGPL-3.0).",
+            "url": "https://www.openaw.org/",
+            "repoUrl": "https://github.com/Aitherium/openaw",
+            "license": "AGPL-3.0",
+            "projectUrl": "https://www.openaw.org/p/openaw",
+            "spaceUrl": "https://www.openaw.org/s/openaw",
+            "aitherSpaceUrl": "https://aitherium.com/spaces/view/?h=openaw",
+            "discordGuildId": "1572092290275614751",
+            "discordChannelId": "1572092290816549067",
+            "discordChannelUrl": "https://discord.com/channels/1572092290275614751/1572092290816549067",
+            "discordInviteUrl": "https://discord.gg/jQBzFWsbPG",
+        },
+        {
+            "id": "aionyn",
+            "name": "Aionyn",
+            "tagline": "One sovereign Aitherium OIDC identity, free Lockbox vault, and Aither Spaces.",
+            "url": "https://aionyn.aitherium.com/",
+            "repoUrl": "https://github.com/Aitherium/aionyn",
+            "projectUrl": "https://www.openaw.org/p/aionyn",
+            "spaceUrl": "https://www.openaw.org/s/aionyn",
+            "aitherSpaceUrl": "https://aitherium.com/spaces/view/?h=aionyn",
+            "discordGuildId": "1572098096093995028",
+            "discordChannelId": "1572098097100755096",
+            "discordChannelUrl": "https://discord.com/channels/1572098096093995028/1572098097100755096",
+            "discordInviteUrl": "https://discord.gg/yqrNGtm2jG",
+        },
+        {
+            "id": "wesyn",
+            "name": "Wesyn",
+            "tagline": "The open library — curated knowledge, guides, skills, blueprints, and community packs.",
+            "url": "https://wesyn.aitherium.com/",
+            "secondaryUrl": "https://wesyn.org/",
+            "repoUrl": "https://github.com/Aitherium/wesyn",
+            "projectUrl": "https://www.openaw.org/p/wesyn",
+            "spaceUrl": "https://www.openaw.org/s/wesyn",
+            "aitherSpaceUrl": "https://aitherium.com/spaces/view/?h=wesyn",
+            "discordGuildId": "1572094533145985105",
+            "discordChannelId": "1572094533934522451",
+            "discordChannelUrl": "https://discord.com/channels/1572094533145985105/1572094533934522451",
+            "discordInviteUrl": "https://discord.gg/3SWYFzzBz4",
+        },
+        {
+            "id": "eusyra",
+            "name": "Eusyra",
+            "tagline": "Creator studio & media platform — AI video, Media Forge, DarkMatter 3D films, and watch pages.",
+            "url": "https://eusyra.com/",
+            "projectUrl": "https://www.openaw.org/p/eusyra",
+            "spaceUrl": "https://www.openaw.org/s/eusyra",
+            "aitherSpaceUrl": "https://aitherium.com/spaces/view/?h=eusyra",
+            "discordGuildId": "1572106292145950720",
+            "discordChannelId": "1572106292841947138",
+            "discordChannelUrl": "https://discord.com/channels/1572106292145950720/1572106292841947138",
+            "discordInviteUrl": "https://discord.gg/GMbqjgtGh7",
+        },
+    ]
+    eco = yaml.safe_load(ECOSYSTEM_YAML.read_text(encoding="utf-8")) if ECOSYSTEM_YAML.is_file() else {}
+    constellation = eco.get("constellation") if isinstance(eco.get("constellation"), dict) else {}
+    out: list[dict[str, Any]] = []
+    for base in defaults:
+        item = dict(base)
+        override = constellation.get(base["id"])
+        if isinstance(override, dict):
+            for src_k, dst_k in (
+                ("name", "name"),
+                ("url", "url"),
+                ("secondary_url", "secondaryUrl"),
+                ("repo_url", "repoUrl"),
+                ("license", "license"),
+                ("project_url", "projectUrl"),
+                ("space_url", "spaceUrl"),
+                ("aither_space_url", "aitherSpaceUrl"),
+                ("discord_guild_id", "discordGuildId"),
+                ("discord_channel_id", "discordChannelId"),
+                ("discord_channel_url", "discordChannelUrl"),
+                ("discord_invite_url", "discordInviteUrl"),
+            ):
+                if override.get(src_k):
+                    item[dst_k] = str(override[src_k])
+        assert item["discordInviteUrl"].startswith("https://discord.gg/"), f"Invalid invite URL: {item['discordInviteUrl']}"
+        out.append(item)
+    return out
 
 
 def build_constellation_bar_payload() -> dict[str, Any]:
@@ -1125,11 +1240,13 @@ def ecosystem_surfaces(
             "category": "Creator Studio",
             "status": "Live (beta)",
             "comingSoon": False,
-            "domainNote": "Live at eusyra.aitherium.com · eusyra.com DNS cutover pending",
+            "domainNote": "Live at eusyra.com · Official Discord discord.gg/GMbqjgtGh7",
             "summary": "The Aitherium image, film, music, and pack design studio & store — built on Media Forge ops and Aither Spaces.",
-            "url": "https://eusyra.aitherium.com/",
+            "url": "https://eusyra.com/",
             "secondaryUrl": "https://studio.aitherium.com/",
             "secondaryLabel": "Aitherium Studio",
+            "discordInviteUrl": "https://discord.gg/GMbqjgtGh7",
+            "discordGuildId": "1572106292145950720",
             "openawRoute": "/#app=eusyra",
             "repoUrl": "https://github.com/Aitherium/eusyra-studio",
             "projectSlug": "openaw",
@@ -1138,7 +1255,7 @@ def ecosystem_surfaces(
             "searchPrompt": "Eusyra Studio open creator assets film music packs",
             "researchPrompt": "Open-source creator studio workflows for film, music, and procedural asset packs",
             "crossLinks": ["media-forge", "wesyn", "aionyn", "aithersearch", "aitherbrowser", "awdesk", "aitheros", "aithershop", "aithercanvas"],
-            "keywords": "eusyra studio creators store sticker packs emoji soundboard film music design iris media forge eusyra.com",
+            "keywords": "eusyra studio creators store sticker packs emoji soundboard film music design iris media forge eusyra.com discord",
         },
         {
             "id": "media-forge",
@@ -1420,9 +1537,11 @@ def ecosystem_surfaces(
             "category": "Open Network & Identity",
             "status": "Live (beta)",
             "comingSoon": False,
-            "domainNote": "Live at aionyn.aitherium.com · aionyn.com DNS cutover pending",
+            "domainNote": "Live at aionyn.aitherium.com · Official Discord discord.gg/yqrNGtm2jG",
             "summary": "The open network where reputation is earned: public Aither Spaces, community worlds, forums, Lockbox vault, and one-click Aitherium OIDC identity.",
             "url": "https://aionyn.aitherium.com/",
+            "discordInviteUrl": "https://discord.gg/yqrNGtm2jG",
+            "discordGuildId": "1572098096093995028",
             "openawRoute": "/#app=aionyn",
             "repoUrl": "https://github.com/Aitherium/aionyn",
             "projectSlug": "openaw",
@@ -1431,7 +1550,7 @@ def ecosystem_surfaces(
             "searchPrompt": "Aionyn open network Aither Spaces reputation OIDC identity",
             "researchPrompt": "Zero-knowledge password vault architecture combined with OpenID Connect PKCE SSO",
             "crossLinks": ["aitheros", "wesyn", "eusyra", "media-forge", "plutus", "taxdesk", "awdesk", "awconnect", "aithershop", "aithermesh"],
-            "keywords": "aionyn aionyn.com identity oidc sso lockbox password vault badges certifications creator bundle business bundle",
+            "keywords": "aionyn aionyn.com identity oidc sso lockbox password vault badges certifications creator bundle business bundle discord",
         },
         {
             "id": "developers",
@@ -1486,11 +1605,13 @@ def ecosystem_surfaces(
             "category": "Open Network",
             "status": "Live (beta)",
             "comingSoon": False,
-            "domainNote": "Network live at wesyn.aitherium.com · open-source home at wesyn.org",
+            "domainNote": "Network live at wesyn.aitherium.com · open-source home at wesyn.org · Official Discord discord.gg/3SWYFzzBz4",
             "summary": "The open library — curated knowledge, guides, skills, blueprints, research, and reusable community packs.",
             "url": "https://wesyn.aitherium.com/",
             "secondaryUrl": "https://wesyn.org/",
             "secondaryLabel": "wesyn.org",
+            "discordInviteUrl": "https://discord.gg/3SWYFzzBz4",
+            "discordGuildId": "1572094533145985105",
             "openawRoute": "/#app=wesyn",
             "repoUrl": "https://github.com/Aitherium/wesyn",
             "projectSlug": "wesyn",
@@ -1578,6 +1699,7 @@ def main() -> None:
     bricks_catalog = build_bricks_catalog(shop_catalog)
     packs = load_packs()
     aionyn = load_aionyn()
+    constellation_discord = load_constellation_discord()
     surfaces = ecosystem_surfaces(mcp_catalog, shop_catalog, bricks_catalog)
 
     # Write lazy-loaded JSON catalogs (compact for fast CDN/asset delivery)
@@ -1589,6 +1711,7 @@ def main() -> None:
         "packs": len(packs),
         "ecosystem": len(surfaces),
         "aionyn_services": len(aionyn["services"]),
+        "constellation_discord": len(constellation_discord),
         "mcp_modules": mcp_catalog["module_count"],
         "mcp_tools": mcp_catalog["tool_count"],
         "shop_items": shop_catalog["total_active"],
@@ -1604,6 +1727,7 @@ def main() -> None:
         "packs": packs,
         "ecosystem": surfaces,
         "aionyn": aionyn,
+        "constellationDiscord": constellation_discord,
     }
     js = (
         "// Generated by cloudflare/openaw-app/scripts/sync-catalog.py from real repo manifests.\n"

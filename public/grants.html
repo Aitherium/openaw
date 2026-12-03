@@ -6,8 +6,8 @@
   <title>GrantDesk &amp; Global Law Studio — Vesta · openAW</title>
   <meta name="description" content="Nonprofit grant investigation, point-in-time Global Law statutory verification (lexifina/global-law), ShadowBroker OSINT lead corroboration, and NVIDIA Auto Ontology semantic graph for humans and MCP agents on openAW.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/grants.css?v=20261202c">
-  <script defer src="/constellation-bar.js"></script>
+  <link rel="stylesheet" href="/grants.css?v=20261203h">
+  <script defer src="/constellation-bar.js?v=20261203h"></script>
 </head>
 <body>
   <header class="gd-topbar">
@@ -15,9 +15,19 @@
       <a href="/" class="gd-home-link">← openAW</a>
       <span class="gd-sep">/</span>
       <span class="gd-title">GrantDesk &amp; Global Law</span>
-      <span class="gd-badge">Vesta</span>
-      <a href="/one" class="gd-cross-link">AitherOne</a>
-      <a href="/#app=taxdesk" class="gd-cross-link">TaxDesk</a>
+      <span class="gd-badge gd-desk-only">Vesta</span>
+      <a href="/one" class="gd-cross-link gd-desk-only">AitherOne</a>
+      <a href="/#app=taxdesk" class="gd-cross-link gd-desk-only">TaxDesk</a>
+      <details class="gd-apps-menu">
+        <summary class="gd-cross-link" aria-label="Aitherium Apps">Apps ▾</summary>
+        <div class="gd-apps-pop" role="menu">
+          <a href="/one">AitherOne (Free)</a>
+          <a href="/#app=taxdesk">TaxDesk</a>
+          <a href="/grants#law">Global Law</a>
+          <a href="/grants#ontology">Auto Ontology</a>
+          <a href="/">openAW Home</a>
+        </div>
+      </details>
     </div>
     <nav class="gd-nav" role="tablist" aria-label="GrantDesk workbenches">
       <button class="gd-tab active" role="tab" aria-selected="true" data-tab="radar" type="button">Grant Radar &amp; 990</button>
@@ -30,31 +40,34 @@
   </header>
 
   <main class="gd-shell">
-    <section class="gd-status-bar" id="status-bar">
-      <div class="gd-stat">
-        <span class="gd-stat-label">Specialist Agent</span>
-        <strong id="st-agent">Vesta (GrantDesk)</strong>
-      </div>
-      <div class="gd-stat">
-        <span class="gd-stat-label">Statutory Spine</span>
-        <strong id="st-law">lexifina/global-law (CC0 KB + live reads)</strong>
-      </div>
-      <div class="gd-stat">
-        <span class="gd-stat-label">Semantic Layer</span>
-        <strong id="st-ont">NVIDIA Auto Ontology (Apache Ossie YAML)</strong>
-      </div>
-      <div class="gd-stat">
-        <span class="gd-stat-label">OSINT Policy</span>
-        <strong class="gd-warn">LEADS ONLY — VERIFY PRIMARY SOURCES</strong>
-      </div>
-    </section>
+    <details class="gd-status-wrap">
+      <summary class="gd-status-sum"><span>Vesta · Global Law · Auto Ontology · OSINT: Leads Only</span><span>Details ▾</span></summary>
+      <section class="gd-status-bar" id="status-bar">
+        <div class="gd-stat">
+          <span class="gd-stat-label">Specialist Agent</span>
+          <strong id="st-agent">Vesta (GrantDesk)</strong>
+        </div>
+        <div class="gd-stat">
+          <span class="gd-stat-label">Statutory Spine</span>
+          <strong id="st-law">lexifina/global-law (CC0 KB + live reads)</strong>
+        </div>
+        <div class="gd-stat">
+          <span class="gd-stat-label">Semantic Layer</span>
+          <strong id="st-ont">NVIDIA Auto Ontology (Apache Ossie YAML)</strong>
+        </div>
+        <div class="gd-stat">
+          <span class="gd-stat-label">OSINT Policy</span>
+          <strong class="gd-warn">LEADS ONLY — VERIFY PRIMARY SOURCES</strong>
+        </div>
+      </section>
+    </details>
 
     <!-- Tab 1: Grant Opportunity & 990 Radar -->
     <section class="gd-panel active" id="panel-radar">
       <div class="gd-grid-2">
         <div class="gd-card">
-          <h2>Federal Nonprofit Grant Search (Grants.gov + Federal Register)</h2>
-          <p class="gd-muted">Defaults to IRS 501(c)(3) eligibility code <code>25</code>. Live zero-key public registers.</p>
+          <h2>Federal Nonprofit Grants</h2>
+          <p class="gd-muted">Grants.gov + Federal Register · IRS 501(c)(3) code <code>25</code>.</p>
           <form id="form-opps" class="gd-row">
             <input id="inp-opp-q" type="text" placeholder="e.g. disaster relief, youth literacy, clean water" value="community resilience" required>
             <input id="inp-opp-elig" type="text" class="gd-sm" value="25" title="Eligibility code (25 = 501(c)(3))">
@@ -64,8 +77,8 @@
         </div>
 
         <div class="gd-card">
-          <h2>IRS 501(c)(3) Standing &amp; Funder Dossier (ProPublica + USAspending)</h2>
-          <p class="gd-muted">Verify any 9-digit EIN or research private foundation 990-PF &amp; federal award precedent.</p>
+          <h2>501(c)(3) Standing &amp; Funders</h2>
+          <p class="gd-muted">Verify any 9-digit EIN or search ProPublica 990-PF &amp; USAspending awards.</p>
           <form id="form-ein" class="gd-row">
             <input id="inp-ein" type="text" placeholder="9-digit EIN (e.g. 53-0196605)" required>
             <button type="submit">Verify EIN</button>
@@ -86,8 +99,8 @@
     <section class="gd-panel" id="panel-law">
       <div class="gd-grid-2">
         <div class="gd-card">
-          <h2>Point-in-Time Statute Lookup (lexifina/global-law)</h2>
-          <p class="gd-muted">Search provisions across ~200 jurisdictions in dated Git history. Coverage is partial; confirm final law against official sources.</p>
+          <h2>Global Law Statute Lookup</h2>
+          <p class="gd-muted">Point-in-time provisions across ~200 jurisdictions (<code>lexifina/global-law</code>).</p>
           <form id="form-law-find" class="gd-row">
             <input id="inp-law-q" type="text" placeholder="Section or heading (e.g. 1182, 501, charitable)" value="1182" required>
             <input id="inp-law-jur" type="text" class="gd-md" placeholder="Jurisdiction (optional, e.g. united-states)">
@@ -97,8 +110,8 @@
         </div>
 
         <div class="gd-card">
-          <h2>Citation Verifier (NOFO, Brief, or Grant Draft)</h2>
-          <p class="gd-muted">Extracts every U.S.C., C.F.R., Pub. L., and 501(c)(3) citation and checks Global Law as of your submission date.</p>
+          <h2>Citation Verifier</h2>
+          <p class="gd-muted">Resolves U.S.C., C.F.R., Pub. L., and 501(c)(3) citations against dated statutes.</p>
           <form id="form-law-cite" class="gd-col">
             <textarea id="inp-law-text" rows="5" placeholder="Paste NOFO statutory authority or grant paragraph...">Authorized under 26 U.S.C. § 501(c)(3), 11 U.S.C. § 1182, and 2 CFR Part 200 Uniform Guidance.</textarea>
             <div class="gd-row">
@@ -114,8 +127,8 @@
     <!-- Tab 3: ShadowBroker OSINT Regional Need Leads -->
     <section class="gd-panel" id="panel-osint">
       <div class="gd-card">
-        <h2>ShadowBroker Regional Need Intelligence (Read-Only)</h2>
-        <p class="gd-warn-box">LEADS, NOT FACTS — Every ShadowBroker item is someone else's claim or a time-delayed coordinate. Corroborate against primary registers (FEMA, Census, Civic Atlas, USAspending) before citing in a grant proposal.</p>
+        <h2>ShadowBroker Leads (Read-Only)</h2>
+        <p class="gd-warn-box">LEADS, NOT FACTS — Corroborate against primary registers (FEMA, Census, USAspending) before citing.</p>
         <form id="form-osint" class="gd-row">
           <input id="inp-osint-q" type="text" placeholder="Region, disaster, or topic (e.g. flood Texas, power outage)" required>
           <select id="sel-osint-kind" class="gd-md">
@@ -132,8 +145,8 @@
     <section class="gd-panel" id="panel-ontology">
       <div class="gd-grid-2">
         <div class="gd-card">
-          <h2>NVIDIA Auto Ontology — Semantic Pre-Flight &amp; SQL Lookup</h2>
-          <p class="gd-muted">Zero-hallucination semantic model connecting nonprofits, NOFOs, Global Law statutes, funders, ShadowBroker leads, and compliance audits.</p>
+          <h2>Auto Ontology Pre-Flight &amp; SQL</h2>
+          <p class="gd-muted">Semantic model linking nonprofits, NOFOs, Global Law, funders, and audits.</p>
           <form id="form-ont-query" class="gd-row">
             <input id="inp-ont-q" type="text" placeholder="e.g. 501c3 opportunities by close date, unverified shadowbroker leads" value="501c3 opportunities" required>
             <button type="submit">Check Ontology</button>
@@ -154,8 +167,8 @@
     <!-- Tab 5: Adversarial Compliance Audit Gate -->
     <section class="gd-panel" id="panel-audit">
       <div class="gd-card">
-        <h2>Vesta Adversarial Compliance Audit Gate</h2>
-        <p class="gd-muted">Mechanically checks statutory citations (Global Law), blocks ShadowBroker overclaims, flags 501(c)(3)/2 CFR 200.450 lobbying red flags and raw beneficiary PII, counts applicant data gaps, and generates an awdesk Decision Card verdict.</p>
+        <h2>Compliance Audit Gate</h2>
+        <p class="gd-muted">Checks statutory citations, blocks OSINT overclaims, flags 2 CFR 200.450/PII risks, and logs data gaps.</p>
         <form id="form-audit" class="gd-col">
           <textarea id="inp-audit-md" rows="10"># Grant Draft — Community Resilience Fund
 
@@ -219,12 +232,21 @@ Allowable direct costs plus 2 CFR 200.414 de minimis indirect rate.</textarea>
 
   <nav class="gd-mobbar" aria-label="Studio mobile navigation">
     <a href="/" class="gd-mob-item"><b>⌂</b><span>openAW</span></a>
-    <a href="/one" class="gd-mob-item"><b>1</b><span>AitherOne</span></a>
     <button type="button" class="gd-mob-item active" data-tab="radar"><b>◎</b><span>Grants</span></button>
     <button type="button" class="gd-mob-item" data-tab="law"><b>§</b><span>Law</span></button>
     <button type="button" class="gd-mob-item" data-tab="ontology"><b>◈</b><span>Ontology</span></button>
+    <details class="gd-mob-more">
+      <summary class="gd-mob-item"><b>⋯</b><span>More</span></summary>
+      <div class="gd-mob-pop" role="menu">
+        <button type="button" data-tab="osint">ShadowBroker Leads</button>
+        <button type="button" data-tab="audit">Compliance Audit</button>
+        <button type="button" data-tab="kb">KB &amp; MCP</button>
+        <a href="/one">AitherOne (Free)</a>
+        <a href="/#app=taxdesk">TaxDesk</a>
+      </div>
+    </details>
   </nav>
 
-  <script src="/grants.js?v=20261202c" defer></script>
+  <script src="/grants.js?v=20261203h" defer></script>
 </body>
 </html>

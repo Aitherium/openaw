@@ -583,6 +583,12 @@ function renderSpaceBanner(s){
   });
   const activeKey = state.channel === "roadmap" ? "welcome" : (state.channel === "rfcs" ? "dev" : state.channel);
   const dl = discordLinkFor(p);
+  const rt = typeof ensureRealtimeStore === "function" ? ensureRealtimeStore(s) : {};
+  const ab = rt.active_binding;
+  const rtCount = Number(rt.online_count || 0);
+  const relayMenuItem = (ab && ab.enabled)
+    ? '<button type="button" class="space-more-it" data-act="openrelaymodal"><span>⇄ Relay · ' + esc(ab.room_id) + '</span><span class="m-ext">Live</span></button>'
+    : ((rt.can_configure || isLead()) ? '<button type="button" class="space-more-it" data-act="openrelaymodal"><span>⇄ Bind AitherRelay</span></button>' : '');
   const spaceMoreItems =
     '<div class="space-more-sec">Explore</div>' +
     '<button type="button" class="space-more-it" data-act="members"><span>◎ Members</span></button>' +
@@ -592,6 +598,7 @@ function renderSpaceBanner(s){
     ((slug === "openaw" || slug === "aitherium") ? '<button type="button" class="space-more-it" data-act="opennews"><span>📰 News Wire</span></button>' : '') +
     '<button type="button" class="space-more-it" data-act="openarchive"><span>' + IC_SEARCH + ' Archive</span></button>' +
     '<button type="button" class="space-more-it" data-act="openprofiles"><span>✦ People Directory</span></button>' +
+    relayMenuItem +
     ((dl || (p && p.repo) || (p && p.space_link && p.space_link.handle) || (p && p.wiki_link && p.wiki_link.base_url))
       ? '<div class="space-more-sec">Links</div>' +
         (dl ? '<a class="space-more-it" href="' + esc(dl.invite) + '" target="_blank" rel="noopener noreferrer"><span>💬 Discord' + (dl.synced ? ' · Synced' : '') + '</span><span class="m-ext">↗</span></a>' : '') +
@@ -645,37 +652,50 @@ function renderSpaceBanner(s){
     (p && p.space_link && p.space_link.handle ? '<a class="chip g" href="' + esc(p.space_link.space_url || ('https://aitherium.com/spaces/view/?h=' + encodeURIComponent(p.space_link.handle))) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="Synced Aither Space">✦ @' + esc(p.space_link.handle) + ' ↗</a>' : '') +
     (p && p.repo ? '<a class="chip" href="https://github.com/' + esc(p.repo) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">github/' + esc(p.repo) + ' ↗</a>' : '') +
     '</span>';
+  const deskSecIds = new Set(["welcome", "general", "dev"]);
+  const secTabs = rawTabs.slice(1);
+  const deskInlineTabs = secTabs.filter((c) => deskSecIds.has(c.id));
+  const menuOnlyTabs = secTabs.filter((c) => !deskSecIds.has(c.id));
+  const renderTabBtn = (c, extraCls) => {
+    const meta = SPACE_TAB_META[c.id] || { label: c.name, icon: TYPE_ICON[c.type] || "#" };
+    const on = state.view !== "home" && activeKey === c.id;
+    const un = s.unread[c.id] || 0;
+    return '<button type="button" class="space-tab' + (extraCls ? " " + extraCls : "") + (on ? " on" : "") + '"' + (on ? ' aria-current="page"' : '') + ' data-act="channel" data-c="' + esc(c.id) + '">' +
+      '<span class="ic" aria-hidden="true">' + esc(meta.icon) + '</span><span>' + esc(meta.label) + '</span>' +
+      (un ? '<span class="ct">' + un + '</span>' : '') + '</button>';
+  };
+  const wikiBtn = ((p && p.wiki_link) || isLead())
+    ? '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__wiki__" ? " on" : "") + '" data-act="openwikitab"><span class="ic" aria-hidden="true">📖</span><span>Wiki</span>' + (p && p.wiki_link && p.wiki_link.page_count ? '<span class="ct">' + p.wiki_link.page_count + '</span>' : '') + '</button>'
+    : '';
+  const hasActiveSec = secTabs.some((c) => state.view !== "home" && activeKey === c.id) || state.channel === "__wiki__";
+  const activeMenuLbl = (() => {
+    if (state.channel === "__wiki__") return "Wiki";
+    const found = secTabs.find((c) => state.view !== "home" && activeKey === c.id);
+    if (!found) return "";
+    const meta = SPACE_TAB_META[found.id];
+    return meta ? meta.label : found.name;
+  })();
   return crumbHtml + '<header class="space-banner">' +
     '<div class="space-banner-top">' +
     '<div class="space-identity">' +
     '<button type="button" class="ibtn only-m" data-act="drawer" aria-label="Open menu">☰</button>' +
     emb +
-    '<div class="space-titles"><div class="space-title-line"><h1 class="space-h1">' + esc(p.n) + '</h1><span class="space-slug">s/' + esc(slug) + '</span>' + deskBadges + '</div></div></div>' +
+    '<div class="space-titles"><div class="space-title-line"><h1 class="space-h1">' + esc(p.n) + '</h1><span class="space-slug">s/' + esc(slug) + '</span>' + (rtCount > 0 ? '<span class="chip g" style="font-size:10px;padding:0 5px">' + rtCount + ' online</span>' : '') + deskBadges + '</div></div></div>' +
     '<div class="space-actions">' + actions + '</div></div>' +
     (typeof renderRealtimeStrip === "function" ? renderRealtimeStrip(s, p) : '') +
     '<nav class="space-tabs" aria-label="World sections">' +
-    rawTabs.slice(0, 1).map((c) => {
-      const meta = SPACE_TAB_META[c.id] || { label: c.name, icon: TYPE_ICON[c.type] || "#" };
-      const on = state.view !== "home" && activeKey === c.id;
-      const un = s.unread[c.id] || 0;
-      return '<button type="button" class="space-tab' + (on ? " on" : "") + '"' + (on ? ' aria-current="page"' : '') + ' data-act="channel" data-c="' + esc(c.id) + '">' +
-        '<span class="ic" aria-hidden="true">' + esc(meta.icon) + '</span><span>' + esc(meta.label) + '</span>' +
-        (un ? '<span class="ct">' + un + '</span>' : '') + '</button>';
-    }).join("") +
+    rawTabs.slice(0, 1).map((c) => renderTabBtn(c, "")).join("") +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__projects__" ? " on" : "") + '" data-act="channel" data-c="__projects__"><span class="ic" aria-hidden="true">📁</span><span>Projects</span>' + (worldProjCount ? '<span class="ct">' + worldProjCount + '</span>' : '') + '</button>' +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__apps__" ? " on" : "") + '" data-act="channel" data-c="__apps__"><span class="ic" aria-hidden="true">↓</span><span>Apps</span>' + (worldAppCount ? '<span class="ct">' + worldAppCount + '</span>' : '') + '</button>' +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__tasks__" ? " on" : "") + '" data-act="opentaskstab"><span class="ic" aria-hidden="true">☑</span><span>Tasks</span>' + (s.tasks && s.tasks.summary && (s.tasks.summary.total - s.tasks.summary.done) > 0 ? '<span class="ct">' + (s.tasks.summary.total - s.tasks.summary.done) + '</span>' : '') + '</button>' +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__docs__" ? " on" : "") + '" data-act="opendocstab"><span class="ic" aria-hidden="true">📄</span><span>Docs</span>' + (s.docs && s.docs.docs && s.docs.docs.length > 0 ? '<span class="ct">' + s.docs.docs.length + '</span>' : '') + '</button>' +
-    rawTabs.slice(1).map((c) => {
-      const meta = SPACE_TAB_META[c.id] || { label: c.name, icon: TYPE_ICON[c.type] || "#" };
-      const on = state.view !== "home" && activeKey === c.id;
-      const un = s.unread[c.id] || 0;
-      return '<button type="button" class="space-tab' + (on ? " on" : "") + '"' + (on ? ' aria-current="page"' : '') + ' data-act="channel" data-c="' + esc(c.id) + '">' +
-        '<span class="ic" aria-hidden="true">' + esc(meta.icon) + '</span><span>' + esc(meta.label) + '</span>' +
-        (un ? '<span class="ct">' + un + '</span>' : '') + '</button>';
-    }).join("") +
-    ((p && p.wiki_link) || isLead() ? '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__wiki__" ? " on" : "") + '" data-act="openwikitab"><span class="ic" aria-hidden="true">📖</span><span>Wiki</span>' + (p && p.wiki_link && p.wiki_link.page_count ? '<span class="ct">' + p.wiki_link.page_count + '</span>' : '') + '</button>' : '') +
-    (isLead() ? '<button type="button" class="space-tab" data-act="newforum" title="Add custom tab">＋</button>' : '') +
+    deskInlineTabs.map((c) => renderTabBtn(c, "space-tab-sec")).join("") +
+    '<details class="space-tabs-more"><summary class="space-tab' + (hasActiveSec ? " on" : "") + '">' + (activeMenuLbl ? esc(activeMenuLbl) + ' ▾' : 'More ▾') + '</summary><div class="space-tabs-menu" role="menu">' +
+    deskInlineTabs.map((c) => renderTabBtn(c, "space-tabs-menu-sec")).join("") +
+    menuOnlyTabs.map((c) => renderTabBtn(c, "")).join("") +
+    wikiBtn +
+    (isLead() ? '<button type="button" class="space-tab" data-act="newforum" title="Add custom tab"><span class="ic" aria-hidden="true">＋</span><span>New Tab</span></button>' : '') +
+    '</div></details>' +
     '</nav></header>';
 }
 const OCCUPYSAAS_FEATURED_VIDEO = {
@@ -870,10 +890,10 @@ function header(c, extra){
 }
 function postBar(){
   if(canPost()) return "";
-  if(notJoined() || (ME && !joined())) return '<div class="lockbar"><div>You are previewing '+esc(state.project)+'. <a data-act="join" data-p="'+esc(state.project)+'">Join '+esc(state.project)+'</a> to discuss updates and chat.</div></div>';
+  if(notJoined() || (ME && !joined())) return '<div class="lockbar"><div>Previewing '+esc(state.project)+' · <a data-act="join" data-p="'+esc(state.project)+'">Join</a> to participate.</div></div>';
   const why = (!ME && role()==="visitor")
-    ? 'Contributors and leads post updates and plans. Everyone can read. <a data-act="signup">Create a free account</a> or <a data-act="signin">Sign in</a> to join the discussion and chat.'
-    : 'Contributors and leads post here. You can read everything and join the discussion under each post. Your first merged contribution lets you post too. <a data-act="contrib">Start contributing</a>';
+    ? 'Contributors post updates · <a data-act="signup">Join free</a> or <a data-act="signin">Sign in</a> to reply.'
+    : 'Contributors post updates · <a data-act="contrib">Become a contributor →</a>';
   return '<div class="lockbar"><span>✎</span><div>'+why+'</div></div>';
 }
 function tagClass(t){return t==="Answered"||t==="Accepted"||t==="Release"?"g":(t==="Open"||t==="Roadmap"||t==="Progress")?"i":t==="Rejected"?"r":t==="From chat"?"y":""}
@@ -917,17 +937,18 @@ function renderContributorsCard(s){
     contribs = ["dev_k", "sam", "jo"].map((login) => ({ login, role: "verified" }));
   }
   const verified = leads.concat(contribs);
-  const btnLabel = isLead() ? ("Contribution queue" + (s.queue && s.queue.length ? " (" + s.queue.length + ")" : "")) : (role() === "verified" ? "My contributor status" : "Want to contribute?");
+  const btnLabel = isLead() ? ("Queue" + (s.queue && s.queue.length ? " (" + s.queue.length + ")" : "")) : (role() === "verified" ? "Verified ✔" : "Contribute?");
   const chips = verified.length
     ? '<div class="contrib-chips">' + verified.map((m) =>
         '<span class="contrib-chip">' + avatar(m.login, 20) + '<span>' + esc(m.login) + '</span>' +
         (m.role === "maintainer" ? '<span class="rb m">Lead</span>' : '<span class="rb v">✔</span>') + '</span>'
       ).join("") + '</div>'
     : '<p class="fine" style="margin:0">' + (API.on && !s.members ? 'Loading verified contributors…' : 'No verified contributors listed yet.') + '</p>';
-  return '<section class="ch-section updates-contrib-mobile" aria-label="Verified Contributors">' +
-    '<div class="ch-section-head"><h3>Verified Contributors (' + verified.length + ')</h3>' +
-    (canChat() ? '<button type="button" class="btn sm' + (isLead() || role() === "member" ? ' primary' : '') + '" data-act="contrib">' + esc(btnLabel) + '</button>' : '') +
-    '</div>' + chips + '</section>';
+  return '<details class="guide updates-contrib-mobile" aria-label="Verified Contributors">' +
+    '<summary><span>Verified contributors (' + verified.length + ')</span><span class="fine">' + (canChat() ? esc(btnLabel) + ' · ' : '') + '▾</span></summary>' +
+    chips +
+    (canChat() ? '<div style="margin-top:8px"><button type="button" class="btn sm' + (isLead() || role() === "member" ? ' primary' : '') + '" data-act="contrib">' + esc(btnLabel) + '</button></div>' : '') +
+    '</details>';
 }
 function renderWelcomeView(c, s){
   const p = PROJECTS.find((x) => x.n === state.project) || PROJECTS[0];
@@ -1043,12 +1064,14 @@ function renderForum(c,s){
   let list=posts.filter(p=>!f.length||f.every(t=>p.tags.indexOf(t)>-1));
   if(state.sort==="top") list.sort((a,b)=>(b.votes+(s.voted[b.id]?1:0))-(a.votes+(s.voted[a.id]?1:0)));
   const tags=(c.tags||[]).concat(posts.some(p=>p.tags.indexOf("From chat")>-1)?["From chat"]:[]);
+  const hasBannerPost = !notJoined() && canPost() && !!rawChan("updates", s) && c.id === "updates";
+  const guideBtn = c.guide ? '<details class="guide-inline"><summary title="Posting guidelines" aria-label="Posting guidelines">?</summary><div class="guide-pop"><b>Posting guidelines</b><div style="margin-top:4px">'+esc(c.guide)+'</div></div></details>' : '';
   let h=header(c)+'<div class="mbody">'+postBar()+
     (c.id==="updates"?renderContributorsCard(s):"")+
-    '<details class="guide"><summary>Posting guidelines</summary><div style="margin-top:6px">'+esc(c.guide||"")+'</div></details>'+
     '<div class="tools">'+(c.lanes?"":tags.map(t=>'<button class="tg" data-act="tag" data-t="'+esc(t)+'" aria-pressed="'+(f.indexOf(t)>-1)+'">'+esc(t)+'</button>').join(""))+
     '<span class="sp"></span>'+(c.lanes?"":'<select id="sortSel" aria-label="Sort"><option value="recent"'+(state.sort==="recent"?" selected":"")+'>Recent activity</option><option value="top"'+(state.sort==="top"?" selected":"")+'>Top</option></select>')+
-    '<button class="btn primary sm" data-act="newpost"'+(canPost()?"":" disabled title=\"Contributors and leads only\"")+'>New post</button></div>';
+    guideBtn+
+    (hasBannerPost ? "" : '<button class="btn primary sm" data-act="newpost"'+(canPost()?"":" disabled title=\"Contributors and leads only\"")+'>New post</button>')+'</div>';
   if(c.lanes){
     h+='<div class="lanes">'+["Now","Next","Later"].map(l=>'<div class="lane"><h4>'+l.toUpperCase()+'</h4>'+list.filter(p=>p.lane===l).map(p=>postCard(p,c,s,true)).join("")+'</div>').join("")+'</div>';
   }else{
@@ -2179,7 +2202,7 @@ function renderWorldAppsView(s, pm) {
     h += '<div class="empty">No packaged downloads published in ' + esc(pm.n) + ' yet.</div>';
   }
   if (slug === "aitherium" || slug === "openaw") {
-    h += '<section class="hub-section"><div class="hub-section-head"><h2>Enterprise, Docs &amp; Self-Hosting</h2></div><div class="entry-quick-grid">' +
+    h += '<details class="hub-details"><summary>Enterprise, Docs &amp; Self-Hosting ▾</summary><div class="entry-quick-grid">' +
       '<a class="entry-pill" href="/discord">Discord Agents</a>' +
       '<a class="entry-pill" href="/core">Core vs. Premium</a>' +
       '<a class="entry-pill" href="/partners">Field Partners</a>' +
@@ -2187,7 +2210,7 @@ function renderWorldAppsView(s, pm) {
       '<a class="entry-pill" href="/start">Start Here</a>' +
       '<a class="entry-pill" href="https://developer.aitherium.com/" target="_blank" rel="noopener noreferrer">Developers &amp; APIs ↗</a>' +
       '<a class="entry-pill" href="https://developer.aitherium.com/enterprise" target="_blank" rel="noopener noreferrer">Enterprise Self-Host ↗</a>' +
-      '</div></section>';
+      '</div></details>';
   }
   h += '</div>';
   return h;
@@ -5215,7 +5238,7 @@ function renderAppsHub(eco) {
           '</button>';
       }).join("") +
     '</div></section>' +
-    '<section class="hub-section"><div class="hub-section-head"><h2>Enterprise, Docs &amp; Overview</h2></div>' +
+    '<details class="hub-details"><summary>Enterprise, Docs &amp; Overview ▾</summary>' +
     '<div class="entry-quick-grid">' +
       '<a class="entry-pill" href="/discord">Discord Agents</a>' +
       '<a class="entry-pill" href="/core">Core vs. Premium</a>' +
@@ -5224,7 +5247,7 @@ function renderAppsHub(eco) {
       '<a class="entry-pill" href="/start">Start Here Guide</a>' +
       '<a class="entry-pill" href="https://developer.aitherium.com/" target="_blank" rel="noopener noreferrer">Developers &amp; APIs ↗</a>' +
       '<a class="entry-pill" href="https://developer.aitherium.com/enterprise" target="_blank" rel="noopener noreferrer">Enterprise Self-Host ↗</a>' +
-    '</div></section>' +
+    '</div></details>' +
     '</div></div>';
   $("#main").innerHTML = h;
 }
@@ -5383,13 +5406,12 @@ function renderEntryHome() {
         : '') +
       '<button type="button" class="btn sm" data-act="account" title="' + esc(ME.github && ME.github.linked ? ('Account & GitHub (@' + ME.github.login + ' linked)') : 'Account & settings') + '">@' + esc(ME.login) + (ME.github && ME.github.linked ? ' ✓' : '') + '</button></div>'
     : (API.on
-      ? '<div class="row" style="margin-left:auto;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="opensearchwb" title="AitherSearch (Search, AI, Deep Research, Build)" aria-label="Search">' + IC_SEARCH + '</button><button type="button" class="btn sm" data-act="signin">Sign in</button><button type="button" class="btn sm primary" data-act="signup">Create free account</button></div>'
-      : '<div class="row" style="margin-left:auto;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="opensearchwb" title="Search" aria-label="Search">' + IC_SEARCH + '</button></div>');
+      ? '<div class="row" style="margin-left:auto;align-items:center;gap:6px;flex-wrap:nowrap"><button type="button" class="btn sm" data-act="signin">Sign in</button><button type="button" class="btn sm primary" data-act="signup" aria-label="Create free account">Create account</button></div>'
+      : '<div class="row" style="margin-left:auto;align-items:center;gap:6px;flex-wrap:nowrap"></div>');
 
   /* Layer 0 Landing Page — calm 3-pillar home + quiet 1-line search that expands modes on focus */
   if (state.homePage !== "search" && !HOME.query && !HOME.builtApp) {
     const bySlug = (sl) => PROJECTS.find((p) => String(p.slug || p.n || "").toLowerCase() === sl);
-    const landingComms = [bySlug("openaw"), bySlug("occupysaas")].filter(Boolean);
     const showMemberFeed = !!(API.on && ME && state.homeTab === "feed");
     const l0Ai = HOME.mode === "ai", l0Dr = HOME.mode === "research", l0Bld = HOME.mode === "build";
     let h = '<div class="entry-wrap">' +
@@ -5422,12 +5444,13 @@ function renderEntryHome() {
         quickWorlds.map((p) => '<button type="button" class="entry-pill" data-act="project" data-p="' + esc(p.n) + '">' + brandIcon(p.slug || p.n, '<span class="ab">' + esc(p.ab) + '</span>') + esc(p.n) + '</button>').join("") +
         '</div></div>';
 
-      h += '<div class="entry-quick"><div class="entry-sec-head"><p class="entry-sec-label">Free Apps &amp; Desks</p><span class="entry-sec-sub">Notebooks, grants, taxes &amp; sovereign tools</span></div><div class="entry-quick-grid">' +
+      h += '<div class="entry-quick"><div class="entry-sec-head"><p class="entry-sec-label">Aitherium Apps</p><span class="entry-sec-sub">Free for openAW members · notebooks, grants, law &amp; graphs</span></div><div class="entry-quick-grid">' +
         '<a class="entry-pill entry-pill-feat" href="/one"><span class="ab">1</span>AitherOne<span class="pill-live">free</span></a>' +
         '<a class="entry-pill entry-pill-feat" href="/grants"><span class="ab">GD</span>GrantDesk<span class="pill-live">free</span></a>' +
+        '<a class="entry-pill entry-pill-feat" href="/grants#law"><span class="ab">§</span>Global Law</a>' +
+        '<a class="entry-pill entry-pill-feat" href="/grants#ontology"><span class="ab">◈</span>Ontology &amp; Graphs</a>' +
         '<button type="button" class="entry-pill entry-pill-feat" data-act="openbuiltin" data-slug="taxdesk">' + brandIcon("taxdesk", '<span class="ab">Tx</span>') + 'TaxDesk<span class="pill-soon">beta</span></button>' +
-        '<a class="entry-pill" href="/discord">' + brandIcon("aitherium", '<span class="ab">DC</span>') + 'Discord Agents</a>' +
-        '<button type="button" class="entry-pill" data-act="openappshub"><span class="ab">◫</span>All Apps &amp; Guides →</button>' +
+        '<button type="button" class="entry-pill" data-act="openappshub"><span class="ab">◫</span>All Apps →</button>' +
         '</div></div>';
 
       h += '<div class="entry-quick"><div class="entry-sec-head"><p class="entry-sec-label">Live Community</p><span class="entry-sec-sub">Builders, operators &amp; live Aither agents</span></div>' +
@@ -5439,7 +5462,7 @@ function renderEntryHome() {
           '<div class="dw-home-actions"><a class="btn sm primary" data-dw-invite href="' + COLLECTIVE_DISCORD_INVITE + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Join Discord ↗</a></div>' +
         '</div></div>';
     }
-    h += '<footer class="entry-powered"><span>openAW</span><span class="entry-powered-sep">·</span><a href="/start">Start Here</a><span class="entry-powered-sep">·</span><a href="/core">Core vs. Pro</a><span class="entry-powered-sep">·</span><a href="https://aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium</a><span class="entry-powered-sep">·</span><a href="' + COLLECTIVE_DISCORD_INVITE + '" target="_blank" rel="noopener noreferrer">Discord ↗</a><span class="entry-powered-sep">·</span><a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a></footer>';
+    h += '<footer class="entry-powered"><span>openAW</span><span class="entry-powered-sep">·</span><a href="/discord">Discord Agents</a><span class="entry-powered-sep">·</span><a href="/start">Start Here</a><span class="entry-powered-sep">·</span><a href="/core">Core vs. Pro</a><span class="entry-powered-sep">·</span><a href="https://aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium</a><span class="entry-powered-sep">·</span><a href="' + COLLECTIVE_DISCORD_INVITE + '" target="_blank" rel="noopener noreferrer">Discord ↗</a><span class="entry-powered-sep">·</span><a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source</a></footer>';
     h += '</div></div>';
     $("#main").innerHTML = h;
     if (showMemberFeed && window.OpenAWSocial) {
@@ -5502,7 +5525,7 @@ function renderEntryHome() {
     '<button type="button" role="menuitem" data-act="homejump" data-c="updates"><span class="ic">☰</span>Updates &amp; Contributors</button>' +
     '<button type="button" role="menuitem" data-act="homejump" data-c="dev"><span class="ic">#</span>Dev &amp; RFCs</button>' +
     '<button type="button" role="menuitem" data-act="discover"><span class="ic">+</span>Browse workspaces</button>' +
-    '<div class="entry-menu-sec">Build, Packs &amp; Aitherium Constellation</div>' +
+    '<details class="entry-menu-group"><summary>All Constellation &amp; Downloads ▾</summary>' +
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="developers">' + brandIcon("awdk", '<span class="ic">Dv</span>') + 'Aitherium Developers <span class="chip status-pill is-live" style="margin-left:auto">developer.</span></button>' +
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="aitheros-enterprise">' + brandIcon("aitheros", '<span class="ic">AE</span>') + 'AitherOS Enterprise <span class="chip status-pill is-live" style="margin-left:auto">Self-Host</span></button>' +
     '<button type="button" role="menuitem" data-act="startbuild"><span class="ic">⊞</span>Build &amp; Install App</button>' +
@@ -5532,7 +5555,7 @@ function renderEntryHome() {
     '<a role="menuitem" href="/downloads/openaw-0.2.0.apk">' + brandIcon("openaw", '<span class="ic">↓</span>') + 'openAW for Android (v0.2.0 APK)</a>' +
     '<a role="menuitem" href="https://github.com/Aitherium/awdk/releases/tag/aither-android-v0.5.2" target="_blank" rel="noopener noreferrer">' + brandIcon("aitherium", '<span class="ic">Ai</span>') + 'Aither Android (v0.5.2) ↗</a>' +
     '<a role="menuitem" href="https://github.com/Aitherium/awdk/releases/tag/family-android-v0.1.0" target="_blank" rel="noopener noreferrer">' + brandIcon("aionyn", '<span class="ic">⊞</span>') + 'Aionyn · Wesyn · Eusyra APKs ↗</a>' +
-    '</div></div>';
+    '</details></div></div>';
 
   if (isResearch) {
     h += '<div class="entry-dr-bar" role="group" aria-label="Deep Research depth">' +
@@ -7756,7 +7779,7 @@ function renderRealtimeStrip(s, p) {
   const ab = rt.active_binding;
   const onlineCount = Number(rt.online_count || 0);
   const slug = (p && (p.slug || p.n)) || slugOf(state.project);
-  if (onlineCount === 0 && !(ab && ab.enabled) && !(rt.can_configure || isLead())) {
+  if (onlineCount === 0 && !(ab && ab.enabled)) {
     return '<div class="rt-strip is-idle" id="rtStrip" data-slug="' + esc(slug) + '" hidden></div>';
   }
   const modeCls = rt.mode === "sse" ? "live" : (rt.mode === "poll" ? "poll" : "");
@@ -7793,10 +7816,10 @@ function renderRealtimeStrip(s, p) {
 }
 
 document.addEventListener("click", function (ev) {
-  const openMenus = document.querySelectorAll("details.space-more[open]");
+  const openMenus = document.querySelectorAll("details.space-more[open], details.space-tabs-more[open], details.guide-inline[open]");
   if (!openMenus.length) return;
   openMenus.forEach((d) => {
-    if (!d.contains(ev.target) || ev.target.closest(".space-more-it")) {
+    if (!d.contains(ev.target) || ev.target.closest(".space-more-it, .space-tabs-menu .space-tab")) {
       d.removeAttribute("open");
     }
   });
