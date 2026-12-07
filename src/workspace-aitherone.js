@@ -3,7 +3,7 @@
 // Slides (PowerPoint + Presenter Mode + HTML/PDF), Notebooks (OneNote), Structured Databases,
 // Comments & Agent Tracked-Change Proposals (Lyra · Vera · Hera · Vesta) on D1 + REST + MCP.
 import { ensureDocsTables } from "./workspace-docs.js";
-import { ensureBlogsTables, resolveBlogTrack, BLOG_TRACK_INFO } from "./workspace-blogs.js";
+import { ensureBlogsTables, resolveBlogTrack, BLOG_TRACK_INFO, getBlogSite, normalizeSiteSlug } from "./workspace-blogs.js";
 
 const oneTablesReady = new WeakSet();
 const oneSeededReady = new WeakSet();
@@ -1507,7 +1507,9 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
       title: (body && body.title) || doc.title
     });
     const substackSync = track === "journal" ? "auto" : "skip";
+    const targetSiteSlug = normalizeSiteSlug((body && body.site) || (acc.slug === "openaw" ? "aitherium" : acc.slug));
     const blogSlug = slugify((body && body.slug) || doc.slug || doc.title);
+    const dbKey = targetSiteSlug === "aitherium" ? blogSlug : `${targetSiteSlug}--${blogSlug}`;
     const blogTitle = String((body && body.title) || doc.title || "Untitled Draft").trim().slice(0, 180);
     const excerpt = String(
       (body && body.excerpt) ||
@@ -1518,24 +1520,42 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
     const publishedAt = body && body.scheduled_for ? String(body.scheduled_for).slice(0, 40) : "";
     const ts = nowIso();
     await ensureBlogsTables(env);
-    const existing = await env.DB.prepare(`SELECT slug FROM blog_posts WHERE slug = ? LIMIT 1`).bind(blogSlug).first();
     const actor = String(user.login || user.id);
+    // Auto-create publication for caller's Space if it doesn't exist yet
+    let siteRow = await getBlogSite(env, targetSiteSlug);
+    if (!siteRow) {
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO blog_sites
+         (slug, owner_id, owner_login, project_slug, name, description, hosting_mode, website_url, import_rss_url,
+          substack_url, substack_track, eng_label, journal_label, publish_webhook_url, github_repo, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, '', 'openaw_hosted', '', '', '', 'journal', 'Engineering', 'Journal', '', '', ?, ?)`
+      ).bind(targetSiteSlug, String(user.id || actor), actor, acc.slug, acc.projectName || targetSiteSlug, ts, ts).run();
+      siteRow = await getBlogSite(env, targetSiteSlug);
+    }
+    const existing = await env.DB.prepare(`SELECT slug FROM blog_posts WHERE slug = ? LIMIT 1`).bind(dbKey).first();
+    const canonical = targetSiteSlug === "aitherium"
+      ? `https://blog.aitherium.com/blog/${blogSlug}`
+      : (siteRow && siteRow.website_url && siteRow.hosting_mode !== "openaw_hosted"
+          ? `${siteRow.website_url.replace(/\/+$/, "")}/blog/${blogSlug}`
+          : `https://www.openaw.org/b/${encodeURIComponent(targetSiteSlug)}/${encodeURIComponent(blogSlug)}`);
     if (existing) {
       await env.DB.prepare(
         `UPDATE blog_posts
-         SET title = ?, excerpt = ?, content_md = ?, track = ?, track_pinned = 1, status = ?,
-             published_at = ?, tags_json = ?, author = ?, substack_sync = ?, updated_by = ?, updated_at = ?
+         SET site_slug = ?, post_slug = ?, title = ?, excerpt = ?, content_md = ?, track = ?, track_pinned = 1, status = ?,
+             published_at = ?, tags_json = ?, author = ?, canonical_url = ?, substack_sync = ?, updated_by = ?, updated_at = ?
          WHERE slug = ?`
       )
-        .bind(blogTitle, excerpt, doc.content_md || "", track, status, publishedAt, JSON.stringify(tags), author, substackSync, actor, ts, blogSlug)
+        .bind(targetSiteSlug, blogSlug, blogTitle, excerpt, doc.content_md || "", track, status, publishedAt, JSON.stringify(tags), author, canonical, substackSync, actor, ts, dbKey)
         .run();
     } else {
       await env.DB.prepare(
         `INSERT INTO blog_posts
-         (slug, title, excerpt, content_md, track, track_pinned, status, published_at, tags_json, author, canonical_url, substack_sync, substack_url, source, created_by, updated_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, '', 'aitherone', ?, ?, ?, ?)`
+         (slug, site_slug, post_slug, title, excerpt, content_md, track, track_pinned, status, published_at, tags_json, author, canonical_url, substack_sync, substack_url, source, created_by, updated_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, '', 'aitherone', ?, ?, ?, ?)`
       )
         .bind(
+          dbKey,
+          targetSiteSlug,
           blogSlug,
           blogTitle,
           excerpt,
@@ -1545,7 +1565,7 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
           publishedAt,
           JSON.stringify(tags),
           author,
-          `https://blog.aitherium.com/blog/${blogSlug}`,
+          canonical,
           substackSync,
           actor,
           actor,
@@ -1560,6 +1580,7 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
         promoted: true,
         doc_id: doc.id,
         blog: {
+          site_slug: targetSiteSlug,
           slug: blogSlug,
           title: blogTitle,
           track,
@@ -1568,7 +1589,8 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
           published_at: publishedAt,
           substack_sync: substackSync,
           substack_status: substackSync,
-          studio_url: `/blogs#${track}`,
+          studio_url: `/blogs?site=${encodeURIComponent(targetSiteSlug)}#${track}`,
+          hosted_url: `/b/${encodeURIComponent(targetSiteSlug)}/${encodeURIComponent(blogSlug)}`,
           updated_at: ts
         }
       },

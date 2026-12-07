@@ -663,13 +663,13 @@ test('REST API Bearer PAT auth, scope enforcement, OpenAPI/MCP discovery, and 14
     const oa = await oaRes.json()
     assert.equal(oa.openapi, '3.1.0')
     assert.ok(oa.paths['/api/projects'] && oa.paths['/mcp'] && oa.paths['/api/recall'] && oa.paths['/api/edge-runtime'] && oa.paths['/api/projects/{slug}/tasks'] && oa.paths['/api/projects/{slug}/tasks/sync-github'] && oa.paths['/api/projects/{slug}/docs'] && oa.paths['/api/projects/{slug}/events'] && oa.paths['/api/projects/{slug}/stream'] && oa.paths['/api/projects/{slug}/presence'] && oa.paths['/api/projects/{slug}/relay'] && oa.paths['/api/partners/kit'] && oa.paths['/api/partners/apply'] && oa.paths['/api/discord/roster'] && oa.paths['/api/discord/servers/validate'] && oa.paths['/api/discord/feedback'] && oa.paths['/api/law/read'] && oa.paths['/api/osint/news'] && oa.paths['/api/grantdesk/ontology'] && oa.paths['/api/one/status'] && oa.paths['/api/gigs'] && oa.paths['/api/blogs'])
-    assert.equal(oa['x-mcp'].tools.length, 88)
+    assert.equal(oa['x-mcp'].tools.length, 91)
 
     const mdRes = await req('GET', '/.well-known/mcp.json')
     assert.equal(mdRes.status, 200)
     const md = await mdRes.json()
     assert.equal(md.transport, 'streamable-http')
-    assert.equal(md.tools.length, 88)
+    assert.equal(md.tools.length, 91)
     assert.equal(md.developerPortal, 'https://developer.aitherium.com/')
     assert.equal(md.enterpriseDocs, 'https://developer.aitherium.com/enterprise')
 

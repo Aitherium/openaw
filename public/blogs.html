@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Blog Studio — Engineering &amp; Journal + Substack · openAW</title>
-  <meta name="description" content="Unified Dual-Blog Studio on openAW: manage Engineering (blog.aitherium.com) and Journal (blog.aitherium.com + aitherium.substack.com) tracks, RSS feeds, drafts, and schedules from one Obsidian console.">
+  <title>Dual-Blog Studio — Free Hosted Blogs, Substack &amp; Website CMS · openAW</title>
+  <meta name="description" content="Self-serve Dual-Blog Studio on openAW: launch a free Engineering + Journal blog at openaw.org/b/<your-site>, connect Substack via per-track RSS, or power your own website with JSON Feed 1.1, Markdown &amp; webhooks.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/blogs.css?v=20261207a">
+  <link rel="stylesheet" href="/blogs.css?v=20261207b">
   <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
   <script defer src="/constellation-bar.js?v=20261207a"></script>
   <script defer src="/openaw-themes.js?v=20261207a"></script>
@@ -20,17 +20,24 @@
       <a href="/" class="bl-home">← openAW</a>
       <span class="bl-sep">/</span>
       <span class="bl-title">Blog Studio</span>
-      <span class="bl-badge">Engineering + Journal</span>
+      <select id="blSiteSelect" class="bl-site-select" aria-label="Active publication">
+        <option value="aitherium">Aitherium (aitherium)</option>
+      </select>
+      <span id="blModeBadge" class="bl-badge">Hybrid · Dual-Track</span>
       <div class="bl-links">
-        <a href="https://blog.aitherium.com" target="_blank" rel="noopener" class="bl-link">blog.aitherium.com ↗</a>
-        <a href="https://aitherium.substack.com/" target="_blank" rel="noopener" class="bl-link bl-link-accent">aitherium.substack.com ↗</a>
-        <a href="/api/blogs/rss/engineering.xml" target="_blank" rel="noopener" class="bl-link">Eng RSS</a>
-        <a href="/api/blogs/rss/journal.xml" target="_blank" rel="noopener" class="bl-link">Journal RSS</a>
+        <a id="lnkHosted" href="/b/aitherium" target="_blank" rel="noopener" class="bl-link">Reader /b/aitherium ↗</a>
+        <a id="lnkWebsite" href="https://blog.aitherium.com" target="_blank" rel="noopener" class="bl-link">Website ↗</a>
+        <a id="lnkSubstack" href="https://aitherium.substack.com/" target="_blank" rel="noopener" class="bl-link bl-link-accent">Substack ↗</a>
+        <a id="lnkEngRss" href="/api/blogs/rss/engineering.xml" target="_blank" rel="noopener" class="bl-link">Eng RSS</a>
+        <a id="lnkJrnRss" href="/api/blogs/rss/journal.xml" target="_blank" rel="noopener" class="bl-link">Journal RSS</a>
+        <a id="lnkJsonFeed" href="/api/blogs/sites/aitherium/feed.json" target="_blank" rel="noopener" class="bl-link">JSON Feed</a>
       </div>
     </div>
     <div class="bl-actions">
       <span id="blAuthBadge" class="bl-auth-badge">Checking session…</span>
-      <button id="blSyncBtn" type="button" class="bl-btn" hidden>Sync Live Feeds</button>
+      <button id="blCreateSiteBtn" type="button" class="bl-btn" hidden>+ Create My Blog</button>
+      <button id="blConfigSiteBtn" type="button" class="bl-btn" hidden>⚙ Site &amp; Substack</button>
+      <button id="blSyncBtn" type="button" class="bl-btn" hidden>Sync Feeds</button>
       <button id="blNewBtn" type="button" class="bl-btn bl-btn-primary" hidden>+ New Post</button>
     </div>
   </header>
@@ -38,32 +45,32 @@
   <main class="bl-shell">
     <section class="bl-metrics" aria-label="Dual-blog metrics">
       <div class="bl-metric">
-        <span class="bl-metric-label">Engineering Track</span>
+        <span id="mEngLabel" class="bl-metric-label">Engineering Track</span>
         <strong id="mEng" class="bl-cyan">0</strong>
-        <span class="bl-metric-sub">Deep tech · blog.aitherium.com only</span>
+        <span id="mEngSub" class="bl-metric-sub">Deep technical logs &amp; architecture</span>
       </div>
       <div class="bl-metric">
-        <span class="bl-metric-label">Journal Track (Substack)</span>
+        <span id="mJrnLabel" class="bl-metric-label">Journal Track (Substack)</span>
         <strong id="mJournal" class="bl-emerald">0</strong>
-        <span class="bl-metric-sub">Founder, product &amp; community → Substack</span>
+        <span id="mJrnSub" class="bl-metric-sub">Essays, releases &amp; dispatches</span>
       </div>
       <div class="bl-metric">
         <span class="bl-metric-label">Substack Coverage</span>
         <strong id="mSubstack">0 / 0</strong>
-        <span id="mSubstackSub" class="bl-metric-sub">Synced vs queued Journal posts</span>
+        <span id="mSubstackSub" class="bl-metric-sub">Synced vs queued posts</span>
       </div>
       <div class="bl-metric">
         <span class="bl-metric-label">Pipeline Queue</span>
         <strong id="mQueue">0</strong>
-        <span id="mSyncSub" class="bl-metric-sub">Drafts &amp; scheduled · Never synced</span>
+        <span id="mSyncSub" class="bl-metric-sub">Drafts &amp; scheduled</span>
       </div>
     </section>
 
     <section class="bl-toolbar" aria-label="Filter blog posts">
       <div class="bl-tabs" role="tablist" aria-label="Track filter">
         <button type="button" class="bl-tab is-active" data-track="">All <span id="tAll">0</span></button>
-        <button type="button" class="bl-tab" data-track="engineering">Engineering <span id="tEng">0</span></button>
-        <button type="button" class="bl-tab" data-track="journal">Journal · Substack <span id="tJrn">0</span></button>
+        <button type="button" class="bl-tab" data-track="engineering"><em id="tEngLbl" style="font-style:normal">Engineering</em> <span id="tEng">0</span></button>
+        <button type="button" class="bl-tab" data-track="journal"><em id="tJrnLbl" style="font-style:normal">Journal</em> <span id="tJrn">0</span></button>
       </div>
       <div class="bl-status-group" id="blStatusGroup">
         <button type="button" class="bl-chip is-active" data-status="">All</button>
@@ -85,13 +92,18 @@
 
       <section class="bl-editor-pane" aria-label="Post editor">
         <div id="blEditorEmpty" class="bl-editor-empty">
-          <h2>Dual-Blog Control Plane</h2>
-          <p>Select any post on the left to inspect, flip between <strong>Engineering</strong> and <strong>Journal (Substack)</strong>, or schedule publication.</p>
+          <h2 id="emptySiteTitle">Dual-Blog Publishing &amp; Syndication</h2>
+          <p id="emptySiteDesc">Select any post on the left to inspect, flip between tracks, or schedule. Anyone signed in on openAW can click <strong>+ Create My Blog</strong> to launch their own publication.</p>
           <div class="bl-feed-box">
-            <div><span class="bl-mono-label">Engineering RSS (Veil):</span> <code>https://aitherium.com/blog/engineering/rss.xml</code></div>
-            <div><span class="bl-mono-label">Journal RSS (Substack source):</span> <code>https://aitherium.com/blog/journal/rss.xml</code></div>
-            <div><span class="bl-mono-label">openAW Engineering RSS:</span> <code id="feedEngUrl">/api/blogs/rss/engineering.xml</code></div>
-            <div><span class="bl-mono-label">openAW Journal RSS:</span> <code id="feedJrnUrl">/api/blogs/rss/journal.xml</code></div>
+            <div><span class="bl-mono-label">1. Hosted Free on openAW:</span> <code id="feedHostedUrl">/b/aitherium</code></div>
+            <div><span class="bl-mono-label">2. Substack RSS Import URL:</span> <code id="feedSubstackRss">/api/blogs/rss/journal.xml</code></div>
+            <div><span class="bl-mono-label">3. Engineering RSS 2.0:</span> <code id="feedEngUrl">/api/blogs/rss/engineering.xml</code></div>
+            <div><span class="bl-mono-label">4. Own Website JSON Feed 1.1:</span> <code id="feedJsonUrl">/api/blogs/sites/aitherium/feed.json</code></div>
+          </div>
+          <div class="bl-feed-box">
+            <span class="bl-mono-label">Embed on Your Own Website (Next.js / Astro / Static HTML):</span>
+            <pre id="embedSnippet" class="bl-code">const feed = await fetch("https://www.openaw.org/api/blogs/sites/aitherium/feed.json").then(r => r.json());
+// feed.items -> [{ title, url, summary, content_text, date_published, tags }]</pre>
           </div>
         </div>
 
@@ -102,8 +114,10 @@
               <span id="fSourceBadge" class="bl-muted bl-mono"></span>
             </div>
             <div class="bl-form-head-actions">
-              <a id="fCanonicalLink" href="#" target="_blank" rel="noopener" class="bl-btn bl-btn-sm" hidden>Open Live ↗</a>
+              <a id="fHostedLink" href="#" target="_blank" rel="noopener" class="bl-btn bl-btn-sm" hidden>openAW Reader ↗</a>
+              <a id="fCanonicalLink" href="#" target="_blank" rel="noopener" class="bl-btn bl-btn-sm" hidden>Canonical ↗</a>
               <a id="fSubstackLink" href="#" target="_blank" rel="noopener" class="bl-btn bl-btn-sm" hidden>Substack ↗</a>
+              <a id="fMdLink" href="#" target="_blank" rel="noopener" class="bl-btn bl-btn-sm" hidden>.md</a>
               <button id="fDeleteBtn" type="button" class="bl-btn bl-btn-sm bl-btn-danger" hidden>Delete</button>
               <button id="fSaveBtn" type="submit" class="bl-btn bl-btn-sm bl-btn-primary" hidden>Save Changes</button>
             </div>
@@ -124,8 +138,8 @@
             <label class="bl-field">
               <span>Track</span>
               <select id="fTrack">
-                <option value="engineering">Engineering (Web only)</option>
-                <option value="journal">Journal (Web + Substack)</option>
+                <option value="engineering">Engineering</option>
+                <option value="journal">Journal (Substack)</option>
               </select>
             </label>
             <label class="bl-field">
@@ -140,7 +154,7 @@
             <label class="bl-field">
               <span>Substack Sync</span>
               <select id="fSubstackSync">
-                <option value="auto">Auto (Journal RSS)</option>
+                <option value="auto">Auto (RSS Import)</option>
                 <option value="skip">Skip (Web only)</option>
                 <option value="synced">Synced</option>
               </select>
@@ -157,8 +171,8 @@
               <input id="fTags" type="text" placeholder="engineering, awzeal, quantization">
             </label>
             <label class="bl-field">
-              <span>Substack URL (optional)</span>
-              <input id="fSubstackUrl" type="url" placeholder="https://aitherium.substack.com/p/...">
+              <span>Substack Post URL (optional)</span>
+              <input id="fSubstackUrl" type="url" placeholder="https://yourname.substack.com/p/...">
             </label>
           </div>
 
@@ -176,6 +190,101 @@
     </section>
   </main>
 
-  <script src="/blogs.js?v=20261207a"></script>
+  <!-- Self-Serve Publication Creation / Configuration Modal -->
+  <div id="blSiteModal" class="bl-modal" hidden>
+    <div class="bl-modal-card">
+      <div class="bl-form-head">
+        <h2 id="smTitle" style="margin:0;font-size:16px">Create Your Dual-Blog Publication</h2>
+        <button id="smCloseBtn" type="button" class="bl-btn bl-btn-sm">Esc · Close</button>
+      </div>
+      <form id="blSiteForm" class="bl-form" style="padding:12px 0 0">
+        <div class="bl-grid-2">
+          <label class="bl-field">
+            <span>Publication Name</span>
+            <input id="smName" type="text" required maxlength="120" placeholder="e.g. Acme Engineering &amp; Dispatches">
+          </label>
+          <label class="bl-field">
+            <span>Publication Slug (openaw.org/b/...)</span>
+            <input id="smSlug" type="text" required maxlength="48" class="bl-mono" placeholder="e.g. acme">
+          </label>
+        </div>
+
+        <label class="bl-field">
+          <span>Description</span>
+          <input id="smDesc" type="text" maxlength="400" placeholder="Short tagline shown on your publication header and RSS feeds">
+        </label>
+
+        <div class="bl-grid-2">
+          <label class="bl-field">
+            <span>Where Posts Live (Hosting Mode)</span>
+            <select id="smHosting">
+              <option value="openaw_hosted">Hosted Free on openAW (openaw.org/b/&lt;slug&gt;)</option>
+              <option value="hybrid">Hybrid (openAW Reader + Own Website + Substack)</option>
+              <option value="external_website">Own Website Headless CMS (JSON Feed + Webhook)</option>
+            </select>
+          </label>
+          <label class="bl-field">
+            <span>Link openAW Project / Org (optional)</span>
+            <input id="smProject" type="text" maxlength="48" class="bl-mono" placeholder="e.g. wesyn (shares edit rights with leads)">
+          </label>
+        </div>
+
+        <div class="bl-grid-2">
+          <label class="bl-field">
+            <span>Your Substack URL (optional)</span>
+            <input id="smSubstackUrl" type="url" placeholder="https://yourname.substack.com">
+          </label>
+          <label class="bl-field">
+            <span>Track Synced to Substack</span>
+            <select id="smSubstackTrack">
+              <option value="journal">Journal Track Only (Recommended)</option>
+              <option value="engineering">Engineering Track Only</option>
+              <option value="both">Both Tracks</option>
+              <option value="none">None (No Substack)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="bl-grid-2">
+          <label class="bl-field">
+            <span>Your Own Website URL (optional)</span>
+            <input id="smWebsiteUrl" type="url" placeholder="https://blog.yoursite.com">
+          </label>
+          <label class="bl-field">
+            <span>Import Existing RSS Feed URL (optional)</span>
+            <input id="smImportRss" type="url" placeholder="https://yoursite.com/rss.xml">
+          </label>
+        </div>
+
+        <div class="bl-grid-2">
+          <label class="bl-field">
+            <span>Publish Webhook URL (Vercel / CF Pages / GH Actions)</span>
+            <input id="smWebhook" type="url" placeholder="https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/...">
+          </label>
+          <label class="bl-field">
+            <span>GitHub Repo (optional, owner/repo)</span>
+            <input id="smRepo" type="text" class="bl-mono" placeholder="yourorg/your-website">
+          </label>
+        </div>
+
+        <div class="bl-grid-2">
+          <label class="bl-field">
+            <span>Track 1 Name</span>
+            <input id="smEngLabel" type="text" maxlength="40" value="Engineering">
+          </label>
+          <label class="bl-field">
+            <span>Track 2 Name</span>
+            <input id="smJrnLabel" type="text" maxlength="40" value="Journal">
+          </label>
+        </div>
+
+        <div class="bl-form-head-actions" style="justify-content:flex-end;margin-top:6px">
+          <button id="smSaveBtn" type="submit" class="bl-btn bl-btn-primary">Save Publication</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/blogs.js?v=20261207b"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ import { ensureAitherOneTables, searchAitherOneKnowledge, handleAitherOneRoute, 
 import { ensureCrosslinkTables, createCrosslinkRoutes, fanOutSyncRules, CROSSLINK_OPENAPI_PATHS } from "./workspace-crosslink.js";
 import { ensureGigsTables, handleGigsPage, handleGigsRoute, GIGS_MCP_TOOLS, handleGigsMcpTool, GIGS_OPENAPI_PATHS } from "./workspace-gigs.js";
 import { isCopilotHost, handleCopilotPage, handleGuardPage, handleCopilotRoute, COPILOT_MCP_TOOLS, handleCopilotMcpTool } from "./workspace-copilot.js";
-import { ensureBlogsTables, handleBlogsPage, handleBlogsRoute, BLOGS_MCP_TOOLS, handleBlogsMcpTool, BLOGS_OPENAPI_PATHS } from "./workspace-blogs.js";
+import { ensureBlogsTables, handleBlogsPage, handlePublicBlogPage, handleBlogsRoute, BLOGS_MCP_TOOLS, handleBlogsMcpTool, BLOGS_OPENAPI_PATHS } from "./workspace-blogs.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -10695,6 +10695,9 @@ Policy: ${origin}/terms.html
   }
   if ((p === "/blogs" || p === "/blogs/") && (m === "GET" || m === "HEAD")) {
     return handleBlogsPage(req, env, url);
+  }
+  if ((p === "/b" || p.startsWith("/b/")) && (m === "GET" || m === "HEAD")) {
+    return handlePublicBlogPage(req, env, url, appOrigin);
   }
   if ((p === "/discord" || p === "/discord/") && (m === "GET" || m === "HEAD")) {
     return handleDiscordPage(req, env, url);

@@ -301,4 +301,105 @@ test('dual-blog studio: classifier, CRUD, fail-closed auth, track flip, RSS feed
     body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'blog_set_track', arguments: { slug: 'raise-them-right', track: 'engineering' } } })
   })).json()
   assert.equal(JSON.parse(mcpFlip.result.content[0].text).track, 'engineering')
+
+  // 10. Multi-tenant self-serve publications: non-admin Alice creates her own blog, connects Substack & own website!
+  await seedUser(db, 'u_bob', 'bob', 'oaw_pat_bob_outsider_token_9999999')
+  const BOB_TOK = 'oaw_pat_bob_outsider_token_9999999'
+
+  // SSRF guard: private / localhost webhook rejected (400)
+  const badHook = await req('/api/blogs/sites', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${USER_TOK}` },
+    body: JSON.stringify({ name: 'Alice Lab', slug: 'alice-lab', publish_webhook_url: 'https://127.0.0.1/hook' })
+  })
+  assert.equal(badHook.status, 400)
+
+  // Alice creates her own hybrid publication with Substack + external website
+  const createSite = await req('/api/blogs/sites', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${USER_TOK}` },
+    body: JSON.stringify({
+      name: 'Alice Systems & Notes',
+      slug: 'alice-lab',
+      description: 'Independent compiler engineering + personal newsletter.',
+      hosting_mode: 'hybrid',
+      website_url: 'https://alice.dev',
+      substack_url: 'https://alicelab.substack.com',
+      substack_track: 'journal',
+      eng_label: 'Systems',
+      journal_label: 'Letters'
+    })
+  })
+  assert.equal(createSite.status, 201)
+  const siteData = (await createSite.json()).site
+  assert.equal(siteData.slug, 'alice-lab')
+  assert.equal(siteData.urls.hosted_blog, `${ORIGIN}/b/alice-lab`)
+  assert.equal(siteData.urls.substack_import_rss, `${ORIGIN}/api/blogs/sites/alice-lab/rss/journal.xml`)
+  assert.equal(siteData.urls.json_feed, `${ORIGIN}/api/blogs/sites/alice-lab/feed.json`)
+
+  // Bob (outsider) CANNOT write to Alice's publication (403)
+  const bobBlocked = await req('/api/blogs', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${BOB_TOK}` },
+    body: JSON.stringify({ site: 'alice-lab', title: 'Hijack Attempt' })
+  })
+  assert.equal(bobBlocked.status, 403)
+
+  // Alice publishes a post in her own publication (same slug 'why-occupysaas-open' does NOT collide with aitherium!)
+  const alicePub = await req('/api/blogs', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${USER_TOK}` },
+    body: JSON.stringify({
+      site: 'alice-lab',
+      slug: 'why-occupysaas-open',
+      title: 'Alice First Letter',
+      track: 'journal',
+      status: 'published',
+      excerpt: 'Hello from Alice own publication.',
+      content_md: '# Hello Readers\n\nHosted on openAW and syndicated to **alice.dev** and Substack.'
+    })
+  })
+  assert.equal(alicePub.status, 201)
+  const alicePost = (await alicePub.json()).post
+  assert.equal(alicePost.site_slug, 'alice-lab')
+  assert.equal(alicePost.hosted_url, `${ORIGIN}/b/alice-lab/why-occupysaas-open`)
+  assert.equal(alicePost.canonical_url, 'https://alice.dev/blog/why-occupysaas-open')
+
+  // Public hosted blog reader /b, /b/alice-lab, /b/alice-lab/why-occupysaas-open
+  const dirPage = await req('/b')
+  assert.equal(dirPage.status, 200)
+  assert.match(await dirPage.text(), /Alice Systems/)
+
+  const pubIdx = await req('/b/alice-lab')
+  assert.equal(pubIdx.status, 200)
+  const pubIdxHtml = await pubIdx.text()
+  assert.match(pubIdxHtml, /Alice First Letter/)
+  assert.match(pubIdxHtml, /Letters/)
+
+  const artPage = await req('/b/alice-lab/why-occupysaas-open')
+  assert.equal(artPage.status, 200)
+  const artHtml = await artPage.text()
+  assert.match(artHtml, /Hello Readers/)
+  assert.match(artHtml, /rel="canonical" href="https:\/\/alice\.dev\/blog\/why-occupysaas-open"/)
+
+  // Per-site RSS (for Alice's Substack importer), JSON Feed 1.1 (for alice.dev), and Markdown download
+  const aliceRss = await req('/api/blogs/sites/alice-lab/rss/journal.xml')
+  assert.equal(aliceRss.status, 200)
+  assert.match(await aliceRss.text(), /Alice First Letter/)
+
+  const aliceJsonFeed = await req('/api/blogs/sites/alice-lab/feed.json')
+  assert.equal(aliceJsonFeed.status, 200)
+  assert.equal(aliceJsonFeed.headers.get('access-control-allow-origin'), '*')
+  const jf = await aliceJsonFeed.json()
+  assert.equal(jf.version, 'https://jsonfeed.org/version/1.1')
+  assert.equal(jf.items.length, 1)
+  assert.equal(jf.items[0].title, 'Alice First Letter')
+
+  const aliceMd = await req('/api/blogs/sites/alice-lab/posts/why-occupysaas-open.md')
+  assert.equal(aliceMd.status, 200)
+  assert.match(await aliceMd.text(), /site: "alice-lab"/)
+
+  // Aitherium feed still isolated (does NOT leak Alice's posts!)
+  const aithRssCheck = await (await req('/api/blogs/rss/journal.xml')).text()
+  assert.doesNotMatch(aithRssCheck, /Alice First Letter/)
 })

@@ -1,12 +1,25 @@
-// src/workspace-blogs.js — Unified Dual-Blog Studio for openAW (Engineering vs. Journal + Substack)
-// Manages both tracks (Engineering -> blog.aitherium.com, Journal -> blog.aitherium.com + aitherium.substack.com)
-// in D1 with REST API, per-track RSS 2.0 feeds, live Veil/Substack sync, and 6 Streamable HTTP MCP tools.
+// src/workspace-blogs.js — Multi-Tenant Dual-Blog Studio & Self-Serve Publishing Platform on openAW
+// Supports:
+//   1. Default Aitherium Dual-Blog (Engineering -> blog.aitherium.com, Journal -> blog + aitherium.substack.com)
+//   2. Self-Serve Publications (`blog_sites`) for ANY openAW member or org Space:
+//      - openaw_hosted: Free hosted Obsidian blog at https://www.openaw.org/b/<site> and /b/<site>/<post>
+//      - external_website: Connect your own domain/site (JSON Feed 1.1, RSS 2.0, Markdown export, deploy webhook)
+//      - hybrid: Hosted on openaw.org/b/<site> AND syndicated to your own website + Substack
+//   3. Per-site Engineering & Journal RSS 2.0 feeds (paste Journal RSS into Substack -> Settings -> Import Posts)
+//   4. 9 Streamable HTTP MCP tools (blog_list_sites, blog_create_site, blog_configure_site + 6 post tools)
 
 const blogsTablesReady = new WeakSet();
 
 export const BLOG_TRACKS = ["engineering", "journal"];
 export const VALID_BLOG_STATUSES = new Set(["draft", "scheduled", "published", "archived"]);
 export const VALID_SUBSTACK_MODES = new Set(["auto", "skip", "synced"]);
+export const VALID_HOSTING_MODES = new Set(["openaw_hosted", "external_website", "hybrid"]);
+export const VALID_SUBSTACK_TRACKS = new Set(["journal", "engineering", "both", "none"]);
+
+const DEFAULT_SITE_SLUG = "aitherium";
+const RESERVED_SITE_SLUGS = new Set([
+  "api", "rss", "sync", "sites", "new", "admin", "settings", "studio", "blogs", "b", "one", "mcp", "auth"
+]);
 
 const DEFAULT_VEIL_FEED = "https://aitherium.com/blog/rss.xml";
 const DEFAULT_VEIL_ENG_FEED = "https://aitherium.com/blog/engineering/rss.xml";
@@ -90,55 +103,85 @@ export function normalizeBlogTrack(raw) {
 export function resolveBlogTrack({ track, tags = [], title = "" } = {}) {
   const explicit = normalizeBlogTrack(track);
   if (explicit) return explicit;
-  const tagSet = new Set((Array.isArray(tags) ? tags : []).map((t) => String(t).trim().toLowerCase()).filter(Boolean));
-  let hasJournal = false;
-  let hasHardEng = false;
-  let hasEng = false;
-  for (const t of tagSet) {
-    if (JOURNAL_TAGS.has(t)) hasJournal = true;
-    if (HARD_ENG_TAGS.has(t)) hasHardEng = true;
-    if (ENG_TAGS.has(t)) hasEng = true;
+
+  const cleanTags = (Array.isArray(tags) ? tags : [])
+    .map((t) => String(t || "").trim().toLowerCase())
+    .filter(Boolean);
+
+  let engScore = 0;
+  let journalScore = 0;
+  for (const tag of cleanTags) {
+    if (HARD_ENG_TAGS.has(tag)) engScore += 3;
+    else if (ENG_TAGS.has(tag)) engScore += 2;
+    if (JOURNAL_TAGS.has(tag)) journalScore += 2;
   }
-  if (hasJournal && !hasHardEng) return "journal";
-  if (hasEng) return "engineering";
-  const tLow = String(title || "").toLowerCase();
-  if (ENG_TITLE_NEEDLES.some((n) => tLow.includes(n))) return "engineering";
-  return "journal";
+
+  const lowerTitle = String(title || "").toLowerCase();
+  for (const needle of ENG_TITLE_NEEDLES) {
+    if (lowerTitle.includes(needle)) {
+      engScore += 2;
+      break;
+    }
+  }
+
+  if (journalScore > engScore) return "journal";
+  if (engScore > 0) return "engineering";
+  if (journalScore > 0) return "journal";
+  return "engineering";
 }
 
 function slugifyBlog(raw) {
-  const s = String(raw || "")
+  return String(raw || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 96) || `post-${Date.now().toString(36)}`;
+}
+
+export function normalizeSiteSlug(raw) {
+  const clean = String(raw || "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 96);
-  return s || "untitled-post";
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return clean || DEFAULT_SITE_SLUG;
 }
 
-function normTitle(t) {
-  return String(t || "")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201c\u201d]/g, '"')
-    .replace(/[\u2013\u2014]/g, "-")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+function storageSlug(siteSlug, postSlug) {
+  return siteSlug === DEFAULT_SITE_SLUG ? postSlug : `${siteSlug}--${postSlug}`;
+}
+
+function displayPostSlug(row) {
+  if (row && row.post_slug) return row.post_slug;
+  const s = String((row && row.slug) || "");
+  const site = String((row && row.site_slug) || DEFAULT_SITE_SLUG);
+  if (site !== DEFAULT_SITE_SLUG && s.startsWith(`${site}--`)) {
+    return s.slice(site.length + 2);
+  }
+  return s;
+}
+
+function normTitle(raw) {
+  return String(raw || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 function xmlEscape(s) {
-  return String(s ?? "")
+  return String(s || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
+}
+
+function htmlEscape(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function sanitizeTags(raw) {
@@ -159,13 +202,42 @@ function sanitizeTags(raw) {
   return out;
 }
 
-function sanitizeHttpsUrl(raw) {
+export function isSafePublicHttpsUrl(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
   try {
     const u = new URL(s);
     if (u.protocol !== "https:") return "";
+    if (u.username || u.password) return "";
+    const host = (u.hostname || "").toLowerCase();
+    if (!host || !host.includes(".")) return "";
+    if (host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost")) return "";
+    // Block IPv6 literals and private/loopback/link-local IPv4 ranges
+    if (host.startsWith("[") || host.includes(":")) return "";
+    const ipMatch = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+    if (ipMatch) {
+      const a = Number(ipMatch[1]);
+      const b = Number(ipMatch[2]);
+      if (a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)) {
+        return "";
+      }
+    }
     return u.toString().slice(0, 500);
+  } catch {
+    return "";
+  }
+}
+
+function sanitizeHttpsUrl(raw) {
+  return isSafePublicHttpsUrl(raw);
+}
+
+function substackArchiveFromUrl(substackUrl) {
+  const clean = sanitizeHttpsUrl(substackUrl);
+  if (!clean) return "";
+  try {
+    const u = new URL(clean);
+    return `${u.origin}/api/v1/archive?sort=new&limit=20`;
   } catch {
     return "";
   }
@@ -214,7 +286,7 @@ function parseRssItems(xmlText) {
       const d = new Date(pubRaw);
       if (!Number.isNaN(d.getTime())) publishedAt = d.toISOString();
     }
-    const author = extractXmlTag(chunk, "dc:creator") || "Aitherium";
+    const author = extractXmlTag(chunk, "dc:creator") || "Author";
     const tags = [];
     const catRe = /<category\b[^>]*>([\s\S]*?)<\/category>/gi;
     let cm;
@@ -237,11 +309,51 @@ function parseRssItems(xmlText) {
   return items;
 }
 
+function defaultSubstackSyncFor(track, site) {
+  const mode = (site && site.substack_track) || "journal";
+  if (mode === "none") return "skip";
+  if (mode === "both") return "auto";
+  return track === mode ? "auto" : "skip";
+}
+
+function buildCanonicalPostUrl(site, postSlug, origin) {
+  const baseOrigin = (origin || "https://www.openaw.org").replace(/\/+$/, "");
+  if (site && site.hosting_mode !== "openaw_hosted" && site.website_url) {
+    const base = site.website_url.replace(/\/+$/, "");
+    if (base.endsWith("/blog")) return `${base}/${postSlug}`;
+    return `${base}/blog/${postSlug}`;
+  }
+  const sSlug = (site && site.slug) || DEFAULT_SITE_SLUG;
+  if (sSlug === DEFAULT_SITE_SLUG) return `${DEFAULT_BLOG_ORIGIN}/blog/${postSlug}`;
+  return `${baseOrigin}/b/${encodeURIComponent(sSlug)}/${encodeURIComponent(postSlug)}`;
+}
+
 export async function ensureBlogsTables(env) {
   if (!env || !env.DB || blogsTablesReady.has(env.DB)) return;
   const stmts = [
+    `CREATE TABLE IF NOT EXISTS blog_sites (
+      slug TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL DEFAULT 'system',
+      owner_login TEXT NOT NULL DEFAULT 'david',
+      project_slug TEXT NOT NULL DEFAULT '',
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      hosting_mode TEXT NOT NULL DEFAULT 'openaw_hosted',
+      website_url TEXT NOT NULL DEFAULT '',
+      import_rss_url TEXT NOT NULL DEFAULT '',
+      substack_url TEXT NOT NULL DEFAULT '',
+      substack_track TEXT NOT NULL DEFAULT 'journal',
+      eng_label TEXT NOT NULL DEFAULT 'Engineering',
+      journal_label TEXT NOT NULL DEFAULT 'Journal',
+      publish_webhook_url TEXT NOT NULL DEFAULT '',
+      github_repo TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS blog_posts (
       slug TEXT PRIMARY KEY,
+      site_slug TEXT NOT NULL DEFAULT 'aitherium',
+      post_slug TEXT NOT NULL DEFAULT '',
       title TEXT NOT NULL,
       excerpt TEXT NOT NULL DEFAULT '',
       content_md TEXT NOT NULL DEFAULT '',
@@ -263,6 +375,7 @@ export async function ensureBlogsTables(env) {
     `CREATE INDEX IF NOT EXISTS idx_blog_posts_track_status ON blog_posts(track, status, published_at DESC, updated_at DESC)`,
     `CREATE TABLE IF NOT EXISTS blog_sync_runs (
       id TEXT PRIMARY KEY,
+      site_slug TEXT NOT NULL DEFAULT 'aitherium',
       ran_at TEXT NOT NULL,
       ran_by TEXT NOT NULL,
       veil_count INTEGER NOT NULL DEFAULT 0,
@@ -275,14 +388,108 @@ export async function ensureBlogsTables(env) {
   for (const sql of stmts) {
     await env.DB.prepare(sql).run();
   }
+  // Safe additive column migrations for pre-existing live D1 tables
+  for (const alterSql of [
+    `ALTER TABLE blog_posts ADD COLUMN site_slug TEXT NOT NULL DEFAULT 'aitherium'`,
+    `ALTER TABLE blog_posts ADD COLUMN post_slug TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE blog_sync_runs ADD COLUMN site_slug TEXT NOT NULL DEFAULT 'aitherium'`
+  ]) {
+    try {
+      await env.DB.prepare(alterSql).run();
+    } catch {
+      // Column already exists
+    }
+  }
+  try {
+    await env.DB.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_blog_posts_site_track ON blog_posts(site_slug, track, status, published_at DESC)`
+    ).run();
+  } catch {
+    // Index already exists
+  }
+
+  // Seed default Aitherium publication idempotently
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO blog_sites
+     (slug, owner_id, owner_login, project_slug, name, description, hosting_mode, website_url, import_rss_url,
+      substack_url, substack_track, eng_label, journal_label, publish_webhook_url, github_repo, created_at, updated_at)
+     VALUES ('aitherium', 'system', 'david', 'aitherium', 'Aitherium',
+             'Aitherium Engineering logs (blog.aitherium.com) and Journal founder/ecosystem essays (blog + Substack).',
+             'hybrid', ?, ?, ?, 'journal', 'Engineering', 'Journal', '', 'Aitherium/AitherOS', ?, ?)`
+  ).bind(DEFAULT_BLOG_ORIGIN, DEFAULT_VEIL_FEED, DEFAULT_SUBSTACK_URL, now, now).run();
+
   blogsTablesReady.add(env.DB);
 }
 
-function formatBlogRow(row, includeBody = false) {
+export async function getBlogSite(env, rawSiteSlug) {
+  await ensureBlogsTables(env);
+  const slug = normalizeSiteSlug(rawSiteSlug);
+  const row = await env.DB.prepare("SELECT * FROM blog_sites WHERE slug = ? LIMIT 1").bind(slug).first();
+  return row || null;
+}
+
+export function formatSiteRow(row, origin = "https://www.openaw.org", canManage = false) {
+  const base = (origin || "https://www.openaw.org").replace(/\/+$/, "");
+  const s = row.slug;
+  const engRss = s === DEFAULT_SITE_SLUG ? `${base}/api/blogs/rss/engineering.xml` : `${base}/api/blogs/sites/${encodeURIComponent(s)}/rss/engineering.xml`;
+  const jrnRss = s === DEFAULT_SITE_SLUG ? `${base}/api/blogs/rss/journal.xml` : `${base}/api/blogs/sites/${encodeURIComponent(s)}/rss/journal.xml`;
+  const allRss = `${base}/api/blogs/sites/${encodeURIComponent(s)}/rss/all.xml`;
+  const jsonFeed = `${base}/api/blogs/sites/${encodeURIComponent(s)}/feed.json`;
+  const hostedUrl = `${base}/b/${encodeURIComponent(s)}`;
+  const substackImportFeed = row.substack_track === "engineering"
+    ? engRss
+    : row.substack_track === "both"
+      ? allRss
+      : row.substack_track === "none"
+        ? ""
+        : jrnRss;
+
+  return {
+    slug: s,
+    owner_id: row.owner_id,
+    owner_login: row.owner_login,
+    project_slug: row.project_slug || "",
+    name: row.name,
+    description: row.description || "",
+    hosting_mode: row.hosting_mode || "openaw_hosted",
+    website_url: row.website_url || "",
+    import_rss_url: row.import_rss_url || "",
+    substack_url: row.substack_url || "",
+    substack_track: row.substack_track || "journal",
+    eng_label: row.eng_label || "Engineering",
+    journal_label: row.journal_label || "Journal",
+    publish_webhook_url: row.publish_webhook_url || "",
+    github_repo: row.github_repo || "",
+    can_manage: Boolean(canManage),
+    urls: {
+      hosted_blog: hostedUrl,
+      studio: `${base}/blogs?site=${encodeURIComponent(s)}`,
+      rss_all: allRss,
+      rss_engineering: engRss,
+      rss_journal: jrnRss,
+      substack_import_rss: substackImportFeed,
+      json_feed: jsonFeed
+    },
+    created_at: row.created_at,
+    updated_at: row.updated_at
+  };
+}
+
+function formatBlogRow(row, includeBody = false, site = null, origin = "https://www.openaw.org") {
   const track = normalizeBlogTrack(row.track) || "engineering";
   const tags = safeJsonArray(row.tags_json);
+  const siteSlug = row.site_slug || DEFAULT_SITE_SLUG;
+  const pSlug = displayPostSlug(row);
+  const baseOrigin = (origin || "https://www.openaw.org").replace(/\/+$/, "");
+  const hostedUrl = `${baseOrigin}/b/${encodeURIComponent(siteSlug)}/${encodeURIComponent(pSlug)}`;
+  const defaultCanonical = site
+    ? buildCanonicalPostUrl(site, pSlug, baseOrigin)
+    : (siteSlug === DEFAULT_SITE_SLUG ? `${DEFAULT_BLOG_ORIGIN}/blog/${pSlug}` : hostedUrl);
+
   const out = {
-    slug: row.slug,
+    slug: pSlug,
+    site_slug: siteSlug,
     title: row.title,
     excerpt: row.excerpt || "",
     track,
@@ -290,9 +497,11 @@ function formatBlogRow(row, includeBody = false) {
     status: row.status || "draft",
     published_at: row.published_at || "",
     tags,
-    author: row.author || "David",
-    canonical_url: row.canonical_url || `${DEFAULT_BLOG_ORIGIN}/blog/${row.slug}`,
-    substack_sync: row.substack_sync || (track === "journal" ? "auto" : "skip"),
+    author: row.author || "Author",
+    canonical_url: row.canonical_url || defaultCanonical,
+    hosted_url: hostedUrl,
+    markdown_url: `${baseOrigin}/api/blogs/sites/${encodeURIComponent(siteSlug)}/posts/${encodeURIComponent(pSlug)}.md`,
+    substack_sync: row.substack_sync || defaultSubstackSyncFor(track, site),
     substack_url: row.substack_url || "",
     source: row.source || "openaw",
     created_by: row.created_by || "system",
@@ -304,12 +513,25 @@ function formatBlogRow(row, includeBody = false) {
   return out;
 }
 
-function buildTrackRss(posts, track, origin) {
-  const info = BLOG_TRACK_INFO[track] || BLOG_TRACK_INFO.engineering;
-  const selfUrl = `${origin.replace(/\/+$/, "")}/api/blogs/rss/${track}.xml`;
-  const channelLink = `${DEFAULT_BLOG_ORIGIN}/blog?track=${track}`;
+function buildTrackRss(posts, track, origin, site = null) {
+  const sSlug = (site && site.slug) || DEFAULT_SITE_SLUG;
+  const siteName = (site && site.name) || "Aitherium";
+  const label = track === "all"
+    ? "All Posts"
+    : track === "journal"
+      ? ((site && site.journal_label) || "Journal")
+      : ((site && site.eng_label) || "Engineering");
+  const info = BLOG_TRACK_INFO[track] || { description: `${siteName} dual-blog RSS feed.` };
+  const base = origin.replace(/\/+$/, "");
+  const selfUrl = sSlug === DEFAULT_SITE_SLUG && track !== "all"
+    ? `${base}/api/blogs/rss/${track}.xml`
+    : `${base}/api/blogs/sites/${encodeURIComponent(sSlug)}/rss/${track}.xml`;
+  const channelLink = (site && site.hosting_mode !== "openaw_hosted" && site.website_url)
+    ? `${site.website_url.replace(/\/+$/, "")}${track === "all" ? "" : `?track=${track}`}`
+    : `${base}/b/${encodeURIComponent(sSlug)}${track === "all" ? "" : `/${track}`}`;
+
   const itemsXml = posts.map((p) => {
-    const link = p.canonical_url || `${DEFAULT_BLOG_ORIGIN}/blog/${p.slug}`;
+    const link = p.canonical_url || p.hosted_url;
     const dt = p.published_at ? new Date(p.published_at) : new Date(p.updated_at);
     const pubDate = !Number.isNaN(dt.getTime()) ? dt.toUTCString() : "";
     const cats = (p.tags || []).map((t) => `<category>${xmlEscape(t)}</category>`).join("\n      ");
@@ -318,7 +540,7 @@ function buildTrackRss(posts, track, origin) {
       <link>${xmlEscape(link)}</link>
       <guid isPermaLink="true">${xmlEscape(link)}</guid>
       ${pubDate ? `<pubDate>${pubDate}</pubDate>` : ""}
-      <dc:creator>${xmlEscape(p.author || "Aitherium")}</dc:creator>
+      <dc:creator>${xmlEscape(p.author || siteName)}</dc:creator>
       ${cats}
       <description>${xmlEscape(p.excerpt || "")}</description>
     </item>`;
@@ -326,15 +548,119 @@ function buildTrackRss(posts, track, origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
-    <title>${xmlEscape(`Aitherium ${info.label}`)}</title>
+    <title>${xmlEscape(`${siteName} ${label}`)}</title>
     <link>${xmlEscape(channelLink)}</link>
-    <description>${xmlEscape(info.description)}</description>
+    <description>${xmlEscape((site && site.description) || info.description)}</description>
     <language>en-us</language>
     <atom:link href="${xmlEscape(selfUrl)}" rel="self" type="application/rss+xml"/>
 ${itemsXml.join("\n")}
   </channel>
 </rss>
 `;
+}
+
+function buildJsonFeed(posts, site, origin) {
+  const base = (origin || "https://www.openaw.org").replace(/\/+$/, "");
+  const s = site.slug;
+  return {
+    version: "https://jsonfeed.org/version/1.1",
+    title: site.name,
+    home_page_url: site.hosting_mode !== "openaw_hosted" && site.website_url ? site.website_url : `${base}/b/${encodeURIComponent(s)}`,
+    feed_url: `${base}/api/blogs/sites/${encodeURIComponent(s)}/feed.json`,
+    description: site.description || `${site.name} dual-track publication on openAW`,
+    _openaw: {
+      site_slug: s,
+      hosting_mode: site.hosting_mode,
+      eng_label: site.eng_label,
+      journal_label: site.journal_label,
+      substack_url: site.substack_url || null,
+      rss_engineering: `${base}/api/blogs/sites/${encodeURIComponent(s)}/rss/engineering.xml`,
+      rss_journal: `${base}/api/blogs/sites/${encodeURIComponent(s)}/rss/journal.xml`
+    },
+    items: posts.map((p) => ({
+      id: p.hosted_url,
+      url: p.canonical_url || p.hosted_url,
+      external_url: p.substack_url || undefined,
+      title: p.title,
+      summary: p.excerpt || "",
+      content_text: p.content_md || p.excerpt || "",
+      date_published: p.published_at || p.created_at,
+      date_modified: p.updated_at,
+      authors: [{ name: p.author || site.name }],
+      tags: [p.track, ...(p.tags || [])],
+      _openaw: {
+        slug: p.slug,
+        track: p.track,
+        hosted_url: p.hosted_url,
+        markdown_url: p.markdown_url,
+        substack_sync: p.substack_sync
+      }
+    }))
+  };
+}
+
+function markdownToReaderHtml(md) {
+  const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let inList = false;
+  let inCode = false;
+  let codeBuf = [];
+  const fmt = (s) =>
+    htmlEscape(s)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*(.+?)\*/g, "<em>$1</em>")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+
+  for (const rawLine of lines) {
+    if (rawLine.trim().startsWith("```")) {
+      if (inList) { out.push("</ul>"); inList = false; }
+      if (!inCode) {
+        inCode = true;
+        codeBuf = [];
+      } else {
+        inCode = false;
+        out.push(`<pre><code>${htmlEscape(codeBuf.join("\n"))}</code></pre>`);
+      }
+      continue;
+    }
+    if (inCode) {
+      codeBuf.push(rawLine);
+      continue;
+    }
+    const t = rawLine.trim();
+    if (!t) {
+      if (inList) { out.push("</ul>"); inList = false; }
+      continue;
+    }
+    if (t.startsWith("### ")) { if (inList) { out.push("</ul>"); inList = false; } out.push(`<h3>${fmt(t.slice(4))}</h3>`); }
+    else if (t.startsWith("## ")) { if (inList) { out.push("</ul>"); inList = false; } out.push(`<h2>${fmt(t.slice(3))}</h2>`); }
+    else if (t.startsWith("# ")) { if (inList) { out.push("</ul>"); inList = false; } out.push(`<h1>${fmt(t.slice(2))}</h1>`); }
+    else if (t.startsWith("> ")) { if (inList) { out.push("</ul>"); inList = false; } out.push(`<blockquote>${fmt(t.slice(2))}</blockquote>`); }
+    else if (t.startsWith("- ") || t.startsWith("* ")) { if (!inList) { out.push("<ul>"); inList = true; } out.push(`<li>${fmt(t.slice(2))}</li>`); }
+    else { if (inList) { out.push("</ul>"); inList = false; } out.push(`<p>${fmt(t)}</p>`); }
+  }
+  if (inCode) out.push(`<pre><code>${htmlEscape(codeBuf.join("\n"))}</code></pre>`);
+  if (inList) out.push("</ul>");
+  return out.join("\n");
+}
+
+function renderMarkdownDownload(post, site) {
+  const fm = [
+    "---",
+    `title: "${String(post.title || "").replace(/"/g, '\\"')}"`,
+    `slug: "${post.slug}"`,
+    `site: "${site.slug}"`,
+    `track: "${post.track}"`,
+    `status: "${post.status}"`,
+    `author: "${String(post.author || "").replace(/"/g, '\\"')}"`,
+    post.published_at ? `publishedAt: "${post.published_at}"` : null,
+    post.excerpt ? `excerpt: "${String(post.excerpt).replace(/"/g, '\\"')}"` : null,
+    post.tags && post.tags.length ? `tags: [${post.tags.map((t) => `"${t}"`).join(", ")}]` : null,
+    `canonical_url: "${post.canonical_url}"`,
+    "---"
+  ].filter(Boolean).join("\n");
+  return `${fm}\n\n${post.content_md || post.excerpt || ""}\n`;
 }
 
 async function resolveBlogActor(req, env, deps) {
@@ -359,20 +685,56 @@ function hasWriteScope(scope) {
   return String(scope || "").split(/[\s,]+/).includes("write");
 }
 
-function canManageBlogs(actor, isSiteAdmin, env) {
+function isWriteActor(actor) {
   if (!actor || !actor.user) return false;
-  if (actor.via === "token" && !hasWriteScope(actor.scope)) {
-    return false;
-  }
+  if (actor.via === "token" && !hasWriteScope(actor.scope)) return false;
+  return true;
+}
+
+async function canManageSite(env, actor, site, isSiteAdmin) {
+  if (!isWriteActor(actor) || !site) return false;
   if (typeof isSiteAdmin === "function" && isSiteAdmin(actor.user, env)) return true;
+  if (site.owner_id && site.owner_id === actor.user.id) return true;
+  if (site.project_slug) {
+    try {
+      const row = await env.DB.prepare(
+        `SELECT m.role FROM memberships m JOIN projects p ON p.id = m.project_id
+         WHERE p.slug = ? AND m.user_id = ? LIMIT 1`
+      ).bind(site.project_slug, actor.user.id).first();
+      const allowed = site.slug === DEFAULT_SITE_SLUG ? ["owner", "lead"] : ["owner", "lead", "contributor"];
+      if (row && allowed.includes(row.role)) return true;
+    } catch {
+      // projects/memberships table absent in minimal test harnesses
+    }
+  }
   return false;
 }
 
-async function computeCounts(env, includeDrafts) {
-  const where = includeDrafts ? "" : "WHERE status = 'published'";
+async function firePublishWebhook(ctx, site, post, origin) {
+  const hookUrl = isSafePublicHttpsUrl(site && site.publish_webhook_url);
+  if (!hookUrl || !post || post.status !== "published") return;
+  const payload = JSON.stringify({
+    event: "blog.published",
+    emitted_at: new Date().toISOString(),
+    site: formatSiteRow(site, origin, false),
+    post
+  });
+  const send = () =>
+    fetch(hookUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json", "user-agent": "openaw-blogs-webhook/1.0" },
+      body: payload,
+      signal: AbortSignal.timeout(8000)
+    }).catch(() => null);
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(send());
+  else await send();
+}
+
+async function computeCounts(env, siteSlug, includeDrafts) {
+  const where = includeDrafts ? "WHERE site_slug = ?" : "WHERE site_slug = ? AND status = 'published'";
   const rows = (await env.DB.prepare(
     `SELECT track, status, substack_sync, COUNT(*) AS n FROM blog_posts ${where} GROUP BY track, status, substack_sync`
-  ).all()).results || [];
+  ).bind(siteSlug).all()).results || [];
   const counts = {
     all: 0,
     engineering: 0,
@@ -389,7 +751,7 @@ async function computeCounts(env, includeDrafts) {
     if (r.track === "engineering") counts.engineering += n;
     else counts.journal += n;
     if (r.status in counts) counts[r.status] += n;
-    if (r.track === "journal" && r.status === "published") {
+    if (r.status === "published") {
       if (r.substack_sync === "synced") counts.substack_synced += n;
       else if (r.substack_sync === "auto") counts.substack_pending += n;
     }
@@ -399,52 +761,67 @@ async function computeCounts(env, includeDrafts) {
 
 export async function syncLiveBlogs(env, actorLogin = "system", opts = {}) {
   await ensureBlogsTables(env);
+  const siteSlug = normalizeSiteSlug(opts.siteSlug || DEFAULT_SITE_SLUG);
+  const site = (await getBlogSite(env, siteSlug)) || {
+    slug: siteSlug,
+    name: siteSlug,
+    hosting_mode: siteSlug === DEFAULT_SITE_SLUG ? "hybrid" : "openaw_hosted",
+    website_url: siteSlug === DEFAULT_SITE_SLUG ? DEFAULT_BLOG_ORIGIN : "",
+    import_rss_url: siteSlug === DEFAULT_SITE_SLUG ? DEFAULT_VEIL_FEED : "",
+    substack_url: siteSlug === DEFAULT_SITE_SLUG ? DEFAULT_SUBSTACK_URL : "",
+    substack_track: "journal"
+  };
+
   const doFetch = opts.fetcher || globalThis.fetch;
-  const feedUrl = opts.feedUrl || (env && env.VEIL_BLOG_RSS_URL) || DEFAULT_VEIL_FEED;
-  const substackUrl = opts.substackArchiveUrl || (env && env.SUBSTACK_ARCHIVE_URL) || DEFAULT_SUBSTACK_ARCHIVE;
+  const feedUrl = opts.feedUrl || site.import_rss_url || (siteSlug === DEFAULT_SITE_SLUG ? ((env && env.VEIL_BLOG_RSS_URL) || DEFAULT_VEIL_FEED) : "");
+  const substackUrl = opts.substackArchiveUrl || substackArchiveFromUrl(site.substack_url) || (siteSlug === DEFAULT_SITE_SLUG ? ((env && env.SUBSTACK_ARCHIVE_URL) || DEFAULT_SUBSTACK_ARCHIVE) : "");
   const now = new Date().toISOString();
   const notes = [];
 
-  let veilItems = [];
-  try {
-    const res = await doFetch(feedUrl, { headers: { "User-Agent": "openaw-blogs-sync/1.0" } });
-    if (res && res.ok) {
-      const xml = await res.text();
-      veilItems = parseRssItems(xml);
-    } else {
-      notes.push(`veil_rss_http_${res ? res.status : "err"}`);
+  let rssItems = [];
+  if (feedUrl) {
+    try {
+      const res = await doFetch(feedUrl, { headers: { "User-Agent": "openaw-blogs-sync/1.0" } });
+      if (res && res.ok) {
+        rssItems = parseRssItems(await res.text());
+      } else {
+        notes.push(`rss_http_${res ? res.status : "err"}`);
+      }
+    } catch (err) {
+      notes.push(`rss_err:${String(err && err.message ? err.message : err).slice(0, 80)}`);
     }
-  } catch (err) {
-    notes.push(`veil_rss_err:${String(err && err.message ? err.message : err).slice(0, 80)}`);
+  } else {
+    notes.push("no_import_rss_configured");
   }
 
   const substackByTitle = new Map();
-  try {
-    const sRes = await doFetch(substackUrl, { headers: { "User-Agent": "openaw-blogs-sync/1.0" } });
-    if (sRes && sRes.ok) {
-      const payload = await sRes.json();
-      const posts = Array.isArray(payload) ? payload : (Array.isArray(payload && payload.posts) ? payload.posts : []);
-      for (const p of posts) {
-        const key = normTitle(p && p.title);
-        if (key) {
-          substackByTitle.set(key, sanitizeHttpsUrl((p && p.canonical_url) || ""));
+  if (substackUrl) {
+    try {
+      const sRes = await doFetch(substackUrl, { headers: { "User-Agent": "openaw-blogs-sync/1.0" } });
+      if (sRes && sRes.ok) {
+        const payload = await sRes.json();
+        const posts = Array.isArray(payload) ? payload : (Array.isArray(payload && payload.posts) ? payload.posts : []);
+        for (const p of posts) {
+          const key = normTitle(p && p.title);
+          if (key) substackByTitle.set(key, sanitizeHttpsUrl((p && p.canonical_url) || ""));
         }
+      } else {
+        notes.push(`substack_http_${sRes ? sRes.status : "err"}`);
       }
-    } else {
-      notes.push(`substack_http_${sRes ? sRes.status : "err"}`);
+    } catch (err) {
+      notes.push(`substack_err:${String(err && err.message ? err.message : err).slice(0, 80)}`);
     }
-  } catch (err) {
-    notes.push(`substack_err:${String(err && err.message ? err.message : err).slice(0, 80)}`);
   }
 
   let engCount = 0;
   let jrnCount = 0;
   let substackMatched = 0;
 
-  for (const it of veilItems) {
+  for (const it of rssItems) {
+    const dbKey = storageSlug(siteSlug, it.slug);
     const existing = await env.DB.prepare(
       "SELECT slug, track, track_pinned, substack_sync, substack_url FROM blog_posts WHERE slug = ?"
-    ).bind(it.slug).first();
+    ).bind(dbKey).first();
 
     const inferredTrack = resolveBlogTrack({ tags: it.tags, title: it.title });
     const track = existing && existing.track_pinned ? existing.track : inferredTrack;
@@ -459,9 +836,7 @@ export async function syncLiveBlogs(env, actorLogin = "system", opts = {}) {
       ? "synced"
       : existing && existing.substack_sync && existing.track_pinned
         ? existing.substack_sync
-        : track === "journal"
-          ? "auto"
-          : "skip";
+        : defaultSubstackSyncFor(track, site);
 
     if (existing) {
       await env.DB.prepare(
@@ -472,61 +847,256 @@ export async function syncLiveBlogs(env, actorLogin = "system", opts = {}) {
              substack_sync = ?, substack_url = ?, updated_by = ?, updated_at = ?
          WHERE slug = ?`
       ).bind(
-        it.title,
-        it.excerpt,
-        track,
-        it.published_at,
-        it.published_at,
-        JSON.stringify(it.tags),
-        it.author,
-        it.canonical_url,
-        nextSubstackSync,
-        nextSubstackUrl,
-        actorLogin,
-        now,
-        it.slug
+        it.title, it.excerpt, track, it.published_at, it.published_at,
+        JSON.stringify(it.tags), it.author, it.canonical_url,
+        nextSubstackSync, nextSubstackUrl, actorLogin, now, dbKey
       ).run();
     } else {
       await env.DB.prepare(
         `INSERT INTO blog_posts
-         (slug, title, excerpt, content_md, track, track_pinned, status, published_at, tags_json, author,
+         (slug, site_slug, post_slug, title, excerpt, content_md, track, track_pinned, status, published_at, tags_json, author,
           canonical_url, substack_sync, substack_url, source, created_by, updated_by, created_at, updated_at)
-         VALUES (?, ?, ?, '', ?, 0, 'published', ?, ?, ?, ?, ?, ?, 'veil_rss', ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, '', ?, 0, 'published', ?, ?, ?, ?, ?, ?, 'rss_sync', ?, ?, ?, ?)`
       ).bind(
-        it.slug,
-        it.title,
-        it.excerpt,
-        track,
-        it.published_at || now,
-        JSON.stringify(it.tags),
-        it.author,
-        it.canonical_url,
-        nextSubstackSync,
-        nextSubstackUrl,
-        actorLogin,
-        actorLogin,
-        now,
-        now
+        dbKey, siteSlug, it.slug, it.title, it.excerpt, track, it.published_at || now,
+        JSON.stringify(it.tags), it.author, it.canonical_url, nextSubstackSync, nextSubstackUrl,
+        actorLogin, actorLogin, now, now
       ).run();
+    }
+  }
+
+  // Also cross-match already-published native posts against Substack archive!
+  if (substackByTitle.size > 0) {
+    const existingPosts = (await env.DB.prepare(
+      "SELECT slug, title, substack_url FROM blog_posts WHERE site_slug = ? AND status = 'published'"
+    ).bind(siteSlug).all()).results || [];
+    for (const row of existingPosts) {
+      if (row.substack_url) continue;
+      const mUrl = substackByTitle.get(normTitle(row.title));
+      if (mUrl) {
+        substackMatched += 1;
+        await env.DB.prepare(
+          "UPDATE blog_posts SET substack_sync = 'synced', substack_url = ?, updated_at = ? WHERE slug = ?"
+        ).bind(mUrl, now, row.slug).run();
+      }
     }
   }
 
   const runId = `bsync_${Date.now().toString(36)}`;
   await env.DB.prepare(
-    `INSERT INTO blog_sync_runs (id, ran_at, ran_by, veil_count, engineering_count, journal_count, substack_matched, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).bind(runId, now, actorLogin, veilItems.length, engCount, jrnCount, substackMatched, notes.join("; ")).run();
+    `INSERT INTO blog_sync_runs (id, site_slug, ran_at, ran_by, veil_count, engineering_count, journal_count, substack_matched, notes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(runId, siteSlug, now, actorLogin, rssItems.length, engCount, jrnCount, substackMatched, notes.join("; ")).run();
 
   return {
     ok: true,
+    site: siteSlug,
     run_id: runId,
     ran_at: now,
-    veil_count: veilItems.length,
+    veil_count: rssItems.length,
     engineering_count: engCount,
     journal_count: jrnCount,
     substack_matched: substackMatched,
     notes
   };
+}
+
+// ── Hosted Obsidian Public Blog Reader (/b, /b/:site, /b/:site/:post) ────────
+
+const READER_CSS = `
+:root{--bg:#07080B;--surface:#0C0E13;--surface2:#12151D;--border:rgba(255,255,255,.09);--text:#EDEFF5;--muted:rgba(237,239,245,.6);--cyan:#5FA8FF;--emerald:#38D39F;--mono:"JetBrains Mono",ui-monospace,monospace;--sans:"Inter",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.65;color-scheme:dark}
+a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 24px;background:var(--surface);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}.mono{font-family:var(--mono);font-size:12px}
+.links{display:flex;flex-wrap:wrap;gap:8px}.pill{font-family:var(--mono);font-size:11px;padding:3px 9px;border:1px solid var(--border);border-radius:5px;color:var(--muted);background:var(--surface2)}
+.pill-eng{color:var(--cyan);border-color:rgba(95,168,255,.35)}.pill-jrn{color:var(--emerald);border-color:rgba(56,211,159,.35)}
+.wrap{max-width:860px;margin:0 auto;padding:32px 20px 72px}
+.hero{margin-bottom:28px;padding-bottom:20px;border-bottom:1px solid var(--border)}
+.hero h1{margin:0 0 8px;font-size:32px;letter-spacing:-.02em;line-height:1.2}.hero p{margin:0;color:var(--muted)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tab{font-family:var(--mono);font-size:12px;padding:6px 12px;border:1px solid var(--border);border-radius:6px;color:var(--muted);background:var(--surface)}
+.tab.active{color:var(--text);border-color:var(--cyan);background:var(--surface2)}
+.cards{display:grid;gap:12px}.card{display:block;padding:18px 20px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text)}
+.card:hover{border-color:var(--cyan);text-decoration:none}.card h2{margin:8px 0 6px;font-size:19px}.card p{margin:0;color:var(--muted);font-size:14px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+article h1,article h2,article h3{margin-top:28px;line-height:1.25}article pre{background:var(--surface);border:1px solid var(--border);padding:14px;border-radius:6px;overflow-x:auto;font-family:var(--mono);font-size:12.5px}
+article code{font-family:var(--mono);font-size:13px;background:var(--surface2);padding:2px 5px;border-radius:4px}
+article blockquote{margin:16px 0;padding:8px 16px;border-left:3px solid var(--cyan);background:var(--surface);color:var(--muted)}
+`;
+
+export async function handlePublicBlogPage(req, env, url, appOrigin) {
+  await ensureBlogsTables(env);
+  const origin = typeof appOrigin === "function" ? appOrigin(env, url) : url.origin;
+  const p = url.pathname.replace(/\/+$/, "") || "/b";
+  const headers = {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "public, max-age=60, stale-while-revalidate=300"
+  };
+
+  // GET /b — Directory of all openAW publications
+  if (p === "/b") {
+    const sites = (await env.DB.prepare("SELECT * FROM blog_sites ORDER BY CASE WHEN slug='aitherium' THEN 0 ELSE 1 END, updated_at DESC LIMIT 100").all()).results || [];
+    const cards = sites.map((row) => {
+      const s = formatSiteRow(row, origin, false);
+      return `<a class="card" href="/b/${encodeURIComponent(s.slug)}">
+        <div class="meta">
+          <span class="pill pill-eng">${htmlEscape(s.eng_label)}</span>
+          <span class="pill pill-jrn">${htmlEscape(s.journal_label)}</span>
+          <span class="pill">${htmlEscape(s.hosting_mode)}</span>
+          ${s.substack_url ? `<span class="pill pill-jrn">Substack</span>` : ""}
+        </div>
+        <h2>${htmlEscape(s.name)}</h2>
+        <p>${htmlEscape(s.description || `Dual-track publication by @${s.owner_login}`)}</p>
+      </a>`;
+    }).join("\n");
+
+    const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>openAW Publications — Free Dual-Track Blogs &amp; Substack CMS</title><style>${READER_CSS}</style></head>
+<body>
+  <header class="top">
+    <div class="brand"><a href="/">← openAW</a><span>/</span><span>Publications</span></div>
+    <div class="links"><a class="pill pill-eng" href="/blogs">Open Blog Studio / Create Yours →</a></div>
+  </header>
+  <main class="wrap">
+    <div class="hero">
+      <h1>openAW Publications</h1>
+      <p>Every openAW member and org can host a free dual-track blog (Engineering + Journal), connect Substack via RSS, or plug into their own website via JSON Feed &amp; webhooks.</p>
+    </div>
+    <div class="cards">${cards || `<div class="card"><p>No publications yet. Visit <a href="/blogs">/blogs</a> to create one.</p></div>`}</div>
+  </main>
+</body></html>`;
+    return new Response(req.method === "HEAD" ? null : doc, { status: 200, headers });
+  }
+
+  // Parse /b/:site[/engineering|/journal|/:postSlug]
+  const parts = p.slice(3).split("/").filter(Boolean);
+  const siteSlug = normalizeSiteSlug(decodeURIComponent(parts[0] || ""));
+  const siteRow = await getBlogSite(env, siteSlug);
+  if (!siteRow) {
+    return new Response(
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Publication not found</title><style>${READER_CSS}</style></head><body><main class="wrap"><h1>Publication "${htmlEscape(siteSlug)}" not found</h1><p><a href="/blogs">Create this publication in openAW Blog Studio →</a></p></main></body></html>`,
+      { status: 404, headers }
+    );
+  }
+  const site = formatSiteRow(siteRow, origin, false);
+  const second = decodeURIComponent(parts[1] || "").trim().toLowerCase();
+
+  // Publication index: /b/:site, /b/:site/engineering, /b/:site/journal
+  if (!second || second === "engineering" || second === "journal") {
+    const trackFilter = second || "";
+    const binds = [siteSlug];
+    let sql = "SELECT * FROM blog_posts WHERE site_slug = ? AND status = 'published'";
+    if (trackFilter) {
+      sql += " AND track = ?";
+      binds.push(trackFilter);
+    }
+    sql += " ORDER BY COALESCE(NULLIF(published_at, ''), updated_at) DESC LIMIT 100";
+    const rows = (await env.DB.prepare(sql).bind(...binds).all()).results || [];
+    const posts = rows.map((r) => formatBlogRow(r, false, siteRow, origin));
+    const cards = posts.map((post) => {
+      const label = post.track === "journal" ? site.journal_label : site.eng_label;
+      const pillCls = post.track === "journal" ? "pill-jrn" : "pill-eng";
+      const dateStr = (post.published_at || post.updated_at || "").slice(0, 10);
+      return `<a class="card" href="/b/${encodeURIComponent(site.slug)}/${encodeURIComponent(post.slug)}">
+        <div class="meta">
+          <span class="pill ${pillCls}">${htmlEscape(label)}</span>
+          <span>${htmlEscape(dateStr)}</span>
+          <span>by ${htmlEscape(post.author)}</span>
+          ${post.substack_url ? `<span class="pill pill-jrn">Substack ✓</span>` : ""}
+        </div>
+        <h2>${htmlEscape(post.title)}</h2>
+        <p>${htmlEscape(post.excerpt || "")}</p>
+      </a>`;
+    }).join("\n");
+
+    const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${htmlEscape(site.name)} — ${trackFilter ? htmlEscape(trackFilter === "journal" ? site.journal_label : site.eng_label) : "Blog"} · openAW</title>
+<meta name="description" content="${htmlEscape(site.description || site.name)}">
+<link rel="alternate" type="application/rss+xml" title="${htmlEscape(site.name)} ${htmlEscape(site.eng_label)} RSS" href="${htmlEscape(site.urls.rss_engineering)}">
+<link rel="alternate" type="application/rss+xml" title="${htmlEscape(site.name)} ${htmlEscape(site.journal_label)} RSS" href="${htmlEscape(site.urls.rss_journal)}">
+<link rel="alternate" type="application/feed+json" title="${htmlEscape(site.name)} JSON Feed" href="${htmlEscape(site.urls.json_feed)}">
+<style>${READER_CSS}</style></head>
+<body>
+  <header class="top">
+    <div class="brand"><a href="/b">← Publications</a><span>/</span><span>${htmlEscape(site.name)}</span></div>
+    <div class="links">
+      ${site.website_url ? `<a class="pill" href="${htmlEscape(site.website_url)}" target="_blank" rel="noopener">Website ↗</a>` : ""}
+      ${site.substack_url ? `<a class="pill pill-jrn" href="${htmlEscape(site.substack_url)}" target="_blank" rel="noopener">Substack ↗</a>` : ""}
+      <a class="pill" href="${htmlEscape(site.urls.rss_engineering)}">${htmlEscape(site.eng_label)} RSS</a>
+      <a class="pill" href="${htmlEscape(site.urls.rss_journal)}">${htmlEscape(site.journal_label)} RSS</a>
+      <a class="pill" href="${htmlEscape(site.urls.json_feed)}">JSON Feed</a>
+      <a class="pill pill-eng" href="${htmlEscape(site.urls.studio)}">Manage →</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="hero">
+      <h1>${htmlEscape(site.name)}</h1>
+      <p>${htmlEscape(site.description || `Published with openAW Dual-Blog Studio by @${site.owner_login}`)}</p>
+      <div class="tabs">
+        <a class="tab${!trackFilter ? " active" : ""}" href="/b/${encodeURIComponent(site.slug)}">All Posts</a>
+        <a class="tab${trackFilter === "engineering" ? " active" : ""}" href="/b/${encodeURIComponent(site.slug)}/engineering">${htmlEscape(site.eng_label)}</a>
+        <a class="tab${trackFilter === "journal" ? " active" : ""}" href="/b/${encodeURIComponent(site.slug)}/journal">${htmlEscape(site.journal_label)}</a>
+      </div>
+    </div>
+    <div class="cards">${cards || `<div class="card"><p>No published posts in this track yet. Publish from <a href="${htmlEscape(site.urls.studio)}">Blog Studio</a> or <a href="/one?project=${encodeURIComponent(site.project_slug || site.slug)}">AitherOne Docs</a>.</p></div>`}</div>
+  </main>
+</body></html>`;
+    return new Response(req.method === "HEAD" ? null : doc, { status: 200, headers });
+  }
+
+  // Single hosted article: /b/:site/:postSlug
+  const postSlug = slugifyBlog(second);
+  const dbKey = storageSlug(siteSlug, postSlug);
+  const row = await env.DB.prepare(
+    "SELECT * FROM blog_posts WHERE (slug = ? OR (site_slug = ? AND post_slug = ?)) AND status = 'published' LIMIT 1"
+  ).bind(dbKey, siteSlug, postSlug).first();
+  if (!row) {
+    return new Response(
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Post not found</title><style>${READER_CSS}</style></head><body><main class="wrap"><h1>Post not found</h1><p><a href="/b/${encodeURIComponent(site.slug)}">← Back to ${htmlEscape(site.name)}</a></p></main></body></html>`,
+      { status: 404, headers }
+    );
+  }
+  const post = formatBlogRow(row, true, siteRow, origin);
+  const bodyHtml = post.content_md
+    ? markdownToReaderHtml(post.content_md)
+    : `<p>${htmlEscape(post.excerpt || "")}</p>${post.canonical_url && post.canonical_url !== post.hosted_url ? `<p><a href="${htmlEscape(post.canonical_url)}" target="_blank" rel="noopener">Read full article on ${htmlEscape(site.name)} ↗</a></p>` : ""}`;
+  const label = post.track === "journal" ? site.journal_label : site.eng_label;
+  const pillCls = post.track === "journal" ? "pill-jrn" : "pill-eng";
+
+  const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${htmlEscape(post.title)} — ${htmlEscape(site.name)}</title>
+<meta name="description" content="${htmlEscape(post.excerpt || post.title)}">
+<link rel="canonical" href="${htmlEscape(post.canonical_url)}">
+<meta property="og:type" content="article">
+<meta property="og:title" content="${htmlEscape(post.title)}">
+<meta property="og:description" content="${htmlEscape(post.excerpt || post.title)}">
+<meta property="og:url" content="${htmlEscape(post.hosted_url)}">
+<style>${READER_CSS}</style></head>
+<body>
+  <header class="top">
+    <div class="brand"><a href="/b/${encodeURIComponent(site.slug)}">← ${htmlEscape(site.name)}</a></div>
+    <div class="links">
+      ${post.canonical_url && post.canonical_url !== post.hosted_url ? `<a class="pill" href="${htmlEscape(post.canonical_url)}" target="_blank" rel="noopener">Canonical Site ↗</a>` : ""}
+      ${post.substack_url ? `<a class="pill pill-jrn" href="${htmlEscape(post.substack_url)}" target="_blank" rel="noopener">Read on Substack ↗</a>` : ""}
+      <a class="pill" href="${htmlEscape(post.markdown_url)}">Download .md</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="hero">
+      <div class="meta">
+        <span class="pill ${pillCls}">${htmlEscape(label)}</span>
+        <span>${htmlEscape((post.published_at || post.updated_at || "").slice(0, 10))}</span>
+        <span>by ${htmlEscape(post.author)}</span>
+        ${(post.tags || []).map((t) => `<span class="pill">#${htmlEscape(t)}</span>`).join("")}
+      </div>
+      <h1>${htmlEscape(post.title)}</h1>
+      ${post.excerpt ? `<p>${htmlEscape(post.excerpt)}</p>` : ""}
+    </div>
+    <article>${bodyHtml}</article>
+  </main>
+</body></html>`;
+  return new Response(req.method === "HEAD" ? null : doc, { status: 200, headers });
 }
 
 const BLOGS_FALLBACK_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>openAW Blog Studio</title></head><body><h1>openAW Dual-Blog Studio</h1><p>Engineering &amp; Journal blog management.</p></body></html>`;
@@ -574,33 +1144,255 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
 
   const origin = typeof appOrigin === "function" ? appOrigin(env, url) : url.origin;
 
-  // Per-track RSS 2.0 feeds
+  // Legacy default Aitherium per-track RSS 2.0 feeds: /api/blogs/rss/(engineering|journal).xml
   const rssMatch = /^\/api\/blogs\/rss\/(engineering|journal)\.xml$/.exec(p);
   if (rssMatch && (m === "GET" || m === "HEAD")) {
     const track = rssMatch[1];
+    const site = await getBlogSite(env, DEFAULT_SITE_SLUG);
     const rows = (await env.DB.prepare(
-      `SELECT * FROM blog_posts WHERE track = ? AND status = 'published'
+      `SELECT * FROM blog_posts WHERE site_slug = ? AND track = ? AND status = 'published'
        ORDER BY COALESCE(NULLIF(published_at, ''), updated_at) DESC LIMIT 100`
-    ).bind(track).all()).results || [];
-    const xml = buildTrackRss(rows.map((r) => formatBlogRow(r, false)), track, origin);
+    ).bind(DEFAULT_SITE_SLUG, track).all()).results || [];
+    const xml = buildTrackRss(rows.map((r) => formatBlogRow(r, false, site, origin)), track, origin, site);
     return new Response(m === "HEAD" ? null : xml, {
       status: 200,
+      headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=300" }
+    });
+  }
+
+  // Per-site RSS 2.0 feeds: /api/blogs/sites/:site/rss/(all|engineering|journal).xml
+  const siteRssMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/rss\/(all|engineering|journal)\.xml$/.exec(p);
+  if (siteRssMatch && (m === "GET" || m === "HEAD")) {
+    const site = await getBlogSite(env, siteRssMatch[1]);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    const track = siteRssMatch[2];
+    const rows = track === "all"
+      ? ((await env.DB.prepare(
+          `SELECT * FROM blog_posts WHERE site_slug = ? AND status = 'published'
+           ORDER BY COALESCE(NULLIF(published_at, ''), updated_at) DESC LIMIT 100`
+        ).bind(site.slug).all()).results || [])
+      : ((await env.DB.prepare(
+          `SELECT * FROM blog_posts WHERE site_slug = ? AND track = ? AND status = 'published'
+           ORDER BY COALESCE(NULLIF(published_at, ''), updated_at) DESC LIMIT 100`
+        ).bind(site.slug, track).all()).results || []);
+    const xml = buildTrackRss(rows.map((r) => formatBlogRow(r, false, site, origin)), track, origin, site);
+    return new Response(m === "HEAD" ? null : xml, {
+      status: 200,
+      headers: { "content-type": "application/rss+xml; charset=utf-8", "cache-control": "public, max-age=300" }
+    });
+  }
+
+  // Per-site JSON Feed 1.1: /api/blogs/sites/:site/feed.json (CORS-friendly for external websites!)
+  const jsonFeedMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/feed\.json$/.exec(p);
+  if (jsonFeedMatch && (m === "GET" || m === "HEAD")) {
+    const site = await getBlogSite(env, jsonFeedMatch[1]);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    const track = normalizeBlogTrack(url.searchParams.get("track"));
+    const rows = track
+      ? ((await env.DB.prepare(
+          `SELECT * FROM blog_posts WHERE site_slug = ? AND track = ? AND status = 'published'
+           ORDER BY COALESCE(NULLIF(published_at, ''), updated_at) DESC LIMIT 100`
+        ).bind(site.slug, track).all()).results || [])
+      : ((await env.DB.prepare(
+          `SELECT * FROM blog_posts WHERE site_slug = ? AND status = 'published'
+           ORDER BY COALESCE(NULLIF(published_at, ''), updated_at) DESC LIMIT 100`
+        ).bind(site.slug).all()).results || []);
+    const feed = buildJsonFeed(rows.map((r) => formatBlogRow(r, true, site, origin)), site, origin);
+    return new Response(m === "HEAD" ? null : JSON.stringify(feed, null, 2), {
+      status: 200,
       headers: {
-        "content-type": "application/rss+xml; charset=utf-8",
-        "cache-control": "public, max-age=300"
+        "content-type": "application/feed+json; charset=utf-8",
+        "cache-control": "public, max-age=180",
+        "access-control-allow-origin": "*"
+      }
+    });
+  }
+
+  // Per-site Markdown export: /api/blogs/sites/:site/posts/:slug.md
+  const mdExpMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/posts\/([a-z0-9-]+)\.md$/.exec(p);
+  if (mdExpMatch && (m === "GET" || m === "HEAD")) {
+    const site = await getBlogSite(env, mdExpMatch[1]);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    const postSlug = slugifyBlog(mdExpMatch[2]);
+    const dbKey = storageSlug(site.slug, postSlug);
+    const row = await env.DB.prepare(
+      "SELECT * FROM blog_posts WHERE (slug = ? OR (site_slug = ? AND post_slug = ?)) AND status = 'published' LIMIT 1"
+    ).bind(dbKey, site.slug, postSlug).first();
+    if (!row) return errorResponse(404, "not_found", "Published post not found");
+    const post = formatBlogRow(row, true, site, origin);
+    const md = renderMarkdownDownload(post, site);
+    return new Response(m === "HEAD" ? null : md, {
+      status: 200,
+      headers: {
+        "content-type": "text/markdown; charset=utf-8",
+        "content-disposition": `attachment; filename="${post.slug}.md"`,
+        "access-control-allow-origin": "*"
       }
     });
   }
 
   const actor = await resolveBlogActor(req, env, deps);
-  const isAdmin = canManageBlogs(actor, isSiteAdmin, env);
+
+  // ── Publication Management: /api/blogs/sites ────────────────────────────────
+
+  if (p === "/api/blogs/sites" && m === "GET") {
+    const rows = (await env.DB.prepare(
+      "SELECT * FROM blog_sites ORDER BY CASE WHEN slug='aitherium' THEN 0 ELSE 1 END, updated_at DESC LIMIT 100"
+    ).all()).results || [];
+    const sites = [];
+    for (const r of rows) {
+      const mgr = await canManageSite(env, actor, r, isSiteAdmin);
+      sites.push(formatSiteRow(r, origin, mgr));
+    }
+    return json({
+      ok: true,
+      viewer: actor ? { login: actor.user.login, name: actor.user.name || actor.user.login } : null,
+      can_create_site: isWriteActor(actor),
+      sites
+    });
+  }
+
+  if (p === "/api/blogs/sites" && m === "POST") {
+    if (!actor) return errorResponse(401, "auth_required", "Sign in on openAW to create your own publication.");
+    if (!isWriteActor(actor)) return errorResponse(403, "forbidden", "Token requires write scope to create a publication.");
+    const body = await readJson(req);
+    const name = String((body && body.name) || "").trim().slice(0, 120);
+    if (!name) return errorResponse(400, "invalid", "Publication name is required.");
+    const slug = normalizeSiteSlug((body && body.slug) || name);
+    if (!slug || RESERVED_SITE_SLUGS.has(slug) || slug === DEFAULT_SITE_SLUG) {
+      return errorResponse(400, "invalid_slug", `Slug '${slug}' is reserved. Pick another publication slug.`);
+    }
+    const exists = await env.DB.prepare("SELECT slug FROM blog_sites WHERE slug = ? LIMIT 1").bind(slug).first();
+    if (exists) return errorResponse(409, "already_exists", `Publication '${slug}' already exists.`);
+
+    const hostingRaw = String((body && body.hosting_mode) || "openaw_hosted").trim().toLowerCase();
+    const hostingMode = VALID_HOSTING_MODES.has(hostingRaw) ? hostingRaw : "openaw_hosted";
+    const websiteUrl = body && body.website_url ? isSafePublicHttpsUrl(body.website_url) : "";
+    if (body && body.website_url && !websiteUrl) {
+      return errorResponse(400, "invalid_url", "website_url must be a public https:// URL.");
+    }
+    const importRssUrl = body && body.import_rss_url ? isSafePublicHttpsUrl(body.import_rss_url) : "";
+    if (body && body.import_rss_url && !importRssUrl) {
+      return errorResponse(400, "invalid_url", "import_rss_url must be a public https:// URL.");
+    }
+    const substackUrl = body && body.substack_url ? isSafePublicHttpsUrl(body.substack_url) : "";
+    if (body && body.substack_url && !substackUrl) {
+      return errorResponse(400, "invalid_url", "substack_url must be a public https:// URL (e.g. https://you.substack.com).");
+    }
+    const webhookUrl = body && body.publish_webhook_url ? isSafePublicHttpsUrl(body.publish_webhook_url) : "";
+    if (body && body.publish_webhook_url && !webhookUrl) {
+      return errorResponse(400, "invalid_url", "publish_webhook_url must be a public https:// URL (private/loopback targets rejected).");
+    }
+    const subTrackRaw = String((body && body.substack_track) || "journal").trim().toLowerCase();
+    const substackTrack = VALID_SUBSTACK_TRACKS.has(subTrackRaw) ? subTrackRaw : "journal";
+    const description = String((body && body.description) || "").trim().slice(0, 400);
+    const engLabel = String((body && body.eng_label) || "Engineering").trim().slice(0, 40) || "Engineering";
+    const journalLabel = String((body && body.journal_label) || "Journal").trim().slice(0, 40) || "Journal";
+    const githubRepo = String((body && body.github_repo) || "").trim().replace(/[^a-zA-Z0-9._/-]/g, "").slice(0, 120);
+    const projectSlug = body && body.project_slug ? normalizeSiteSlug(body.project_slug) : "";
+    const now = new Date().toISOString();
+
+    await env.DB.prepare(
+      `INSERT INTO blog_sites
+       (slug, owner_id, owner_login, project_slug, name, description, hosting_mode, website_url, import_rss_url,
+        substack_url, substack_track, eng_label, journal_label, publish_webhook_url, github_repo, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      slug, actor.user.id, actor.user.login || "member", projectSlug, name, description, hostingMode,
+      websiteUrl, importRssUrl, substackUrl, substackTrack, engLabel, journalLabel, webhookUrl, githubRepo, now, now
+    ).run();
+
+    const created = await getBlogSite(env, slug);
+    return json({ ok: true, site: formatSiteRow(created, origin, true) }, 201);
+  }
+
+  const siteItemMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)$/.exec(p);
+  if (siteItemMatch) {
+    const site = await getBlogSite(env, siteItemMatch[1]);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    const canManage = await canManageSite(env, actor, site, isSiteAdmin);
+    if (m === "GET") {
+      return json({ ok: true, site: formatSiteRow(site, origin, canManage) });
+    }
+    if (m === "PATCH") {
+      if (!actor) return errorResponse(401, "auth_required", "Sign in to configure this publication.");
+      if (!canManage) return errorResponse(403, "forbidden", "Only the publication owner or project leads can configure this site.");
+      const body = await readJson(req);
+      const name = body && body.name !== undefined ? (String(body.name).trim().slice(0, 120) || site.name) : site.name;
+      const description = body && body.description !== undefined ? String(body.description).trim().slice(0, 400) : site.description;
+      let hostingMode = site.hosting_mode;
+      if (body && body.hosting_mode !== undefined) {
+        const hm = String(body.hosting_mode).trim().toLowerCase();
+        if (!VALID_HOSTING_MODES.has(hm)) return errorResponse(400, "invalid", "hosting_mode must be openaw_hosted, external_website, or hybrid.");
+        hostingMode = hm;
+      }
+      let websiteUrl = site.website_url;
+      if (body && body.website_url !== undefined) {
+        websiteUrl = body.website_url ? isSafePublicHttpsUrl(body.website_url) : "";
+        if (body.website_url && !websiteUrl) return errorResponse(400, "invalid_url", "website_url must be a public https:// URL.");
+      }
+      let importRssUrl = site.import_rss_url;
+      if (body && body.import_rss_url !== undefined) {
+        importRssUrl = body.import_rss_url ? isSafePublicHttpsUrl(body.import_rss_url) : "";
+        if (body.import_rss_url && !importRssUrl) return errorResponse(400, "invalid_url", "import_rss_url must be a public https:// URL.");
+      }
+      let substackUrl = site.substack_url;
+      if (body && body.substack_url !== undefined) {
+        substackUrl = body.substack_url ? isSafePublicHttpsUrl(body.substack_url) : "";
+        if (body.substack_url && !substackUrl) return errorResponse(400, "invalid_url", "substack_url must be a public https:// URL.");
+      }
+      let webhookUrl = site.publish_webhook_url;
+      if (body && body.publish_webhook_url !== undefined) {
+        webhookUrl = body.publish_webhook_url ? isSafePublicHttpsUrl(body.publish_webhook_url) : "";
+        if (body.publish_webhook_url && !webhookUrl) return errorResponse(400, "invalid_url", "publish_webhook_url must be a public https:// URL.");
+      }
+      let substackTrack = site.substack_track;
+      if (body && body.substack_track !== undefined) {
+        const st = String(body.substack_track).trim().toLowerCase();
+        if (!VALID_SUBSTACK_TRACKS.has(st)) return errorResponse(400, "invalid", "substack_track must be journal, engineering, both, or none.");
+        substackTrack = st;
+      }
+      const engLabel = body && body.eng_label !== undefined ? (String(body.eng_label).trim().slice(0, 40) || "Engineering") : site.eng_label;
+      const journalLabel = body && body.journal_label !== undefined ? (String(body.journal_label).trim().slice(0, 40) || "Journal") : site.journal_label;
+      const githubRepo = body && body.github_repo !== undefined ? String(body.github_repo).trim().replace(/[^a-zA-Z0-9._/-]/g, "").slice(0, 120) : site.github_repo;
+      const now = new Date().toISOString();
+
+      await env.DB.prepare(
+        `UPDATE blog_sites
+         SET name = ?, description = ?, hosting_mode = ?, website_url = ?, import_rss_url = ?,
+             substack_url = ?, substack_track = ?, eng_label = ?, journal_label = ?,
+             publish_webhook_url = ?, github_repo = ?, updated_at = ?
+         WHERE slug = ?`
+      ).bind(name, description, hostingMode, websiteUrl, importRssUrl, substackUrl, substackTrack, engLabel, journalLabel, webhookUrl, githubRepo, now, site.slug).run();
+      const updated = await getBlogSite(env, site.slug);
+      return json({ ok: true, site: formatSiteRow(updated, origin, true) });
+    }
+    if (m === "DELETE") {
+      if (!actor) return errorResponse(401, "auth_required", "Sign in to delete a publication.");
+      if (site.slug === DEFAULT_SITE_SLUG) return errorResponse(403, "forbidden", "Cannot delete default platform publication.");
+      if (!canManage) return errorResponse(403, "forbidden", "Owner permission required.");
+      await env.DB.prepare("DELETE FROM blog_posts WHERE site_slug = ?").bind(site.slug).run();
+      await env.DB.prepare("DELETE FROM blog_sites WHERE slug = ?").bind(site.slug).run();
+      return json({ ok: true, deleted: site.slug });
+    }
+    return errorResponse(405, "method_not_allowed", "Use GET, PATCH, or DELETE");
+  }
+
+  // Resolve target publication for /api/blogs, /api/blogs/sync, /api/blogs/:slug
+  const querySiteSlug = normalizeSiteSlug(url.searchParams.get("site") || DEFAULT_SITE_SLUG);
 
   // POST /api/blogs/sync
   if (p === "/api/blogs/sync" && m === "POST") {
-    if (!actor) return errorResponse(401, "auth_required", "Sign in as a site admin to sync feeds");
-    if (!isAdmin) return errorResponse(403, "forbidden", "Site admin permission required to sync blog feeds");
+    if (!actor) return errorResponse(401, "auth_required", "Sign in to sync publication feeds.");
     const body = await readJson(req).catch(() => ({}));
-    const result = await syncLiveBlogs(env, actor.user.login || "admin", {
+    const targetSlug = normalizeSiteSlug((body && body.site) || querySiteSlug);
+    const site = await getBlogSite(env, targetSlug);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    if (!(await canManageSite(env, actor, site, isSiteAdmin))) {
+      return errorResponse(403, "forbidden", "Publication owner or admin permission required to sync blog feeds.");
+    }
+    const result = await syncLiveBlogs(env, actor.user.login || "owner", {
+      siteSlug: site.slug,
       feedUrl: sanitizeHttpsUrl(body && body.feed_url) || undefined,
       substackArchiveUrl: sanitizeHttpsUrl(body && body.substack_archive_url) || undefined
     });
@@ -609,14 +1401,17 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
 
   // GET /api/blogs
   if (p === "/api/blogs" && m === "GET") {
-    const includeDrafts = isAdmin && url.searchParams.get("include_drafts") !== "0";
+    const site = await getBlogSite(env, querySiteSlug);
+    if (!site) return errorResponse(404, "not_found", `Publication '${querySiteSlug}' not found`);
+    const canManage = await canManageSite(env, actor, site, isSiteAdmin);
+    const includeDrafts = canManage && url.searchParams.get("include_drafts") !== "0";
     const trackFilter = normalizeBlogTrack(url.searchParams.get("track"));
     const statusFilter = (url.searchParams.get("status") || "").trim().toLowerCase();
     const q = (url.searchParams.get("q") || "").trim().toLowerCase();
     const limit = Math.max(1, Math.min(200, Number(url.searchParams.get("limit") || 100) || 100));
 
-    const where = [];
-    const binds = [];
+    const where = ["site_slug = ?"];
+    const binds = [site.slug];
     if (!includeDrafts) {
       where.push("status = 'published'");
     } else if (statusFilter && VALID_BLOG_STATUSES.has(statusFilter)) {
@@ -628,11 +1423,11 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
       binds.push(trackFilter);
     }
     if (q) {
-      where.push("(LOWER(title) LIKE ? OR LOWER(excerpt) LIKE ? OR LOWER(tags_json) LIKE ? OR LOWER(slug) LIKE ?)");
+      where.push("(LOWER(title) LIKE ? OR LOWER(excerpt) LIKE ? OR LOWER(tags_json) LIKE ? OR LOWER(slug) LIKE ? OR LOWER(post_slug) LIKE ?)");
       const like = `%${q}%`;
-      binds.push(like, like, like, like);
+      binds.push(like, like, like, like, like);
     }
-    const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    const whereSql = `WHERE ${where.join(" AND ")}`;
     const rows = (await env.DB.prepare(
       `SELECT * FROM blog_posts ${whereSql}
        ORDER BY CASE status WHEN 'draft' THEN 0 WHEN 'scheduled' THEN 1 ELSE 2 END,
@@ -640,38 +1435,53 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
        LIMIT ?`
     ).bind(...binds, limit).all()).results || [];
 
-    const counts = await computeCounts(env, includeDrafts);
+    const counts = await computeCounts(env, site.slug, includeDrafts);
     const lastSync = await env.DB.prepare(
-      "SELECT * FROM blog_sync_runs ORDER BY ran_at DESC LIMIT 1"
-    ).first();
+      "SELECT * FROM blog_sync_runs WHERE site_slug = ? ORDER BY ran_at DESC LIMIT 1"
+    ).bind(site.slug).first();
+    const formattedSite = formatSiteRow(site, origin, canManage);
 
     return json({
       ok: true,
-      can_manage: isAdmin,
+      site: formattedSite,
+      can_manage: canManage,
+      can_create_site: isWriteActor(actor),
       viewer: actor ? { login: actor.user.login, name: actor.user.name || actor.user.login } : null,
       counts,
-      tracks: BLOG_TRACK_INFO,
+      tracks: {
+        engineering: { ...BLOG_TRACK_INFO.engineering, label: site.eng_label || "Engineering" },
+        journal: { ...BLOG_TRACK_INFO.journal, label: site.journal_label || "Journal" }
+      },
       feeds: {
-        all: DEFAULT_VEIL_FEED,
-        engineering: DEFAULT_VEIL_ENG_FEED,
-        journal: DEFAULT_VEIL_JOURNAL_FEED,
-        openaw_engineering: `${origin}/api/blogs/rss/engineering.xml`,
-        openaw_journal: `${origin}/api/blogs/rss/journal.xml`,
-        substack: DEFAULT_SUBSTACK_URL
+        all: site.import_rss_url || formattedSite.urls.rss_all,
+        engineering: site.slug === DEFAULT_SITE_SLUG ? DEFAULT_VEIL_ENG_FEED : formattedSite.urls.rss_engineering,
+        journal: site.slug === DEFAULT_SITE_SLUG ? DEFAULT_VEIL_JOURNAL_FEED : formattedSite.urls.rss_journal,
+        openaw_engineering: formattedSite.urls.rss_engineering,
+        openaw_journal: formattedSite.urls.rss_journal,
+        json_feed: formattedSite.urls.json_feed,
+        hosted_blog: formattedSite.urls.hosted_blog,
+        substack: site.substack_url || "",
+        substack_import_rss: formattedSite.urls.substack_import_rss
       },
       last_sync: lastSync || null,
-      posts: rows.map((r) => formatBlogRow(r, false))
+      posts: rows.map((r) => formatBlogRow(r, false, site, origin))
     });
   }
 
-  // POST /api/blogs (create or upsert post)
+  // POST /api/blogs (create or upsert post in caller's publication)
   if (p === "/api/blogs" && m === "POST") {
-    if (!actor) return errorResponse(401, "auth_required", "Sign in as a site admin to create blog posts");
-    if (!isAdmin) return errorResponse(403, "forbidden", "Site admin permission required to manage blogs");
+    if (!actor) return errorResponse(401, "auth_required", "Sign in to create blog posts.");
     const body = await readJson(req);
+    const targetSiteSlug = normalizeSiteSlug((body && body.site) || querySiteSlug);
+    const site = await getBlogSite(env, targetSiteSlug);
+    if (!site) return errorResponse(404, "not_found", `Publication '${targetSiteSlug}' not found. Create it first via POST /api/blogs/sites.`);
+    if (!(await canManageSite(env, actor, site, isSiteAdmin))) {
+      return errorResponse(403, "forbidden", "Publication owner or admin permission required to manage blogs.");
+    }
     const title = String((body && body.title) || "").trim().slice(0, 220);
     if (!title) return errorResponse(400, "invalid", "title is required");
-    const slug = slugifyBlog((body && body.slug) || title);
+    const pSlug = slugifyBlog((body && body.slug) || title);
+    const dbKey = storageSlug(site.slug, pSlug);
     const tags = sanitizeTags(body && body.tags);
     const explicitTrack = normalizeBlogTrack(body && body.track);
     const track = explicitTrack || resolveBlogTrack({ tags, title });
@@ -679,69 +1489,75 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
     const status = VALID_BLOG_STATUSES.has(statusRaw) ? statusRaw : "draft";
     const excerpt = String((body && body.excerpt) || "").trim().slice(0, 600);
     const contentMd = String((body && body.content_md) || "").slice(0, 200000);
-    const author = String((body && body.author) || actor.user.name || actor.user.login || "David").trim().slice(0, 80);
+    const author = String((body && body.author) || actor.user.name || actor.user.login || "Author").trim().slice(0, 80);
     const publishedAt = String((body && body.published_at) || (status === "published" ? new Date().toISOString() : "")).trim().slice(0, 40);
-    const canonicalUrl = sanitizeHttpsUrl(body && body.canonical_url) || `${DEFAULT_BLOG_ORIGIN}/blog/${slug}`;
+    const canonicalUrl = sanitizeHttpsUrl(body && body.canonical_url) || buildCanonicalPostUrl(site, pSlug, origin);
     const substackUrl = sanitizeHttpsUrl(body && body.substack_url);
     const rawSync = String((body && body.substack_sync) || "").trim().toLowerCase();
     const substackSync = substackUrl
       ? "synced"
       : VALID_SUBSTACK_MODES.has(rawSync)
         ? rawSync
-        : track === "journal"
-          ? "auto"
-          : "skip";
+        : defaultSubstackSyncFor(track, site);
     const now = new Date().toISOString();
-    const login = actor.user.login || "admin";
+    const login = actor.user.login || "member";
 
-    const existing = await env.DB.prepare("SELECT slug FROM blog_posts WHERE slug = ?").bind(slug).first();
+    const existing = await env.DB.prepare("SELECT slug FROM blog_posts WHERE slug = ?").bind(dbKey).first();
     if (existing) {
       await env.DB.prepare(
         `UPDATE blog_posts
-         SET title = ?, excerpt = ?, content_md = ?, track = ?, track_pinned = ?, status = ?,
+         SET site_slug = ?, post_slug = ?, title = ?, excerpt = ?, content_md = ?, track = ?, track_pinned = ?, status = ?,
              published_at = ?, tags_json = ?, author = ?, canonical_url = ?,
              substack_sync = ?, substack_url = ?, updated_by = ?, updated_at = ?
          WHERE slug = ?`
       ).bind(
-        title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status,
+        site.slug, pSlug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status,
         publishedAt, JSON.stringify(tags), author, canonicalUrl,
-        substackSync, substackUrl, login, now, slug
+        substackSync, substackUrl, login, now, dbKey
       ).run();
     } else {
       await env.DB.prepare(
         `INSERT INTO blog_posts
-         (slug, title, excerpt, content_md, track, track_pinned, status, published_at, tags_json, author,
+         (slug, site_slug, post_slug, title, excerpt, content_md, track, track_pinned, status, published_at, tags_json, author,
           canonical_url, substack_sync, substack_url, source, created_by, updated_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'openaw', ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'openaw', ?, ?, ?, ?)`
       ).bind(
-        slug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status,
+        dbKey, site.slug, pSlug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status,
         publishedAt, JSON.stringify(tags), author, canonicalUrl,
         substackSync, substackUrl, login, login, now, now
       ).run();
     }
 
-    const saved = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
-    return json({ ok: true, created: !existing, post: formatBlogRow(saved, true) }, existing ? 200 : 201);
+    const saved = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(dbKey).first();
+    const formatted = formatBlogRow(saved, true, site, origin);
+    if (status === "published") await firePublishWebhook(ctx, site, formatted, origin);
+    return json({ ok: true, created: !existing, post: formatted }, existing ? 200 : 201);
   }
 
-  // Single post routes: /api/blogs/:slug
+  // Single post routes: /api/blogs/:slug(?site=...)
   const slugMatch = /^\/api\/blogs\/([a-z0-9][a-z0-9-]{0,95})$/.exec(p);
   if (!slugMatch) return errorResponse(404, "not_found", "Unknown /api/blogs route");
-  const slug = slugMatch[1];
+  const pSlug = slugMatch[1];
+  const site = await getBlogSite(env, querySiteSlug);
+  if (!site) return errorResponse(404, "not_found", "Publication not found");
+  const canManage = await canManageSite(env, actor, site, isSiteAdmin);
+  const dbKey = storageSlug(site.slug, pSlug);
 
   if (m === "GET") {
-    const row = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
+    const row = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ? OR (site_slug = ? AND post_slug = ?) LIMIT 1")
+      .bind(dbKey, site.slug, pSlug).first();
     if (!row) return errorResponse(404, "not_found", "Blog post not found");
-    if (row.status !== "published" && !isAdmin) {
-      return errorResponse(403, "forbidden", "Draft posts require site admin access");
+    if (row.status !== "published" && !canManage) {
+      return errorResponse(403, "forbidden", "Draft posts require publication owner or admin access");
     }
-    return json({ ok: true, post: formatBlogRow(row, true) });
+    return json({ ok: true, post: formatBlogRow(row, true, site, origin) });
   }
 
   if (m === "PATCH") {
-    if (!actor) return errorResponse(401, "auth_required", "Sign in as a site admin to update blog posts");
-    if (!isAdmin) return errorResponse(403, "forbidden", "Site admin permission required to manage blogs");
-    const existing = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
+    if (!actor) return errorResponse(401, "auth_required", "Sign in to update blog posts");
+    if (!canManage) return errorResponse(403, "forbidden", "Publication owner or admin permission required to manage blogs");
+    const existing = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ? OR (site_slug = ? AND post_slug = ?) LIMIT 1")
+      .bind(dbKey, site.slug, pSlug).first();
     if (!existing) return errorResponse(404, "not_found", "Blog post not found");
     const body = await readJson(req);
 
@@ -776,7 +1592,7 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
         : existing.published_at;
 
     const canonicalUrl = body && body.canonical_url !== undefined
-      ? (sanitizeHttpsUrl(body.canonical_url) || `${DEFAULT_BLOG_ORIGIN}/blog/${slug}`)
+      ? (sanitizeHttpsUrl(body.canonical_url) || buildCanonicalPostUrl(site, displayPostSlug(existing), origin))
       : existing.canonical_url;
 
     const substackUrl = body && body.substack_url !== undefined
@@ -791,7 +1607,7 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
     } else if (substackUrl) {
       substackSync = "synced";
     } else if (trackChanged) {
-      substackSync = track === "journal" ? "auto" : "skip";
+      substackSync = defaultSubstackSyncFor(track, site);
     }
 
     const now = new Date().toISOString();
@@ -804,20 +1620,23 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
     ).bind(
       title, excerpt, contentMd, track, trackPinned, status,
       publishedAt, JSON.stringify(tags), author, canonicalUrl,
-      substackSync, substackUrl, actor.user.login || "admin", now, slug
+      substackSync, substackUrl, actor.user.login || "member", now, existing.slug
     ).run();
 
-    const updated = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
-    return json({ ok: true, post: formatBlogRow(updated, true) });
+    const updated = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(existing.slug).first();
+    const formatted = formatBlogRow(updated, true, site, origin);
+    if (status === "published") await firePublishWebhook(ctx, site, formatted, origin);
+    return json({ ok: true, post: formatted });
   }
 
   if (m === "DELETE") {
-    if (!actor) return errorResponse(401, "auth_required", "Sign in as a site admin to delete blog posts");
-    if (!isAdmin) return errorResponse(403, "forbidden", "Site admin permission required to manage blogs");
-    const existing = await env.DB.prepare("SELECT slug FROM blog_posts WHERE slug = ?").bind(slug).first();
+    if (!actor) return errorResponse(401, "auth_required", "Sign in to delete blog posts");
+    if (!canManage) return errorResponse(403, "forbidden", "Publication owner or admin permission required to manage blogs");
+    const existing = await env.DB.prepare("SELECT slug FROM blog_posts WHERE slug = ? OR (site_slug = ? AND post_slug = ?) LIMIT 1")
+      .bind(dbKey, site.slug, pSlug).first();
     if (!existing) return errorResponse(404, "not_found", "Blog post not found");
-    await env.DB.prepare("DELETE FROM blog_posts WHERE slug = ?").bind(slug).run();
-    return json({ ok: true, deleted: slug });
+    await env.DB.prepare("DELETE FROM blog_posts WHERE slug = ?").bind(existing.slug).run();
+    return json({ ok: true, deleted: pSlug, site: site.slug });
   }
 
   return errorResponse(405, "method_not_allowed", "Method not allowed");
@@ -825,11 +1644,60 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
 
 export const BLOGS_MCP_TOOLS = [
   {
+    name: "blog_list_sites",
+    description: "List all Dual-Blog publications on openAW (including hosted URLs /b/<slug>, Substack import RSS feeds, and JSON Feed URLs).",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false }
+  },
+  {
+    name: "blog_create_site",
+    description: "Create a new self-serve Dual-Blog publication for yourself or your org on openAW (hosted free at /b/<slug>, or connected to your own website + Substack).",
+    inputSchema: {
+      type: "object",
+      required: ["name"],
+      properties: {
+        slug: { type: "string", description: "URL slug (hosted at https://www.openaw.org/b/<slug>)." },
+        name: { type: "string", description: "Publication display name." },
+        description: { type: "string" },
+        project_slug: { type: "string", description: "Optional openAW project/Space slug to share edit rights with." },
+        hosting_mode: { type: "string", enum: ["openaw_hosted", "external_website", "hybrid"] },
+        website_url: { type: "string", description: "Optional custom website URL (https://...)." },
+        import_rss_url: { type: "string", description: "Optional existing RSS feed URL to import posts from." },
+        substack_url: { type: "string", description: "Optional Substack publication URL (https://you.substack.com)." },
+        substack_track: { type: "string", enum: ["journal", "engineering", "both", "none"] },
+        eng_label: { type: "string" },
+        journal_label: { type: "string" },
+        publish_webhook_url: { type: "string", description: "Optional HTTPS deploy/rebuild webhook fired on publish." }
+      }
+    }
+  },
+  {
+    name: "blog_configure_site",
+    description: "Update hosting mode, custom website URL, Substack URL/track, RSS import URL, or publish webhook on a publication you own.",
+    inputSchema: {
+      type: "object",
+      required: ["site"],
+      properties: {
+        site: { type: "string", description: "Publication slug." },
+        name: { type: "string" },
+        description: { type: "string" },
+        hosting_mode: { type: "string", enum: ["openaw_hosted", "external_website", "hybrid"] },
+        website_url: { type: "string" },
+        import_rss_url: { type: "string" },
+        substack_url: { type: "string" },
+        substack_track: { type: "string", enum: ["journal", "engineering", "both", "none"] },
+        eng_label: { type: "string" },
+        journal_label: { type: "string" },
+        publish_webhook_url: { type: "string" }
+      }
+    }
+  },
+  {
     name: "blog_list",
-    description: "List managed posts across the Engineering and Journal (Substack-synced) blog tracks on openAW.",
+    description: "List managed posts across Engineering and Journal (Substack-synced) tracks for a publication (default 'aitherium').",
     inputSchema: {
       type: "object",
       properties: {
+        site: { type: "string", description: "Publication slug (default 'aitherium')." },
         track: { type: "string", enum: ["engineering", "journal"], description: "Filter by track" },
         status: { type: "string", enum: ["draft", "scheduled", "published", "archived"] },
         q: { type: "string", description: "Search title, excerpt, tags, or slug" },
@@ -843,16 +1711,20 @@ export const BLOGS_MCP_TOOLS = [
     inputSchema: {
       type: "object",
       required: ["slug"],
-      properties: { slug: { type: "string" } }
+      properties: {
+        site: { type: "string", description: "Publication slug (default 'aitherium')." },
+        slug: { type: "string" }
+      }
     }
   },
   {
     name: "blog_upsert",
-    description: "Create or update a blog post in either the engineering or journal (Substack) track.",
+    description: "Create or update a blog post in either the engineering or journal (Substack) track of a publication you own.",
     inputSchema: {
       type: "object",
       required: ["title"],
       properties: {
+        site: { type: "string", description: "Publication slug (default 'aitherium')." },
         slug: { type: "string" },
         title: { type: "string" },
         excerpt: { type: "string" },
@@ -867,11 +1739,12 @@ export const BLOGS_MCP_TOOLS = [
   },
   {
     name: "blog_set_track",
-    description: "Flip a blog post between engineering (blog.aitherium.com) and journal (blog.aitherium.com + Substack).",
+    description: "Flip a blog post between engineering and journal tracks.",
     inputSchema: {
       type: "object",
       required: ["slug", "track"],
       properties: {
+        site: { type: "string", description: "Publication slug (default 'aitherium')." },
         slug: { type: "string" },
         track: { type: "string", enum: ["engineering", "journal"] }
       }
@@ -884,6 +1757,7 @@ export const BLOGS_MCP_TOOLS = [
       type: "object",
       required: ["slug", "status"],
       properties: {
+        site: { type: "string", description: "Publication slug (default 'aitherium')." },
         slug: { type: "string" },
         status: { type: "string", enum: ["draft", "scheduled", "published"] },
         published_at: { type: "string" }
@@ -892,10 +1766,11 @@ export const BLOGS_MCP_TOOLS = [
   },
   {
     name: "blog_sync_feeds",
-    description: "Sync live blog.aitherium.com RSS and aitherium.substack.com archive into openAW Dual-Blog Studio.",
+    description: "Sync a publication's configured RSS feed and Substack archive into openAW Dual-Blog Studio.",
     inputSchema: {
       type: "object",
       properties: {
+        site: { type: "string", description: "Publication slug (default 'aitherium')." },
         feed_url: { type: "string" },
         substack_archive_url: { type: "string" }
       }
@@ -907,85 +1782,131 @@ export async function handleBlogsMcpTool(name, args, { env, user, need, ToolErro
   if (!name || !name.startsWith("blog_")) return null;
   await ensureBlogsTables(env);
   const a = args || {};
-  const isAdmin = Boolean(user && typeof isSiteAdmin === "function" && isSiteAdmin(user, env));
+  const origin = typeof appOrigin === "function" ? appOrigin(env) : "https://www.openaw.org";
+  const actor = user ? { user, scope: user.scopes || "read write", via: "token" } : null;
+
+  if (name === "blog_list_sites") {
+    const rows = (await env.DB.prepare("SELECT * FROM blog_sites ORDER BY CASE WHEN slug='aitherium' THEN 0 ELSE 1 END, updated_at DESC LIMIT 100").all()).results || [];
+    const sites = [];
+    for (const r of rows) sites.push(formatSiteRow(r, origin, await canManageSite(env, actor, r, isSiteAdmin)));
+    return { ok: true, sites };
+  }
+
+  if (name === "blog_create_site" || name === "blog_configure_site") {
+    if (typeof need === "function") need("write");
+    const method = name === "blog_create_site" ? "POST" : "PATCH";
+    const targetPath = name === "blog_create_site"
+      ? "/api/blogs/sites"
+      : `/api/blogs/sites/${encodeURIComponent(normalizeSiteSlug(a.site))}`;
+    const res = await handleBlogsRoute(
+      { method, headers: new Headers() },
+      env,
+      null,
+      new URL(`https://openaw.local${targetPath}`),
+      {
+        json: (data, status = 200) => ({ __status: status, data }),
+        errorResponse: (status, code, message) => ({ __status: status, error: { code, message } }),
+        readJson: async () => a,
+        sessionUser: async () => user || null,
+        tokenUser: async () => user || null,
+        isSiteAdmin,
+        appOrigin: () => origin
+      }
+    );
+    if (res && res.error) throw new ToolError(res.error.message || res.error.code);
+    return res && res.data;
+  }
+
+  const siteSlug = normalizeSiteSlug(a.site || DEFAULT_SITE_SLUG);
+  const site = await getBlogSite(env, siteSlug);
+  if (!site) throw new ToolError(`Publication '${siteSlug}' not found`);
+  const canManage = await canManageSite(env, actor, site, isSiteAdmin);
 
   if (name === "blog_list") {
     const track = normalizeBlogTrack(a.track);
     const status = typeof a.status === "string" && VALID_BLOG_STATUSES.has(a.status) ? a.status : null;
     const q = String(a.q || "").trim().toLowerCase();
     const limit = Math.max(1, Math.min(200, Number(a.limit || 50) || 50));
-    const where = [];
-    const binds = [];
-    if (!isAdmin) where.push("status = 'published'");
+    const where = ["site_slug = ?"];
+    const binds = [site.slug];
+    if (!canManage) where.push("status = 'published'");
     else if (status) { where.push("status = ?"); binds.push(status); }
     if (track) { where.push("track = ?"); binds.push(track); }
     if (q) {
-      where.push("(LOWER(title) LIKE ? OR LOWER(excerpt) LIKE ? OR LOWER(slug) LIKE ?)");
+      where.push("(LOWER(title) LIKE ? OR LOWER(excerpt) LIKE ? OR LOWER(slug) LIKE ? OR LOWER(post_slug) LIKE ?)");
       const like = `%${q}%`;
-      binds.push(like, like, like);
+      binds.push(like, like, like, like);
     }
-    const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    const whereSql = `WHERE ${where.join(" AND ")}`;
     const rows = (await env.DB.prepare(
       `SELECT * FROM blog_posts ${whereSql} ORDER BY COALESCE(NULLIF(published_at, ''), updated_at) DESC LIMIT ?`
     ).bind(...binds, limit).all()).results || [];
-    const counts = await computeCounts(env, isAdmin);
-    return { counts, posts: rows.map((r) => formatBlogRow(r, false)) };
+    const counts = await computeCounts(env, site.slug, canManage);
+    return { site: formatSiteRow(site, origin, canManage), counts, posts: rows.map((r) => formatBlogRow(r, false, site, origin)) };
   }
 
   if (name === "blog_get") {
-    const slug = slugifyBlog(a.slug);
-    const row = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
+    const pSlug = slugifyBlog(a.slug);
+    const dbKey = storageSlug(site.slug, pSlug);
+    const row = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ? OR (site_slug = ? AND post_slug = ?) LIMIT 1")
+      .bind(dbKey, site.slug, pSlug).first();
     if (!row) throw new ToolError("Blog post not found");
-    if (row.status !== "published" && !isAdmin) throw new ToolError("Site admin access required for drafts");
-    return formatBlogRow(row, true);
+    if (row.status !== "published" && !canManage) throw new ToolError("Publication owner or admin access required for drafts");
+    return formatBlogRow(row, true, site, origin);
   }
 
   if (name === "blog_upsert" || name === "blog_set_track" || name === "blog_schedule" || name === "blog_sync_feeds") {
     if (typeof need === "function") need("write");
-    if (!isAdmin) throw new ToolError("Site admin access required to manage blogs");
+    if (!canManage) throw new ToolError("Publication owner or admin access required to manage blogs");
   }
 
   if (name === "blog_sync_feeds") {
     return syncLiveBlogs(env, (user && user.login) || "mcp", {
+      siteSlug: site.slug,
       feedUrl: sanitizeHttpsUrl(a.feed_url) || undefined,
       substackArchiveUrl: sanitizeHttpsUrl(a.substack_archive_url) || undefined
     });
   }
 
   if (name === "blog_set_track") {
-    const slug = slugifyBlog(a.slug);
+    const pSlug = slugifyBlog(a.slug);
+    const dbKey = storageSlug(site.slug, pSlug);
     const track = normalizeBlogTrack(a.track);
     if (!track) throw new ToolError("track must be 'engineering' or 'journal'");
-    const existing = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
+    const existing = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ? OR (site_slug = ? AND post_slug = ?) LIMIT 1")
+      .bind(dbKey, site.slug, pSlug).first();
     if (!existing) throw new ToolError("Blog post not found");
-    const nextSync = existing.substack_url ? "synced" : (track === "journal" ? "auto" : "skip");
+    const nextSync = existing.substack_url ? "synced" : defaultSubstackSyncFor(track, site);
     const now = new Date().toISOString();
     await env.DB.prepare(
       "UPDATE blog_posts SET track = ?, track_pinned = 1, substack_sync = ?, updated_by = ?, updated_at = ? WHERE slug = ?"
-    ).bind(track, nextSync, user.login || "mcp", now, slug).run();
-    const updated = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
-    return formatBlogRow(updated, false);
+    ).bind(track, nextSync, user.login || "mcp", now, existing.slug).run();
+    const updated = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(existing.slug).first();
+    return formatBlogRow(updated, false, site, origin);
   }
 
   if (name === "blog_schedule") {
-    const slug = slugifyBlog(a.slug);
+    const pSlug = slugifyBlog(a.slug);
+    const dbKey = storageSlug(site.slug, pSlug);
     const st = String(a.status || "").trim().toLowerCase();
     if (!VALID_BLOG_STATUSES.has(st)) throw new ToolError("invalid status");
-    const existing = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
+    const existing = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ? OR (site_slug = ? AND post_slug = ?) LIMIT 1")
+      .bind(dbKey, site.slug, pSlug).first();
     if (!existing) throw new ToolError("Blog post not found");
     const pub = a.published_at !== undefined ? String(a.published_at || "").trim() : (st === "published" && !existing.published_at ? new Date().toISOString() : existing.published_at);
     const now = new Date().toISOString();
     await env.DB.prepare(
       "UPDATE blog_posts SET status = ?, published_at = ?, updated_by = ?, updated_at = ? WHERE slug = ?"
-    ).bind(st, pub, user.login || "mcp", now, slug).run();
-    const updated = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
-    return formatBlogRow(updated, false);
+    ).bind(st, pub, user.login || "mcp", now, existing.slug).run();
+    const updated = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(existing.slug).first();
+    return formatBlogRow(updated, false, site, origin);
   }
 
   if (name === "blog_upsert") {
     const title = String(a.title || "").trim().slice(0, 220);
     if (!title) throw new ToolError("title is required");
-    const slug = slugifyBlog(a.slug || title);
+    const pSlug = slugifyBlog(a.slug || title);
+    const dbKey = storageSlug(site.slug, pSlug);
     const tags = sanitizeTags(a.tags);
     const explicitTrack = normalizeBlogTrack(a.track);
     const track = explicitTrack || resolveBlogTrack({ tags, title });
@@ -995,31 +1916,33 @@ export async function handleBlogsMcpTool(name, args, { env, user, need, ToolErro
     const pub = String(a.published_at || (status === "published" ? new Date().toISOString() : "")).trim();
     const syncMode = VALID_SUBSTACK_MODES.has(String(a.substack_sync || "").toLowerCase())
       ? String(a.substack_sync).toLowerCase()
-      : (track === "journal" ? "auto" : "skip");
+      : defaultSubstackSyncFor(track, site);
     const now = new Date().toISOString();
     const login = user.login || "mcp";
-    const existing = await env.DB.prepare("SELECT slug FROM blog_posts WHERE slug = ?").bind(slug).first();
+    const canonical = buildCanonicalPostUrl(site, pSlug, origin);
+    const existing = await env.DB.prepare("SELECT slug FROM blog_posts WHERE slug = ?").bind(dbKey).first();
     if (existing) {
       await env.DB.prepare(
-        `UPDATE blog_posts SET title = ?, excerpt = ?, content_md = ?, track = ?, track_pinned = ?, status = ?,
+        `UPDATE blog_posts SET site_slug = ?, post_slug = ?, title = ?, excerpt = ?, content_md = ?, track = ?, track_pinned = ?, status = ?,
          published_at = ?, tags_json = ?, substack_sync = ?, updated_by = ?, updated_at = ? WHERE slug = ?`
-      ).bind(title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status, pub, JSON.stringify(tags), syncMode, login, now, slug).run();
+      ).bind(site.slug, pSlug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status, pub, JSON.stringify(tags), syncMode, login, now, dbKey).run();
     } else {
       await env.DB.prepare(
         `INSERT INTO blog_posts
-         (slug, title, excerpt, content_md, track, track_pinned, status, published_at, tags_json, author,
+         (slug, site_slug, post_slug, title, excerpt, content_md, track, track_pinned, status, published_at, tags_json, author,
           canonical_url, substack_sync, substack_url, source, created_by, updated_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'openaw', ?, ?, ?, ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'openaw', ?, ?, ?, ?)`
       ).bind(
-        slug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status, pub, JSON.stringify(tags),
-        user.name || login, `${DEFAULT_BLOG_ORIGIN}/blog/${slug}`, syncMode, login, login, now, now
+        dbKey, site.slug, pSlug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status, pub, JSON.stringify(tags),
+        user.name || login, canonical, syncMode, login, login, now, now
       ).run();
     }
-    const saved = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(slug).first();
+    const saved = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(dbKey).first();
     return {
       ok: true,
-      origin: typeof appOrigin === "function" ? appOrigin(env) : "https://www.openaw.org",
-      post: formatBlogRow(saved, true)
+      origin,
+      site: formatSiteRow(site, origin, true),
+      post: formatBlogRow(saved, true, site, origin)
     };
   }
 
@@ -1028,18 +1951,38 @@ export async function handleBlogsMcpTool(name, args, { env, user, need, ToolErro
 
 export const BLOGS_OPENAPI_PATHS = {
   "/api/blogs": {
-    get: { summary: "List Engineering and Journal blog posts with counts and Substack sync status" },
-    post: { summary: "Create or update a blog post in either Engineering or Journal track (site admin)" }
+    get: { summary: "List Engineering and Journal blog posts for a publication (?site=<slug>, default aitherium)" },
+    post: { summary: "Create or update a blog post in either track of your publication" }
   },
-  "/api/blogs/{slug}": {
-    get: { summary: "Fetch one blog post by slug" },
-    patch: { summary: "Update post metadata, flip Engineering <-> Journal track, or schedule (site admin)" },
-    delete: { summary: "Delete a blog post from openAW Blog Studio (site admin)" }
+  "/api/blogs/sites": {
+    get: { summary: "List all Dual-Blog publications on openAW with hosted URLs, RSS & JSON Feed endpoints" },
+    post: { summary: "Self-serve create a new Dual-Blog publication (hosted free at /b/<slug>, or connected to your own website + Substack)" }
+  },
+  "/api/blogs/sites/{site}": {
+    get: { summary: "Get configuration and feed URLs for a publication" },
+    patch: { summary: "Configure hosting_mode, website_url, substack_url, substack_track, RSS import, or publish webhook" }
+  },
+  "/api/blogs/sites/{site}/rss/{track}.xml": {
+    get: { summary: "Per-site RSS 2.0 feed (all, engineering, or journal — paste journal.xml into Substack Settings -> Import Posts)" }
+  },
+  "/api/blogs/sites/{site}/feed.json": {
+    get: { summary: "CORS-enabled JSON Feed 1.1 for rendering a publication on any external website" }
+  },
+  "/api/blogs/sites/{site}/posts/{slug}.md": {
+    get: { summary: "Download a published post as YAML-frontmatter Markdown" }
   },
   "/api/blogs/sync": {
-    post: { summary: "Sync live blog.aitherium.com RSS and aitherium.substack.com archive into D1 (site admin)" }
+    post: { summary: "Sync a publication's configured RSS feed and Substack archive into Blog Studio" }
   },
-  "/api/blogs/rss/{track}.xml": {
-    get: { summary: "Per-track RSS 2.0 feed (engineering or journal)" }
+  "/api/blogs/{slug}": {
+    get: { summary: "Get full markdown and metadata for one blog post" },
+    patch: { summary: "Update title, markdown, track, schedule, or Substack sync metadata" },
+    delete: { summary: "Delete a blog post from a publication" }
+  },
+  "/api/blogs/rss/engineering.xml": {
+    get: { summary: "RSS 2.0 feed for the Aitherium Engineering track" }
+  },
+  "/api/blogs/rss/journal.xml": {
+    get: { summary: "RSS 2.0 feed for the Aitherium Journal (Substack-synced) track" }
   }
 };

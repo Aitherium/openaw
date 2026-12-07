@@ -371,3 +371,43 @@ html, body {
   .bl-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bl-grid-2 { grid-template-columns: 1fr; }
 }
+
+.bl-site-select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+.bl-code {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--emerald);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.bl-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(4, 6, 10, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.bl-modal[hidden] { display: none; }
+.bl-modal-card {
+  width: 100%;
+  max-width: 740px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
