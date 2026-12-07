@@ -241,9 +241,19 @@ test('Global Law immutable edge cache, path hardening, ShadowBroker lead tagging
       body: body !== undefined ? JSON.stringify(body) : undefined,
     }), env, CTX)
 
-    // 1. Path traversal refused on /api/law/read
-    const badPath = await call('GET', '/api/law/read?path=../../etc/passwd')
-    assert.equal(badPath.status, 422)
+    // 1. Path traversal refused on /api/law/read and /api/law/compare (including double-encoded & backslash variants without calling fetchImpl)
+    const callsBeforeBad = calls.length
+    for (const badReq of [
+      '/api/law/read?path=../../etc/passwd',
+      '/api/law/read?path=%252e%252e%252fetc%252fpasswd',
+      '/api/law/read?path=foo%5c..%5cbar',
+      '/api/law/read?path=united-states%2f..%2fetc',
+      '/api/law/compare?path=%252e%252e%252fetc%252fpasswd&date_a=2025-01-01&date_b=2026-01-01',
+    ]) {
+      const badRes = await call('GET', badReq)
+      assert.equal(badRes.status, 422, `Expected 422 for ${badReq}, got ${badRes.status}`)
+    }
+    assert.equal(calls.length, callsBeforeBad, 'Invalid law paths must never invoke upstream fetchImpl')
 
     // 2. Dated /api/law/read hits upstream once, then serves from immutable openaw-d1 cache
     const r1 = await call('GET', '/api/law/read?path=united-states/federal/usc/title-11/1182.md&date=2022-05-01')

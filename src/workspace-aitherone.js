@@ -250,84 +250,155 @@ export async function ensureAitherOneTables(env) {
           .run();
       }
     }
-    // Seed a welcome AitherOne doc in workspace_docs (if projects table has openaw or standalone)
+    // Seed a welcome AitherOne doc in workspace_docs when the openaw project exists
     const openawProj = await env.DB.prepare(`SELECT id FROM projects WHERE slug = 'openaw' LIMIT 1`).first().catch(() => null);
-    const projId = (openawProj && openawProj.id) || "openaw";
-    const welcomeDocId = "doc_one_welcome";
-    const welcomeMd =
-      "# Welcome to AitherOne on openAW\n\n" +
-      "AitherOne brings **Notebooks**, **Collaborative Markdown Docs**, **Structured Databases**, and **Agent Tracked-Change Proposals** directly into openAW.\n\n" +
-      "## Connected Surfaces\n" +
-      "- **GrantDesk (Vesta):** `/grants` — Grants.gov NOFO radar, ProPublica 990 verification, 6-stage grant writing & compliance gate\n" +
-      "- **Global Law (`lexifina/global-law`):** `/grants#law` — point-in-time statutes across ~200 jurisdictions\n" +
-      "- **NVIDIA Auto Ontology:** `/grants#ontology` — Apache Ossie YAML semantic model + verified SQL\n" +
-      "- **TaxDesk:** `/#app=taxdesk` — 1040, Schedule C & 1099-B CPA packages\n" +
-      "- **AitherOS Veil AitherOne:** `https://aitherium.com/workspace/one` (Strata-backed rich editor + Nexus/KnowledgeGraph sync)\n";
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO workspace_docs
-       (id, project_id, parent_id, slug, title, icon, content_md, pinned, source_url, position, version, created_by, updated_by, created_at, updated_at)
-       VALUES (?, ?, NULL, 'aitherone-welcome', 'AitherOne Workspace Guide', '📓', ?, 1, 'https://aitherium.com/workspace/one', 0, 1, 'aither', 'aither', ?, ?)`
-    )
-      .bind(welcomeDocId, projId, welcomeMd, ts, ts)
-      .run();
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO aitherone_doc_proposals
-       (id, doc_id, project_slug, proposer, summary, proposed_md, status, created_at)
-       VALUES ('prop_one_welcome_vesta', ?, 'openaw', 'vesta', 'Add 2 CFR 200.414 de minimis indirect cost note & Global Law verification reminder', ?, 'pending', ?)`
-    )
-      .bind(
-        welcomeDocId,
-        welcomeMd +
-          "\n## Agent Compliance Reminder (Vesta)\n" +
-          "Always verify `26 U.S.C. § 501(c)(3)` and `2 CFR Part 200` citations via `/grants#law` before filing any nonprofit proposal.\n",
-        ts
+    if (openawProj && openawProj.id) {
+      const projId = openawProj.id;
+      const welcomeDocId = "doc_one_welcome";
+      const welcomeMd =
+        "# Welcome to AitherOne on openAW\n\n" +
+        "AitherOne brings **Notebooks**, **Collaborative Markdown Docs**, **Structured Databases**, and **Agent Tracked-Change Proposals** directly into openAW.\n\n" +
+        "## Connected Surfaces\n" +
+        "- **GrantDesk (Vesta):** `/grants` — Grants.gov NOFO radar, ProPublica 990 verification, 6-stage grant writing & compliance gate\n" +
+        "- **Global Law (`lexifina/global-law`):** `/grants#law` — point-in-time statutes across ~200 jurisdictions\n" +
+        "- **NVIDIA Auto Ontology:** `/grants#ontology` — Apache Ossie YAML semantic model + verified SQL\n" +
+        "- **TaxDesk:** `/#app=taxdesk` — 1040, Schedule C & 1099-B CPA packages\n" +
+        "- **AitherOS Veil AitherOne:** `https://aitherium.com/workspace/one` (Strata-backed rich editor + Nexus/KnowledgeGraph sync)\n";
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO workspace_docs
+         (id, project_id, parent_id, slug, title, icon, content_md, pinned, source_url, position, version, created_by, updated_by, created_at, updated_at)
+         VALUES (?, ?, NULL, 'aitherone-welcome', 'AitherOne Workspace Guide', '📓', ?, 1, 'https://aitherium.com/workspace/one', 0, 1, 'aither', 'aither', ?, ?)`
       )
-      .run();
+        .bind(welcomeDocId, projId, welcomeMd, ts, ts)
+        .run();
+      await env.DB.prepare(
+        `INSERT OR IGNORE INTO aitherone_doc_proposals
+         (id, doc_id, project_slug, proposer, summary, proposed_md, status, created_at)
+         VALUES ('prop_one_welcome_vesta', ?, 'openaw', 'vesta', 'Add 2 CFR 200.414 de minimis indirect cost note & Global Law verification reminder', ?, 'pending', ?)`
+      )
+        .bind(
+          welcomeDocId,
+          welcomeMd +
+            "\n## Agent Compliance Reminder (Vesta)\n" +
+            "Always verify `26 U.S.C. § 501(c)(3)` and `2 CFR Part 200` citations via `/grants#law` before filing any nonprofit proposal.\n",
+          ts
+        )
+        .run();
+    }
 
     oneSeededReady.add(env.DB);
   }
 }
 
-async function resolveProjectAccess(env, rawSlug, user, { requireWrite = false, isSiteAdmin } = {}) {
+const ONE_ROLE_RANK = { visitor: 0, member: 1, contributor: 2, lead: 3, owner: 4 };
+
+async function resolveProjectAccess(env, rawSlug, user, { requireWrite = false, minRole = "member", isSiteAdmin, effectiveProject, projectBySlug } = {}) {
+  if (user && user.banned_at) {
+    return { ok: false, status: 403, code: "banned", message: "This account is suspended" };
+  }
   const slug = slugify(rawSlug || "openaw");
   let project = null;
   try {
-    project = await env.DB.prepare(`SELECT id, slug, name, visibility FROM projects WHERE slug = ? LIMIT 1`)
-      .bind(slug)
-      .first();
+    if (typeof projectBySlug === "function") {
+      project = await projectBySlug(env, slug);
+    } else {
+      const raw = await env.DB.prepare(`SELECT id, slug, name, visibility FROM projects WHERE slug = ? LIMIT 1`)
+        .bind(slug)
+        .first();
+      if (raw) {
+        if (typeof effectiveProject === "function") {
+          project = await effectiveProject(env, raw);
+        } else {
+          project = raw;
+          if (project.visibility === "hidden") project = { ...project, visibility: "private" };
+          else if (project.visibility !== "private") {
+            const ov = await env.DB.prepare(`SELECT visibility FROM project_privacy WHERE project_id = ? LIMIT 1`).bind(project.id).first().catch(() => null);
+            if (ov && ov.visibility) project = { ...project, visibility: ov.visibility === "hidden" ? "private" : ov.visibility };
+          }
+        }
+      }
+    }
   } catch {
     project = null;
   }
 
-  if (project && project.visibility === "private") {
-    if (!user) return { ok: false, status: 404, code: "not_found", message: "Workspace not found" };
-    const admin = typeof isSiteAdmin === "function" && isSiteAdmin(user);
-    if (!admin) {
-      const mem = await env.DB.prepare(
-        `SELECT role FROM memberships WHERE project_id = ? AND user_id = ? LIMIT 1`
+  if (!project) {
+    return { ok: false, status: 404, code: "not_found", message: "Workspace not found" };
+  }
+
+  const admin = Boolean(user && typeof isSiteAdmin === "function" && isSiteAdmin(user, env));
+  const mem = user
+    ? await env.DB.prepare(
+        `SELECT role, banned_at FROM memberships WHERE project_id = ? AND user_id = ? LIMIT 1`
       )
         .bind(project.id, user.id)
         .first()
-        .catch(() => null);
-      if (!mem) return { ok: false, status: 404, code: "not_found", message: "Workspace not found" };
-      if (requireWrite && !["owner", "lead", "contributor", "member"].includes(mem.role)) {
-        return { ok: false, status: 403, code: "forbidden", message: "Write access required in this workspace." };
-      }
-    }
-  } else if (requireWrite) {
+        .catch(() => null)
+    : null;
+
+  if (project.visibility === "private" && !admin) {
+    if (!user || !mem || mem.banned_at) return { ok: false, status: 404, code: "not_found", message: "Workspace not found" };
+  }
+
+  if (user && mem && mem.banned_at && !admin) {
+    return { ok: false, status: 403, code: "banned", message: "You are banned from this workspace" };
+  }
+
+  if (requireWrite) {
     if (!user) return { ok: false, status: 401, code: "unauthorized", message: "Sign in or send a Bearer PAT with write scope." };
     if (user.scopes && !user.scopes.includes("write")) {
       return { ok: false, status: 403, code: "forbidden", message: "Token requires write scope." };
+    }
+    if (!admin) {
+      const minRank = ONE_ROLE_RANK[minRole] || 1;
+      const curRank = mem ? (ONE_ROLE_RANK[mem.role] || 0) : 0;
+      if (!mem || curRank < minRank) {
+        return {
+          ok: false,
+          status: 403,
+          code: "forbidden",
+          message: minRank >= 3 ? "Lead or owner role required in this workspace." : "Active workspace membership required."
+        };
+      }
     }
   }
 
   return {
     ok: true,
-    slug,
-    projectId: (project && project.id) || slug,
-    projectName: (project && project.name) || slug,
-    visibility: (project && project.visibility) || "public"
+    slug: project.slug || slug,
+    projectId: project.id,
+    projectName: project.name || slug,
+    visibility: project.visibility || "public"
   };
+}
+
+async function resolveOneDocAndAccess(env, docIdOrSlug, requestedSlug, user, accessOpts) {
+  const cleanKey = String(docIdOrSlug || "").trim();
+  if (!cleanKey) return { ok: false, status: 404, code: "not_found", message: "Document not found" };
+  if (requestedSlug) {
+    const acc = await resolveProjectAccess(env, requestedSlug, user, accessOpts);
+    if (!acc.ok) return acc;
+    const doc = await env.DB.prepare(
+      `SELECT * FROM workspace_docs WHERE project_id = ? AND (id = ? OR slug = ?) LIMIT 1`
+    ).bind(acc.projectId, cleanKey, cleanKey.toLowerCase()).first();
+    if (!doc) return { ok: false, status: 404, code: "not_found", message: "Document not found" };
+    return { ok: true, doc, acc };
+  }
+  let doc = await env.DB.prepare(`SELECT * FROM workspace_docs WHERE id = ? LIMIT 1`).bind(cleanKey).first();
+  if (!doc) {
+    const openawProj = await env.DB.prepare(`SELECT id FROM projects WHERE slug = 'openaw' LIMIT 1`).first().catch(() => null);
+    if (openawProj) {
+      doc = await env.DB.prepare(
+        `SELECT * FROM workspace_docs WHERE project_id = ? AND slug = ? LIMIT 1`
+      ).bind(openawProj.id, cleanKey.toLowerCase()).first();
+    }
+  }
+  if (!doc) return { ok: false, status: 404, code: "not_found", message: "Document not found" };
+  const projRow = await env.DB.prepare(`SELECT slug FROM projects WHERE id = ? LIMIT 1`).bind(doc.project_id).first().catch(() => null);
+  if (!projRow || !projRow.slug) return { ok: false, status: 404, code: "not_found", message: "Document not found" };
+  const acc = await resolveProjectAccess(env, projRow.slug, user, accessOpts);
+  if (!acc.ok) return acc;
+  return { ok: true, doc, acc };
 }
 
 export async function searchAitherOneKnowledge(env, q, limit = 8) {
@@ -379,7 +450,7 @@ export async function searchAitherOneKnowledge(env, q, limit = 8) {
 }
 
 export async function handleAitherOneRoute(req, env, ctx, url, deps) {
-  const { json, errorResponse, readJson, sessionUser, tokenUser, isSiteAdmin } = deps;
+  const { json, errorResponse, readJson, sessionUser, tokenUser, isSiteAdmin, effectiveProject, projectBySlug, assertSameOrigin, viaHandleApi } = deps;
   const p = url.pathname;
   const m = req.method;
 
@@ -391,10 +462,17 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
     return await sessionUser(req, env);
   }
 
+  const accessBase = { isSiteAdmin, effectiveProject, projectBySlug };
+
+  if (!viaHandleApi && m !== "GET" && m !== "HEAD" && typeof assertSameOrigin === "function") {
+    const hasBearer = Boolean(req.headers && req.headers.get && /^Bearer\s+/i.test(req.headers.get("authorization") || ""));
+    if (!hasBearer) assertSameOrigin(req, env);
+  }
+
   // GET /api/one/status
   if (p === "/api/one/status" && (m === "GET" || m === "HEAD")) {
     const user = await resolveUser();
-    const acc = await resolveProjectAccess(env, url.searchParams.get("project") || "openaw", user, { isSiteAdmin });
+    const acc = await resolveProjectAccess(env, url.searchParams.get("project") || "openaw", user, accessBase);
     if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
 
     const [nbRow, dbRow, rowCnt, docRow, propRow] = await Promise.all([
@@ -440,7 +518,7 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
   if (p === "/api/one/notebooks") {
     const user = await resolveUser();
     if (m === "GET" || m === "HEAD") {
-      const acc = await resolveProjectAccess(env, url.searchParams.get("project") || "openaw", user, { isSiteAdmin });
+      const acc = await resolveProjectAccess(env, url.searchParams.get("project") || "openaw", user, accessBase);
       if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const rows = await env.DB.prepare(
         `SELECT id, project_slug, title, description, icon, color, owner_id, created_at, updated_at
@@ -453,8 +531,8 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
     if (m === "POST") {
       const body = await readJson(req);
       const acc = await resolveProjectAccess(env, (body && body.project) || url.searchParams.get("project") || "openaw", user, {
-        requireWrite: true,
-        isSiteAdmin
+        ...accessBase,
+        requireWrite: true
       });
       if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const title = String((body && body.title) || "").trim().slice(0, 140);
@@ -479,7 +557,7 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
   if (p === "/api/one/docs") {
     const user = await resolveUser();
     if (m === "GET" || m === "HEAD") {
-      const acc = await resolveProjectAccess(env, url.searchParams.get("project") || "openaw", user, { isSiteAdmin });
+      const acc = await resolveProjectAccess(env, url.searchParams.get("project") || "openaw", user, accessBase);
       if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const q = String(url.searchParams.get("q") || "").trim();
       const like = `%${q}%`;
@@ -501,8 +579,8 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
     if (m === "POST") {
       const body = await readJson(req);
       const acc = await resolveProjectAccess(env, (body && body.project) || url.searchParams.get("project") || "openaw", user, {
-        requireWrite: true,
-        isSiteAdmin
+        ...accessBase,
+        requireWrite: true
       });
       if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const title = String((body && body.title) || "").trim().slice(0, 160);
@@ -537,11 +615,10 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
   if (expMatch && (m === "GET" || m === "HEAD")) {
     const user = await resolveUser();
     const docId = decodeURIComponent(expMatch[1]);
-    const doc = await env.DB.prepare(`SELECT * FROM workspace_docs WHERE id = ? OR slug = ? LIMIT 1`).bind(docId, docId).first();
-    if (!doc) return errorResponse(404, "not_found", "Document not found");
-    const projRow = await env.DB.prepare(`SELECT slug FROM projects WHERE id = ? LIMIT 1`).bind(doc.project_id).first().catch(() => null);
-    const acc = await resolveProjectAccess(env, (projRow && projRow.slug) || doc.project_id, user, { isSiteAdmin });
-    if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
+    const reqSlug = url.searchParams.get("project") || "";
+    const resolved = await resolveOneDocAndAccess(env, docId, reqSlug, user, accessBase);
+    if (!resolved.ok) return errorResponse(resolved.status, resolved.code, resolved.message);
+    const { doc, acc } = resolved;
     const mdOut = `---\ntitle: "${String(doc.title || "").replace(/"/g, '\\"')}"\nproject: "${acc.slug}"\nversion: ${doc.version || 1}\nupdated_at: "${doc.updated_at || ""}"\n---\n\n${doc.content_md || ""}\n`;
     return new Response(mdOut, {
       status: 200,
@@ -557,13 +634,11 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
   if (cmtMatch) {
     const user = await resolveUser();
     const docId = decodeURIComponent(cmtMatch[1]);
-    const doc = await env.DB.prepare(`SELECT id, project_id FROM workspace_docs WHERE id = ? OR slug = ? LIMIT 1`).bind(docId, docId).first();
-    if (!doc) return errorResponse(404, "not_found", "Document not found");
-    const projRow = await env.DB.prepare(`SELECT slug FROM projects WHERE id = ? LIMIT 1`).bind(doc.project_id).first().catch(() => null);
-    const slug = (projRow && projRow.slug) || doc.project_id;
+    const reqSlug = url.searchParams.get("project") || "";
     if (m === "GET" || m === "HEAD") {
-      const acc = await resolveProjectAccess(env, slug, user, { isSiteAdmin });
-      if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
+      const resolved = await resolveOneDocAndAccess(env, docId, reqSlug, user, accessBase);
+      if (!resolved.ok) return errorResponse(resolved.status, resolved.code, resolved.message);
+      const { doc } = resolved;
       const rows = await env.DB.prepare(
         `SELECT id, doc_id, project_slug, author_login, body, anchor_text, resolved, created_at
          FROM aitherone_doc_comments WHERE doc_id = ? ORDER BY created_at ASC LIMIT 100`
@@ -573,9 +648,13 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
       return json({ ok: true, doc_id: doc.id, comments: (rows && rows.results) || [] });
     }
     if (m === "POST") {
-      const acc = await resolveProjectAccess(env, slug, user, { requireWrite: true, isSiteAdmin });
-      if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const body = await readJson(req);
+      const resolved = await resolveOneDocAndAccess(env, docId, (body && body.project) || reqSlug, user, {
+        ...accessBase,
+        requireWrite: true
+      });
+      if (!resolved.ok) return errorResponse(resolved.status, resolved.code, resolved.message);
+      const { doc, acc } = resolved;
       const text = String((body && body.body) || "").trim().slice(0, 4000);
       if (!text) return errorResponse(400, "bad_request", "Comment body is required.");
       const anchor = String((body && body.anchor_text) || "").trim().slice(0, 240);
@@ -596,7 +675,7 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
   // /api/one/proposals (project-wide list)
   if (p === "/api/one/proposals" && (m === "GET" || m === "HEAD")) {
     const user = await resolveUser();
-    const acc = await resolveProjectAccess(env, url.searchParams.get("project") || "openaw", user, { isSiteAdmin });
+    const acc = await resolveProjectAccess(env, url.searchParams.get("project") || "openaw", user, accessBase);
     if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
     const status = String(url.searchParams.get("status") || "").trim();
     const rows = await env.DB.prepare(
@@ -617,13 +696,11 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
   if (propListMatch) {
     const user = await resolveUser();
     const docId = decodeURIComponent(propListMatch[1]);
-    const doc = await env.DB.prepare(`SELECT id, project_id, title FROM workspace_docs WHERE id = ? OR slug = ? LIMIT 1`).bind(docId, docId).first();
-    if (!doc) return errorResponse(404, "not_found", "Document not found");
-    const projRow = await env.DB.prepare(`SELECT slug FROM projects WHERE id = ? LIMIT 1`).bind(doc.project_id).first().catch(() => null);
-    const slug = (projRow && projRow.slug) || doc.project_id;
+    const reqSlug = url.searchParams.get("project") || "";
     if (m === "GET" || m === "HEAD") {
-      const acc = await resolveProjectAccess(env, slug, user, { isSiteAdmin });
-      if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
+      const resolved = await resolveOneDocAndAccess(env, docId, reqSlug, user, accessBase);
+      if (!resolved.ok) return errorResponse(resolved.status, resolved.code, resolved.message);
+      const { doc } = resolved;
       const rows = await env.DB.prepare(
         `SELECT id, doc_id, project_slug, proposer, summary, proposed_md, status, reviewer, created_at, reviewed_at
          FROM aitherone_doc_proposals WHERE doc_id = ? ORDER BY created_at DESC LIMIT 50`
@@ -633,9 +710,13 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
       return json({ ok: true, doc_id: doc.id, doc_title: doc.title, proposals: (rows && rows.results) || [] });
     }
     if (m === "POST") {
-      const acc = await resolveProjectAccess(env, slug, user, { requireWrite: true, isSiteAdmin });
-      if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const body = await readJson(req);
+      const resolved = await resolveOneDocAndAccess(env, docId, (body && body.project) || reqSlug, user, {
+        ...accessBase,
+        requireWrite: true
+      });
+      if (!resolved.ok) return errorResponse(resolved.status, resolved.code, resolved.message);
+      const { doc, acc } = resolved;
       const summary = String((body && body.summary) || "").trim().slice(0, 300);
       const proposedMd = String((body && body.proposed_md) || "").slice(0, 200000);
       if (!summary || !proposedMd) return errorResponse(400, "bad_request", "Both summary and proposed_md are required.");
@@ -660,11 +741,14 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
     const docId = decodeURIComponent(propActMatch[1]);
     const propId = decodeURIComponent(propActMatch[2]);
     const action = propActMatch[3];
-    const doc = await env.DB.prepare(`SELECT * FROM workspace_docs WHERE id = ? OR slug = ? LIMIT 1`).bind(docId, docId).first();
-    if (!doc) return errorResponse(404, "not_found", "Document not found");
-    const projRow = await env.DB.prepare(`SELECT slug FROM projects WHERE id = ? LIMIT 1`).bind(doc.project_id).first().catch(() => null);
-    const acc = await resolveProjectAccess(env, (projRow && projRow.slug) || doc.project_id, user, { requireWrite: true, isSiteAdmin });
-    if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
+    const reqSlug = url.searchParams.get("project") || "";
+    const resolved = await resolveOneDocAndAccess(env, docId, reqSlug, user, {
+      ...accessBase,
+      requireWrite: true,
+      minRole: "lead"
+    });
+    if (!resolved.ok) return errorResponse(resolved.status, resolved.code, resolved.message);
+    const { doc, acc } = resolved;
     const prop = await env.DB.prepare(`SELECT * FROM aitherone_doc_proposals WHERE id = ? AND doc_id = ? LIMIT 1`).bind(propId, doc.id).first();
     if (!prop) return errorResponse(404, "not_found", "Proposal not found");
     const ts = nowIso();
@@ -672,15 +756,15 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
     if (action === "accept") {
       const nextVersion = Number(doc.version || 1) + 1;
       await env.DB.prepare(
-        `UPDATE workspace_docs SET content_md = ?, version = ?, updated_by = ?, updated_at = ? WHERE id = ?`
+        `UPDATE workspace_docs SET content_md = ?, version = ?, updated_by = ?, updated_at = ? WHERE id = ? AND project_id = ?`
       )
-        .bind(prop.proposed_md, nextVersion, reviewer, ts, doc.id)
+        .bind(prop.proposed_md, nextVersion, reviewer, ts, doc.id, acc.projectId)
         .run();
       await env.DB.prepare(
         `INSERT INTO workspace_doc_revisions (id, doc_id, project_id, version, title, content_md, edited_by, summary, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-        .bind(makeId("rev"), doc.id, doc.project_id, nextVersion, doc.title, prop.proposed_md, reviewer, `Accepted proposal (${prop.proposer}): ${prop.summary}`, ts)
+        .bind(makeId("rev"), doc.id, acc.projectId, nextVersion, doc.title, prop.proposed_md, reviewer, `Accepted proposal (${prop.proposer}): ${prop.summary}`, ts)
         .run();
       await env.DB.prepare(
         `UPDATE aitherone_doc_proposals SET status = 'accepted', reviewer = ?, reviewed_at = ? WHERE id = ?`
@@ -702,15 +786,13 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
   if (docMatch) {
     const user = await resolveUser();
     const docId = decodeURIComponent(docMatch[1]);
-    const doc = await env.DB.prepare(`SELECT * FROM workspace_docs WHERE id = ? OR slug = ? LIMIT 1`).bind(docId, docId).first();
-    if (!doc) return errorResponse(404, "not_found", "Document not found");
-    const projRow = await env.DB.prepare(`SELECT slug FROM projects WHERE id = ? LIMIT 1`).bind(doc.project_id).first().catch(() => null);
-    const slug = (projRow && projRow.slug) || doc.project_id;
+    const reqSlug = url.searchParams.get("project") || "";
     if (m === "GET" || m === "HEAD") {
-      const acc = await resolveProjectAccess(env, slug, user, { isSiteAdmin });
-      if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
+      const resolved = await resolveOneDocAndAccess(env, docId, reqSlug, user, accessBase);
+      if (!resolved.ok) return errorResponse(resolved.status, resolved.code, resolved.message);
+      const { doc, acc } = resolved;
       const [revs, cmts, props] = await Promise.all([
-        env.DB.prepare(`SELECT id, version, edited_by, summary, created_at FROM workspace_doc_revisions WHERE doc_id = ? ORDER BY version DESC LIMIT 20`).bind(doc.id).all(),
+        env.DB.prepare(`SELECT id, version, edited_by, summary, created_at FROM workspace_doc_revisions WHERE doc_id = ? AND project_id = ? ORDER BY version DESC LIMIT 20`).bind(doc.id, acc.projectId).all(),
         env.DB.prepare(`SELECT id, author_login, body, anchor_text, resolved, created_at FROM aitherone_doc_comments WHERE doc_id = ? ORDER BY created_at ASC LIMIT 50`).bind(doc.id).all(),
         env.DB.prepare(`SELECT id, proposer, summary, proposed_md, status, reviewer, created_at, reviewed_at FROM aitherone_doc_proposals WHERE doc_id = ? ORDER BY created_at DESC LIMIT 20`).bind(doc.id).all()
       ]);
@@ -723,9 +805,13 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
       });
     }
     if (m === "PUT") {
-      const acc = await resolveProjectAccess(env, slug, user, { requireWrite: true, isSiteAdmin });
-      if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const body = await readJson(req);
+      const resolved = await resolveOneDocAndAccess(env, docId, (body && body.project) || reqSlug, user, {
+        ...accessBase,
+        requireWrite: true
+      });
+      if (!resolved.ok) return errorResponse(resolved.status, resolved.code, resolved.message);
+      const { doc, acc } = resolved;
       const title = String((body && body.title) !== undefined ? body.title : doc.title).trim().slice(0, 160) || doc.title;
       const contentMd = String((body && body.content_md) !== undefined ? body.content_md : doc.content_md).slice(0, 200000);
       const summary = String((body && body.summary) || "Edited in AitherOne").trim().slice(0, 200);
@@ -733,15 +819,15 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
       const ts = nowIso();
       const actor = String(user.login || user.id);
       await env.DB.prepare(
-        `UPDATE workspace_docs SET title = ?, content_md = ?, version = ?, updated_by = ?, updated_at = ? WHERE id = ?`
+        `UPDATE workspace_docs SET title = ?, content_md = ?, version = ?, updated_by = ?, updated_at = ? WHERE id = ? AND project_id = ?`
       )
-        .bind(title, contentMd, nextVersion, actor, ts, doc.id)
+        .bind(title, contentMd, nextVersion, actor, ts, doc.id, acc.projectId)
         .run();
       await env.DB.prepare(
         `INSERT INTO workspace_doc_revisions (id, doc_id, project_id, version, title, content_md, edited_by, summary, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
-        .bind(makeId("rev"), doc.id, doc.project_id, nextVersion, title, contentMd, actor, summary, ts)
+        .bind(makeId("rev"), doc.id, acc.projectId, nextVersion, title, contentMd, actor, summary, ts)
         .run();
       return json({ ok: true, doc: { ...doc, project_slug: acc.slug, title, content_md: contentMd, version: nextVersion, updated_by: actor, updated_at: ts } });
     }
@@ -752,7 +838,7 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
   if (p === "/api/one/databases") {
     const user = await resolveUser();
     if (m === "GET" || m === "HEAD") {
-      const acc = await resolveProjectAccess(env, url.searchParams.get("project") || "openaw", user, { isSiteAdmin });
+      const acc = await resolveProjectAccess(env, url.searchParams.get("project") || "openaw", user, accessBase);
       if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const rows = await env.DB.prepare(
         `SELECT d.id, d.project_slug, d.name, d.description, d.icon, d.columns_json, d.owner_id, d.created_at, d.updated_at,
@@ -778,8 +864,8 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
     if (m === "POST") {
       const body = await readJson(req);
       const acc = await resolveProjectAccess(env, (body && body.project) || url.searchParams.get("project") || "openaw", user, {
-        requireWrite: true,
-        isSiteAdmin
+        ...accessBase,
+        requireWrite: true
       });
       if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const name = String((body && body.name) || "").trim().slice(0, 140);
@@ -820,13 +906,13 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
     const db = await env.DB.prepare(`SELECT * FROM aitherone_databases WHERE id = ? LIMIT 1`).bind(dbId).first();
     if (!db) return errorResponse(404, "not_found", "Database not found");
     if (m === "GET" || m === "HEAD") {
-      const acc = await resolveProjectAccess(env, db.project_slug, user, { isSiteAdmin });
+      const acc = await resolveProjectAccess(env, db.project_slug, user, accessBase);
       if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const rows = await env.DB.prepare(
         `SELECT id, database_id, project_slug, cells_json, created_by, updated_by, created_at, updated_at
-         FROM aitherone_db_rows WHERE database_id = ? ORDER BY updated_at DESC LIMIT 250`
+         FROM aitherone_db_rows WHERE database_id = ? AND project_slug = ? ORDER BY updated_at DESC LIMIT 250`
       )
-        .bind(db.id)
+        .bind(db.id, acc.slug)
         .all();
       return json({
         ok: true,
@@ -849,7 +935,7 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
       });
     }
     if (m === "POST") {
-      const acc = await resolveProjectAccess(env, db.project_slug, user, { requireWrite: true, isSiteAdmin });
+      const acc = await resolveProjectAccess(env, db.project_slug, user, { ...accessBase, requireWrite: true });
       if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
       const body = await readJson(req);
       const cells = body && typeof body.cells === "object" && body.cells !== null ? body.cells : body || {};
@@ -865,9 +951,9 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
         `INSERT INTO aitherone_db_rows (id, database_id, project_slug, cells_json, created_by, updated_by, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       )
-        .bind(id, db.id, db.project_slug, JSON.stringify(cleanCells), actor, actor, ts, ts)
+        .bind(id, db.id, acc.slug, JSON.stringify(cleanCells), actor, actor, ts, ts)
         .run();
-      await env.DB.prepare(`UPDATE aitherone_databases SET updated_at = ? WHERE id = ?`).bind(ts, db.id).run();
+      await env.DB.prepare(`UPDATE aitherone_databases SET updated_at = ? WHERE id = ? AND project_slug = ?`).bind(ts, db.id, acc.slug).run();
       return json({ ok: true, row: { id, database_id: db.id, cells: cleanCells, created_by: actor, updated_by: actor, created_at: ts, updated_at: ts } }, 201);
     }
     return errorResponse(405, "method_not_allowed", "Use GET or POST");
@@ -881,9 +967,9 @@ export async function handleAitherOneRoute(req, env, ctx, url, deps) {
     const rowId = decodeURIComponent(rowDelMatch[2]);
     const db = await env.DB.prepare(`SELECT id, project_slug FROM aitherone_databases WHERE id = ? LIMIT 1`).bind(dbId).first();
     if (!db) return errorResponse(404, "not_found", "Database not found");
-    const acc = await resolveProjectAccess(env, db.project_slug, user, { requireWrite: true, isSiteAdmin });
+    const acc = await resolveProjectAccess(env, db.project_slug, user, { ...accessBase, requireWrite: true, minRole: "lead" });
     if (!acc.ok) return errorResponse(acc.status, acc.code, acc.message);
-    await env.DB.prepare(`DELETE FROM aitherone_db_rows WHERE id = ? AND database_id = ?`).bind(rowId, db.id).run();
+    await env.DB.prepare(`DELETE FROM aitherone_db_rows WHERE id = ? AND database_id = ? AND project_slug = ?`).bind(rowId, db.id, acc.slug).run();
     return json({ ok: true, deleted: rowId });
   }
 
@@ -1009,9 +1095,10 @@ export const AITHERONE_MCP_TOOLS = [
   }
 ];
 
-export async function handleAitherOneMcpTool(name, args, { env, user, need, ToolError, isSiteAdmin }) {
+export async function handleAitherOneMcpTool(name, args, { env, user, need, ToolError, isSiteAdmin, effectiveProject, projectBySlug }) {
   const names = new Set(AITHERONE_MCP_TOOLS.map((t) => t.name));
   if (!names.has(name)) return null;
+  if (user && user.banned_at) throw new ToolError("This account is suspended");
 
   await ensureAitherOneTables(env);
 
@@ -1021,7 +1108,10 @@ export async function handleAitherOneMcpTool(name, args, { env, user, need, Tool
     readJson: async (r) => r.__body || {},
     sessionUser: async () => user || null,
     tokenUser: async () => user || null,
-    isSiteAdmin
+    isSiteAdmin,
+    effectiveProject,
+    projectBySlug,
+    viaHandleApi: true
   };
 
   async function invoke(method, path, body = null) {

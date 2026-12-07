@@ -356,8 +356,15 @@ test('Aionyn / Aitherium OIDC start + PKCE callback + activate-required handling
   assert.equal(cfg.aitherium, true)
   assert.equal(cfg.aionyn_url, 'https://aionyn.aitherium.com/')
 
-  // 2. GET /auth/aitherium/start redirects to idp.aitherium.com with PKCE S256 & exact callback
-  const startRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start'), ENV, {})
+  // 2. POST /auth/aitherium/start redirects to idp.aitherium.com with PKCE S256 & exact callback
+  const startRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start', {
+    method: 'POST',
+    headers: {
+      origin: 'https://openaw-preview.aitherium.com',
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: 'age18=yes&terms=yes',
+  }), ENV, {})
   assert.equal(startRes.status, 303)
   const loc = new URL(startRes.headers.get('location') || '')
   assert.equal(loc.origin + loc.pathname, 'https://idp.aitherium.com/identity/oidc/authorize')

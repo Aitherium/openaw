@@ -3,6 +3,9 @@
   "private": true,
   "name": "openaw-app",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "start": "node src/local/server.js",
+    "start:local": "node src/local/server.js",
+    "test": "node --test test/*.test.mjs",
+    "test:m1": "node --test test/*.test.mjs test/integration/*.test.mjs test/security/*.test.mjs"
   }
 }

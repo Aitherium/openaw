@@ -11,8 +11,62 @@
       .replace(/"/g, "&quot;");
   }
 
+  function decodeUrlEntities(str) {
+    let out = String(str == null ? "" : str);
+    const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", colon: ":", tab: "\t", newline: "\n", nbsp: " ", sol: "/", bsol: "\\" };
+    for (let pass = 0; pass < 2; pass++) {
+      const next = out.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);?/g, (m, ent) => {
+        if (ent[0] === "#") {
+          const hex = ent[1] === "x" || ent[1] === "X";
+          const code = parseInt(hex ? ent.slice(2) : ent.slice(1), hex ? 16 : 10);
+          if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return "";
+          try { return String.fromCodePoint(code); } catch (_) { return ""; }
+        }
+        const k = ent.toLowerCase();
+        return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
+      });
+      if (next === out) break;
+      out = next;
+    }
+    return out;
+  }
+
+  function safeHttpUrl(raw, fallback = "#") {
+    if (window.OpenAWMarkdown && typeof window.OpenAWMarkdown.safeHttpUrl === "function") {
+      return window.OpenAWMarkdown.safeHttpUrl(raw, fallback);
+    }
+    if (raw == null) return fallback;
+    const rawTrimmed = String(raw).trim();
+    if (!rawTrimmed || /\s|["']/.test(rawTrimmed) || /%00|&#0+(?![0-9])|&#x0+(?![0-9a-f])/i.test(rawTrimmed)) return fallback;
+    const decoded = decodeUrlEntities(rawTrimmed);
+    const compact = decoded.replace(/[\u0000-\u0020\u007f]+/g, "").toLowerCase();
+    const trimmed = decoded.replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+    if (!compact || !trimmed || /\s|["']/.test(trimmed) || /%00|&#0+(?![0-9])|&#x0+(?![0-9a-f])/i.test(trimmed)) return fallback;
+    if (/^(?:javascript|vbscript|data|file|blob):/i.test(compact)) return fallback;
+    if (trimmed.startsWith("/")) {
+      if (trimmed.startsWith("//") || trimmed.startsWith("/\\") || trimmed.split(/[?#]/)[0].includes(":")) return fallback;
+      try {
+        const u = new URL(trimmed, "https://openaw.invalid");
+        return u.origin === "https://openaw.invalid" ? trimmed : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+    if (!/^https?:\/\//i.test(compact) || !/^https?:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(trimmed)) return fallback;
+    try {
+      const u = new URL(trimmed);
+      return ((u.protocol === "http:" || u.protocol === "https:") && !u.username && !u.password) ? trimmed : fallback;
+    } catch (_) {}
+    return fallback;
+  }
+
   async function apiJson(url, opts = {}) {
-    const res = await fetch(url, opts);
+    const method = String((opts && opts.method) || "GET").toUpperCase();
+    const headers = Object.assign({}, (opts && opts.headers) || {});
+    if (method !== "GET" && method !== "HEAD") {
+      headers["x-openaw-csrf"] = "1";
+    }
+    const res = await fetch(url, Object.assign({}, opts, { headers }));
     const ct = (res.headers.get("content-type") || "").toLowerCase();
     const data = ct.includes("application/json") ? await res.json() : await res.text();
     return { ok: res.ok, status: res.status, data };
@@ -137,7 +191,7 @@
       .map(
         (o) => `
       <div class="gd-item">
-        <div class="gd-item-title"><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title || o.number)}</a></div>
+        <div class="gd-item-title"><a href="${esc(safeHttpUrl(o.url))}" target="_blank" rel="noopener noreferrer">${esc(o.title || o.number)}</a></div>
         <div class="gd-item-meta">
           <span class="gd-pill gd-pill-ok">${esc(o.status || "open")}</span>
           <span>${esc(o.agency)} · #${esc(o.number)} · Close: ${esc(o.close_date || "n/a")}</span>
@@ -164,7 +218,7 @@
       : `<span class="gd-pill gd-pill-warn">SUBSECTION ${esc(org.subsection_code || "?")}</span>`;
     out.innerHTML = `
       <div class="gd-item">
-        <div class="gd-item-title"><a href="${esc(org.url)}" target="_blank" rel="noopener">${esc(org.name)}</a></div>
+        <div class="gd-item-title"><a href="${esc(safeHttpUrl(org.url))}" target="_blank" rel="noopener noreferrer">${esc(org.name)}</a></div>
         <div class="gd-item-meta">${pill} EIN ${esc(org.ein)} · ${esc(org.city)}, ${esc(org.state)} · NTEE ${esc(org.ntee_code || "n/a")} · Filings: ${esc(org.filing_count)}</div>
       </div>`;
   });
@@ -180,7 +234,7 @@
     const fnds = (res.data && res.data.foundations_990 && res.data.foundations_990.organizations) || [];
     const awds = (res.data && res.data.federal_awards && res.data.federal_awards.awards) || [];
     const html = [
-      ...fnds.map((f) => `<div class="gd-item"><div class="gd-item-title"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a></div><div class="gd-item-meta"><span class="gd-pill">990</span> EIN ${esc(f.ein)} · ${esc(f.city)}, ${esc(f.state)}</div></div>`),
+      ...fnds.map((f) => `<div class="gd-item"><div class="gd-item-title"><a href="${esc(safeHttpUrl(f.url))}" target="_blank" rel="noopener noreferrer">${esc(f.name)}</a></div><div class="gd-item-meta"><span class="gd-pill">990</span> EIN ${esc(f.ein)} · ${esc(f.city)}, ${esc(f.state)}</div></div>`),
       ...awds.map((a) => `<div class="gd-item"><div class="gd-item-title">${esc(a.recipient)}</div><div class="gd-item-meta"><span class="gd-pill gd-pill-ok">USAspending</span> ${esc(a.agency)} · $${Number(a.amount || 0).toLocaleString()} · ALN ${esc(a.aln || "n/a")}</div></div>`)
     ].join("");
     out.innerHTML = html || `<div class="gd-item">No funders or awards returned.</div>`;
@@ -230,7 +284,7 @@
       .map(
         (r) => `
       <div class="gd-item">
-        <div class="gd-item-title">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.title || r.label)}</a>` : esc(r.title || r.label)}</div>
+        <div class="gd-item-title">${r.link ? `<a href="${esc(safeHttpUrl(r.link))}" target="_blank" rel="noopener noreferrer">${esc(r.title || r.label)}</a>` : esc(r.title || r.label)}</div>
         <div class="gd-item-meta">
           <span class="gd-pill gd-pill-warn">LEAD — VERIFY SOURCE</span>
           <span>${esc(r.source || r.type || "OSINT")} ${r.time ? `· ${esc(r.time)}` : ""}</span>

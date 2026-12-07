@@ -3,9 +3,9 @@
 // SEO isolation, and MCP tools against REAL SQLite (same engine as Cloudflare D1).
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, createSign, generateKeyPairSync } from 'node:crypto'
 import test, { after } from 'node:test'
-import worker, { githubCallback } from '../src/worker.js'
+import worker, { ChannelRoom, githubCallback } from '../src/worker.js'
 
 const ORIGIN = 'https://openaw-preview.aitherium.com'
 
@@ -241,6 +241,8 @@ const ENV = {
   APP_ORIGIN: ORIGIN,
   API_ORIGIN: 'https://api.aitherium.com',
   MIN_GITHUB_ACCOUNT_DAYS: '7',
+  SITE_ADMIN_LOGINS: 'david',
+  TOKEN_ENCRYPTION_KEY: 'test-token-encryption-key-worker-projects',
   DB: db,
   RL_WRITE: { async limit() { return { success: true } } },
   RL_AUTH: { async limit() { return { success: true } } },
@@ -767,7 +769,7 @@ test('AitherIdentity RFC 8628 device-flow Bearer token authenticates /api/*, /mc
       const auth = (init && init.headers && (init.headers.authorization || init.headers.Authorization)) || ''
       if (auth === `Bearer ${DEVICE_JWT}`) {
         return new Response(
-          JSON.stringify({ sub: 'idp-usr-jeff-001', preferred_username: 'jeff', name: 'Jeff Manager' }),
+          JSON.stringify({ sub: 'idp-usr-jeff-001', preferred_username: 'jeff', name: 'Jeff Manager', scope: 'read write' }),
           { status: 200, headers: { 'content-type': 'application/json' } },
         )
       }
@@ -970,6 +972,7 @@ test('Account creation screen_hint=signup forwarding and ADAC Git + awflow Studi
         headers: {
           origin: ORIGIN,
           cookie: `__Host-oaw_s=${aliceTok}`,
+          'x-openaw-csrf': '1',
           'content-type': 'application/json',
         },
         body: JSON.stringify({
@@ -1539,5 +1542,262 @@ test('GitHub + LinkedIn Profile Importer, Socials (Discord/X/Bluesky/Substack), 
     assert.equal(pubJson.profile.linkedin_url, 'https://www.linkedin.com/in/ne0codex')
   } finally {
     db.close()
+  }
+})
+
+test('R2-GAP-01, R2-GAP-05 & R2-GAP-06: Deleted OIDC Bearer/id_token non-resurrection, SSR sanitizeMdUrl hardening, and repo .. rejection', async () => {
+  const localDb = createSqliteD1()
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const jwk = publicKey.export({ format: 'jwk' })
+  jwk.kid = 'kid-r2-gap01'
+  jwk.alg = 'RS256'
+  jwk.use = 'sig'
+  const b64u = (v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url')
+  const signJwt = (payload, hdrExtra = {}) => {
+    const hdr = b64u({ alg: 'RS256', kid: 'kid-r2-gap01', typ: 'JWT', ...hdrExtra })
+    const pay = b64u(payload)
+    const si = `${hdr}.${pay}`
+    const sig = createSign('RSA-SHA256').update(si).sign(privateKey)
+    return `${si}.${sig.toString('base64url')}`
+  }
+
+  const origFetch = globalThis.fetch
+  let userActive = true
+  const OPAQUE_TOK = 'oidc_opaque_r2_gap01_token_001'
+  const ISSUER = 'https://idp-r2-gap01.aitherium.test/identity'
+  globalThis.fetch = async (url, init) => {
+    const u = String(url)
+    if (u === `${ISSUER}/.well-known/jwks.json`) {
+      return new Response(JSON.stringify({ keys: [jwk] }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
+    if (u.startsWith(ISSUER) && (u.endsWith('/oidc/userinfo') || u.endsWith('/auth/me'))) {
+      const auth = (init && init.headers && (init.headers.authorization || init.headers.Authorization)) || ''
+      if (userActive && auth === `Bearer ${OPAQUE_TOK}`) {
+        return new Response(JSON.stringify({
+          sub: 'sub-r2-victim-1',
+          preferred_username: 'oidc_r2_victim',
+          name: 'OIDC R2 Victim',
+          scope: 'openid profile read',
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ error: 'invalid_token' }), { status: 401 })
+    }
+    return origFetch(url, init)
+  }
+
+  try {
+    await localDb.exec(SCHEMA_SQL)
+    const old = '2024-01-01T00:00:00.000Z'
+    const future = '2029-01-01T00:00:00.000Z'
+    await localDb.batch([
+      localDb.prepare('INSERT INTO users (id, github_id, login, name, gh_created_at, age_attested_at, tos_accepted_at) VALUES (?,?,?,?,?,?,?)')
+        .bind('u_adm', 801, 'david', 'David', old, old, old),
+      localDb.prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?,?,?)')
+        .bind(sha256('sess_r2_adm'), 'u_adm', future),
+      localDb.prepare("INSERT INTO projects (id, slug, name, description, is_hub, visibility, join_policy, position) VALUES ('prj_hub','openaw','openAW','Hub',1,'public','open',0)"),
+      localDb.prepare("INSERT INTO memberships (project_id, user_id, role) VALUES ('prj_hub','u_adm','owner')"),
+      localDb.prepare("INSERT INTO channels (id, project_id, key, name, type, indexable) VALUES ('ch_hub_upd','prj_hub','updates','Updates','forum',1)"),
+    ])
+    const tEnv = {
+      ...ENV,
+      DB: localDb,
+      AITHERIUM_OIDC_ISSUER: ISSUER,
+      AITHERIUM_OIDC_CLIENT_ID: 'aionyn-openaw',
+      ASSETS: { fetch: () => new Response('not found', { status: 404 }) },
+    }
+    const req = (m, p, { cookie, bearer, body } = {}) => worker.fetch(new Request(`${ORIGIN}${p}`, {
+      method: m,
+      headers: {
+        ...(cookie ? { origin: ORIGIN, 'x-openaw-csrf': '1', cookie: `__Host-oaw_s=${cookie}` } : {}),
+        ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }), tEnv, CTX)
+
+    // 1. OIDC victim authenticates with opaque Bearer (populates BEARER_VERIFY_CACHE & D1 users)
+    const me1 = await req('GET', '/api/me', { bearer: OPAQUE_TOK })
+    assert.equal(me1.status, 200)
+    assert.equal((await me1.json()).user.login, 'oidc_r2_victim')
+
+    // 2. Site admin deletes victim
+    const delRes = await req('DELETE', '/api/admin/users/oidc_r2_victim', { cookie: 'sess_r2_adm' })
+    assert.equal(delRes.status, 200)
+    userActive = false
+
+    // 3. Replaying cached opaque Bearer token MUST fail (user: null / 401) and NOT resurrect users row
+    const replayMe = await (await req('GET', '/api/me', { bearer: OPAQUE_TOK })).json()
+    assert.equal(replayMe.user, null)
+    assert.equal((await req('GET', '/api/me/profile', { bearer: OPAQUE_TOK })).status, 401)
+    assert.equal(await localDb.prepare("SELECT id FROM users WHERE LOWER(login) = 'oidc_r2_victim'").first(), null)
+
+    // 4. Presenting RS256 OIDC id_token (both with nonce AND without nonce) MUST fail and NOT resurrect
+    const nowSec = Math.floor(Date.now() / 1000)
+    const idTokWithNonce = signJwt({
+      iss: ISSUER,
+      sub: 'sub-r2-victim-1',
+      aud: 'aionyn-openaw',
+      preferred_username: 'oidc_r2_victim',
+      nonce: 'n-123',
+      iat: nowSec,
+      exp: nowSec + 300,
+    })
+    const idTokNoNonce = signJwt({
+      iss: ISSUER,
+      sub: 'sub-r2-victim-1',
+      aud: 'aionyn-openaw',
+      preferred_username: 'oidc_r2_victim',
+      iat: nowSec,
+      exp: nowSec + 300,
+    })
+    for (const idTok of [idTokWithNonce, idTokNoNonce]) {
+      const idMe = await (await req('GET', '/api/me', { bearer: idTok })).json()
+      assert.equal(idMe.user, null)
+      assert.equal((await req('GET', '/api/me/profile', { bearer: idTok })).status, 401)
+      assert.equal(await localDb.prepare("SELECT id FROM users WHERE LOWER(login) = 'oidc_r2_victim'").first(), null)
+    }
+
+    // 5. R2-GAP-05: SSR GET /p/:slug/t/:id strips credentialed, @, \@, and %00 Markdown links/images
+    await localDb.prepare(
+      "INSERT INTO threads (id, channel_id, project_id, kind, title, body, author_id, tags, created_at, updated_at, last_activity_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(
+      'thr_ssr_r2',
+      'ch_hub_upd',
+      'prj_hub',
+      'post',
+      'SSR Link Audit',
+      '[cred](https://admin:secret@evil.example/phish) [at](https://@evil.example/x) [bs](https://evil.example\\@openaw.org/) [nul](https://evil.example/%00) ![img](https://u:p@evil.example/a.png) [ok](https://openaw.org/docs)',
+      'u_adm',
+      '["Update"]',
+      old,
+      old,
+      old
+    ).run()
+    let ssrRes = await req('GET', '/p/openaw/t/thr_ssr_r2')
+    if (ssrRes.status === 301 || ssrRes.status === 302) {
+      const loc = ssrRes.headers.get('location')
+      ssrRes = await req('GET', new URL(loc, ORIGIN).pathname)
+    }
+    assert.equal(ssrRes.status, 200)
+    const ssrHtml = await ssrRes.text()
+    assert.equal(ssrHtml.includes('admin:secret@evil.example'), false)
+    assert.equal(ssrHtml.includes('https://@evil.example'), false)
+    assert.equal(ssrHtml.includes('evil.example\\@openaw.org'), false)
+    assert.equal(ssrHtml.includes('evil.example/%00'), false)
+    assert.equal(ssrHtml.includes('u:p@evil.example'), false)
+    assert.ok(ssrHtml.includes('href="https://openaw.org/docs"'))
+
+    // 6. R2-GAP-06: normalizeRepo rejects .. traversal in POST /api/projects
+    const badRepoProj = await req('POST', '/api/projects', {
+      cookie: 'sess_r2_adm',
+      body: { name: 'Bad Repo', repo: 'https://github.com/../acme' },
+    })
+    assert.equal(badRepoProj.status, 400)
+  } finally {
+    globalThis.fetch = origFetch
+    localDb.close()
+  }
+})
+
+test('R5-GAP-02 & R5-GAP-01 unit: dotted login verify returns 200 and ChannelRoom /evict closes matching sockets', async () => {
+  const localDb = createSqliteD1()
+  try {
+    await localDb.exec(SCHEMA_SQL)
+    await localDb.exec(`
+      CREATE TABLE IF NOT EXISTS contribution_cards (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        skills TEXT,
+        interests TEXT,
+        hours TEXT,
+        stage TEXT DEFAULT 'submitted',
+        mentor_id TEXT,
+        created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+    `)
+    const old = '2024-01-01T00:00:00.000Z'
+    const future = '2029-01-01T00:00:00.000Z'
+    await localDb.batch([
+      localDb.prepare('INSERT INTO users (id, github_id, login, name, gh_created_at) VALUES (?,?,?,?,?)').bind('u_own', 910, 'david', 'David', old),
+      localDb.prepare('INSERT INTO users (id, github_id, login, name, gh_created_at) VALUES (?,?,?,?,?)').bind('u_dot', 911, 'john.doe', 'John Doe', old),
+      localDb.prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?,?,?)').bind(sha256('s_own'), 'u_own', future),
+    ])
+    const tEnv = { ...ENV, DB: localDb }
+    const req = (m, p, { cookie, body } = {}) => worker.fetch(new Request(`${ORIGIN}${p}`, {
+      method: m,
+      headers: {
+        origin: ORIGIN,
+        'x-openaw-csrf': '1',
+        ...(cookie ? { cookie: `__Host-oaw_s=${cookie}` } : {}),
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }), tEnv, CTX)
+
+    const pRes = await req('POST', '/api/projects', { cookie: 's_own', body: { name: 'Dotted Lab', visibility: 'private' } })
+    assert.equal(pRes.status, 201)
+    assert.equal((await req('POST', '/api/projects/dotted-lab/members', { cookie: 's_own', body: { login: 'john.doe', role: 'member' } })).status, 201)
+
+    const verRes = await req('POST', '/api/projects/dotted-lab/members/john.doe/verify', { cookie: 's_own', body: {} })
+    assert.equal(verRes.status, 200)
+    const verUpper = await req('POST', '/api/projects/dotted-lab/members/JOHN.DOE/verify', { cookie: 's_own', body: {} })
+    assert.equal(verUpper.status, 200)
+    const mem = await localDb.prepare("SELECT role FROM memberships WHERE project_id = (SELECT id FROM projects WHERE slug = 'dotted-lab') AND user_id = 'u_dot'").first()
+    assert.equal(mem.role, 'contributor')
+
+    // ChannelRoom /evict closes sockets matching userIds or missing from keepUserIds
+    const sockets = []
+    const origPair = globalThis.WebSocketPair
+    const origResponse = globalThis.Response
+    globalThis.Response = class extends origResponse {
+      constructor(body, init) {
+        if (init && init.status === 101) {
+          super(null, { status: 200 })
+          return { status: 101, webSocket: init.webSocket }
+        }
+        super(body, init)
+      }
+    }
+    globalThis.WebSocketPair = class {
+      constructor() {
+        let att = null
+        let closedCode = null
+        const s = {
+          sent: [],
+          get closedCode() { return closedCode },
+          serializeAttachment(v) { att = v },
+          deserializeAttachment() { return att },
+          send(m) { this.sent.push(m) },
+          close(c) { closedCode = c; const idx = sockets.indexOf(s); if (idx !== -1) sockets.splice(idx, 1) },
+        }
+        return { 0: { client: true }, 1: s }
+      }
+    }
+    try {
+      const room = new ChannelRoom({
+        getWebSockets: () => sockets,
+        acceptWebSocket: (ws) => sockets.push(ws),
+      })
+      const wsRes1 = await room.fetch(new Request('https://room/ws', { headers: { upgrade: 'websocket', 'x-openaw-user-id': 'u_keep' } }))
+      assert.equal(wsRes1.status, 101)
+      await room.fetch(new Request('https://room/ws', { headers: { upgrade: 'websocket', 'x-openaw-user-id': 'u_ban' } }))
+      await room.fetch(new Request('https://room/ws', { headers: { upgrade: 'websocket' } }))
+      assert.equal(sockets.length, 3)
+
+      const ev1 = await room.fetch(new Request('https://room/evict', { method: 'POST', body: JSON.stringify({ userIds: ['u_ban'] }) }))
+      assert.equal((await ev1.json()).closed, 1)
+      assert.equal(sockets.length, 2)
+
+      const ev2 = await room.fetch(new Request('https://room/evict', { method: 'POST', body: JSON.stringify({ keepUserIds: ['u_keep'] }) }))
+      assert.equal((await ev2.json()).closed, 1)
+      assert.equal(sockets.length, 1)
+      assert.equal(sockets[0].deserializeAttachment().userId, 'u_keep')
+    } finally {
+      globalThis.WebSocketPair = origPair
+      globalThis.Response = origResponse
+    }
+  } finally {
+    localDb.close()
   }
 })

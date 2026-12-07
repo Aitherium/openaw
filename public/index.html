@@ -66,10 +66,18 @@
       <div id="si-wait" class="si-wait" role="status" aria-live="polite" hidden></div>
       <form id="si-form" method="post" action="/auth/aitherium/start" novalidate>
         <input type="hidden" name="screen_hint" id="si-screen-hint" value="signup">
+        <div id="si-local-box" class="si-local-box">
+          <label class="si-fld" for="si-local-login"><span>Username</span><input id="si-local-login" name="login" type="text" autocomplete="username" placeholder="username (3-32 chars)" required></label>
+          <label class="si-fld" id="si-local-email-wrap" for="si-local-email"><span>Email</span><input id="si-local-email" name="email" type="email" autocomplete="email" placeholder="you@example.com"></label>
+          <label class="si-fld" id="si-local-display-wrap" for="si-local-display"><span>Display name <span class="fine">(optional)</span></span><input id="si-local-display" name="display_name" type="text" autocomplete="name" placeholder="Display name"></label>
+          <label class="si-fld" for="si-local-password"><span>Password <span class="fine">(12+ chars)</span></span><input id="si-local-password" name="password" type="password" autocomplete="new-password" placeholder="At least 12 characters" required></label>
+        </div>
         <label class="chk" id="si-chk-age"><input type="checkbox" name="age18" value="yes" required><span>I am 18 or older</span></label>
         <label class="chk" id="si-chk-terms"><input type="checkbox" name="terms" value="yes" required><span>I agree to the <a href="/terms.html">Terms</a> and <a href="/privacy.html">Privacy Policy</a></span></label>
         <div id="turnstile" class="cf-turnstile" data-theme="auto" hidden></div>
-        <button class="btn primary" id="si-aionyn-btn" type="submit" formaction="/auth/aitherium/start">Create free account with Email / Passkey</button>
+        <button class="btn primary" id="si-local-submit" type="submit" data-act="local-register">Create free local account</button>
+        <div class="or" id="si-or-row">or</div>
+        <button class="btn" id="si-aionyn-btn" type="submit" formaction="/auth/aitherium/start">Continue with Email / Passkey (Aionyn ID)</button>
       </form>
       <div class="si-switch" id="si-switch-row">Already have an account? <button class="linkbtn" type="button" data-act="authmode" data-mode="signin">Sign in</button></div>
       <button class="linkbtn" type="button" data-act="browse">Continue browsing as a visitor (read-only)</button>

@@ -971,8 +971,196 @@
   color: var(--soc-acc);
 }
 
+/* ---------- View Headers, Reactions, Feed Comments & Drawers ---------- */
+.oaw-view-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.oaw-view-head h2 {
+  margin: 0;
+  font-size: 20px;
+  color: var(--soc-ink);
+}
+.oaw-view-head .sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--soc-ink2);
+}
+.oaw-view-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.oaw-react-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.oaw-react-btn {
+  border: 1px solid var(--soc-line);
+  background: var(--soc-surface);
+  color: var(--soc-ink2);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.oaw-react-btn:hover {
+  border-color: var(--soc-acc);
+  color: var(--soc-ink);
+}
+.oaw-react-btn.on {
+  border-color: var(--soc-acc);
+  background: rgba(95, 168, 255, 0.16);
+  color: var(--soc-ink);
+}
+.oaw-fcomments {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--soc-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.oaw-fcomment {
+  padding: 7px 10px;
+  border-left: 2px solid var(--soc-line);
+  background: var(--soc-surface);
+  border-radius: 6px;
+}
+.oaw-fcomment-body {
+  margin-top: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.oaw-opp-drawer {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--soc-line);
+  background: var(--soc-surface);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.oaw-opp-app {
+  padding: 8px 10px;
+  border: 1px solid var(--soc-line);
+  border-radius: 8px;
+  background: var(--soc-bg, transparent);
+}
+
+/* ---------- Personal Spaces & Studio ---------- */
+.oaw-space-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.oaw-space-canvas {
+  background: var(--space-bg, #0d0c0a);
+  color: var(--space-text, #f3efe6);
+  font-family: var(--space-font, system-ui, sans-serif);
+  border: 1px solid var(--space-accent, #5FA8FF);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.oaw-space-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.oaw-space-hero-text {
+  min-width: 0;
+  flex: 1;
+}
+.oaw-space-title {
+  margin: 0;
+  color: var(--space-accent, #5FA8FF);
+}
+.oaw-space-tagline {
+  margin: 2px 0 6px;
+  opacity: 0.88;
+}
+.oaw-space-card {
+  background: var(--space-surface, #171512);
+  color: var(--space-text, #f3efe6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.oaw-space-media {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.oaw-top-friends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.oaw-top-friend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.oaw-gb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.oaw-gb-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.oaw-gb-body {
+  margin-top: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Mobile Responsive ---------- */
 @media (max-width: 740px) {
+  .oaw-space-studio-grid {
+    grid-template-columns: 1fr;
+  }
+  .oaw-feed-card,
+  .oaw-soc-card,
+  .oaw-space-canvas,
+  .oaw-space-card {
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .oaw-soc-modal {
     top: auto;
     bottom: 0;

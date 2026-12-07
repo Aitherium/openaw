@@ -3,6 +3,65 @@
 "use strict";
 const $ = (s)=>document.querySelector(s);
 const esc = (s)=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const decodeUrlEntities = (str) => {
+  let out = String(str == null ? "" : str);
+  const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", colon: ":", tab: "\t", newline: "\n", nbsp: " ", sol: "/", bsol: "\\" };
+  for (let pass = 0; pass < 2; pass++) {
+    const next = out.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);?/g, (m, ent) => {
+      if (ent[0] === "#") {
+        const hex = ent[1] === "x" || ent[1] === "X";
+        const code = parseInt(hex ? ent.slice(2) : ent.slice(1), hex ? 16 : 10);
+        if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return "";
+        try { return String.fromCodePoint(code); } catch (_) { return ""; }
+      }
+      const k = ent.toLowerCase();
+      return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
+    });
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+};
+const NUL_OBFUSCATION_RE = /%00|&#0+(?![0-9])|&#x0+(?![0-9a-f])/i;
+const safeHttpUrl = (raw, fallback = "#") => {
+  const trimmed = String(raw == null ? "" : raw).trim();
+  if (!trimmed || NUL_OBFUSCATION_RE.test(trimmed)) return fallback;
+  const entDecoded = decodeUrlEntities(trimmed).replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+  if (!entDecoded || /\s|["']/.test(trimmed) || /\s|["']/.test(entDecoded) || NUL_OBFUSCATION_RE.test(entDecoded)) return fallback;
+  const decoded = entDecoded.replace(/\u0020/g, "");
+  if (!decoded || decoded.startsWith("//") || decoded.startsWith("/\\") || decoded.startsWith("\\")) return fallback;
+  if (/^(javascript|vbscript|data|file|blob):/i.test(decoded)) return fallback;
+  if (decoded.startsWith("/")) {
+    if (decoded.split(/[?#]/)[0].includes(":")) return fallback;
+    return /^\/[A-Za-z0-9\-._~%!$&'()*+,;=:@/?#[\]]*$/.test(trimmed) ? trimmed : fallback;
+  }
+  if (!/^https?:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(decoded)) return fallback;
+  try {
+    const u = new URL(decoded);
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password) return fallback;
+    return trimmed;
+  } catch (_) {
+    return fallback;
+  }
+};
+const safeMediaUrl = (raw, fallback = "") => {
+  const trimmed = String(raw == null ? "" : raw).trim();
+  if (!trimmed || NUL_OBFUSCATION_RE.test(trimmed)) return fallback;
+  const entDecoded = decodeUrlEntities(trimmed).replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+  if (!entDecoded || /\s|["']/.test(trimmed) || /\s|["']/.test(entDecoded) || NUL_OBFUSCATION_RE.test(entDecoded)) return fallback;
+  const decoded = entDecoded.replace(/\u0020/g, "");
+  if (!decoded || decoded.startsWith("//") || decoded.startsWith("/\\") || decoded.startsWith("\\")) return fallback;
+  if (/^(javascript|vbscript|data|file|blob):/i.test(decoded)) return fallback;
+  if (/^\/api\/media\/[A-Za-z0-9_-]{4,80}$/.test(trimmed)) return trimmed;
+  if (!/^https:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(decoded)) return fallback;
+  try {
+    const u = new URL(decoded);
+    if (u.protocol !== "https:" || u.username || u.password) return fallback;
+    return trimmed;
+  } catch (_) {
+    return fallback;
+  }
+};
 let uid = 1000; const nid = ()=>++uid;
 
 let PROJECTS = [
@@ -72,8 +131,9 @@ function applyDiscordWidgetNode(node, data) {
     voiceEl.textContent = "Voice · " + data.channels[0].name;
     voiceEl.hidden = false;
   }
-  if (typeof data.instant_invite === "string" && data.instant_invite.startsWith("https://discord.")) {
-    node.querySelectorAll("[data-dw-invite]").forEach((a) => a.setAttribute("href", data.instant_invite));
+  const invUrl = safeHttpUrl(data.instant_invite, "");
+  if (invUrl && invUrl.startsWith("https://discord.")) {
+    node.querySelectorAll("[data-dw-invite]").forEach((a) => a.setAttribute("href", invUrl));
   }
   const avWrap = node.querySelector("[data-dw-avatars]");
   const namesEl = node.querySelector("[data-dw-names]");
@@ -82,10 +142,11 @@ function applyDiscordWidgetNode(node, data) {
     avWrap.replaceChildren();
     const shown = members.slice(0, 6);
     shown.forEach((mb) => {
-      if (!mb.avatar_url || !mb.avatar_url.startsWith("https://cdn.discordapp.com/")) return;
+      const avUrl = safeMediaUrl(mb.avatar_url, "");
+      if (!avUrl || !avUrl.startsWith("https://cdn.discordapp.com/")) return;
       const img = document.createElement("img");
       img.className = "dw-avatar";
-      img.src = mb.avatar_url;
+      img.src = avUrl;
       img.alt = mb.username || "Member";
       img.title = mb.username ? mb.username + " (" + (mb.status || "online") + ")" : "Online member";
       img.loading = "lazy";
@@ -317,6 +378,7 @@ const canChat = ()=>role()!=="visitor";
 const canPost = ()=>role()==="verified"||role()==="maintainer";
 const isLead = ()=>role()==="maintainer";
 const canDiscuss = ()=> store().policy==="community" ? canChat() : canPost();
+const canVote = ()=> canDiscuss();
 const roleOf = (n)=>n==="you"?role():(USERS[n]||"member");
 const badge = (r)=>r==="maintainer"?'<span class="rb m">Lead</span>':r==="verified"?'<span class="rb v">✔ Contributor</span>':r==="bot"?'<span class="rb b">App</span>':"";
 const hue = (s)=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return h};
@@ -473,11 +535,19 @@ function renderSide(){
   const onUniverse = state.view === "home" && !HOME.runningAppSlug && state.homePage === "universe";
   const memberStrip = (API.on && ME)
     ? '<div class="snav-member-strip" aria-label="Personal tools">' +
+      '<button type="button" class="snav-member-chip" data-act="navhash" data-hash="#feed" title="Cross-World Feed">📰 Feed</button>' +
+      '<button type="button" class="snav-member-chip" data-act="navhash" data-hash="#friends" title="Friends">🤝 Friends</button>' +
+      '<button type="button" class="snav-member-chip" data-act="navhash" data-hash="#network" title="Professional Network">💼 Network</button>' +
+      '<button type="button" class="snav-member-chip" data-act="navhash" data-hash="#opportunities" title="Jobs &amp; Bounties">⚡ Opps</button>' +
+      '<button type="button" class="snav-member-chip" data-act="navhash" data-hash="#space" title="My Personal Space Studio">✦ Space</button>' +
       '<button type="button" class="snav-member-chip" data-act="opennotifs" title="Alerts & notifications">🔔 Alerts <span class="ct" id="notifBadge" hidden></span></button>' +
       '<button type="button" class="snav-member-chip" data-act="opendms" title="Direct messages">✉ DMs</button>' +
-      '<button type="button" class="snav-member-chip" data-act="opennews" title="Aitherium Collective News Wire">📰 Wire</button>' +
+      '<button type="button" class="snav-member-chip" data-act="opennews" title="Aitherium Collective News Wire">🗞 Wire</button>' +
       '</div>'
-    : '';
+    : '<div class="snav-member-strip" aria-label="Explore openAW">' +
+      '<button type="button" class="snav-member-chip" data-act="navhash" data-hash="#feed" title="Cross-World Feed">📰 Feed</button>' +
+      '<button type="button" class="snav-member-chip" data-act="navhash" data-hash="#opportunities" title="Jobs &amp; Bounties">⚡ Opps</button>' +
+      '</div>';
   const footIdentity = (API.on && ME)
     ? '<div class="user-foot-id" data-act="account" role="button" tabindex="0" title="Account & profile (@' + esc(ME.login) + ')">' +
       avatar(ME.login, 24) + '<span style="color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis">@' + esc(ME.login) + '</span></div>' +
@@ -543,9 +613,9 @@ function msgHtml(m, opts){
   let emb="";
   if(m.update){
     const p=findPost(m.update.c,m.update.p);
-    if(p) emb='<div class="embed"><span class="chip i">Update</span> <span class="chip">#'+esc(m.update.c)+'</span><div class="et">'+esc(p.title)+'</div><div class="row"><button class="btn sm" data-act="openpost" data-c="'+m.update.c+'" data-p="'+p.id+'">Read update</button><button class="btn sm" data-act="openpost" data-c="'+m.update.c+'" data-p="'+p.id+'">'+plural(rc(p),"reply","replies")+' in discussion</button></div></div>';
+    if(p) emb='<div class="embed"><span class="chip i">Update</span> <span class="chip">#'+esc(m.update.c)+'</span><div class="et">'+esc(p.title)+'</div><div class="row"><button class="btn sm" data-act="openpost" data-c="'+esc(m.update.c)+'" data-p="'+p.id+'">Read update</button><button class="btn sm" data-act="openpost" data-c="'+esc(m.update.c)+'" data-p="'+p.id+'">'+plural(rc(p),"reply","replies")+' in discussion</button></div></div>';
   }
-  if(m.proj){const pj=PROJECTS.filter(x=>x.n===m.proj)[0];if(pj)emb+='<div class="embed"><span class="chip g">Project</span><div class="et">'+esc(pj.n)+'</div><div class="pmeta">'+esc(pj.blurb)+'</div><button class="btn sm primary" data-act="project" data-p="'+pj.n+'" style="margin-top:6px">'+(joined(pj.n)?"Open ":"Preview ")+esc(pj.n)+' →</button></div>'}
+  if(m.proj){const pj=PROJECTS.filter(x=>x.n===m.proj)[0];if(pj)emb+='<div class="embed"><span class="chip g">Project</span><div class="et">'+esc(pj.n)+'</div><div class="pmeta">'+esc(pj.blurb)+'</div><button class="btn sm primary" data-act="project" data-p="'+esc(pj.n)+'" style="margin-top:6px">'+(joined(pj.n)?"Open ":"Preview ")+esc(pj.n)+' →</button></div>'}
   if(m.feed){const f=store().feed.filter(x=>x.id===m.feed)[0];if(f)emb+='<div class="embed"><span class="chip i">'+esc(f.kind)+' #'+f.num+'</span> <span class="chip '+(f.status==="Merged"?"g":f.status==="Open"?"y":"")+'">'+esc(f.status)+'</span><div class="et">'+esc(f.title)+'</div>'+(f.diff?'<div class="pmeta"><span class="add">+'+f.diff.add+'</span> <span class="del">−'+f.diff.del+'</span></div>':"")+'<button class="btn sm" data-act="openfeed" data-p="'+f.id+'">Open thread</button></div>'}
   const pinned=m.pinned?'<div style="margin-top:4px"><span class="chip g">Pinned to updates</span></div>':"";
   let acts="";
@@ -601,10 +671,10 @@ function renderSpaceBanner(s){
     relayMenuItem +
     ((dl || (p && p.repo) || (p && p.space_link && p.space_link.handle) || (p && p.wiki_link && p.wiki_link.base_url))
       ? '<div class="space-more-sec">Links</div>' +
-        (dl ? '<a class="space-more-it" href="' + esc(dl.invite) + '" target="_blank" rel="noopener noreferrer"><span>💬 Discord' + (dl.synced ? ' · Synced' : '') + '</span><span class="m-ext">↗</span></a>' : '') +
-        (p && p.space_link && p.space_link.handle ? '<a class="space-more-it" href="' + esc(p.space_link.space_url || ('https://aitherium.com/spaces/view/?h=' + encodeURIComponent(p.space_link.handle))) + '" target="_blank" rel="noopener noreferrer"><span>✦ @' + esc(p.space_link.handle) + '</span><span class="m-ext">↗</span></a>' : '') +
+        (dl ? '<a class="space-more-it" href="' + esc(safeHttpUrl(dl.invite)) + '" target="_blank" rel="noopener noreferrer"><span>💬 Discord' + (dl.synced ? ' · Synced' : '') + '</span><span class="m-ext">↗</span></a>' : '') +
+        (p && p.space_link && p.space_link.handle ? '<a class="space-more-it" href="' + esc(safeHttpUrl(p.space_link.space_url || ('https://aitherium.com/spaces/view/?h=' + encodeURIComponent(p.space_link.handle)))) + '" target="_blank" rel="noopener noreferrer"><span>✦ @' + esc(p.space_link.handle) + '</span><span class="m-ext">↗</span></a>' : '') +
         (p && p.wiki_link && p.wiki_link.base_url ? '<button type="button" class="space-more-it" data-act="openwikitab"><span>📖 Wiki (' + Number(p.wiki_link.page_count || 0) + ')</span></button>' : '') +
-        (p && p.repo ? '<a class="space-more-it" href="https://github.com/' + esc(p.repo) + '" target="_blank" rel="noopener noreferrer"><span>github/' + esc(p.repo) + '</span><span class="m-ext">↗</span></a>' : '')
+        (p && p.repo ? '<a class="space-more-it" href="' + esc(safeHttpUrl('https://github.com/' + p.repo)) + '" target="_blank" rel="noopener noreferrer"><span>github/' + esc(p.repo) + '</span><span class="m-ext">↗</span></a>' : '')
       : '') +
     (isLead()
       ? '<div class="space-more-sec">Manage</div>' +
@@ -648,9 +718,9 @@ function renderSpaceBanner(s){
   const deskBadges =
     '<span class="space-meta-desk">' +
     visBadge +
-    (dl ? '<a class="chip g" href="' + esc(dl.invite) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="' + esc(dl.name + ' — live Aither Discord sync') + '">💬 Discord' + (dl.synced ? ' · Synced' : '') + ' ↗</a>' : '') +
-    (p && p.space_link && p.space_link.handle ? '<a class="chip g" href="' + esc(p.space_link.space_url || ('https://aitherium.com/spaces/view/?h=' + encodeURIComponent(p.space_link.handle))) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="Synced Aither Space">✦ @' + esc(p.space_link.handle) + ' ↗</a>' : '') +
-    (p && p.repo ? '<a class="chip" href="https://github.com/' + esc(p.repo) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">github/' + esc(p.repo) + ' ↗</a>' : '') +
+    (dl ? '<a class="chip g" href="' + esc(safeHttpUrl(dl.invite)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="' + esc(dl.name + ' — live Aither Discord sync') + '">💬 Discord' + (dl.synced ? ' · Synced' : '') + ' ↗</a>' : '') +
+    (p && p.space_link && p.space_link.handle ? '<a class="chip g" href="' + esc(safeHttpUrl(p.space_link.space_url || ('https://aitherium.com/spaces/view/?h=' + encodeURIComponent(p.space_link.handle)))) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="Synced Aither Space">✦ @' + esc(p.space_link.handle) + ' ↗</a>' : '') +
+    (p && p.repo ? '<a class="chip" href="' + esc(safeHttpUrl('https://github.com/' + p.repo)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">github/' + esc(p.repo) + ' ↗</a>' : '') +
     '</span>';
   const deskSecIds = new Set(["welcome", "general", "dev"]);
   const secTabs = rawTabs.slice(1);
@@ -710,20 +780,22 @@ const OCCUPYSAAS_FEATURED_VIDEO = {
   ]
 };
 function renderOccupySaasVideoCard(variant) {
+  if (API.on && API.cfg && API.cfg.self_hosted) return "";
   const v = OCCUPYSAAS_FEATURED_VIDEO;
   const compact = variant === "aside";
   const listHtml = '<ul class="aside-rules" style="margin:6px 0 0">' +
     v.checklist.map((item) => '<li>' + esc(item) + '</li>').join("") +
     '</ul>';
+  const videoUrl = safeHttpUrl(v.url);
   const playerHtml =
     '<video controls preload="metadata" playsinline style="width:100%;border-radius:10px;background:#090b10;display:block;max-height:' + (compact ? '220px' : '420px') + '">' +
-      '<source src="' + esc(v.url) + '" type="video/mp4">' +
-      '<a href="' + esc(v.url) + '" target="_blank" rel="noopener noreferrer">Watch ZeroAuthy &amp; Clean-Room Software (MP4)</a>' +
+      '<source src="' + esc(videoUrl) + '" type="video/mp4">' +
+      '<a href="' + esc(videoUrl) + '" target="_blank" rel="noopener noreferrer">Watch ZeroAuthy &amp; Clean-Room Software (MP4)</a>' +
     '</video>';
   const linkRow =
     '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">' +
-      '<a class="btn sm primary" href="' + esc(v.url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">▶ Watch Fullscreen ↗</a>' +
-      '<a class="btn sm" href="' + esc(v.url) + '" download="zero-authy-cleanroom.mp4" target="_blank" rel="noopener noreferrer" style="text-decoration:none">⬇ Download MP4</a>' +
+      '<a class="btn sm primary" href="' + esc(videoUrl) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">▶ Watch Fullscreen ↗</a>' +
+      '<a class="btn sm" href="' + esc(videoUrl) + '" download="zero-authy-cleanroom.mp4" target="_blank" rel="noopener noreferrer" style="text-decoration:none">⬇ Download MP4</a>' +
     '</div>';
   if (compact) {
     return '<section class="aside-card" data-featured-video="zero-authy-cleanroom">' +
@@ -797,7 +869,7 @@ function renderSpaceAside(s){
       (sl.synced_at ? '<span>· synced ' + esc(ago(sl.synced_at)) + '</span>' : '') + '</div>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap">' +
       (canChat() ? '<button type="button" class="btn sm primary" data-act="spacesync">↻ Sync Now</button>' : '') +
-      '<a class="btn sm" href="' + esc(sl.space_url || ('https://aitherium.com/spaces/view/?h=' + encodeURIComponent(sl.handle))) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Space ↗</a>' +
+      '<a class="btn sm" href="' + esc(safeHttpUrl(sl.space_url || ('https://aitherium.com/spaces/view/?h=' + encodeURIComponent(sl.handle)))) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Space ↗</a>' +
       '<a class="btn sm" href="https://aitherium.com/spaces/edit/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Edit ↗</a>' +
       (isLead() ? '<button type="button" class="btn sm" data-act="openspacelink">Change</button>' : '') +
       '</div>';
@@ -821,7 +893,7 @@ function renderSpaceAside(s){
       '<div class="row" style="gap:6px;flex-wrap:wrap">' +
       '<button type="button" class="btn sm primary" data-act="openwikitab">📖 Browse Wiki</button>' +
       (canChat() ? '<button type="button" class="btn sm" data-act="wikisync">↻ Sync</button>' : '') +
-      '<a class="btn sm" href="' + esc(wl.main_page_url || wl.base_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open ↗</a>' +
+      '<a class="btn sm" href="' + esc(safeHttpUrl(wl.main_page_url || wl.base_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open ↗</a>' +
       (isLead() ? '<button type="button" class="btn sm" data-act="openwikilink">Change</button>' : '') +
       '</div>';
   } else {
@@ -841,7 +913,7 @@ function renderSpaceAside(s){
       '<p class="fine" style="margin:0">' + esc(dl.note) + '</p>' +
       (wgid ? '<div class="dw-roster"><div class="dw-avatars" data-dw-avatars aria-label="Online Discord members"></div><span class="dw-names" data-dw-names></span></div>' : '') +
       '<div class="row" style="gap:6px;flex-wrap:wrap">' +
-      '<a class="btn sm primary" data-dw-invite href="' + esc(dl.invite) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Join Discord ↗</a>' +
+      '<a class="btn sm primary" data-dw-invite href="' + esc(safeHttpUrl(dl.invite)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Join Discord ↗</a>' +
       '</div>';
   } else {
     h += '<p class="fine" style="margin:0">Link a Discord server via Aither bot (<code class="ic">/watch set openaw_sync:true openaw_slug:' + esc(slug) + '</code>) to auto-sync projects, roadmap, and threads here.</p>';
@@ -899,9 +971,19 @@ function postBar(){
 function tagClass(t){return t==="Answered"||t==="Accepted"||t==="Release"?"g":(t==="Open"||t==="Roadmap"||t==="Progress")?"i":t==="Rejected"?"r":t==="From chat"?"y":""}
 function tagChips(p){return p.tags.map(t=>'<span class="chip '+tagClass(t)+'">'+esc(t)+'</span>').join("")}
 function postCard(p, c, s, compact){
-  const v=!!s.voted[p.id];
-  return '<article class="post"><div class="vt"><button class="vb'+(v?" on":"")+'" data-act="vote" data-p="'+p.id+'"'+(canPost()?"":" disabled")+' aria-label="Upvote" title="'+(canPost()?"Upvote":"Contributors and leads vote")+'">▲</button><b>'+(p.votes+(v?1:0))+'</b></div>'+
-    '<div class="pmain"><button class="ptitle" data-act="openpost" data-c="'+c.id+'" data-p="'+p.id+'">'+esc(p.title)+'</button>'+
+  const mv = s.myVote && s.myVote[p.id] !== undefined ? Number(s.myVote[p.id]) : (s.voted[p.id] ? 1 : 0);
+  const tid = p.sid || p.id;
+  const allowVote = canVote();
+  const disabledVoteTip = (notJoined() || (ME && !joined()))
+    ? "Join Space to vote"
+    : ((!ME || baseRole() === "visitor") ? "Sign in to vote" : "Contributors only");
+  const score = Number(p.votes || 0);
+  return '<article class="post"><div class="vt">' +
+    '<button class="vb thread-vote-up'+(mv===1?" on":"")+'" data-act="vote-thread" data-id="'+esc(tid)+'" data-p="'+p.id+'" data-c="'+esc(c.id)+'" data-dir="1"'+(allowVote?"":" disabled")+' aria-label="Upvote" title="'+(allowVote?"Upvote":disabledVoteTip)+'">▲</button>' +
+    '<b>'+score+'</b>' +
+    '<button class="vb thread-vote-down'+(mv===-1?" on":"")+'" data-act="vote-thread" data-id="'+esc(tid)+'" data-p="'+p.id+'" data-c="'+esc(c.id)+'" data-dir="-1"'+(allowVote?"":" disabled")+' aria-label="Downvote" title="'+(allowVote?"Downvote":disabledVoteTip)+'">▼</button>' +
+    '</div>'+
+    '<div class="pmain"><button class="ptitle" data-act="open-thread" data-id="'+esc(tid)+'" data-thread-id="'+esc(tid)+'" data-c="'+esc(c.id)+'" data-p="'+p.id+'">'+esc(p.title)+'</button>'+
     '<div class="row">'+tagChips(p)+'</div>'+(compact?"":'<div class="pprev">'+esc(plain(p.body))+'</div>')+
     '<div class="pmeta" style="margin-top:6px">'+avatar(p.author,20)+'<span>'+esc(p.author)+'</span>'+badge(p.authorRole||roleOf(p.author))+'<span>· '+plural(rc(p),"reply","replies")+' · '+esc(p.t)+'</span></div></div></article>';
 }
@@ -1023,6 +1105,13 @@ function renderWelcomeView(c, s){
   }
   return h;
 }
+function threadSortBar(cid){
+  const cur = state.threadSort || (state.sort === "top" ? "top" : "hot");
+  return '<div class="row" role="tablist" aria-label="Sort threads" style="gap:4px">' +
+    [["hot","Hot"],["new","New"],["top","Top"],["best","Best"]].map(([k,lbl]) =>
+      '<button type="button" class="tg'+(cur===k?" on":"")+'" data-act="sort-threads" data-sort="'+k+'" data-c="'+esc(cid)+'" aria-pressed="'+(cur===k?"true":"false")+'">'+lbl+'</button>'
+    ).join("") + '</div>';
+}
 function renderDevView(c, s){
   const p = PROJECTS.find((x) => x.n === state.project) || PROJECTS[0];
   const rfcChan = rawChan("rfcs", s);
@@ -1041,11 +1130,12 @@ function renderDevView(c, s){
   if (tab === "rfcs" && rfcChan) {
     const f = state.filters.rfcs || [];
     let list = rfcPosts.filter((x) => !f.length || f.every((t) => (x.tags || []).indexOf(t) > -1));
-    if (state.sort === "top") list.sort((a, b) => (b.votes + (s.voted[b.id] ? 1 : 0)) - (a.votes + (s.voted[a.id] ? 1 : 0)));
+    if (state.sort === "top" || state.threadSort === "top") list.sort((a, b) => Number(b.votes || 0) - Number(a.votes || 0));
     const tags = (rfcChan.tags || ["RFC", "Architecture", "Design"]);
     h += '<div class="mbody">' + postBar() +
       '<div class="tools">' + tags.map((t) => '<button class="tg" data-act="tag" data-tc="rfcs" data-t="' + esc(t) + '" aria-pressed="' + (f.indexOf(t) > -1) + '">' + esc(t) + '</button>').join("") +
       '<span class="sp"></span>' +
+      threadSortBar("rfcs") +
       '<button class="btn primary sm" data-act="newpost" data-target="rfcs"' + (canPost() ? "" : ' disabled title="Contributors and leads only"') + '>+ New RFC</button></div>' +
       (list.length ? list.map((x) => postCard(x, rfcChan, s, false)).join("") : '<div class="empty">No RFCs yet. Design proposals and technical decisions live here.</div>') +
       '</div>';
@@ -1062,14 +1152,14 @@ function renderForum(c,s){
   const posts=(s.posts[c.id]||[]).slice();
   const f=state.filters[c.id]||[];
   let list=posts.filter(p=>!f.length||f.every(t=>p.tags.indexOf(t)>-1));
-  if(state.sort==="top") list.sort((a,b)=>(b.votes+(s.voted[b.id]?1:0))-(a.votes+(s.voted[a.id]?1:0)));
+  if(state.sort==="top" || state.threadSort==="top") list.sort((a,b)=>Number(b.votes||0)-Number(a.votes||0));
   const tags=(c.tags||[]).concat(posts.some(p=>p.tags.indexOf("From chat")>-1)?["From chat"]:[]);
   const hasBannerPost = !notJoined() && canPost() && !!rawChan("updates", s) && c.id === "updates";
   const guideBtn = c.guide ? '<details class="guide-inline"><summary title="Posting guidelines" aria-label="Posting guidelines">?</summary><div class="guide-pop"><b>Posting guidelines</b><div style="margin-top:4px">'+esc(c.guide)+'</div></div></details>' : '';
   let h=header(c)+'<div class="mbody">'+postBar()+
     (c.id==="updates"?renderContributorsCard(s):"")+
     '<div class="tools">'+(c.lanes?"":tags.map(t=>'<button class="tg" data-act="tag" data-t="'+esc(t)+'" aria-pressed="'+(f.indexOf(t)>-1)+'">'+esc(t)+'</button>').join(""))+
-    '<span class="sp"></span>'+(c.lanes?"":'<select id="sortSel" aria-label="Sort"><option value="recent"'+(state.sort==="recent"?" selected":"")+'>Recent activity</option><option value="top"'+(state.sort==="top"?" selected":"")+'>Top</option></select>')+
+    '<span class="sp"></span>'+(c.lanes?"":threadSortBar(c.id))+
     guideBtn+
     (hasBannerPost ? "" : '<button class="btn primary sm" data-act="newpost"'+(canPost()?"":" disabled title=\"Contributors and leads only\"")+'>New post</button>')+'</div>';
   if(c.lanes){
@@ -1093,13 +1183,29 @@ function renderPostView(c){
   if(!it){state.view="channel";return renderForum(c,s)}
   let h="";
   if(th.kind==="post"){
-    const v=!!s.voted[it.id];
+    const mv = s.myVote && s.myVote[it.id] !== undefined ? Number(s.myVote[it.id]) : (s.voted[it.id] ? 1 : 0);
+    const tid = it.sid || it.id;
+    const allowVote = canVote();
+    const disabledVoteTip = (notJoined() || (ME && !joined()))
+      ? "Join Space to vote"
+      : ((!ME || baseRole() === "visitor") ? "Sign in to vote" : "Contributors only");
+    const score = Number(it.votes || 0);
+    const rx = it.reactions && typeof it.reactions === "object" ? it.reactions : {};
+    const myRx = new Set(Array.isArray(it.my_reactions) ? it.my_reactions : []);
+    const rxBar = (API.on && it.sid) ? '<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:10px">' +
+      [["like","👍"],["love","❤️"],["laugh","😂"],["wow","😮"],["insightful","💡"],["rocket","🚀"],["+1","+1"]].map(([ek,gl]) =>
+        '<button type="button" class="react'+(myRx.has(ek)?" on":"")+'" data-act="react-thread" data-id="'+esc(tid)+'" data-p="'+it.id+'" data-c="'+esc(c.id)+'" data-emoji="'+esc(ek)+'">'+esc(gl)+(Number(rx[ek]||0)>0?" "+Number(rx[ek]):"")+'</button>'
+      ).join("") + '</div>' : "";
     const st=(c.id==="rfcs"&&isLead())?'<div style="margin:8px 0"><label style="font-size:12px;color:var(--muted)">Status (leads) </label><select id="statusSel" aria-label="RFC status"><option>Open</option><option'+(it.tags.indexOf("Accepted")>-1?" selected":"")+'>Accepted</option><option'+(it.tags.indexOf("Rejected")>-1?" selected":"")+'>Rejected</option></select></div>':"";
     h=header(c,{back:true,title:'<span>☰</span><span class="n">'+esc(c.name)+' › '+esc(it.title)+'</span>'})+'<div class="mbody" id="mbody" role="log" aria-live="polite" aria-relevant="additions">'+postBar()+
-      '<div class="starter"><div class="vt"><button class="vb'+(v?" on":"")+'" data-act="vote" data-p="'+it.id+'"'+(canPost()?"":" disabled")+' aria-label="Upvote">▲</button><b>'+(it.votes+(v?1:0))+'</b></div><div style="min-width:0"><div class="row"><span class="chip y">Official · '+esc(c.name)+'</span>'+(it.lane?'<span class="chip g">'+esc(it.lane)+'</span>':"")+'</div><h2 style="margin-top:6px">'+esc(it.title)+'</h2>'+
+      '<div class="starter"><div class="vt">' +
+        '<button class="vb thread-vote-up'+(mv===1?" on":"")+'" data-act="vote-thread" data-id="'+esc(tid)+'" data-p="'+it.id+'" data-c="'+esc(c.id)+'" data-dir="1"'+(allowVote?"":" disabled")+' aria-label="Upvote" title="'+(allowVote?"Upvote":disabledVoteTip)+'">▲</button>' +
+        '<b>'+score+'</b>' +
+        '<button class="vb thread-vote-down'+(mv===-1?" on":"")+'" data-act="vote-thread" data-id="'+esc(tid)+'" data-p="'+it.id+'" data-c="'+esc(c.id)+'" data-dir="-1"'+(allowVote?"":" disabled")+' aria-label="Downvote" title="'+(allowVote?"Downvote":disabledVoteTip)+'">▼</button>' +
+      '</div><div style="min-width:0"><div class="row"><span class="chip y">Official · '+esc(c.name)+'</span>'+(it.lane?'<span class="chip g">'+esc(it.lane)+'</span>':"")+'</div><h2 style="margin-top:6px">'+esc(it.title)+'</h2>'+
       '<div class="row" style="margin-bottom:6px">'+tagChips(it)+'</div>'+
       '<div class="pmeta" style="margin-bottom:8px">'+avatar(it.author,22)+esc(it.author)+badge(it.authorRole||roleOf(it.author))+'<span>· '+esc(it.t)+'</span></div>'+
-      '<div class="x">'+md(it.body)+'</div>'+
+      '<div class="x">'+md(it.body)+'</div>'+rxBar+
       (it.transcript?'<div class="transcript"><b>Transcript from #'+esc(it.fromChat||"chat")+'</b>'+it.transcript.map(m=>'<div><b>'+esc(m.w)+':</b> '+(window.OpenAWMarkdown?window.OpenAWMarkdown.renderInline(m.x):esc(m.x))+'</div>').join("")+'</div>':"")+st+
       '</div></div><div class="divider">Community discussion · '+(s.policy==="community"?"open to anyone with a real account":"contributors only")+' · '+plural(it.replies.length,"reply","replies")+'</div>';
     if (API.on && it.sid && window.OpenAWSocial) {
@@ -1310,7 +1416,7 @@ function renderWikiView(s, p){
     '<span class="chip i">' + Number(wl.page_count || pages.length || 0) + ' pages</span>' +
     '<span class="sp"></span>' +
     (canChat() ? '<button type="button" class="btn sm" data-act="wikisync">↻ Sync Index</button>' : '') +
-    '<a class="btn sm" href="' + esc(wl.main_page_url || wl.base_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Wiki ↗</a>' +
+    '<a class="btn sm" href="' + esc(safeHttpUrl(wl.main_page_url || wl.base_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Wiki ↗</a>' +
     (isLead() ? '<button type="button" class="btn sm" data-act="openwikilink">Settings</button>' : '') +
     '</div>' +
     '<div class="row" style="gap:8px;margin-top:10px">' +
@@ -1333,7 +1439,7 @@ function renderWikiView(s, p){
   } else if (curPage) {
     h += '<div class="row" style="gap:8px;align-items:center;margin-bottom:8px"><h3 style="margin:0">' + esc(curPage.title) + '</h3><span class="sp"></span>' +
       (curPage.updated_at ? '<span class="fine">updated ' + esc(ago(curPage.updated_at)) + '</span>' : '') +
-      '<a class="btn sm" href="' + esc(curPage.url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Edit / Read on Wiki ↗</a></div>' +
+      '<a class="btn sm" href="' + esc(safeHttpUrl(curPage.url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Edit / Read on Wiki ↗</a></div>' +
       '<div class="wiki-body">' + esc(curPage.text || "(Empty page)").replace(/\n{2,}/g, "</p><p>").replace(/\n/g, "<br>") + '</div>';
   } else {
     h += '<div class="empty">Select a page on the left or search above to read it inside openAW.</div>';
@@ -1363,18 +1469,18 @@ function ensureTaskStore(s) {
   return s.tasks;
 }
 function loadWorkspaceTasks(slug, opts) {
-  const s = store();
+  const s = (typeof nameOf === "function" && nameOf(slug)) ? store(nameOf(slug)) : store();
   const ts = ensureTaskStore(s);
+  const isTasksActive = () => state.view === "channel" && state.channel === "__tasks__" && slugOf(state.project) === slug;
   if (!API.on) {
     ts.loading = false; ts.loaded = true; ts.can_edit = true;
     ts.summary = ts.summary || { total: ts.tasks.length, backlog: 0, todo: 0, in_progress: 0, review: 0, done: 0, checks_done: 0, checks_total: 0 };
-    renderAll();
+    if (isTasksActive()) renderAll();
     return Promise.resolve();
   }
   ts.loading = true;
-  renderAll();
-  const qs = opts && opts.syncGithub ? "?sync=github" : "";
-  return apiFetch("GET", "/api/projects/" + encodeURIComponent(slug) + "/tasks" + qs).then((j) => {
+  if (isTasksActive()) renderAll();
+  return apiFetch("GET", "/api/projects/" + encodeURIComponent(slug) + "/tasks").then((j) => {
     ts.loading = false;
     ts.loaded = true;
     ts.repo = (j && j.repo) || null;
@@ -1382,11 +1488,11 @@ function loadWorkspaceTasks(slug, opts) {
     ts.milestones = Array.isArray(j && j.milestones) ? j.milestones : [];
     ts.summary = (j && j.summary) || { total: ts.tasks.length, backlog: 0, todo: 0, in_progress: 0, review: 0, done: 0, checks_done: 0, checks_total: 0 };
     ts.can_edit = !!(j && j.can_edit);
-    renderAll();
+    if (isTasksActive()) renderAll();
     return j;
   }).catch((err) => {
     ts.loading = false;
-    renderAll();
+    if (isTasksActive()) renderAll();
     errToast(err);
   });
 }
@@ -1456,7 +1562,7 @@ function renderTaskCard(t, ts, msById) {
     '<div class="tk-card-meta">' +
       (t.assignee_login ? '<span class="tk-meta-pill">@' + esc(t.assignee_login) + '</span>' : '') +
       (t.due_date ? '<span class="tk-meta-pill">📅 ' + esc(t.due_date) + '</span>' : '') +
-      (t.github_issue_url ? '<a class="tk-meta-pill" href="' + esc(t.github_issue_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GH ↗</a>' : '') +
+      (t.github_issue_url ? '<a class="tk-meta-pill" href="' + esc(safeHttpUrl(t.github_issue_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GH ↗</a>' : '') +
       (chkLabel ? '<button type="button" class="tk-meta-btn' + (expanded ? ' on' : '') + '" data-act="taskexpand" data-tid="' + esc(t.id) + '">' + esc(chkLabel) + '</button>' : '') +
     '</div>' +
     (expanded ? renderTaskChecklist(t, canEdit) : '') +
@@ -1695,44 +1801,50 @@ function ensureDocStore(s) {
   return s.docs;
 }
 function loadWorkspaceDocPage(slug, docSlug) {
-  const s = store();
+  const s = (typeof nameOf === "function" && nameOf(slug)) ? store(nameOf(slug)) : store();
   const ds = ensureDocStore(s);
-  if (!docSlug) { ds.current = null; ds.revisions = []; renderAll(); return Promise.resolve(); }
+  const isDocsActive = () => state.view === "channel" && state.channel === "__docs__" && slugOf(state.project) === slug;
+  if (!docSlug) {
+    ds.current = null; ds.revisions = [];
+    if (isDocsActive()) renderAll();
+    return Promise.resolve();
+  }
   ds.pageLoading = true;
   ds.editing = false;
   ds.showHistory = false;
-  renderAll();
+  if (isDocsActive()) renderAll();
   return apiFetch("GET", "/api/projects/" + encodeURIComponent(slug) + "/docs/" + encodeURIComponent(docSlug)).then((j) => {
     ds.pageLoading = false;
     ds.current = (j && j.doc) || null;
     ds.revisions = Array.isArray(j && j.revisions) ? j.revisions : [];
     if (j && j.can_edit !== undefined) ds.can_edit = !!j.can_edit;
-    renderAll();
+    if (isDocsActive()) renderAll();
     return j;
   }).catch((err) => {
     ds.pageLoading = false;
-    renderAll();
+    if (isDocsActive()) renderAll();
     errToast(err);
   });
 }
 function loadWorkspaceDocs(slug, opts) {
-  const s = store();
+  const s = (typeof nameOf === "function" && nameOf(slug)) ? store(nameOf(slug)) : store();
   const ds = ensureDocStore(s);
+  const isDocsActive = () => state.view === "channel" && state.channel === "__docs__" && slugOf(state.project) === slug;
   if (!API.on) {
     ds.loading = false; ds.loaded = true; ds.can_edit = true;
-    renderAll();
+    if (isDocsActive()) renderAll();
     return Promise.resolve();
   }
   ds.loading = true;
-  renderAll();
-  const qs = opts && opts.syncGithub ? "?sync=github" : "";
-  return apiFetch("GET", "/api/projects/" + encodeURIComponent(slug) + "/docs" + qs).then((j) => {
+  if (isDocsActive()) renderAll();
+  return apiFetch("GET", "/api/projects/" + encodeURIComponent(slug) + "/docs").then((j) => {
     ds.loading = false;
     ds.loaded = true;
     ds.repo = (j && j.repo) || null;
     ds.docs = Array.isArray(j && j.docs) ? j.docs : [];
     ds.can_edit = !!(j && j.can_edit);
     const wantDoc = (opts && opts.docSlug) || (ds.current && ds.docs.some((d) => d.slug === ds.current.slug) ? ds.current.slug : (ds.docs[0] && ds.docs[0].slug) || null);
+    if (!isDocsActive()) return j;
     renderAll();
     if (wantDoc && (!ds.current || ds.current.slug !== wantDoc || (opts && opts.reloadCurrent))) {
       return loadWorkspaceDocPage(slug, wantDoc);
@@ -1741,7 +1853,7 @@ function loadWorkspaceDocs(slug, opts) {
     return j;
   }).catch((err) => {
     ds.loading = false;
-    renderAll();
+    if (isDocsActive()) renderAll();
     errToast(err);
   });
 }
@@ -1893,7 +2005,7 @@ function renderDocsView(s, p) {
           '<span class="chip">v' + Number(cur.version || 1) + '</span>' +
           '<span class="fine">updated ' + esc(ago(cur.updated_at)) + ' by @' + esc(cur.updated_by || "system") + '</span>' +
           '<span class="fine">· ' + Number(cur.word_count || 0) + ' words</span>' +
-          (cur.source_url ? '<a class="chip i" href="' + esc(cur.source_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub Source ↗</a>' : '') +
+          (cur.source_url ? '<a class="chip i" href="' + esc(safeHttpUrl(cur.source_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub Source ↗</a>' : '') +
           '<span class="sp"></span>' +
           (ds.can_edit ? '<button type="button" class="btn sm primary" data-act="docstartedit">✎ Edit</button>' : '') +
           (ds.can_edit ? '<button type="button" class="btn sm" data-act="docnew" data-parent="' + esc(cur.id) + '">＋ Sub-page</button>' : '') +
@@ -2124,7 +2236,7 @@ function worldAppsFor(slug) {
 }
 function renderDevContributorLadder() {
   return '<section class="dev-ladder" aria-label="Developer and Contributor Path">' +
-    '<div class="dev-ladder-head"><h2>Developer &amp; Contributor Path · openAW → awdk → aither-core</h2><span class="fine">Progressive onboarding — zero setup wall</span></div>' +
+    '<div class="dev-ladder-head"><h2>Developer &amp; Contributor Path · openAW → awdk → awpack</h2><span class="fine">Progressive onboarding — zero setup wall</span></div>' +
     '<div class="dev-ladder-steps">' +
       '<a class="dev-step" href="https://developer.aitherium.com/" target="_blank" rel="noopener noreferrer">' +
         '<span class="dev-step-num">Step 1 · Docs &amp; SDKs</span>' +
@@ -2141,10 +2253,10 @@ function renderDevContributorLadder() {
         '<b>🛡 Security &amp; Vuln Bounties</b>' +
         '<span class="fine">Automated AitherThreatFeed CVE/OWASP bounties + claimable repo paths via <code class="ic">awgit</code>.</span>' +
       '</button>' +
-      '<button type="button" class="dev-step" data-act="openworldtab" data-p="Aitherium" data-tab="dev">' +
-        '<span class="dev-step-num">Step 4 · Core Platform</span>' +
-        '<b>Contribute to aither-core</b>' +
-        '<span class="fine">Join Dev &amp; RFCs, review platform proposals, and earn verified contributor status.</span>' +
+      '<button type="button" class="dev-step" data-act="openworldtab" data-p="openAW" data-tab="dev">' +
+        '<span class="dev-step-num">Step 4 · Open Repositories</span>' +
+        '<b>Contribute to openAW &amp; awdk</b>' +
+        '<span class="fine">Join Dev &amp; RFCs, ship open-source PRs, and earn verified contributor status.</span>' +
       '</button>' +
     '</div></section>';
 }
@@ -2194,7 +2306,7 @@ function renderWorldAppsView(s, pm) {
       const inner = '<div class="hub-card-top">' + brandIcon(it.id, '<span class="snav-emblem">' + esc(it.ab.slice(0, 2).toUpperCase()) + '</span>') + '<b>' + esc(it.name) + '</b><span class="sp"></span><span class="chip g">' + esc(it.badge) + '</span></div>' +
         '<div class="hub-card-desc">' + esc(it.desc) + '</div>';
       if (it.kind === "href") {
-        return '<a class="hub-card" href="' + esc(it.href) + '"' + (it.external ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + inner + '</a>';
+        return '<a class="hub-card" href="' + esc(safeHttpUrl(it.href)) + '"' + (it.external ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + inner + '</a>';
       }
       return '<button type="button" class="hub-card" data-act="' + esc(it.act) + '"' + (it.attrs ? (" " + it.attrs) : "") + '>' + inner + '</button>';
     }).join("") + '</div>';
@@ -2216,7 +2328,7 @@ function renderWorldAppsView(s, pm) {
   return h;
 }
 function renderMain(){
-  if(state.view==="home"){renderEntryHome();return}
+  if(state.view==="home"){closeWS();renderEntryHome();return}
   const s=store();
   const banner=renderSpaceBanner(s);
   const pm = PROJECTS.find((x) => x.n === state.project) || PROJECTS[0];
@@ -2260,6 +2372,10 @@ function renderMain(){
     sb=true;
   }
   const fullWidth = c.type === "feed";
+  const thBefore = state.view === "post" ? currentThread() : null;
+  const existingCm = $("#threadCommentsMount");
+  const keepCm = (state.view === "post" && existingCm && thBefore && thBefore.item && thBefore.item.sid && existingCm.dataset.threadSid === String(thBefore.item.sid)) ? existingCm : null;
+  if (keepCm && keepCm.parentNode) keepCm.parentNode.removeChild(keepCm);
   $("#main").innerHTML = banner + (fullWidth
     ? '<div class="space-col" style="flex:1;border-right:0">' + h + '</div>'
     : '<div class="space-layout"><div class="space-col">' + h + '</div>' + renderSpaceAside(s) + '</div>');
@@ -2270,7 +2386,12 @@ function renderMain(){
     const cm=$("#threadCommentsMount");
     const th=currentThread();
     if(cm && th && th.item && th.item.sid){
-      window.OpenAWSocial.mountCommentTree(th.item.sid, cm);
+      if(keepCm && cm.parentNode){
+        cm.parentNode.replaceChild(keepCm, cm);
+      }else{
+        cm.dataset.threadSid = String(th.item.sid);
+        window.OpenAWSocial.mountCommentTree(th.item.sid, cm);
+      }
     }
   }
 }
@@ -2384,19 +2505,22 @@ function renderModal(){
 }
 function renderTabbar(){
   const onHome = state.view === "home" && state.homePage === "landing" && !HOME.runningAppSlug && !state.drawer;
-  const onApps = state.view === "home" && (state.homePage === "apps" || !!HOME.runningAppSlug) && !state.drawer;
+  const onFeed = state.view === "home" && state.homePage === "feed" && !state.drawer;
+  const onOpps = state.view === "home" && state.homePage === "opportunities" && !state.drawer;
+  const onSpace = state.view === "home" && (state.homePage === "space" || state.homePage === "userspace") && !state.drawer;
   const onWorlds = state.drawer || state.view !== "home";
-  const item = (a, i, l, on) => '<button type="button" data-act="' + a + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="page"' : '') + '><b>' + i + '</b><span>' + l + '</span></button>';
+  const item = (a, i, l, on, extra) => '<button type="button" data-act="' + a + '"' + (extra || "") + ' class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="page"' : '') + '><b>' + i + '</b><span>' + l + '</span></button>';
   $("#tabbar").innerHTML =
     item("gohome", "⌂", "Home", onHome) +
-    item("drawer", "☰", "Worlds", onWorlds && !onHome && !onApps) +
-    item("openappshub", "◫", "Apps", onApps) +
-    item("search", IC_SEARCH, "Search", !!(state.modal && state.modal.type === "search"));
+    item("navhash", "📰", "Feed", onFeed, ' data-hash="#feed"') +
+    item("drawer", "☰", "Worlds", onWorlds && !onHome) +
+    item("navhash", "⚡", "Opps", onOpps, ' data-hash="#opportunities"') +
+    item("navhash", "✦", "Space", onSpace, ' data-hash="#space"');
 }
 function renderSignin(){
   const el=$("#signin");
   if(state.signedIn){el.innerHTML="";return}
-  el.innerHTML='<div class="signin"><div class="sbox"><div class="lg">o</div><h1>openAW<span class="beta">alpha</span></h1><p>Open Access World — search, Deep Research, installable apps, and open-source communities.</p>'+
+  el.innerHTML='<div class="signin"><div class="sbox"><div class="lg">o</div><h1>openAW<span class="beta">beta</span></h1><p>Open Access World — search, Deep Research, installable apps, and open-source communities.</p>'+
     '<div style="height:6px"></div>'+
     '<button class="btn primary" data-act="login" data-h="GitHub">Continue with GitHub</button>'+
     '<button class="btn" data-act="login" data-h="GitLab">Continue with GitLab</button>'+
@@ -2471,7 +2595,20 @@ document.addEventListener("click",function(e){
       if(state.channel==="roadmap"){state.channel="welcome"}
       else if(state.channel==="rfcs"){state.channel="dev";state.devTab="rfcs"}
       state.view="channel";state.postId=null;state.quote=null;renderAll();break;
-    case "devtab":{state.devTab=el.getAttribute("data-t")==="rfcs"?"rfcs":"chat";if(API.on&&state.devTab==="rfcs"){loadChannel(state.project,"rfcs").then(()=>renderMain()).catch(()=>{})}renderMain();break}
+    case "devtab":{
+      state.devTab=el.getAttribute("data-t")==="rfcs"?"rfcs":"chat";
+      if(API.on&&state.devTab==="rfcs"){
+        const expectedProj=state.project;
+        const expectedSeq=(state._devTabSeq=(state._devTabSeq||0)+1);
+        loadChannel(expectedProj,"rfcs").then(()=>{
+          if(state._devTabSeq===expectedSeq&&state.view==="channel"&&state.project===expectedProj&&state.channel==="dev"&&state.devTab==="rfcs"){
+            renderMain();
+          }
+        }).catch(()=>{});
+      }
+      renderMain();
+      break;
+    }
     case "tag":{const c=el.getAttribute("data-tc")||state.channel,t=el.getAttribute("data-t");const f=state.filters[c]=state.filters[c]||[];const i=f.indexOf(t);if(i>-1)f.splice(i,1);else f.push(t);renderMain();break}
     case "vote":{const id=+el.getAttribute("data-p");s.voted[id]=!s.voted[id];renderMain();break}
     case "openpost":openPost(el.getAttribute("data-c")||state.channel,+el.getAttribute("data-p"));break;
@@ -2540,7 +2677,7 @@ document.addEventListener("change",function(e){
   else if(t.id==="sortSel"){state.sort=t.value;renderMain()}
   else if(t.id==="policySel"){store().policy=t.value;renderAll();toast(t.value==="community"?"Discussion is open to the community":"Discussion is limited to contributors")}
   else if(t.id==="statusSel"){const it=currentThread().item;it.tags=it.tags.filter(x=>["Open","Accepted","Rejected"].indexOf(x)<0);it.tags.push(t.value);renderMain();toast("RFC status set to "+t.value)}
-  else if(t.getAttribute&&t.getAttribute("data-k")&&state.modal){state.modal[t.getAttribute("data-k")]=t.value}
+  else if(t.getAttribute&&t.getAttribute("data-k")&&state.modal){state.modal[t.getAttribute("data-k")]=t.type==="checkbox"?!!t.checked:t.value}
 });
 $("#scrim").addEventListener("click",function(){state.drawer=false;state.members=false;state.modal=null;renderAll()});
 document.addEventListener("keydown",function(e){
@@ -2598,9 +2735,14 @@ function toMsg(m, pname) {
   return o;
 }
 function toPost(t, s) {
-  s.voted[lid(t.id)] = !!t.voted;
-  return { id: lid(t.id), sid: t.id, title: t.title, tags: t.tags, author: t.author ? t.author.login : "openaw", authorRole: ROLE_MAP[t.author && t.author.role] || "member",
-    t: ago(t.created_at), votes: t.votes - (t.voted ? 1 : 0), body: t.body, replies: [], replyCount: t.reply_count, lane: t.lane || undefined,
+  const id = lid(t.id);
+  const mv = t.my_vote !== undefined ? Number(t.my_vote || 0) : (t.voted ? 1 : 0);
+  s.voted[id] = mv === 1;
+  (s.myVote = s.myVote || {})[id] = mv;
+  return { id, sid: t.id, title: t.title, tags: t.tags, author: t.author ? t.author.login : "openaw", authorRole: ROLE_MAP[t.author && t.author.role] || "member",
+    t: ago(t.created_at), votes: Number(t.vote_count != null ? t.vote_count : (t.votes || 0)), my_vote: mv,
+    reactions: t.reactions || {}, my_reactions: Array.isArray(t.my_reactions) ? t.my_reactions : [],
+    body: t.body, replies: [], replyCount: t.reply_count, lane: t.lane || undefined,
     transcript: t.transcript ? t.transcript.map((x) => ({ w: x.login, x: x.body })) : undefined };
 }
 function toFeed(t) {
@@ -2656,28 +2798,32 @@ async function loadChannels(pname) {
 async function loadChannel(pname, key) {
   const s = store(pname), c = rawChan(key, s) || allChannels(s).find((x) => x.id === key);
   if (key === "welcome" && rawChan("roadmap", s) && (!s._loadedKeys || !s._loadedKeys.roadmap)) {
-    loadChannel(pname, "roadmap").then(() => { if (state.project === pname && state.channel === "welcome") rerender(); }).catch(() => {});
+    loadChannel(pname, "roadmap").then(() => { if (state.view === "channel" && state.project === pname && state.channel === "welcome") rerender(); }).catch(() => {});
   }
   if (key === "updates" && !s.members) {
-    loadMembers(pname).then(() => { if (state.project === pname && state.channel === "updates") rerender(); }).catch(() => {});
+    loadMembers(pname).then(() => { if (state.view === "channel" && state.project === pname && state.channel === "updates") rerender(); }).catch(() => {});
   }
   if (key === "dev" && rawChan("rfcs", s) && (!s._loadedKeys || !s._loadedKeys.rfcs)) {
-    loadChannel(pname, "rfcs").then(() => { if (state.project === pname && state.channel === "dev") rerender(); }).catch(() => {});
+    loadChannel(pname, "rfcs").then(() => { if (state.view === "channel" && state.project === pname && state.channel === "dev") rerender(); }).catch(() => {});
   }
   if (!c || c.virtual || !c.sid) return;
+  const loadSeq = ((s._loadSeq = s._loadSeq || {})[key] = (s._loadSeq[key] || 0) + 1);
   if (c.type === "text" || c.type === "info") {
     const j = await apiFetch("GET", "/api/channels/" + c.sid + "/messages?limit=60");
+    if (s._loadSeq[key] !== loadSeq) return;
     s.msgs[key] = j.messages.map((m) => toMsg(m, pname));
     // Fill reply counts on update cards shown in this chat.
     const keys = [...new Set(j.messages.filter((m) => m.embed && m.embed.type === "update").map((m) => m.embed.channel_key))];
-    keys.forEach((k) => { if (!s._loadedKeys || !s._loadedKeys[k]) loadChannel(pname, k).then(() => { if (state.project === pname && state.channel === key) rerender(); }).catch(() => {}); });
+    keys.forEach((k) => { if (!s._loadedKeys || !s._loadedKeys[k]) loadChannel(pname, k).then(() => { if (state.view === "channel" && state.project === pname && state.channel === key) rerender(); }).catch(() => {}); });
   } else {
-    const j = await apiFetch("GET", "/api/channels/" + c.sid + "/threads?limit=60");
+    const sortParam = c.type === "forum" && state.threadSort ? "&sort=" + encodeURIComponent(state.threadSort) : "";
+    const j = await apiFetch("GET", "/api/channels/" + c.sid + "/threads?limit=60" + sortParam);
+    if (s._loadSeq[key] !== loadSeq) return;
     if (c.type === "feed") s.feed = j.threads.map(toFeed);
     else s.posts[key] = j.threads.map((t) => toPost(t, s));
   }
   (s._loadedKeys = s._loadedKeys || {})[key] = true;
-  if (pname === state.project && state.channel === key) connectWS(c);
+  if (pname === state.project && state.channel === key && state.view !== "home") connectWS(c);
 }
 async function loadThread(pname, key, localId) {
   const s = store(pname), c = rawChan(key, s) || allChannels(s).find((x) => x.id === key);
@@ -2690,7 +2836,7 @@ async function loadThread(pname, key, localId) {
   Object.assign(item, fresh, { _stub: false });
   const msgs = j.messages.map((m) => toMsg(m, pname));
   if (c.type === "feed") item.msgs = msgs; else item.replies = msgs;
-  connectWS(c);
+  if (state.view === "post" && state.project === pname && state.postId === localId) connectWS(c);
 }
 async function loadMembers(pname) {
   const j = await apiFetch("GET", "/api/projects/" + slugOf(pname) + "/members");
@@ -2707,6 +2853,12 @@ function rerender() {
 
 // ---------- realtime ----------
 let sock = null, sockSid = null, sockFails = 0;
+function closeWS() {
+  const curSock = sock;
+  sock = null;
+  sockSid = null;
+  if (curSock) { try { curSock.close(); } catch (_) { /* ignore */ } }
+}
 function connectWS(c) {
   if (!c || !c.sid || !window.WebSocket || sockSid === c.sid) return;
   if (sock) { try { sock.close(); } catch (_) { /* ignore */ } }
@@ -2716,22 +2868,24 @@ function connectWS(c) {
   ws.onopen = () => { sockFails = 0; };
   ws.onmessage = (ev) => { if (ev.data === "pong") return; let d; try { d = JSON.parse(ev.data); } catch (_) { return; } onEvent(pname, c, d); };
   // Reconnect with exponential backoff (2s, 4s, 8s … up to 60s).
-  ws.onclose = () => { clearInterval(ping); if (sock === ws) { sock = null; sockSid = null; sockFails++; const delay = Math.min(60000, 1000 * Math.pow(2, sockFails)); setTimeout(() => { const cur = chan(state.channel); if (cur && cur.sid === c.sid) connectWS(cur); }, delay); } };
+  ws.onclose = () => { clearInterval(ping); if (sock === ws) { sock = null; sockSid = null; sockFails++; const delay = Math.min(60000, 1000 * Math.pow(2, sockFails)); setTimeout(() => { const cur = chan(state.channel); if (state.view !== "home" && cur && cur.sid === c.sid) connectWS(cur); }, delay); } };
 }
 function onEvent(pname, c, d) {
   const s = store(pname);
   if (d.type === "message.created") {
     const m = d.message;
-    if (sidMap.has(m.id)) return;
+    if (!m || !m.id || sidMap.has(m.id)) return;
     const msg = toMsg(m, pname);
     if (m.thread_id) {
       const list = c.type === "feed" ? s.feed : (s.posts[c.id] || []);
       const th = list.find((x) => x.sid === m.thread_id);
       if (th) { (th.replies || th.msgs).push(msg); if (th.replyCount != null) th.replyCount++; }
     } else (s.msgs[c.id] = s.msgs[c.id] || []).push(msg);
-    if (pname === state.project) rerender();
-  } else if ((d.type === "thread.created" || d.type === "thread.updated") && pname === state.project && state.view !== "post") {
-    loadChannel(pname, c.id).then(rerender).catch(() => { /* ignore */ });
+    if (pname === state.project && state.view !== "home" && !String(state.channel || "").startsWith("__") && (state.channel === c.id || (state.channel === "dev" && c.id === "rfcs"))) rerender();
+  } else if ((d.type === "thread.created" || d.type === "thread.updated") && pname === state.project && state.view !== "home" && state.view !== "post" && !String(state.channel || "").startsWith("__") && (state.channel === c.id || (state.channel === "dev" && c.id === "rfcs"))) {
+    loadChannel(pname, c.id).then(() => {
+      if (pname === state.project && state.view === "channel" && !String(state.channel || "").startsWith("__") && (state.channel === c.id || (state.channel === "dev" && c.id === "rfcs"))) rerender();
+    }).catch(() => { /* ignore */ });
   }
 }
 
@@ -2747,7 +2901,7 @@ go = function (cid) {
     const pname = state.project;
     const runLoad = () => loadChannel(pname, cid).then(() => { if (state.project === pname && state.channel === cid && state.view === "channel") refresh(renderMain); });
     if (store(pname)._channelsLoaded) runLoad().catch(errToast);
-    else loadChannels(pname).then(() => { if (state.project === pname) { renderAll(); return runLoad(); } }).catch(errToast);
+    else loadChannels(pname).then(() => { if (state.project === pname && state.view === "channel" && state.channel === cid) { renderAll(); return runLoad(); } }).catch(errToast);
   }
 };
 openPost = function (cid, pid) {
@@ -2764,12 +2918,13 @@ switchProject = function (n) {
   const pname = n;
   const after = () => {
     const s = store(pname);
-    if (!s.members) loadMembers(pname).then(() => { if (state.project === pname) rerender(); }).catch(() => {});
-    if (rawChan("rules", s) && (!s._loadedKeys || !s._loadedKeys.rules)) loadChannel(pname, "rules").then(() => { if (state.project === pname) rerender(); }).catch(() => {});
-    return loadChannel(pname, state.channel).then(() => { if (state.project === pname) renderAll(); });
+    if (!s.members) loadMembers(pname).then(() => { if (state.view === "channel" && state.project === pname) rerender(); }).catch(() => {});
+    if (rawChan("rules", s) && (!s._loadedKeys || !s._loadedKeys.rules)) loadChannel(pname, "rules").then(() => { if (state.view === "channel" && state.project === pname) rerender(); }).catch(() => {});
+    const targetChan = state.channel;
+    return loadChannel(pname, targetChan).then(() => { if (state.view === "channel" && state.project === pname && state.channel === targetChan) renderAll(); });
   };
   if (store(pname)._channelsLoaded) after().catch(errToast);
-  else loadChannels(pname).then(() => { if (state.project === pname) { renderAll(); return after(); } }).catch(errToast);
+  else loadChannels(pname).then(() => { if (state.view === "channel" && state.project === pname) { renderAll(); return after(); } }).catch(errToast);
 };
 sendMessage = function (text) {
   if (!API.on) return _sendMessage(text);
@@ -2805,9 +2960,17 @@ renderSignin = function () {
   if (titleEl) titleEl.textContent = isSignup ? "Create your free openAW account" : "Sign in to openAW";
   if (subEl) subEl.textContent = isSignup
     ? "One free account for AI Search, Deep Research, App Builder, Git & awflow Studio, private projects, and MCP tokens."
-    : "Welcome back — sign in with your Email / Passkey (Aionyn ID).";
+    : "Welcome back — sign in with your local password or Email / Passkey (Aionyn ID).";
   if (howEl) howEl.hidden = !isSignup;
   if (hintEl) hintEl.value = isSignup ? "signup" : "";
+  const emWrap = $("#si-local-email-wrap"), dispWrap = $("#si-local-display-wrap"), emInp = $("#si-local-email"), localBtn = $("#si-local-submit");
+  if (emWrap) emWrap.hidden = !isSignup;
+  if (dispWrap) dispWrap.hidden = !isSignup;
+  if (emInp) emInp.required = isSignup;
+  if (localBtn) {
+    localBtn.setAttribute("data-act", isSignup ? "local-register" : "local-login");
+    localBtn.textContent = isSignup ? "Create Free Local Account" : "Sign In with Password";
+  }
   if (swEl) swEl.innerHTML = isSignup
     ? 'Already have an account? <button class="linkbtn" type="button" data-act="authmode" data-mode="signin">Sign in</button>'
     : 'New to openAW? <button class="linkbtn" type="button" data-act="authmode" data-mode="signup">Create a free account</button>';
@@ -2829,7 +2992,10 @@ renderSignin = function () {
     if (err) { box.textContent = msgs[err] || "Sign-in failed. Please try again."; box.hidden = false; }
     const aiOff = API.on && API.cfg && API.cfg.aitherium === false;
     const aiBtn = $("#si-aionyn-btn");
-    if (aiOff) { box.textContent = "Sign-in is not enabled yet. Everything is public: browse as a visitor to read every project."; box.hidden = false; }
+    if (aiOff && !(API.cfg && API.cfg.self_hosted)) {
+      box.textContent = "Sign-in is not enabled yet. Everything is public: browse as a visitor to read every project.";
+      box.hidden = false;
+    }
     if (aiBtn) {
       aiBtn.disabled = !!aiOff;
       aiBtn.textContent = aiOff
@@ -2981,7 +3147,7 @@ renderModal = function () {
           '<span class="chip i">' + esc(sp.entity_type || "space") + '</span>' +
           (sp.linked_project ? '<button type="button" class="chip g" style="cursor:pointer" data-act="previewp" data-p="' + esc(sp.linked_project.name) + '">s/' + esc(sp.linked_project.slug) + '</button>' : '') +
           '<span class="sp"></span>' +
-          '<a class="btn sm" href="' + esc(sp.space_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open ↗</a>' +
+          '<a class="btn sm" href="' + esc(safeHttpUrl(sp.space_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open ↗</a>' +
           (canLinkCur ? '<button type="button" class="btn sm primary" data-act="spacelinkpick" data-h="' + esc(sp.handle) + '">Link to s/' + esc(curSlug) + '</button>' : '') +
           '</div>' + (moodStr ? '<div class="pmeta">' + esc(moodStr) + '</div>' : '') + '</div>';
       }).join("") : '<div class="empty">No matching Aither Spaces.</div>')) + '</div></div>';
@@ -3082,7 +3248,7 @@ renderModal = function () {
           '<span class="sp"></span>' +
           verBadge(pr) +
           '<span class="chip g">' + esc(pr.availability || "open") + '</span>' +
-          (pr.aither_space_handle ? '<a class="chip i" href="' + esc(pr.space_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">✦ @' + esc(pr.aither_space_handle) + '</a>' : '') +
+          (pr.aither_space_handle ? '<a class="chip i" href="' + esc(safeHttpUrl(pr.space_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">✦ @' + esc(pr.aither_space_handle) + '</a>' : '') +
           '<button type="button" class="btn sm" data-act="viewprofile" data-login="' + esc(pr.login) + '">Profile</button></div>' +
           (allSkills.length ? '<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">' + allSkills.map((sk) => '<span class="chip">' + esc(sk) + '</span>').join("") + '</div>' : '') +
           (pr.featured_projects && pr.featured_projects.length ? '<div class="pmeta" style="margin-top:4px">Projects: ' + pr.featured_projects.slice(0, 4).map((fp) => esc(fp.name)).join(" · ") + '</div>' : '') +
@@ -3097,12 +3263,19 @@ renderModal = function () {
       : (p.verification_tier === "aionyn_verified"
         ? '<span class="chip i" title="Aionyn / Aitherium Identity">✦ Aionyn Verified</span>'
         : (p.verification_tier === "github_verified" ? '<span class="chip" title="GitHub Verified">✓ GitHub Verified</span>' : '<span class="chip">Unverified</span>'));
+    const renderEntryList = (label, arr, mapFn) => {
+      if (!Array.isArray(arr) || !arr.length) return "";
+      return '<div class="fld"><label>' + label + '</label><div class="sres" style="max-height:170px">' +
+        arr.map((it) => '<div class="qi">' + mapFn(it) + '</div>').join("") + '</div></div>';
+    };
     box.innerHTML = '<header><h3 id="mt">' + (pr ? (esc(pr.name || pr.login) + ' (@' + esc(pr.login) + ')') : 'Member Profile') + '</h3>' +
       (isSelf ? '<button type="button" class="btn sm primary" data-act="editprofile" style="margin-right:8px">Edit / Import</button>' : '') +
       '<button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
       (m.loading ? '<div class="empty">Loading profile…</div>' : (!pr ? '<div class="empty">Profile not found.</div>' : (
         '<div class="row" style="gap:10px;align-items:center">' + avatar(pr.login, 44) +
         '<div><b style="font-size:16px">' + esc(pr.name || pr.login) + '</b> ' + verBadge(pr) + ' <span class="chip g">' + esc(pr.availability || "open") + '</span>' +
+        (pr.open_to_work ? ' <span class="chip g">Open to Work</span>' : '') +
+        (pr.title || pr.company ? '<div class="pmeta"><b>' + esc([pr.title, pr.company].filter(Boolean).join(" @ ")) + '</b></div>' : '') +
         (pr.headline ? '<div class="pmeta">' + esc(pr.headline) + '</div>' : '') +
         (pr.location ? '<div class="fine" style="margin:2px 0 0">📍 ' + esc(pr.location) + '</div>' : '') + '</div></div>' +
         (pr.bio ? '<p style="margin:6px 0">' + esc(pr.bio) + '</p>' : '<p class="fine" style="margin:6px 0">No bio added yet.</p>') +
@@ -3110,15 +3283,18 @@ renderModal = function () {
         (pr.skills && pr.skills.length ? '<div class="fld"><label>Skills &amp; Domains</label><div class="row" style="gap:6px;flex-wrap:wrap">' + pr.skills.map((s) => '<span class="chip i">' + esc(s) + '</span>').join("") + '</div></div>' : '') +
         (pr.languages && pr.languages.length ? '<div class="fld"><label>Languages &amp; Stack</label><div class="row" style="gap:6px;flex-wrap:wrap">' + pr.languages.map((s) => '<span class="chip">' + esc(s) + '</span>').join("") + '</div></div>' : '') +
         (pr.non_tech_skills && pr.non_tech_skills.length ? '<div class="fld"><label>Non-Tech &amp; Community Skills</label><div class="row" style="gap:6px;flex-wrap:wrap">' + pr.non_tech_skills.map((s) => '<span class="chip g">' + esc(s) + '</span>').join("") + '</div></div>' : '') +
+        renderEntryList("Experience", pr.experience_json, (e) => '<b>' + esc(e.role || e.title || "Role") + '</b>' + (e.company ? ' @ ' + esc(e.company) : '') + (e.years ? ' <span class="pmeta">(' + esc(e.years) + ')</span>' : '') + (e.description ? '<div class="pmeta">' + esc(e.description) + '</div>' : '')) +
+        renderEntryList("Education", pr.education_json, (e) => '<b>' + esc(e.degree || e.school || "Education") + '</b>' + (e.school && e.degree ? ' · ' + esc(e.school) : '') + (e.years ? ' <span class="pmeta">(' + esc(e.years) + ')</span>' : '')) +
+        renderEntryList("Certifications", pr.certifications_json, (e) => '<b>' + esc(e.name || e.title || "Certification") + '</b>' + (e.issuer ? ' · ' + esc(e.issuer) : '') + (e.years ? ' <span class="pmeta">(' + esc(e.years) + ')</span>' : '')) +
         '<div class="row" style="gap:6px;flex-wrap:wrap">' +
-        (pr.space_url ? '<a class="btn sm primary" href="' + esc(pr.space_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">✦ Aither Space @' + esc(pr.aither_space_handle) + ' ↗</a>' : '') +
-        (pr.github_url ? '<a class="btn sm" href="' + esc(pr.github_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub ↗</a>' : '') +
-        (pr.linkedin_url ? '<a class="btn sm" href="' + esc(pr.linkedin_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">LinkedIn ↗</a>' : '') +
+        (pr.space_url ? '<a class="btn sm primary" href="' + esc(safeHttpUrl(pr.space_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">✦ Aither Space @' + esc(pr.aither_space_handle) + ' ↗</a>' : '') +
+        (pr.github_url ? '<a class="btn sm" href="' + esc(safeHttpUrl(pr.github_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub ↗</a>' : '') +
+        (pr.linkedin_url ? '<a class="btn sm" href="' + esc(safeHttpUrl(pr.linkedin_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">LinkedIn ↗</a>' : '') +
         (pr.discord_handle ? '<span class="chip i">💬 Discord: ' + esc(pr.discord_handle) + '</span>' : '') +
-        (pr.x_url ? '<a class="btn sm" href="' + esc(pr.x_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">𝕏 @' + esc(pr.x_handle) + ' ↗</a>' : '') +
-        (pr.bsky_url ? '<a class="btn sm" href="' + esc(pr.bsky_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">🦋 Bluesky ↗</a>' : '') +
-        (pr.substack_url ? '<a class="btn sm" href="' + esc(pr.substack_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">📰 Substack ↗</a>' : '') +
-        (pr.website_url ? '<a class="btn sm" href="' + esc(pr.website_url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Website ↗</a>' : '') +
+        (pr.x_url ? '<a class="btn sm" href="' + esc(safeHttpUrl(pr.x_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">𝕏 @' + esc(pr.x_handle) + ' ↗</a>' : '') +
+        (pr.bsky_url ? '<a class="btn sm" href="' + esc(safeHttpUrl(pr.bsky_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">🦋 Bluesky ↗</a>' : '') +
+        (pr.substack_url ? '<a class="btn sm" href="' + esc(safeHttpUrl(pr.substack_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">📰 Substack ↗</a>' : '') +
+        (pr.website_url ? '<a class="btn sm" href="' + esc(safeHttpUrl(pr.website_url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Website ↗</a>' : '') +
         '<button type="button" class="btn sm" data-act="openarchive" data-author="' + esc(pr.login) + '">⌕ Posts by @' + esc(pr.login) + '</button>' +
         (isSelf ? '<a class="btn sm" href="/api/me/profile/export?format=json" download style="text-decoration:none">↓ Export JSON</a><a class="btn sm" href="/api/me/profile/export?format=md" download style="text-decoration:none">↓ Export .md</a>' : '') +
         '</div>' +
@@ -3128,7 +3304,7 @@ renderModal = function () {
             (fp.language ? '<span class="chip">' + esc(fp.language) + '</span>' : '') +
             (fp.stars ? '<span class="chip y">★ ' + Number(fp.stars) + '</span>' : '') +
             '<span class="sp"></span>' +
-            (fp.url ? '<a class="btn sm" href="' + esc(fp.url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub ↗</a>' : '') +
+            (fp.url ? '<a class="btn sm" href="' + esc(safeHttpUrl(fp.url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub ↗</a>' : '') +
             (isSelf && fp.repo ? '<button type="button" class="btn sm primary" data-act="projfromrepo" data-name="' + esc(fp.name) + '" data-repo="' + esc(fp.repo) + '" data-desc="' + esc(fp.description || "") + '">+ Create Space</button>' : '') +
             '</div>' + (fp.description ? '<div class="pmeta">' + esc(fp.description) + '</div>' : '') + '</div>'
           ).join("") + '</div></div>' : '') +
@@ -3161,7 +3337,14 @@ renderModal = function () {
         '<span class="fine">Tip: On LinkedIn go to Settings → Data Privacy → Get a copy of your data → upload Profile.csv / Skills.csv / Positions.csv.</span></div></div>' : '') +
       '</div>' +
       '<div class="fld"><label for="epHead">Headline / Role</label><input type="text" id="epHead" data-k="headline" value="' + esc(m.headline || "") + '" placeholder="e.g. Community Manager · Open-Source Maintainer · Systems Engineer"></div>' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+      '<div class="fld" style="flex:1"><label for="epTitle">Job Title</label><input type="text" id="epTitle" data-k="title" value="' + esc(m.title || "") + '" placeholder="e.g. Staff Systems Engineer"></div>' +
+      '<div class="fld" style="flex:1"><label for="epCompany">Company / Org</label><input type="text" id="epCompany" data-k="company" value="' + esc(m.company || "") + '" placeholder="e.g. Aitherium"></div></div>' +
+      '<label class="row" style="gap:8px;align-items:center;cursor:pointer;margin:4px 0 8px"><input type="checkbox" id="epOpenWork" data-k="open_to_work"' + (m.open_to_work ? " checked" : "") + '><span>Open to Work / New Opportunities</span></label>' +
       '<div class="fld"><label for="epBio">Bio</label><textarea id="epBio" data-k="bio" rows="3" placeholder="What you are building, how you like to collaborate, what help you can offer…">' + esc(m.bio || "") + '</textarea></div>' +
+      '<div class="fld"><label for="epExp">Experience (JSON array or Role | Company | Years per line)</label><textarea id="epExp" data-k="experience_text" rows="2" placeholder="Staff Engineer | Aitherium | 2024-Present">' + esc(m.experience_text || "") + '</textarea></div>' +
+      '<div class="fld"><label for="epEdu">Education (JSON array or Degree | School | Years per line)</label><textarea id="epEdu" data-k="education_text" rows="2" placeholder="B.S. Computer Science | State University | 2020">' + esc(m.education_text || "") + '</textarea></div>' +
+      '<div class="fld"><label for="epCert">Certifications (JSON array or Name | Issuer | Years per line)</label><textarea id="epCert" data-k="certifications_text" rows="2" placeholder="CKA | CNCF | 2024">' + esc(m.certifications_text || "") + '</textarea></div>' +
       '<div class="fld"><label for="epSkills">Technical &amp; Domain Skills (comma-separated)</label><input type="text" id="epSkills" data-k="skills" value="' + esc(m.skills || "") + '" placeholder="e.g. Distributed Systems, MediaWiki, MCP, Security, DevOps"></div>' +
       '<div class="fld"><label for="epLangs">Languages &amp; Frameworks (comma-separated)</label><input type="text" id="epLangs" data-k="languages" value="' + esc(m.languages || "") + '" placeholder="e.g. Go, TypeScript, Python, Rust, SQL"></div>' +
       '<div class="fld"><label for="epNonTech">Non-Tech &amp; Community Skills (comma-separated)</label><input type="text" id="epNonTech" data-k="non_tech_skills" value="' + esc(m.non_tech_skills || "") + '" placeholder="e.g. Community Management, Technical Writing, Grant Writing, Design"></div>' +
@@ -3319,7 +3502,8 @@ renderModal = function () {
     const renderCard = (item) => {
       const sub = (item.comingSoon ? "Coming soon" : (item.status || "Live")) + " · " + (item.community || item.projectSlug || "aitherium");
       if (item.href) {
-        return '<a class="appdir-card" style="text-decoration:none" href="' + esc(item.href) + '"' + (item.external ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' +
+        const safeCardHref = safeHttpUrl(item.href, "#");
+        return '<a class="appdir-card" style="text-decoration:none" href="' + esc(safeCardHref) + '"' + (item.external ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' +
           brandIcon(item.iconKey || item.id, '<span class="ab">' + esc(item.ab) + '</span>') +
           '<span class="appdir-meta"><span class="appdir-name">' + esc(item.name) + (item.external ? ' ↗' : '') + '</span>' +
           '<span class="appdir-sub">' + esc(sub) + '</span></span></a>';
@@ -3363,7 +3547,7 @@ renderModal = function () {
       '</div><div class="mf">' +
       '<button class="btn" type="button" data-act="openawpack">All packs</button>' +
       (p.id === "deep-research" ? '<button class="btn" type="button" data-act="startresearch">Try Deep Research here</button>' : '') +
-      '<a class="btn primary" href="' + esc(p.docsUrl) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Source on GitHub ↗</a></div>';
+      '<a class="btn primary" href="' + esc(safeHttpUrl(p.docsUrl)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Source on GitHub ↗</a></div>';
   } else if (m && m.type === "eco") {
     const eco = homeEco();
     const item = eco.ecosystem.find((x) => x.id === m.id);
@@ -3385,11 +3569,11 @@ renderModal = function () {
       (item.domainNote ? '<div class="gate"><div>' + esc(item.domainNote) + '</div></div>' : '') +
       extra +
       '</div><div class="mf">' +
-      (item.id === "aionyn" && !ME ? '<a class="btn primary" href="/auth/aitherium/start" style="text-decoration:none">Sign in with Aionyn</a>' : '') +
+      (item.id === "aionyn" && !ME ? '<button type="button" class="btn primary" data-act="signin">Sign in with Aionyn</button>' : '') +
       (projMatch && projMatch.n !== "openAW" ? '<button class="btn" type="button" data-act="ecoopenproj" data-p="' + esc(projMatch.n) + '">openAW community</button>' : '') +
-      (item.repoUrl ? '<a class="btn" href="' + esc(item.repoUrl) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub ↗</a>' : '') +
-      (item.secondaryUrl ? '<a class="btn" href="' + esc(item.secondaryUrl) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">' + esc(item.secondaryLabel || "More") + ' ↗</a>' : '') +
-      '<a class="btn' + (item.id === "aionyn" && !ME ? '' : ' primary') + '" href="' + esc(item.url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open ' + esc(item.name) + ' ↗</a></div>';
+      (item.repoUrl ? '<a class="btn" href="' + esc(safeHttpUrl(item.repoUrl)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub ↗</a>' : '') +
+      (item.secondaryUrl ? '<a class="btn" href="' + esc(safeHttpUrl(item.secondaryUrl)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">' + esc(item.secondaryLabel || "More") + ' ↗</a>' : '') +
+      '<a class="btn' + (item.id === "aionyn" && !ME ? '' : ' primary') + '" href="' + esc(safeHttpUrl(item.url)) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open ' + esc(item.name) + ' ↗</a></div>';
   } else if (m && (m.type === "gitnewissue" || m.type === "gitnewpr")) {
     const isPr = m.type === "gitnewpr";
     const pm = PROJECTS.find((x) => x.n === state.project) || PROJECTS[0];
@@ -3596,13 +3780,39 @@ document.addEventListener("click", function (e) {
     }
     case "signup": stop(); state.authMode = "signup"; state.signedIn = false; state.modal = null; state.drawer = false; renderSignin(); break;
     case "signin": stop(); state.authMode = "signin"; state.signedIn = false; state.modal = null; state.drawer = false; renderSignin(); break;
-    case "authmode": stop(); state.authMode = el.getAttribute("data-mode") === "signin" ? "signin" : "signup"; renderSignin(); break;
+    case "authmode": stop(); state.authMode = el.getAttribute("data-mode") === "signin" ? "signin" : "signup"; state.signedIn = false; renderSignin(); break;
+    case "navhash": {
+      stop();
+      const targetHash = el.getAttribute("data-hash") || "";
+      if (targetHash) {
+        if (location.hash === targetHash) deepLink(false);
+        else location.hash = targetHash;
+      }
+      break;
+    }
+    case "local-register":
+    case "local-login": {
+      stop();
+      submitLocalAuth(a === "local-register" ? "register" : "login");
+      break;
+    }
     case "join": stop(); { const n = el.getAttribute("data-p"); if (!ME) { state.authMode = "signup"; state.modal = null; state.signedIn = false; renderAll(); break; } state.modal = { type: "joincoc", p: n }; renderAll(); } break;
     case "joinconfirm": {
       stop(); const n = state.modal.p, box = $("#cocok");
       if (!box || !box.checked) { toast("Please accept the Code of Conduct to join"); break; }
       apiFetch("POST", "/api/projects/" + slugOf(n) + "/join", { coc: true }).then(() => {
-        state.joined[n] = true; state.roles[n] = "member"; state.modal = null; store(n)._channelsLoaded = false; store(n).members = null; switchProject(n); toast("Joined " + n);
+        const sameProj = state.project === n;
+        const keepChan = state.channel, keepDevTab = state.devTab, keepView = state.view, keepPostId = state.postId;
+        state.joined[n] = true; state.roles[n] = "member"; state.modal = null; store(n)._channelsLoaded = false; store(n).members = null;
+        if (sameProj) {
+          Promise.all([loadChannels(n), loadMembers(n).catch(() => {})]).then(() => {
+            state.channel = keepChan; state.devTab = keepDevTab; state.view = keepView; state.postId = keepPostId;
+            const loadKey = (keepChan === "dev" && keepDevTab === "rfcs") ? "rfcs" : keepChan;
+            if (loadKey && !String(loadKey).startsWith("__")) return loadChannel(n, loadKey).catch(() => {});
+          }).then(() => { renderAll(); toast("Joined " + n); }).catch(errToast);
+        } else {
+          switchProject(n); toast("Joined " + n);
+        }
       }).catch(errToast); break;
     }
     case "contrib":
@@ -3627,17 +3837,91 @@ document.addEventListener("click", function (e) {
       const id = el.getAttribute("data-a"), card = s.queue.find((q) => q.id === id);
       apiFetch("POST", "/api/projects/" + slugOf(pname) + "/members/" + encodeURIComponent(card.name) + "/verify", {}).then(() => { s.vouched[id] = true; s.members = null; renderModal(); toast(card.name + " is now a verified contributor"); }).catch(errToast);
     } break;
-    case "vote": stop(); {
+    case "sort-threads": {
+      stop();
+      const nextSort = el.getAttribute("data-sort") || "hot";
+      const chanKey = el.getAttribute("data-c") || (state.channel === "dev" && state.devTab === "rfcs" ? "rfcs" : state.channel);
+      const expectedProj = pname;
+      const expectedStateChan = state.channel;
+      const expectedDevTab = state.devTab;
+      const expectedSeq = (state._sortSeq = (state._sortSeq || 0) + 1);
+      state.threadSort = nextSort;
+      state.sort = nextSort === "top" ? "top" : "recent";
+      loadChannel(expectedProj, chanKey).then(() => {
+        if (
+          state._sortSeq === expectedSeq &&
+          state.view === "channel" &&
+          state.project === expectedProj &&
+          state.channel === expectedStateChan &&
+          (chanKey !== "rfcs" || state.devTab === expectedDevTab)
+        ) {
+          renderMain();
+        }
+      }).catch((err) => {
+        if (state._sortSeq === expectedSeq && state.view === "channel" && state.project === expectedProj) {
+          errToast(err);
+        }
+      });
+      break;
+    }
+    case "open-thread": {
+      stop();
+      const cid = el.getAttribute("data-c") || (state.channel === "dev" && state.devTab === "rfcs" ? "rfcs" : state.channel);
+      const pid = +el.getAttribute("data-p");
+      if (pid) { openPost(cid, pid); break; }
+      const tid = el.getAttribute("data-thread-id") || el.getAttribute("data-id");
+      if (tid) openRemote(slugOf(pname), cid, tid);
+      break;
+    }
+    case "vote-thread":
+    case "vote": {
+      stop();
       const id = +el.getAttribute("data-p");
+      const rawDir = el.getAttribute("data-dir");
+      const clickDir = rawDir != null ? Number(rawDir) : 1;
       const searchKeys = [state.channel, "updates", "roadmap", "rfcs"];
       let p = null;
       for (const k of searchKeys) {
         p = (s.posts[k] || []).find((x) => x.id === id);
         if (p) break;
       }
+      if (!p && el.getAttribute("data-id")) {
+        const tid = el.getAttribute("data-id");
+        for (const k of searchKeys) {
+          p = (s.posts[k] || []).find((x) => String(x.sid) === String(tid));
+          if (p) break;
+        }
+      }
       if (!p) break;
-      apiFetch("POST", "/api/threads/" + p.sid + "/vote", {}).then((j) => { s.voted[id] = j.voted; p.votes = j.votes - (j.voted ? 1 : 0); renderMain(); }).catch(errToast);
-    } break;
+      const cur = s.myVote && s.myVote[p.id] !== undefined ? Number(s.myVote[p.id]) : (s.voted[p.id] ? 1 : 0);
+      const nextDir = cur === clickDir ? 0 : clickDir;
+      apiFetch("POST", "/api/threads/" + p.sid + "/vote", { dir: nextDir }).then((j) => {
+        const mv = j.my_vote !== undefined ? Number(j.my_vote) : (j.voted ? 1 : 0);
+        (s.myVote = s.myVote || {})[p.id] = mv;
+        s.voted[p.id] = mv === 1;
+        p.my_vote = mv;
+        p.votes = Number(j.vote_count != null ? j.vote_count : (j.votes != null ? j.votes : 0));
+        renderMain();
+      }).catch(errToast);
+      break;
+    }
+    case "react-thread": {
+      stop();
+      const tid = el.getAttribute("data-id");
+      const emoji = el.getAttribute("data-emoji") || "+1";
+      const cid = el.getAttribute("data-c") || state.channel;
+      const pid = +el.getAttribute("data-p");
+      if (!tid) break;
+      apiFetch("POST", "/api/threads/" + encodeURIComponent(tid) + "/react", { emoji }).then((j) => {
+        const p = findPost(cid, pid) || (s.posts[cid] || []).find((x) => String(x.sid) === String(tid));
+        if (p && j) {
+          if (j.reactions) p.reactions = j.reactions;
+          if (Array.isArray(j.my_reactions)) p.my_reactions = j.my_reactions;
+        }
+        renderMain();
+      }).catch(errToast);
+      break;
+    }
     case "react": stop(); {
       const m = findMsg(+el.getAttribute("data-m")); if (!m || !m.sid) break;
       apiFetch("POST", "/api/messages/" + m.sid + "/react", {}).then((j) => { m.plus = j.reactions["+1"]; m.mine = j.reacted; renderMain(); }).catch(errToast);
@@ -3716,7 +4000,7 @@ document.addEventListener("click", function (e) {
     }
     case "invsignup": stop(); {
       if (state.modal && state.modal.token) savePendingInvite(state.modal.token, true);
-      location.href = "/auth/aitherium/start?screen_hint=signup";
+      state.authMode = "signup"; state.modal = null; state.signedIn = false; renderSignin();
       break;
     }
     case "invsignin": stop(); {
@@ -3735,12 +4019,12 @@ document.addEventListener("click", function (e) {
         toast("Joined " + j.project.name + " as " + j.role);
       }).catch(errToast); break;
     }
-    case "ext": { stop(); const it = currentThread().item; if (it && it.url) window.open(it.url, "_blank", "noopener"); } break;
+    case "ext": { stop(); const it = currentThread().item; const u = safeHttpUrl(it && it.url, ""); if (u) window.open(u, "_blank", "noopener,noreferrer"); } break;
     case "copylink": {
       stop(); const m = findMsg(+el.getAttribute("data-m"));
       copy(location.origin + "/#p=" + slugOf(pname) + "&c=" + encodeURIComponent(state.channel) + (m && m.sid ? "&m=" + m.sid : ""), "Link copied"); break;
     }
-    case "takeissue": { stop(); const it = currentThread().item; if (it && it.url) window.open(it.url, "_blank", "noopener"); toast("Comment on the issue on GitHub to claim it"); } break;
+    case "takeissue": { stop(); const it = currentThread().item; const u = safeHttpUrl(it && it.url, ""); if (u) window.open(u, "_blank", "noopener,noreferrer"); toast("Comment on the issue on GitHub to claim it"); } break;
   }
 }, true);
 document.addEventListener("change", function (e) {
@@ -3750,12 +4034,70 @@ document.addEventListener("change", function (e) {
   else if (t.id === "psVis") { e.stopPropagation(); const v = t.value; apiFetch("PATCH", "/api/projects/" + slugOf(pname), { visibility: v }).then(async () => { await loadProjects(); renderSide(); openProjectSettings(); toast("Visibility set to " + v); }).catch(errToast); }
   else if (t.id === "statusSel") { e.stopPropagation(); const it = currentThread().item; apiFetch("PATCH", "/api/threads/" + it.sid, { status: t.value }).then((j) => { it.tags = j.thread.tags; renderMain(); toast("RFC status set to " + t.value); }).catch(errToast); }
 }, true);
+async function submitLocalAuth(mode) {
+  const form = $("#si-form");
+  if (!form) return;
+  const isReg = mode === "register";
+  const login = String((($("#si-local-login") && $("#si-local-login").value) || "")).trim();
+  const email = String((($("#si-local-email") && $("#si-local-email").value) || "")).trim();
+  const displayName = String((($("#si-local-display") && $("#si-local-display").value) || "")).trim();
+  const password = String((($("#si-local-password") && $("#si-local-password").value) || ""));
+  const ageBox = form.querySelector('input[name="age18"]');
+  const termsBox = form.querySelector('input[name="terms"]');
+  const ageWrap = $("#si-chk-age"), termsWrap = $("#si-chk-terms"), errBox = $("#si-error");
+  if (errBox) errBox.hidden = true;
+  if (isReg) {
+    if (ageWrap) ageWrap.classList.toggle("chk-attn", !(ageBox && ageBox.checked));
+    if (termsWrap) termsWrap.classList.toggle("chk-attn", !(termsBox && termsBox.checked));
+    if (!ageBox || !ageBox.checked || !termsBox || !termsBox.checked) {
+      if (errBox) { errBox.textContent = "Please check both boxes above (18+ and Terms & Privacy Policy) to continue."; errBox.hidden = false; }
+      return;
+    }
+  }
+  const btn = $("#si-local-submit");
+  if (btn) btn.disabled = true;
+  try {
+    const endpoint = isReg ? "/auth/local/register" : "/auth/local/login";
+    const payload = isReg
+      ? { login, email, password, display_name: displayName || login, age18: true, terms: true }
+      : { login, password };
+    const res = await apiFetch("POST", endpoint, payload);
+    if (res && res.user) {
+      ME = res.user;
+    } else {
+      ME = (await apiFetch("GET", "/api/me")).user;
+    }
+    state.signedIn = true;
+    state.modal = null;
+    await loadProjects().catch(() => {});
+    renderAll();
+    if (window.OpenAWSocial && window.OpenAWSocial.refreshUnreadBadge) {
+      window.OpenAWSocial.refreshUnreadBadge();
+    }
+    toast(isReg ? "Account created — welcome @" + (ME ? ME.login : login) : "Signed in as @" + (ME ? ME.login : login));
+  } catch (err) {
+    if (errBox) {
+      errBox.textContent = (err && err.message) || "Authentication failed";
+      errBox.hidden = false;
+    } else {
+      errToast(err);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 document.addEventListener("submit", function (e) {
   if (e.target.id === "si-form") {
     if (!API.on) {
       e.preventDefault();
       PROJECTS.forEach((x) => { if (state.roles[x.n] === "visitor") state.roles[x.n] = "member"; });
       state.signedIn = true; switchProject(state.project); toast("Signed in (demo)");
+      return;
+    }
+    const submitter = e.submitter;
+    if (submitter && (submitter.id === "si-local-submit" || submitter.getAttribute("data-act") === "local-register" || submitter.getAttribute("data-act") === "local-login")) {
+      e.preventDefault();
+      submitLocalAuth(state.authMode !== "signin" ? "register" : "login");
       return;
     }
     const form = e.target;
@@ -3959,8 +4301,9 @@ function formatResearchSynthesis(text, sources) {
   h = h.replace(/\[Source\s+(\d+)\]/gi, (m, num) => {
     const idx = parseInt(num, 10) - 1;
     const src = Array.isArray(sources) ? sources[idx] : null;
-    if (src && /^https?:\/\//i.test(src.url || "")) {
-      return '<a class="dr-cite" href="' + esc(src.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(src.title || src.url) + '">[' + esc(num) + ']</a>';
+    const safeSrcUrl = src ? safeHttpUrl(src.url, "") : "";
+    if (src && safeSrcUrl) {
+      return '<a class="dr-cite" href="' + esc(safeSrcUrl) + '" target="_blank" rel="noopener noreferrer" title="' + esc(src.title || safeSrcUrl) + '">[' + esc(num) + ']</a>';
     }
     return '<span class="dr-cite">[' + esc(num) + ']</span>';
   });
@@ -4174,13 +4517,16 @@ function homeOpenDoc(doc) {
     openFeed(doc.pid);
     return;
   }
-  if (doc.href) location.href = doc.href;
+  if (doc.href) {
+    const safeDocHref = safeHttpUrl(doc.href, "");
+    if (safeDocHref) location.href = safeDocHref;
+  }
 }
 const BUILTIN_APPS = {
   developers: {
     slug: "developers",
     name: "Aitherium Developers",
-    tagline: "Official developer portal for awdk v4, Bonsai 2.5 inference, routed MCP gateway, 102 awkno bricks, OpenAPI 3.1 specs, and unified Aionyn + openAW Bearer auth.",
+    tagline: "Official developer portal for awdk v4, Bonsai 2.5 inference, routed MCP gateway, 97 awkno bricks, OpenAPI 3.1 specs, and unified Aionyn + openAW Bearer auth.",
     status: "Live",
     comingSoon: false,
     liveUrl: "https://developer.aitherium.com/",
@@ -4190,9 +4536,9 @@ const BUILTIN_APPS = {
     repoUrl: "https://github.com/Aitherium/awdk",
     authNote: "One `adk login` (RFC 8628 device flow via AitherIdentity) mints a single Bearer token accepted by BOTH https://mcp.aitherium.com/mcp and https://www.openaw.org/mcp.",
     highlights: [
-      "173 reference topics, 7 architecture pillars, 14 guides, and 102 composable aw* bricks",
+      "173 reference topics, 7 architecture pillars, 14 guides, and 97 composable aw* bricks",
       "Machine-readable contracts: /openapi.json, /llms.txt, /developers/awpack-schema.json, and openAW /.well-known/mcp.json",
-      "Unified Bearer auth across AitherOS MCP Gateway (2,500+ tools) and openAW MCP (19 project/Git/awflow tools)",
+      "Unified Bearer auth across AitherOS MCP Gateway (2,749 tools) and openAW MCP (19 project/Git/awflow tools)",
       "Direct bridge to AitherOS Enterprise self-host install & Founding Partner track"
     ],
     sampleSearch: "developer.aitherium.com awdk OpenAPI MCP quickstart",
@@ -4609,14 +4955,14 @@ const BUILTIN_APPS = {
   "mcp-portal": {
     slug: "mcp-portal",
     name: "MCP Portal",
-    tagline: "Interactive explorer across 334 real MCP modules and 2,500+ AST-extracted tools with auth tiers and routed discovery.",
+    tagline: "Interactive explorer across 358 real MCP modules and 2,749 AST-extracted tools with auth tiers and routed discovery.",
     status: "Live",
     comingSoon: false,
     localUrl: "http://127.0.0.1:8182/health",
     installCmd: "adk mcp status",
     authNote: "Routes transparently through local MCP Gateway (:8182, 11 backends) or Aitherium Gateway (/api/mcp-discover) with Aionyn OIDC.",
     highlights: [
-      "Live searchable index of all 334 mcp_*.py modules and 2,500+ real tools",
+      "Live searchable index of all 358 mcp_*.py modules and 2,749 real tools",
       "Explicit auth-tier badges: Public, Aionyn OIDC, and Operator",
       "Expandable tool listings with one-click AitherSearch and routed aither_find_tools queries",
       "Zero secrets exposed — auto-extracted from repo AST via sync-catalog.py"
@@ -4628,14 +4974,14 @@ const BUILTIN_APPS = {
   bricks: {
     slug: "bricks",
     name: "Aither Bricks & Agents",
-    tagline: "Browse all 102 composable awkno bricks, 14 architecture guides, 123 agent skills, and 63 specialized Forge Agents.",
+    tagline: "Browse all 97 composable awkno bricks, 14 architecture guides, 126 agent skills, and 63 specialized Forge Agents.",
     status: "Live",
     comingSoon: false,
     installCmd: "awkno list",
     authNote: "Every brick, guide, skill, and Forge Agent is indexed directly from awkno, SKILL.md manifests, and roster.yaml.",
     highlights: [
-      "102 reusable awkno bricks linked directly to their owning openAW surfaces",
-      "14 canonical engineering guides & 123 SKILL.md agent playbooks",
+      "97 reusable awkno bricks linked directly to their owning openAW surfaces",
+      "14 canonical engineering guides & 126 SKILL.md agent playbooks",
       "63 Forge Agents across 8 divisions enriched with live AitherShop SKUs",
       "Zero manual duplication — regenerated deterministically from repo manifests"
     ],
@@ -4663,15 +5009,15 @@ const BUILTIN_APPS = {
   "forge-ide": {
     slug: "forge-ide",
     name: "ForgeIDE",
-    tagline: "Agentic local & cloud IDE wired to 2,500+ MCP tools, awgit leases, awkno bricks, and live verification gates.",
+    tagline: "Agentic local & cloud IDE wired to 2,749 MCP tools, awgit leases, awkno bricks, and live verification gates.",
     status: "Preview",
     comingSoon: false,
     installCmd: "adk ide",
     authNote: "Runs locally against your repo with awnode, awgit lease safety, and AitherBrowser live preview.",
     highlights: [
-      "First-class MCP Portal integration across 334 local and cloud tool modules",
+      "First-class MCP Portal integration across 358 local and cloud tool modules",
       "Built-in awgit multi-agent file leasing and zero-collision diffs",
-      "Direct access to all 102 awkno bricks, 14 guides, and 123 SKILL.md playbooks",
+      "Direct access to all 97 awkno bricks, 14 guides, and 126 SKILL.md playbooks",
       "Paired with AitherCanvas and AitherBrowser for live UI verification"
     ],
     sampleSearch: "ForgeIDE agentic IDE MCP awgit",
@@ -4903,7 +5249,7 @@ function renderShopExplorerBody() {
       : sale === "self_serve"
         ? '<span class="chip status-pill is-live">Self-Serve</span>'
         : '<span class="chip y soon-pill">Quote</span>';
-    const shopHref = /^https?:\/\//i.test(it.shop_url || "") ? it.shop_url : "https://aitherium.com/shop";
+    const shopHref = safeHttpUrl(it.shop_url, "https://aitherium.com/shop");
     let cta = '';
     if (sale === "free") {
       cta = it.openaw_app && getConstellationApp(it.openaw_app)
@@ -4940,14 +5286,14 @@ function renderMcpExplorerBody() {
     { id: "operator", label: "Operator" }
   ];
   let out = '<div class="exp-bar">' +
-    '<input id="mcpSearchQ" type="search" value="' + esc(st.q) + '" placeholder="Search 334 MCP modules &amp; 2,500+ tools (search, taxdesk, pilot, git, memory)…">' +
+    '<input id="mcpSearchQ" type="search" value="' + esc(st.q) + '" placeholder="Search 358 MCP modules &amp; 2,749 tools (search, taxdesk, pilot, git, memory)…">' +
     '<div class="exp-tabs">' + tiers.map((t) => '<button type="button" class="exp-tab' + (st.tier === t.id ? " on" : "") + '" data-act="mcptier" data-t="' + esc(t.id) + '">' + esc(t.label) + '</button>').join("") + '</div>' +
     '</div>';
   if (st.state === "loading" && !st.data) return out + '<p class="fine">Loading AST-extracted MCP tool catalog…</p>';
   if (st.state === "error") return out + '<div class="entry-err">' + esc(st.error) + '</div>';
   const doms = Array.isArray(d.domains) ? d.domains : [];
   out += '<div class="fine" style="font-family:var(--mono);font-size:12px">' +
-    (d.module_count || ecoCounts.mcp_modules || 334) + ' modules · ' + Number(d.tool_count || ecoCounts.mcp_tools || 2535).toLocaleString() + ' total tools' +
+    (d.module_count || ecoCounts.mcp_modules || 358) + ' modules · ' + Number(d.tool_count || ecoCounts.mcp_tools || 2749).toLocaleString() + ' total tools' +
     (d.matched_domains != null ? ' · showing ' + doms.length + ' of ' + d.matched_domains + ' domains (' + Number(d.matched_tools || 0).toLocaleString() + ' tools)' : '') +
     '</div>';
   if (!doms.length) return out + '<p class="fine">No MCP modules or tools match that query.</p>';
@@ -4978,13 +5324,13 @@ function renderBricksExplorerBody() {
   const d = st.data || {};
   const c = Object.assign({}, homeEco().counts || {}, d.counts || {});
   const tabs = [
-    { id: "bricks", label: "Bricks (" + (c.bricks || 102) + ")" },
+    { id: "bricks", label: "Bricks (" + (c.bricks || 97) + ")" },
     { id: "guides", label: "Guides (" + (c.guides || 14) + ")" },
-    { id: "skills", label: "Skills (" + (c.skills || 123) + ")" },
+    { id: "skills", label: "Skills (" + (c.skills || 126) + ")" },
     { id: "agents", label: "Forge Agents (" + (c.agents || 63) + ")" }
   ];
   let out = '<div class="exp-bar">' +
-    '<input id="bricksSearchQ" type="search" value="' + esc(st.q) + '" placeholder="Filter 102 bricks, 14 guides, 123 skills, or 63 Forge Agents…">' +
+    '<input id="bricksSearchQ" type="search" value="' + esc(st.q) + '" placeholder="Filter 97 bricks, 14 guides, 126 skills, or 63 Forge Agents…">' +
     '<div class="exp-tabs">' + tabs.map((t) => '<button type="button" class="exp-tab' + (st.kind === t.id ? " on" : "") + '" data-act="brickstab" data-t="' + esc(t.id) + '">' + esc(t.label) + '</button>').join("") + '</div>' +
     '</div>';
   if (st.state === "loading" && !st.data) return out + '<p class="fine">Loading Bricks, Guides, Skills &amp; Forge Agents…</p>';
@@ -4996,7 +5342,7 @@ function renderBricksExplorerBody() {
     const title = r.name || r.id || "Item";
     const desc = r.summary || r.description || "";
     const owner = r.owner_app && getConstellationApp(r.owner_app) ? r.owner_app : null;
-    const shopHref = /^https?:\/\//i.test(r.shop_url || "") ? r.shop_url : "";
+    const shopHref = safeHttpUrl(r.shop_url, "");
     return '<article class="exp-card">' +
       '<div class="exp-card-head"><div><div class="exp-card-title">' + esc(title) + '</div>' +
       '<div class="exp-card-meta"><span class="mono">' + esc(r.id || "") + '</span>' +
@@ -5111,11 +5457,11 @@ function renderBuiltinAppView(app) {
     '<button type="button" class="btn sm primary" data-act="builtinsearch" data-q="' + esc(searchQ) + '">' + brandIcon("aithersearch", "") + ' Search with AitherSearch</button>' +
     '<button type="button" class="btn sm" data-act="builtinresearch" data-q="' + esc(researchQ) + '">' + brandIcon("deep-research", "") + ' Deep Research</button>' +
     (app.slug !== "mcp-portal" ? '<button type="button" class="btn sm" data-act="openbuiltin" data-slug="mcp-portal">' + brandIcon("mcp-portal", "") + ' Explore MCP Tools →</button>' : '') +
-    (app.shopId ? '<a class="btn sm" href="' + esc(app.shopUrl || "https://aitherium.com/shop") + '" target="_blank" rel="noopener noreferrer">' + brandIcon("aithershop", "") + ' ' + esc(shopBtnLabel) + '</a>' : '') +
+    (app.shopId ? '<a class="btn sm" href="' + esc(safeHttpUrl(app.shopUrl || "https://aitherium.com/shop")) + '" target="_blank" rel="noopener noreferrer">' + brandIcon("aithershop", "") + ' ' + esc(shopBtnLabel) + '</a>' : '') +
     (app.slug !== "aithershop" ? '<button type="button" class="btn sm" data-act="openbuiltin" data-slug="aithershop">' + brandIcon("aithershop", "") + ' AitherShop</button>' : '') +
-    (app.liveUrl ? '<a class="btn sm primary" href="' + esc(app.liveUrl) + '"' + (app.liveUrl.startsWith("/") ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + (app.liveUrl.startsWith("/") ? 'Open Workbench →' : 'Open Live Surface ↗') + '</a>' : '') +
-    (app.secondaryUrl ? '<a class="btn sm" href="' + esc(app.secondaryUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(app.secondaryLabel || "More") + ' ↗</a>' : '') +
-    (app.localUrl ? '<a class="btn sm" href="' + esc(app.localUrl) + '" target="_blank" rel="noopener noreferrer">Open Local (' + esc(app.localUrl.replace(/^https?:\/\//, "")) + ') ↗</a>' : '') +
+    (app.liveUrl ? '<a class="btn sm primary" href="' + esc(safeHttpUrl(app.liveUrl)) + '"' + (app.liveUrl.startsWith("/") ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + (app.liveUrl.startsWith("/") ? 'Open Workbench →' : 'Open Live Surface ↗') + '</a>' : '') +
+    (app.secondaryUrl ? '<a class="btn sm" href="' + esc(safeHttpUrl(app.secondaryUrl)) + '" target="_blank" rel="noopener noreferrer">' + esc(app.secondaryLabel || "More") + ' ↗</a>' : '') +
+    (app.localUrl ? '<a class="btn sm" href="' + esc(safeHttpUrl(app.localUrl)) + '" target="_blank" rel="noopener noreferrer">Open Local (' + esc(app.localUrl.replace(/^https?:\/\//, "")) + ') ↗</a>' : '') +
     (app.slug === "awpack" ? '<button type="button" class="btn sm" data-act="openawpack">Browse Pack Shelf</button>' : '') +
     (ME
       ? '<button type="button" class="btn sm" data-act="account">' + brandIcon("aionyn", "") + ' Signed in as @' + esc(ME.login) + '</button>'
@@ -5136,9 +5482,9 @@ function renderBuiltinAppView(app) {
     '<p class="fine" style="margin:0 0 10px">' + esc(app.authNote || "") + '</p>' +
     (app.installCmd ? '<div class="code"><div class="codeh"><span>Install / Run command</span><button type="button" data-act="copycmd" data-t="' + esc(app.installCmd) + '">Copy</button></div><pre><code>' + esc(app.installCmd) + '</code></pre></div>' : '') +
     '<div class="row" style="margin-top:10px;flex-wrap:wrap">' +
-    (app.liveUrl ? '<a class="btn sm primary" href="' + esc(app.liveUrl) + '"' + (app.liveUrl.startsWith("/") ? '' : ' target="_blank" rel="noopener noreferrer"') + '>Launch ' + esc(app.name) + (app.liveUrl.startsWith("/") ? ' →' : ' ↗') + '</a>' : '') +
-    (app.localUrl ? '<a class="btn sm' + (app.liveUrl ? '' : ' primary') + '" href="' + esc(app.localUrl) + '" target="_blank" rel="noopener noreferrer">Connect Local (' + esc(app.localUrl.replace(/^https?:\/\//, "")) + ') ↗</a>' : '') +
-    (app.repoUrl ? '<a class="btn sm" href="' + esc(app.repoUrl) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') +
+    (app.liveUrl ? '<a class="btn sm primary" href="' + esc(safeHttpUrl(app.liveUrl)) + '"' + (app.liveUrl.startsWith("/") ? '' : ' target="_blank" rel="noopener noreferrer"') + '>Launch ' + esc(app.name) + (app.liveUrl.startsWith("/") ? ' →' : ' ↗') + '</a>' : '') +
+    (app.localUrl ? '<a class="btn sm' + (app.liveUrl ? '' : ' primary') + '" href="' + esc(safeHttpUrl(app.localUrl)) + '" target="_blank" rel="noopener noreferrer">Connect Local (' + esc(app.localUrl.replace(/^https?:\/\//, "")) + ') ↗</a>' : '') +
+    (app.repoUrl ? '<a class="btn sm" href="' + esc(safeHttpUrl(app.repoUrl)) + '" target="_blank" rel="noopener noreferrer">GitHub ↗</a>' : '') +
     '<a class="btn sm" href="/apps/' + esc(app.slug) + '/manifest.webmanifest" target="_blank" rel="noopener noreferrer">PWA Manifest</a>' +
     '</div></section>' +
     '</div>' +
@@ -5312,7 +5658,8 @@ function renderUniverseView(eco) {
       '<span class="fine" style="margin:0">' + (mode === "universe" ? 'Live AitherNet Galaxy &amp; BeadSpace platform canvas (edge-verified)' : mode === "index" ? 'Live AitherNet Index (.aither worlds, spaces &amp; nodes)' : 'Public community Worlds &amp; isolated Private Tenant Workspaces') + '</span>' +
     '</div>';
 
-  if (mode === "universe") {
+  const isSelfHosted = !!(API.on && API.cfg && API.cfg.self_hosted);
+  if (mode === "universe" && !isSelfHosted) {
     if (API.on && UNI_PROBE.state === "idle") {
       setTimeout(() => probeUniverseOrigin(false), 0);
     }
@@ -5339,7 +5686,7 @@ function renderUniverseView(eco) {
         renderWorldCardsGrid(worldCards) +
         '</section></div></div>';
     }
-  } else if (mode === "index") {
+  } else if (mode === "index" && !isSelfHosted) {
     h += '<div class="uni-frame-wrap">' +
       '<iframe class="uni-frame" src="https://index.aitherium.com/" title="AitherNet Index (index.aitherium.com)" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
       '</div>';
@@ -5392,6 +5739,19 @@ function renderEntryHome() {
   }
   if (state.homePage === "apps") {
     renderAppsHub(eco);
+    return;
+  }
+  if (["feed", "friends", "network", "opportunities", "space", "userspace"].includes(state.homePage)) {
+    $("#main").innerHTML = '<div class="hub-wrap"><div class="hub-body"><div id="socialPageMount" style="max-width:960px;margin:0 auto"></div></div></div>';
+    const slot = $("#socialPageMount");
+    if (slot && window.OpenAWSocial) {
+      if (state.homePage === "feed") window.OpenAWSocial.mountHomeFeed(slot, { focusPostId: state.feedFocusId || "" });
+      else if (state.homePage === "friends") window.OpenAWSocial.mountFriendsView(slot);
+      else if (state.homePage === "network") window.OpenAWSocial.mountNetworkView(slot);
+      else if (state.homePage === "opportunities") window.OpenAWSocial.mountOpportunitiesView(slot, { focusOppId: state.oppFocusId || "" });
+      else if (state.homePage === "space") window.OpenAWSocial.mountSpaceStudio(slot);
+      else if (state.homePage === "userspace" && state.spaceUserLogin) window.OpenAWSocial.mountPersonalSpace(slot, state.spaceUserLogin);
+    }
     return;
   }
   const topAuthBar = ME && API.on
@@ -5531,8 +5891,8 @@ function renderEntryHome() {
     '<button type="button" role="menuitem" data-act="startbuild"><span class="ic">⊞</span>Build &amp; Install App</button>' +
     '<button type="button" role="menuitem" data-act="startresearch">' + brandIcon("deep-research", '<span class="ic">◎</span>') + 'Deep Research mode</button>' +
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="aithershop">' + brandIcon("aithershop", '<span class="ic">Sh</span>') + 'AitherShop <span class="chip status-pill is-live" style="margin-left:auto">' + ((eco.counts && eco.counts.shop_items) || 241) + ' SKUs</span></button>' +
-    '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="mcp-portal">' + brandIcon("mcp-portal", '<span class="ic">MP</span>') + 'MCP Portal <span class="chip status-pill is-live" style="margin-left:auto">' + Number((eco.counts && eco.counts.mcp_tools) || 2535).toLocaleString() + ' tools</span></button>' +
-    '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="bricks">' + brandIcon("bricks", '<span class="ic">Br</span>') + 'Bricks &amp; Agents <span class="chip status-pill is-live" style="margin-left:auto">' + ((eco.counts && eco.counts.bricks) || 102) + '·' + ((eco.counts && eco.counts.agents) || 63) + '</span></button>' +
+    '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="mcp-portal">' + brandIcon("mcp-portal", '<span class="ic">MP</span>') + 'MCP Portal <span class="chip status-pill is-live" style="margin-left:auto">' + Number((eco.counts && eco.counts.mcp_tools) || 2749).toLocaleString() + ' tools</span></button>' +
+    '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="bricks">' + brandIcon("bricks", '<span class="ic">Br</span>') + 'Bricks &amp; Agents <span class="chip status-pill is-live" style="margin-left:auto">' + ((eco.counts && eco.counts.bricks) || 97) + '·' + ((eco.counts && eco.counts.agents) || 63) + '</span></button>' +
     '<button type="button" role="menuitem" data-act="openawpack">' + brandIcon("awpack", '<span class="ic">◫</span>') + 'awpack shelf (' + eco.packs.length + ' packs)</button>' +
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="aithersearch">' + brandIcon("aithersearch", '<span class="ic">AS</span>') + 'AitherSearch <span class="chip status-pill is-live" style="margin-left:auto">Live</span></button>' +
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="plutus">' + brandIcon("plutus", '<span class="ic">Pl</span>') + 'Plutus Markets <span class="chip y soon-pill" style="margin-left:auto">Coming Soon</span></button>' +
@@ -5640,7 +6000,7 @@ function renderEntryHome() {
         if (rd.synthesis) h += '<div class="entry-answer">' + formatResearchSynthesis(rd.synthesis, srcs) + '</div>';
         if (srcs.length) {
           h += '<p class="entry-sec-label" style="margin-top:12px">Cited sources (' + srcs.length + ')</p><div class="entry-res-list">' + srcs.map((s, idx) =>
-            '<a class="entry-res" id="dr-src-' + (idx + 1) + '" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' +
+            '<a class="entry-res" id="dr-src-' + (idx + 1) + '" href="' + esc(safeHttpUrl(s.url)) + '" target="_blank" rel="noopener noreferrer">' +
             '<div class="entry-res-top"><span class="chip y">[' + (idx + 1) + ']</span><span class="entry-res-title">' + esc(s.title || s.url) + '</span></div>' +
             '<span class="entry-res-url">' + esc(String(s.url || "").replace(/^https?:\/\//, "").slice(0, 96)) + '</span>' +
             (s.snippet ? '<span class="entry-res-snip">' + esc(String(s.snippet).slice(0, 240)) + '</span>' : "") + '</a>'
@@ -5679,7 +6039,7 @@ function renderEntryHome() {
         if (wd.answer) h += '<div class="entry-answer">' + esc(String(wd.answer)) + '</div>';
         if (wcap.total) {
           h += '<div class="entry-res-list">' + wcap.shown.map((r) => {
-            const href = /^https?:\/\//i.test(r.url || "") ? r.url : "";
+            const href = safeHttpUrl(r.url, "");
             const tag = href ? '<a class="entry-res" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' : '<div class="entry-res">';
             const end = href ? "</a>" : "</div>";
             return tag + '<span class="entry-res-title">' + esc(r.title || href || "Result") + '</span>' +
@@ -5808,7 +6168,34 @@ function requestAppConsent(slug, cid) {
     renderEntryHome();
   });
 }
+const APP_RPC_MAX_KEYS = 64;
+const APP_RPC_MAX_KEY_LEN = 128;
+const APP_RPC_MAX_VAL_BYTES = 16384;
+const APP_RPC_MAX_TOTAL_BYTES = 262144;
+const APP_RPC_FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+function isValidAppKey(k) {
+  return typeof k === "string" && k.length > 0 && k.length <= APP_RPC_MAX_KEY_LEN && !APP_RPC_FORBIDDEN_KEYS.has(k);
+}
+function appKvTotalBytes(kvPrefix, replacingKey, nextSize) {
+  let total = nextSize;
+  let count = 0;
+  let hasTarget = false;
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(kvPrefix)) continue;
+    const rawKey = k.slice(kvPrefix.length);
+    if (rawKey === replacingKey) { hasTarget = true; continue; }
+    count++;
+    const v = localStorage.getItem(k);
+    if (v) total += v.length;
+  }
+  if (nextSize > 0) count++;
+  return { total, count, hasTarget };
+}
 window.addEventListener("message", async function (e) {
+  if (!e || !e.source) return;
+  if (e.origin !== "null" && e.origin !== window.location.origin) return;
+  const replyTarget = e.origin === window.location.origin ? window.location.origin : "*";
   const d = e && e.data;
   if (d && d.__openaw_sandbox_ready === 1) {
     const app = activeAppForSource(e.source);
@@ -5818,31 +6205,62 @@ window.addEventListener("message", async function (e) {
         const raw = localStorage.getItem("openaw.appstore." + app.slug);
         if (raw) savedStore = JSON.parse(raw) || {};
       } catch (_) {}
-      try { e.source.postMessage({ __openaw_render: 1, slug: app.slug, html: app.html, storage: savedStore }, "*"); } catch (_) {}
+      try { e.source.postMessage({ __openaw_render: 1, slug: app.slug, html: app.html, storage: savedStore }, replyTarget); } catch (_) {}
     }
     return;
   }
   if (!d || d.__openaw_rpc !== 1 || !d.id || !d.method) return;
   const app = activeAppForSource(e.source);
   if (!app) return;
-  const reply = (payload) => { try { e.source.postMessage(Object.assign({ __openaw_res: 1, id: d.id }, payload), "*"); } catch (_) {} };
+  const reply = (payload) => { try { e.source.postMessage(Object.assign({ __openaw_res: 1, id: d.id }, payload), replyTarget); } catch (_) {} };
+  if (typeof d.slug !== "string" || d.slug !== app.slug) {
+    return reply({ error: "slug_mismatch" });
+  }
   const kvPrefix = "openaw.appkv." + app.slug + ".";
   try {
     if (d.method === "storage.sync") {
-      const payload = JSON.stringify((d.args && d.args.data && typeof d.args.data === "object") ? d.args.data : {});
-      if (payload.length <= 262144) localStorage.setItem("openaw.appstore." + app.slug, payload);
+      const rawData = d.args && d.args.data;
+      if (!rawData || typeof rawData !== "object" || Array.isArray(rawData)) {
+        return reply({ error: "invalid_storage" });
+      }
+      const clean = Object.create(null);
+      const keys = Object.keys(rawData);
+      if (keys.length > APP_RPC_MAX_KEYS) return reply({ error: "quota_exceeded" });
+      for (const k of keys) {
+        if (!isValidAppKey(k)) return reply({ error: "invalid_key" });
+        const val = String(rawData[k] ?? "");
+        if (val.length > APP_RPC_MAX_VAL_BYTES) return reply({ error: "quota_exceeded" });
+        clean[k] = val;
+      }
+      const payload = JSON.stringify(clean);
+      if (payload.length > APP_RPC_MAX_TOTAL_BYTES) return reply({ error: "quota_exceeded" });
+      localStorage.setItem("openaw.appstore." + app.slug, payload);
       return reply({ result: true });
     }
     if (d.method === "kv.get") {
-      const raw = localStorage.getItem(kvPrefix + String(d.args && d.args.key || ""));
+      const key = d.args && d.args.key;
+      if (!isValidAppKey(key)) return reply({ error: "invalid_key" });
+      const raw = localStorage.getItem(kvPrefix + key);
       return reply({ result: raw === null ? null : JSON.parse(raw) });
     }
     if (d.method === "kv.set") {
-      localStorage.setItem(kvPrefix + String(d.args && d.args.key || ""), JSON.stringify(d.args ? d.args.value : null));
+      const key = d.args && d.args.key;
+      if (!isValidAppKey(key)) return reply({ error: "invalid_key" });
+      const serialized = JSON.stringify(d.args ? d.args.value : null);
+      if (serialized === void 0 || serialized.length > APP_RPC_MAX_VAL_BYTES) {
+        return reply({ error: "quota_exceeded" });
+      }
+      const stats = appKvTotalBytes(kvPrefix, key, serialized.length);
+      if (stats.count > APP_RPC_MAX_KEYS || stats.total > APP_RPC_MAX_TOTAL_BYTES) {
+        return reply({ error: "quota_exceeded" });
+      }
+      localStorage.setItem(kvPrefix + key, serialized);
       return reply({ result: true });
     }
     if (d.method === "kv.del") {
-      localStorage.removeItem(kvPrefix + String(d.args && d.args.key || ""));
+      const key = d.args && d.args.key;
+      if (!isValidAppKey(key)) return reply({ error: "invalid_key" });
+      localStorage.removeItem(kvPrefix + key);
       return reply({ result: true });
     }
     if (d.method === "notify") {
@@ -5861,12 +6279,12 @@ window.addEventListener("message", async function (e) {
       return reply({ result: ME ? { signedIn: true, login: ME.login, name: ME.name || ME.login } : { signedIn: false } });
     }
     if (d.method === "search") {
-      const r = await fetch("/api/search", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ query: String((d.args && d.args.query) || ""), mode: "quick", synthesize: true }) });
+      const r = await fetch("/api/search", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json", "x-openaw-csrf": "1" }, body: JSON.stringify({ query: String((d.args && d.args.query) || ""), mode: "quick", synthesize: true }) });
       const j = await r.json().catch(() => null);
       return r.ok ? reply({ result: j }) : reply({ error: "search_http_" + r.status });
     }
     if (d.method === "research") {
-      const r = await fetch("/api/research", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ query: String((d.args && d.args.query) || ""), depth: (d.args && d.args.depth) === "standard" ? "standard" : "quick" }) });
+      const r = await fetch("/api/research", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json", "x-openaw-csrf": "1" }, body: JSON.stringify({ query: String((d.args && d.args.query) || ""), depth: (d.args && d.args.depth) === "standard" ? "standard" : "quick" }) });
       const j = await r.json().catch(() => null);
       return r.ok ? reply({ result: j }) : reply({ error: "research_http_" + r.status });
     }
@@ -6660,9 +7078,19 @@ document.addEventListener("click", function (e) {
     e.preventDefault(); e.stopPropagation();
     if (!ME) { state.authMode = "signin"; state.modal = null; state.signedIn = false; renderSignin(); toast("Sign in to edit your profile"); return; }
     const pr = ME.profile || {};
+    const fmtLines = (arr, k1, k2, k3) => !Array.isArray(arr) || !arr.length ? "" : arr.map((x) => {
+      if (x && typeof x === "object") return [x[k1] || x.title || x.name || "", x[k2] || "", x[k3] || ""].filter(Boolean).join(" | ");
+      return String(x || "");
+    }).join("\n");
     state.modal = {
       type: "editprofile",
       headline: pr.headline || "",
+      title: pr.title || "",
+      company: pr.company || "",
+      open_to_work: !!pr.open_to_work,
+      experience_text: fmtLines(pr.experience_json, "role", "company", "years"),
+      education_text: fmtLines(pr.education_json, "degree", "school", "years"),
+      certifications_text: fmtLines(pr.certifications_json, "name", "issuer", "years"),
       bio: pr.bio || "",
       skills: Array.isArray(pr.skills) ? pr.skills.join(", ") : "",
       languages: Array.isArray(pr.languages) ? pr.languages.join(", ") : "",
@@ -6743,9 +7171,33 @@ document.addEventListener("click", function (e) {
     e.preventDefault(); e.stopPropagation();
     const m = state.modal;
     if (!m || m.type !== "editprofile") return;
+    const parseEntryLines = (raw, k1, k2, k3) => {
+      const txt = String(raw || "").trim();
+      if (!txt) return [];
+      if (txt.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(txt);
+          if (Array.isArray(parsed)) return parsed;
+        } catch (_) {}
+      }
+      return txt.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 20).map((line) => {
+        const parts = line.split("|").map((s) => s.trim());
+        const obj = {};
+        if (parts[0]) obj[k1] = parts[0];
+        if (parts[1]) obj[k2] = parts[1];
+        if (parts[2]) obj[k3] = parts[2];
+        return obj;
+      });
+    };
     m.saving = true; renderModal();
     apiFetch("PUT", "/api/me/profile", {
       headline: m.headline || "",
+      title: m.title || "",
+      company: m.company || "",
+      open_to_work: !!m.open_to_work,
+      experience_json: parseEntryLines(m.experience_text, "role", "company", "years"),
+      education_json: parseEntryLines(m.education_text, "degree", "school", "years"),
+      certifications_json: parseEntryLines(m.certifications_text, "name", "issuer", "years"),
       bio: m.bio || "",
       skills: m.skills || "",
       languages: m.languages || "",
@@ -7018,16 +7470,20 @@ document.addEventListener("click", function (e) {
         ts.can_edit = j.can_edit !== undefined ? !!j.can_edit : ts.can_edit;
         ts.loaded = true;
       }
-      renderAll();
+      if (state.view === "channel" && state.channel === "__tasks__" && slugOf(state.project) === slug) renderAll();
       if (j && j.note) toast(j.note);
       else if (j && typeof j.tasks_synced === "number") toast("Synced " + j.tasks_synced + " GitHub issues/PRs & " + (j.milestones_synced || 0) + " milestones");
       else toast("Synced with GitHub (" + (ts.tasks ? ts.tasks.length : 0) + " tasks)");
     };
-    const failSync = (err) => { ts.syncing = false; renderAll(); errToast(err); };
-    if (ME) {
+    const failSync = (err) => {
+      ts.syncing = false;
+      if (state.view === "channel" && state.channel === "__tasks__" && slugOf(state.project) === slug) renderAll();
+      errToast(err);
+    };
+    if (requireSignIn("sync tasks from GitHub")) {
       apiFetch("POST", "/api/projects/" + encodeURIComponent(slug) + "/tasks/sync-github", {}).then(done).catch(failSync);
     } else {
-      loadWorkspaceTasks(slug, { syncGithub: true }).then(done).catch(failSync);
+      ts.syncing = false; renderAll();
     }
   }
   else if (a === "tasksview") {
@@ -7288,17 +7744,22 @@ document.addEventListener("click", function (e) {
         ds.docs = j.docs;
         ds.loaded = true;
       }
-      renderAll();
+      const isDocsActive = state.view === "channel" && state.channel === "__docs__" && slugOf(state.project) === slug;
+      if (isDocsActive) renderAll();
       if (j && j.note) toast(j.note);
       else if (j && typeof j.docs_synced === "number") toast("Synced " + j.docs_synced + " Markdown doc(s) from GitHub");
       else toast("Synced docs with GitHub");
-      if (ds.docs && ds.docs.length) loadWorkspaceDocPage(slug, (ds.current && ds.current.slug) || ds.docs[0].slug);
+      if (isDocsActive && ds.docs && ds.docs.length) loadWorkspaceDocPage(slug, (ds.current && ds.current.slug) || ds.docs[0].slug);
     };
-    const failSync = (err) => { ds.syncing = false; renderAll(); errToast(err); };
-    if (ME) {
+    const failSync = (err) => {
+      ds.syncing = false;
+      if (state.view === "channel" && state.channel === "__docs__" && slugOf(state.project) === slug) renderAll();
+      errToast(err);
+    };
+    if (requireSignIn("sync docs from GitHub")) {
       apiFetch("POST", "/api/projects/" + encodeURIComponent(slug) + "/docs/sync-github", {}).then(done).catch(failSync);
     } else {
-      loadWorkspaceDocs(slug, { syncGithub: true, reloadCurrent: true }).then(done).catch(failSync);
+      ds.syncing = false; renderAll();
     }
   }
 }, true);
@@ -7515,7 +7976,7 @@ async function boot() {
     return;
   }
   document.body.classList.remove("is-demo");
-  if (API.cfg.turnstile_site_key) {
+  if (API.cfg.turnstile_site_key && !API.cfg.self_hosted) {
     const sc = document.createElement("script");
     sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__openawTurnstileReady";
     sc.async = true; sc.defer = true; document.head.appendChild(sc);
@@ -7534,7 +7995,35 @@ async function boot() {
       toast,
       errToast,
       requireSignIn,
-      openThread: (slug, threadId) => openRemote(slug || "openaw", "updates", threadId),
+      openThread: async (itemOrSlug, threadId) => {
+        if (itemOrSlug && typeof itemOrSlug === "object") {
+          const it = itemOrSlug;
+          const slug = it.project_slug || "openaw";
+          const tid = it.id || it.thread_id || threadId;
+          const key = it.channel_key || null;
+          if (tid) {
+            if (key) return openRemote(slug, key, tid);
+            try {
+              const tj = await apiFetch("GET", "/api/threads/" + encodeURIComponent(tid));
+              if (tj && tj.thread) {
+                const pName = nameOf(slug) || state.project;
+                if (!store(pName)._channelsLoaded) await loadChannels(pName);
+                const ch = ((store(pName)._allChannels || allChannels(store(pName))).find((c) => c.sid === tj.thread.channel_id));
+                return openRemote(slug, (ch && ch.id) || "updates", tid);
+              }
+            } catch (_) {}
+            return openRemote(slug, "updates", tid);
+          }
+          return openRemote(slug, "updates", null);
+        }
+        return openRemote(itemOrSlug || "openaw", "updates", threadId);
+      },
+      openUserSpace: (login) => {
+        if (!login) return;
+        const hStr = "#u=" + encodeURIComponent(login);
+        if (location.hash === hStr) deepLink(false);
+        else location.hash = hStr;
+      },
       openProfile: (login) => {
         if (!login) return;
         state.modal = { type: "profileview", login, loading: true, profile: null };
@@ -7548,7 +8037,7 @@ async function boot() {
         if (n) {
           state.project = n; state.view = "channel"; state.channel = "updates";
           renderAll();
-          loadChannel(n, "updates").then(() => renderAll()).catch(() => {});
+          loadChannel(n, "updates").then(() => { if (state.view === "channel" && state.project === n && state.channel === "updates") renderAll(); }).catch(() => {});
         } else {
           openRemote(slug, "updates", null);
         }
@@ -7579,6 +8068,18 @@ async function boot() {
 }
 // Open the project / channel / thread / message named in the URL hash (#p=slug&c=key&t=thread&m=message).
 async function deepLink(first) {
+  if (!first && API.on && !ME) {
+    try {
+      const meRes = await apiFetch("GET", "/api/me");
+      if (meRes && meRes.user) {
+        ME = meRes.user;
+        await loadProjects().catch(() => {});
+        if (window.OpenAWSocial && window.OpenAWSocial.refreshUnreadBadge) {
+          window.OpenAWSocial.refreshUnreadBadge();
+        }
+      }
+    } catch (_) {}
+  }
   const h = new URLSearchParams(location.hash.slice(1));
   let invTok = h.get("invite");
   let autoAcceptInv = false;
@@ -7617,11 +8118,58 @@ async function deepLink(first) {
     const login = h.get("u");
     state.signedIn = true;
     state.view = "home";
-    state.modal = { type: "profileview", login, loading: true, profile: null };
+    state.homePage = "userspace";
+    state.spaceUserLogin = login;
+    HOME.runningAppSlug = null;
+    state.modal = null;
     renderAll();
-    apiFetch("GET", "/api/profiles/" + encodeURIComponent(login)).then((j) => {
-      if (state.modal && state.modal.type === "profileview") { state.modal.loading = false; state.modal.profile = (j && j.profile) || null; renderModal(); }
-    }).catch((err) => { if (state.modal && state.modal.type === "profileview") { state.modal.loading = false; renderModal(); } errToast(err); });
+    return;
+  }
+  if (h.has("feed")) {
+    state.signedIn = true;
+    state.view = "home";
+    state.homePage = "feed";
+    state.feedFocusId = h.get("feed") || "";
+    HOME.runningAppSlug = null;
+    state.modal = null;
+    renderAll();
+    return;
+  }
+  if (h.has("friends")) {
+    state.signedIn = true;
+    state.view = "home";
+    state.homePage = "friends";
+    HOME.runningAppSlug = null;
+    state.modal = null;
+    renderAll();
+    return;
+  }
+  if (h.has("network") || h.has("pro")) {
+    state.signedIn = true;
+    state.view = "home";
+    state.homePage = "network";
+    HOME.runningAppSlug = null;
+    state.modal = null;
+    renderAll();
+    return;
+  }
+  if (h.has("opportunities")) {
+    state.signedIn = true;
+    state.view = "home";
+    state.homePage = "opportunities";
+    state.oppFocusId = h.get("opportunities") || "";
+    HOME.runningAppSlug = null;
+    state.modal = null;
+    renderAll();
+    return;
+  }
+  if (h.has("space")) {
+    state.signedIn = true;
+    state.view = "home";
+    state.homePage = "space";
+    HOME.runningAppSlug = null;
+    state.modal = null;
+    renderAll();
     return;
   }
   if (h.get("app")) {
@@ -7662,14 +8210,19 @@ async function deepLink(first) {
   else state.channel = reqC || "updates";
   state.view = hasExplicit ? "channel" : "home"; state.modal = null;
   const qParam = first ? new URLSearchParams(location.search).get("q") : null;
+  const targetProj = state.project;
+  const targetChan = state.channel;
   renderAll();
   try {
     if (!store()._channelsLoaded) await loadChannels(state.project);
+    if (hasExplicit && (state.view !== "channel" || state.project !== targetProj)) return;
     if (h.get("t") && target) {
       const tj = await apiFetch("GET", "/api/threads/" + encodeURIComponent(h.get("t")));
+      if (state.view !== "channel" || state.project !== targetProj) return;
       const key = ((store()._allChannels || allChannels(store())).find((c) => c.sid === tj.thread.channel_id) || {}).id;
       if (key) await openRemote(h.get("p"), key, h.get("t"));
     } else if (hasExplicit) {
+      if (state.channel !== targetChan) return;
       if (state.channel === "__tasks__") {
         await loadWorkspaceTasks(slugOf(state.project));
         return;
@@ -7680,10 +8233,11 @@ async function deepLink(first) {
       }
       if (!chan(state.channel)) state.channel = "updates";
       const sp = store(state.project);
-      if (!sp.members) loadMembers(state.project).then(() => rerender()).catch(() => {});
-      if (rawChan("rules", sp) && (!sp._loadedKeys || !sp._loadedKeys.rules)) loadChannel(state.project, "rules").then(() => rerender()).catch(() => {});
-      await loadChannel(state.project, state.channel);
-      renderAll();
+      const curProj = state.project, curChan = state.channel;
+      if (!sp.members) loadMembers(curProj).then(() => { if (state.view === "channel" && state.project === curProj) rerender(); }).catch(() => {});
+      if (rawChan("rules", sp) && (!sp._loadedKeys || !sp._loadedKeys.rules)) loadChannel(curProj, "rules").then(() => { if (state.view === "channel" && state.project === curProj) rerender(); }).catch(() => {});
+      await loadChannel(curProj, curChan);
+      if (state.view === "channel" && state.project === curProj && state.channel === curChan) renderAll();
     } else {
       // Background-load openAW hub updates so local ranking on Home has real D1 posts ready.
       loadChannel(state.project, "updates").catch(() => {});
@@ -7893,15 +8447,15 @@ function loadWorkspacePresenceAndRelay(slug) {
 }
 
 function handleFluxWorkspaceEvent(slug, ev) {
-  if (!ev || slugOf(state.project) !== slug) return;
+  if (!ev || state.view === "home" || slugOf(state.project) !== slug) return;
   const rt = ensureRealtimeStore(store());
   if (Number(ev.id) > Number(rt.cursor || 0)) rt.cursor = Number(ev.id);
   rt.last_event_type = ev.type || null;
   const t = String(ev.type || "");
   if (t.startsWith("task.") || t.startsWith("todo.") || t.startsWith("milestone.") || t === "tasks.synced") {
-    if (state.channel === "__tasks__") loadWorkspaceTasks(slug);
+    if (state.view === "channel" && state.channel === "__tasks__") loadWorkspaceTasks(slug);
   } else if (t.startsWith("doc.") || t === "docs.synced") {
-    if (state.channel === "__docs__") {
+    if (state.view === "channel" && state.channel === "__docs__") {
       const ds = ensureDocStore(store());
       if (!ds.editing) loadWorkspaceDocs(slug, { docSlug: ds.currentSlug || undefined, reloadCurrent: true });
     }
@@ -7912,7 +8466,21 @@ function handleFluxWorkspaceEvent(slug, ev) {
     if (c && c.type === "text" && state.view === "channel") {
       const msgId = ev.data && ev.data.message_id;
       if (t === "message.deleted" || (msgId && !sidMap.has(msgId))) {
-        loadChannel(state.project, c.id).then(() => { if (slugOf(state.project) === slug) rerender(); }).catch(() => {});
+        const targetProject = state.project;
+        const expectedSlug = slug;
+        const expectedChannelId = c.id;
+        loadChannel(targetProject, expectedChannelId).then(() => {
+          const curChan = chan(state.channel);
+          if (
+            state.view === "channel" &&
+            state.project === targetProject &&
+            slugOf(state.project) === expectedSlug &&
+            curChan &&
+            curChan.id === expectedChannelId
+          ) {
+            rerender();
+          }
+        }).catch(() => {});
       }
     }
   }

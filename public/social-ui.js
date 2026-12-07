@@ -103,18 +103,133 @@
     return esc(raw).replace(/\n/g, "<br>");
   }
 
+  function decodeUrlEntities(str) {
+    let out = String(str == null ? "" : str);
+    const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", colon: ":", tab: "\t", newline: "\n", nbsp: " ", sol: "/", bsol: "\\" };
+    for (let pass = 0; pass < 2; pass++) {
+      const next = out.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);?/g, (m, ent) => {
+        if (ent[0] === "#") {
+          const hex = ent[1] === "x" || ent[1] === "X";
+          const code = parseInt(hex ? ent.slice(2) : ent.slice(1), hex ? 16 : 10);
+          if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return "";
+          try { return String.fromCodePoint(code); } catch (_) { return ""; }
+        }
+        const k = ent.toLowerCase();
+        return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
+      });
+      if (next === out) break;
+      out = next;
+    }
+    return out;
+  }
+
+  const NUL_OBFUSCATION_RE = /%00|&#0+(?![0-9])|&#x0+(?![0-9a-f])/i;
+
+  function safeHttpUrl(raw) {
+    const trimmed = String(raw == null ? "" : raw).trim();
+    if (!trimmed || NUL_OBFUSCATION_RE.test(trimmed)) return "";
+    const entDecoded = decodeUrlEntities(trimmed).replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+    if (!entDecoded || /\s|["']/.test(trimmed) || /\s|["']/.test(entDecoded) || NUL_OBFUSCATION_RE.test(entDecoded)) return "";
+    const decoded = entDecoded.replace(/\u0020/g, "");
+    if (!decoded) return "";
+    if (decoded.startsWith("//") || decoded.startsWith("/\\") || decoded.startsWith("\\")) return "";
+    if (/^(javascript|vbscript|data|file|blob):/i.test(decoded)) return "";
+    if (decoded.startsWith("/")) {
+      if (decoded.split(/[?#]/)[0].includes(":")) return "";
+      return /^\/[A-Za-z0-9\-._~%!$&'()*+,;=:@/?#[\]]*$/.test(trimmed) ? trimmed : "";
+    }
+    if (!/^https?:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(decoded)) return "";
+    try {
+      const u = new URL(decoded);
+      if (u.protocol !== "https:" && u.protocol !== "http:") return "";
+      if (u.username || u.password) return "";
+      return trimmed;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function safeMediaUrl(raw) {
+    const trimmed = String(raw == null ? "" : raw).trim();
+    if (!trimmed || NUL_OBFUSCATION_RE.test(trimmed)) return "";
+    const entDecoded = decodeUrlEntities(trimmed).replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+    if (!entDecoded || /\s|["']/.test(trimmed) || /\s|["']/.test(entDecoded) || NUL_OBFUSCATION_RE.test(entDecoded)) return "";
+    const decoded = entDecoded.replace(/\u0020/g, "");
+    if (!decoded || decoded.startsWith("//") || decoded.startsWith("/\\") || decoded.startsWith("\\")) return "";
+    if (/^(javascript|vbscript|data|file|blob):/i.test(decoded)) return "";
+    if (/^\/api\/media\/[A-Za-z0-9_-]{4,80}$/.test(trimmed)) return trimmed;
+    if (!/^https:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(decoded)) return "";
+    try {
+      const u = new URL(decoded);
+      if (u.protocol !== "https:" || u.username || u.password) return "";
+      return trimmed;
+    } catch (_) {
+      return "";
+    }
+  }
+
   function safeUrl(raw) {
-    const s = String(raw || "").trim();
-    if (!s) return "";
-    if (/^https?:\/\//i.test(s)) return s;
-    if (s.startsWith("/") && !s.startsWith("//")) return s;
-    return "";
+    return safeHttpUrl(raw);
   }
 
   function safeImgUrl(raw) {
-    const s = String(raw || "").trim();
-    return /^https:\/\//i.test(s) ? s : "";
+    return safeMediaUrl(raw);
   }
+
+  function safeHex(raw, fallback) {
+    const s = String(raw == null ? "" : raw).trim();
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
+  }
+
+  const SPACE_FONT_STACKS = {
+    system: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+    serif: 'Georgia, "Times New Roman", serif',
+    mono: '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace',
+    retro: '"Courier New", Courier, monospace',
+  };
+
+  function safeSpaceFont(raw) {
+    const k = String(raw || "system").trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(SPACE_FONT_STACKS, k) ? k : "system";
+  }
+
+  async function uploadMediaFile(file) {
+    if (!file) throw new Error("Choose a file first");
+    const fd = new FormData();
+    fd.append("file", file);
+    const r = await fetch("/api/media/upload", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "x-openaw-csrf": "1",
+        accept: "application/json",
+      },
+      body: fd,
+    });
+    let j = null;
+    try {
+      j = await r.json();
+    } catch (_) {
+      /* empty */
+    }
+    if (!r.ok) {
+      const msg = (j && j.error && j.error.message) || (j && j.message) || `Upload failed (${r.status})`;
+      const e = new Error(msg);
+      e.status = r.status;
+      throw e;
+    }
+    return j;
+  }
+
+  const REACTION_CHOICES = [
+    ["like", "👍"],
+    ["love", "❤️"],
+    ["laugh", "😂"],
+    ["wow", "😮"],
+    ["insightful", "💡"],
+    ["rocket", "🚀"],
+    ["+1", "+1"],
+  ];
 
   function originBase() {
     try {
@@ -275,9 +390,10 @@
   /* =====================================================================
    * 1. CROSS-WORLD HOME FEED: mountHomeFeed(containerEl)
    * ===================================================================== */
-  function mountHomeFeed(containerEl) {
+  function mountHomeFeed(containerEl, opts) {
     if (!containerEl) return;
     const ctrl = claimContainer(containerEl);
+    const focusPostId = opts && opts.focusPostId ? String(opts.focusPostId) : "";
     const st = {
       sort: "hot",
       loading: true,
@@ -286,11 +402,59 @@
       body: "",
       visibility: "public",
       linkUrl: "",
+      mediaUrl: "",
+      mediaName: "",
+      mediaUploading: false,
+      uploadPromise: null,
       showLink: false,
       posting: false,
       voting: new Set(),
+      reacting: new Set(),
+      editingId: null,
+      editBody: "",
+      editVisibility: "public",
+      openComments: new Set(focusPostId ? [focusPostId] : []),
+      commentsByPost: {},
+      commentsLoading: new Set(),
+      commentDrafts: {},
+      replyTargetByPost: {},
+      commentBusy: new Set(),
       seq: 0,
     };
+
+    function renderCommentNodes(postId, list, depth) {
+      let out = "";
+      const pad = Math.min(depth || 0, 4) * 16;
+      for (const c of list || []) {
+        const cid = String(c.id || "");
+        const al = loginOf(c.author) || (c.author && c.author.login) || "";
+        const an = nameOf(c.author) || al || "openaw";
+        out += `<div class="oaw-fcomment" style="margin-left:${pad}px" data-comment-id="${esc(cid)}">`;
+        out += `<div class="oaw-soc-meta">${avatar(al || an, 18)}<button type="button" class="oaw-soc-handle" data-sact="open-profile" data-login="${esc(al)}">@${esc(al || an)}</button><span class="oaw-soc-time">${esc(ago(c.created_at))}</span>`;
+        out += `<button type="button" class="oaw-feed-act" data-sact="feed-comment-reply" data-post-id="${esc(postId)}" data-comment-id="${esc(cid)}" data-author="${esc(al || an)}">Reply</button></div>`;
+        out += `<div class="oaw-fcomment-body">${renderMd(c.body || "")}</div>`;
+        if (Array.isArray(c.children) && c.children.length) {
+          out += renderCommentNodes(postId, c.children, (depth || 0) + 1);
+        }
+        out += "</div>";
+      }
+      return out;
+    }
+
+    async function loadPostComments(postId) {
+      st.commentsLoading.add(postId);
+      render();
+      try {
+        const res = await apiFetch("GET", `/api/feed/posts/${encodeURIComponent(postId)}/comments`);
+        if (!ctrl.active) return;
+        st.commentsByPost[postId] = Array.isArray(res && res.comments) ? res.comments : [];
+      } catch (err) {
+        errToast(err);
+      } finally {
+        st.commentsLoading.delete(postId);
+        render();
+      }
+    }
 
     function render() {
       if (!ctrl.active) return;
@@ -313,18 +477,28 @@
 
       // Compact status composer
       html += '<form class="oaw-feed-composer" data-sform="feed-post">';
-      html += `<textarea name="body" rows="2" placeholder="Share a status update, launch note, or link across openAW…" aria-label="Status update">${esc(st.body)}</textarea>`;
+      html += `<textarea id="feed-body" data-role="feed-body" name="body" rows="2" placeholder="Share a status update, launch note, or link across openAW…" aria-label="Status update">${esc(st.body)}</textarea>`;
       if (st.showLink) {
         html += `<input type="url" class="oaw-soc-input" name="link_url" value="${esc(st.linkUrl)}" placeholder="https://… optional link to attach" aria-label="Link URL">`;
+      }
+      if (st.mediaUrl || st.mediaUploading) {
+        html += '<div class="oaw-soc-bar" style="margin-top:6px">';
+        html += `<span class="chip i">${st.mediaUploading ? "Uploading media…" : "📎 " + esc(st.mediaName || st.mediaUrl)}</span>`;
+        if (!st.mediaUploading) {
+          html += `<button type="button" class="btn sm" data-sact="feed-clear-media">Remove Media</button>`;
+        }
+        html += "</div>";
       }
       html += '<div class="oaw-feed-composer-foot">';
       html += `<select class="oaw-soc-select" name="visibility" aria-label="Post audience">`;
       html += `<option value="public"${st.visibility === "public" ? " selected" : ""}>🌐 Public</option>`;
       html += `<option value="followers"${st.visibility === "followers" ? " selected" : ""}>👥 Followers</option>`;
+      html += `<option value="friends"${st.visibility === "friends" ? " selected" : ""}>🤝 Friends</option>`;
       html += "</select>";
       html += `<button type="button" class="btn sm" data-sact="feed-toggle-link">${st.showLink ? "Hide Link" : "+ Link"}</button>`;
+      html += `<label class="btn sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px">🖼 Media<input type="file" data-role="feed-media" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none"></label>`;
       html += '<span class="sp"></span>';
-      html += `<button type="submit" class="btn sm primary"${st.posting ? " disabled" : ""}>${st.posting ? "Posting…" : "Post"}</button>`;
+      html += `<button id="feed-submit" data-act="publish-post" type="submit" class="btn sm primary"${st.posting ? " disabled" : ""}>${st.posting ? "Posting…" : "Post"}</button>`;
       html += "</div></form>";
 
       if (st.error) {
@@ -353,22 +527,25 @@
       const kind = it.kind === "post" ? "post" : "thread";
       const authorLogin = loginOf(it.author);
       const authorName = nameOf(it.author) || authorLogin || "openaw";
+      const me = getMe();
+      const isOwnPost = kind === "post" && !!(me && authorLogin && String(me.login || "").toLowerCase() === authorLogin.toLowerCase());
       const votes = Number(it.votes != null ? it.votes : it.vote_count || 0);
       const myVote = Number(it.my_vote != null ? it.my_vote : it.voted ? 1 : 0);
-      const replies = Number(it.reply_count || 0);
+      const replies = Number(it.reply_count != null ? it.reply_count : it.comment_count || 0);
       const link = safeUrl(it.link_url);
-      const img = safeImgUrl(it.media_url);
+      const img = safeMediaUrl(it.media_url);
       const tags = Array.isArray(it.tags) ? it.tags : [];
       const busy = st.voting.has(id);
+      const reactions = it.reactions && typeof it.reactions === "object" ? it.reactions : {};
+      const myReactions = new Set(Array.isArray(it.my_reactions) ? it.my_reactions : []);
+      const commentsOpen = kind === "post" && st.openComments.has(id);
 
-      let h = `<article class="oaw-feed-card" data-id="${esc(id)}" data-kind="${esc(kind)}">`;
+      let h = `<article class="oaw-feed-card${focusPostId === id ? " focus" : ""}" data-id="${esc(id)}" data-kind="${esc(kind)}">`;
       // Vote column
       h += '<div class="oaw-vote-col">';
       h += `<button type="button" class="oaw-vote-btn${myVote === 1 ? " on" : ""}" data-sact="feed-vote" data-id="${esc(id)}" data-kind="${esc(kind)}" data-dir="1" aria-label="Upvote"${busy ? " disabled" : ""}>▲</button>`;
       h += `<span class="oaw-vote-score">${votes}</span>`;
-      if (kind === "post") {
-        h += `<button type="button" class="oaw-vote-btn down${myVote === -1 ? " on" : ""}" data-sact="feed-vote" data-id="${esc(id)}" data-kind="${esc(kind)}" data-dir="-1" aria-label="Downvote"${busy ? " disabled" : ""}>▼</button>`;
-      }
+      h += `<button type="button" class="oaw-vote-btn down${myVote === -1 ? " on" : ""}" data-sact="feed-vote" data-id="${esc(id)}" data-kind="${esc(kind)}" data-dir="-1" aria-label="Downvote"${busy ? " disabled" : ""}>▼</button>`;
       h += "</div>";
 
       // Main content
@@ -388,26 +565,42 @@
       }
       if (it.visibility === "followers") {
         h += '<span class="chip i">Followers</span>';
+      } else if (it.visibility === "friends") {
+        h += '<span class="chip g">Friends</span>';
       }
       h += `<span class="oaw-soc-time">${esc(ago(it.created_at))}</span>`;
       h += "</div>";
 
-      if (it.title) {
-        if (kind === "thread") {
-          h += `<button type="button" class="oaw-feed-title" data-sact="open-thread" data-id="${esc(id)}">${esc(it.title)}</button>`;
-        } else {
-          h += `<div class="oaw-feed-title" style="cursor:default">${esc(it.title)}</div>`;
+      if (st.editingId === id) {
+        h += `<form class="oaw-soc-form" data-sform="feed-edit" data-id="${esc(id)}">`;
+        h += `<textarea class="oaw-soc-textarea" name="edit_body" rows="3">${esc(st.editBody)}</textarea>`;
+        h += '<div class="oaw-soc-bar">';
+        h += `<select class="oaw-soc-select" name="edit_visibility">`;
+        h += `<option value="public"${st.editVisibility === "public" ? " selected" : ""}>Public</option>`;
+        h += `<option value="followers"${st.editVisibility === "followers" ? " selected" : ""}>Followers</option>`;
+        h += `<option value="friends"${st.editVisibility === "friends" ? " selected" : ""}>Friends</option>`;
+        h += "</select><span class=\"sp\"></span>";
+        h += `<button type="button" class="btn sm" data-sact="feed-edit-cancel">Cancel</button>`;
+        h += `<button type="submit" class="btn sm primary">Save</button>`;
+        h += "</div></form>";
+      } else {
+        if (it.title) {
+          if (kind === "thread") {
+            h += `<button type="button" class="oaw-feed-title" data-sact="open-thread" data-id="${esc(id)}">${esc(it.title)}</button>`;
+          } else {
+            h += `<div class="oaw-feed-title" style="cursor:default">${esc(it.title)}</div>`;
+          }
         }
-      }
-      if (it.body) {
-        const preview = String(it.body).length > 650 ? String(it.body).slice(0, 650) + "…" : String(it.body);
-        h += `<div class="oaw-feed-body">${renderMd(preview)}</div>`;
-      }
-      if (img) {
-        h += `<img class="oaw-feed-media" src="${esc(img)}" alt="Attached media" loading="lazy">`;
-      }
-      if (link) {
-        h += `<a class="oaw-feed-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">↗ ${esc(link)}</a>`;
+        if (it.body) {
+          const preview = String(it.body).length > 650 ? String(it.body).slice(0, 650) + "…" : String(it.body);
+          h += `<div class="oaw-feed-body">${renderMd(preview)}</div>`;
+        }
+        if (img) {
+          h += `<img class="oaw-feed-media" src="${esc(img)}" alt="Attached media" loading="lazy">`;
+        }
+        if (link) {
+          h += `<a class="oaw-feed-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">↗ ${esc(link)}</a>`;
+        }
       }
       if (tags.length) {
         h += '<div class="oaw-soc-bar">';
@@ -417,10 +610,21 @@
         h += "</div>";
       }
 
+      // Reaction bar
+      h += '<div class="oaw-react-bar">';
+      for (const [ekey, glyph] of REACTION_CHOICES) {
+        const cnt = Number(reactions[ekey] || 0);
+        const onCls = myReactions.has(ekey) ? " on" : "";
+        h += `<button type="button" class="oaw-react-btn${onCls}" data-sact="feed-react" data-id="${esc(id)}" data-kind="${esc(kind)}" data-emoji="${esc(ekey)}" aria-pressed="${myReactions.has(ekey) ? "true" : "false"}">${esc(glyph)}${cnt > 0 ? " " + cnt : ""}</button>`;
+      }
+      h += "</div>";
+
       // Action bar
       h += '<div class="oaw-feed-acts">';
       if (kind === "thread") {
         h += `<button type="button" class="oaw-feed-act" data-sact="open-thread" data-id="${esc(id)}">💬 ${replies} ${replies === 1 ? "reply" : "replies"}</button>`;
+      } else {
+        h += `<button type="button" class="oaw-feed-act" data-sact="feed-comments-toggle" data-id="${esc(id)}">💬 ${replies} ${replies === 1 ? "comment" : "comments"}</button>`;
       }
       if (it.project_slug) {
         h += `<button type="button" class="oaw-feed-act" data-sact="open-space" data-slug="${esc(it.project_slug)}">↳ ${esc(it.project_name || ("s/" + it.project_slug))}</button>`;
@@ -432,7 +636,35 @@
             ? `/s/${encodeURIComponent(it.project_slug)}`
             : `/u/${encodeURIComponent(authorLogin || "")}`;
       h += `<button type="button" class="oaw-feed-act" data-sact="copy-link" data-url="${esc(originBase() + sharePath)}">⧉ Share</button>`;
+      if (isOwnPost && st.editingId !== id) {
+        h += `<button type="button" class="oaw-feed-act" data-sact="feed-edit-start" data-id="${esc(id)}">✎ Edit</button>`;
+        h += `<button type="button" class="oaw-feed-act" data-sact="feed-delete" data-id="${esc(id)}">🗑 Delete</button>`;
+      }
       h += "</div>";
+
+      // Inline nested comments for feed posts
+      if (commentsOpen) {
+        const cLoading = st.commentsLoading.has(id);
+        const cList = st.commentsByPost[id] || [];
+        const replyTarget = st.replyTargetByPost[id];
+        h += '<div class="oaw-fcomments">';
+        if (replyTarget) {
+          h += `<div class="oaw-soc-bar"><span class="chip i">Replying to @${esc(replyTarget.author)}</span><button type="button" class="btn sm" data-sact="feed-comment-cancel-reply" data-post-id="${esc(id)}">Cancel Reply</button></div>`;
+        }
+        h += `<form class="oaw-soc-bar" data-sform="feed-comment" data-id="${esc(id)}">`;
+        h += `<input type="text" class="oaw-soc-input" name="post_comment_body" data-post-id="${esc(id)}" value="${esc(st.commentDrafts[id] || "")}" placeholder="Write a comment…">`;
+        h += `<button type="submit" class="btn sm primary"${st.commentBusy.has(id) ? " disabled" : ""}>Comment</button>`;
+        h += "</form>";
+        if (cLoading) {
+          h += '<div class="oaw-soc-time">Loading comments…</div>';
+        } else if (!cList.length) {
+          h += '<div class="oaw-soc-time">No comments yet.</div>';
+        } else {
+          h += renderCommentNodes(id, cList, 0);
+        }
+        h += "</div>";
+      }
+
       h += "</div></article>";
       return h;
     }
@@ -448,6 +680,9 @@
         st.items = Array.isArray(res && res.items) ? res.items : [];
         st.loading = false;
         render();
+        if (focusPostId && st.items.some((x) => String(x.id) === focusPostId)) {
+          loadPostComments(focusPostId);
+        }
       } catch (e) {
         if (!ctrl.active || seq !== st.seq) return;
         st.loading = false;
@@ -461,46 +696,141 @@
       if (!t || !t.name) return;
       if (t.name === "body") st.body = t.value;
       else if (t.name === "link_url") st.linkUrl = t.value;
+      else if (t.name === "edit_body") st.editBody = t.value;
+      else if (t.name === "post_comment_body") {
+        const pid = t.getAttribute("data-post-id");
+        if (pid) st.commentDrafts[pid] = t.value;
+      }
     });
 
     on(ctrl, containerEl, "change", (e) => {
       const t = e.target;
-      if (t && t.name === "visibility") st.visibility = t.value === "followers" ? "followers" : "public";
+      if (!t) return;
+      if (t.name === "visibility") {
+        st.visibility = ["followers", "friends"].includes(t.value) ? t.value : "public";
+      } else if (t.name === "edit_visibility") {
+        st.editVisibility = ["followers", "friends"].includes(t.value) ? t.value : "public";
+      } else if (t.getAttribute("data-role") === "feed-media" && t.files && t.files[0]) {
+        const file = t.files[0];
+        if (!requireSignIn("uploading media")) return;
+        st.mediaUploading = true;
+        st.mediaName = file.name || "attachment";
+        render();
+        const p = uploadMediaFile(file)
+          .then((up) => {
+            if (!ctrl.active) return;
+            st.mediaUrl = safeMediaUrl(up && up.url) || "";
+            st.mediaUploading = false;
+            render();
+          })
+          .catch((err) => {
+            if (!ctrl.active) return;
+            st.mediaUploading = false;
+            st.mediaUrl = "";
+            st.mediaName = "";
+            render();
+            errToast(err);
+          })
+          .finally(() => {
+            if (st.uploadPromise === p) st.uploadPromise = null;
+          });
+        st.uploadPromise = p;
+      }
     });
 
     on(ctrl, containerEl, "submit", async (e) => {
-      const form = e.target.closest('[data-sform="feed-post"]');
+      const form = e.target.closest("[data-sform]");
       if (!form) return;
       e.preventDefault();
-      if (!requireSignIn("posting to the Cross-World Feed")) return;
-      const body = String(st.body || "").trim();
-      const linkUrl = String(st.linkUrl || "").trim();
-      if (!body) {
-        toast("Write something to post first");
-        return;
-      }
-      if (linkUrl && !safeUrl(linkUrl)) {
-        toast("Link must start with https:// or http://");
-        return;
-      }
-      st.posting = true;
-      render();
-      try {
-        const payload = { body, visibility: st.visibility };
-        if (linkUrl) payload.link_url = linkUrl;
-        await apiFetch("POST", "/api/feed/posts", payload);
-        if (!ctrl.active) return;
-        st.body = "";
-        st.linkUrl = "";
-        st.showLink = false;
-        st.posting = false;
-        toast("Posted to feed");
-        load();
-      } catch (err) {
-        if (!ctrl.active) return;
-        st.posting = false;
+      const ft = form.getAttribute("data-sform");
+      if (ft === "feed-post") {
+        if (!requireSignIn("posting to the Cross-World Feed")) return;
+        if (st.uploadPromise) {
+          try { await st.uploadPromise; } catch (_) {}
+        }
+        const body = String(st.body || "").trim();
+        const linkUrl = String(st.linkUrl || "").trim();
+        if (!body) {
+          toast("Write something to post first");
+          return;
+        }
+        if (linkUrl && !safeUrl(linkUrl)) {
+          toast("Link must start with https:// or http://");
+          return;
+        }
+        st.posting = true;
         render();
-        errToast(err);
+        try {
+          const payload = { body, visibility: st.visibility };
+          if (linkUrl) payload.link_url = linkUrl;
+          if (st.mediaUrl) payload.media_url = st.mediaUrl;
+          await apiFetch("POST", "/api/feed/posts", payload);
+          if (!ctrl.active) return;
+          st.body = "";
+          st.linkUrl = "";
+          st.mediaUrl = "";
+          st.mediaName = "";
+          st.showLink = false;
+          st.posting = false;
+          toast("Posted to feed");
+          load();
+        } catch (err) {
+          if (!ctrl.active) return;
+          st.posting = false;
+          render();
+          errToast(err);
+        }
+      } else if (ft === "feed-edit") {
+        const id = form.getAttribute("data-id");
+        const body = String(st.editBody || "").trim();
+        if (!id || !body) {
+          toast("Write something first");
+          return;
+        }
+        try {
+          const res = await apiFetch("PATCH", `/api/feed/posts/${encodeURIComponent(id)}`, {
+            body,
+            visibility: st.editVisibility,
+          });
+          if (!ctrl.active) return;
+          const idx = st.items.findIndex((x) => String(x.id) === String(id));
+          if (idx >= 0 && res && res.post) st.items[idx] = res.post;
+          st.editingId = null;
+          toast("Post updated");
+          render();
+        } catch (err) {
+          errToast(err);
+        }
+      } else if (ft === "feed-comment") {
+        if (!requireSignIn("commenting")) return;
+        const pid = form.getAttribute("data-id");
+        const body = String(st.commentDrafts[pid] || "").trim();
+        if (!pid || !body) {
+          toast("Write a comment first");
+          return;
+        }
+        st.commentBusy.add(pid);
+        render();
+        try {
+          const payload = { body };
+          const rt = st.replyTargetByPost[pid];
+          if (rt && rt.id) payload.parent_id = rt.id;
+          await apiFetch("POST", `/api/feed/posts/${encodeURIComponent(pid)}/comments`, payload);
+          if (!ctrl.active) return;
+          st.commentDrafts[pid] = "";
+          delete st.replyTargetByPost[pid];
+          const item = st.items.find((x) => String(x.id) === String(pid));
+          if (item) {
+            item.reply_count = Number(item.reply_count != null ? item.reply_count : item.comment_count || 0) + 1;
+            item.comment_count = item.reply_count;
+          }
+          await loadPostComments(pid);
+        } catch (err) {
+          errToast(err);
+        } finally {
+          st.commentBusy.delete(pid);
+          render();
+        }
       }
     });
 
@@ -518,6 +848,10 @@
       } else if (act === "feed-toggle-link") {
         st.showLink = !st.showLink;
         render();
+      } else if (act === "feed-clear-media") {
+        st.mediaUrl = "";
+        st.mediaName = "";
+        render();
       } else if (act === "open-profile") {
         const login = btn.getAttribute("data-login");
         if (login && CTX.openProfile) CTX.openProfile(login);
@@ -530,6 +864,73 @@
         if (CTX.openThread) CTX.openThread(item);
       } else if (act === "copy-link") {
         copyText(btn.getAttribute("data-url") || "", "Share link copied");
+      } else if (act === "feed-edit-start") {
+        const id = btn.getAttribute("data-id");
+        const item = st.items.find((x) => String(x.id) === String(id));
+        if (!item) return;
+        st.editingId = id;
+        st.editBody = String(item.body || "");
+        st.editVisibility = item.visibility || "public";
+        render();
+      } else if (act === "feed-edit-cancel") {
+        st.editingId = null;
+        render();
+      } else if (act === "feed-delete") {
+        if (!requireSignIn("deleting post")) return;
+        const id = btn.getAttribute("data-id");
+        try {
+          await apiFetch("DELETE", `/api/feed/posts/${encodeURIComponent(id)}`);
+          if (!ctrl.active) return;
+          st.items = st.items.filter((x) => String(x.id) !== String(id));
+          toast("Post deleted");
+          render();
+        } catch (err) {
+          errToast(err);
+        }
+      } else if (act === "feed-comments-toggle") {
+        const id = btn.getAttribute("data-id");
+        if (st.openComments.has(id)) {
+          st.openComments.delete(id);
+          render();
+        } else {
+          st.openComments.add(id);
+          loadPostComments(id);
+        }
+      } else if (act === "feed-comment-reply") {
+        const pid = btn.getAttribute("data-post-id");
+        const cid = btn.getAttribute("data-comment-id");
+        const author = btn.getAttribute("data-author") || "user";
+        st.replyTargetByPost[pid] = { id: cid, author };
+        render();
+      } else if (act === "feed-comment-cancel-reply") {
+        const pid = btn.getAttribute("data-post-id");
+        delete st.replyTargetByPost[pid];
+        render();
+      } else if (act === "feed-react") {
+        if (!requireSignIn("reacting")) return;
+        const id = btn.getAttribute("data-id");
+        const kind = btn.getAttribute("data-kind");
+        const emoji = btn.getAttribute("data-emoji") || "+1";
+        const key = `${id}:${emoji}`;
+        const item = st.items.find((x) => String(x.id) === String(id));
+        if (!item || st.reacting.has(key)) return;
+        st.reacting.add(key);
+        render();
+        try {
+          const ep =
+            kind === "post"
+              ? `/api/feed/posts/${encodeURIComponent(id)}/react`
+              : `/api/threads/${encodeURIComponent(id)}/react`;
+          const res = await apiFetch("POST", ep, { emoji });
+          if (!ctrl.active) return;
+          if (res && res.reactions) item.reactions = res.reactions;
+          if (res && Array.isArray(res.my_reactions)) item.my_reactions = res.my_reactions;
+        } catch (err) {
+          errToast(err);
+        } finally {
+          st.reacting.delete(key);
+          render();
+        }
       } else if (act === "feed-vote") {
         if (!requireSignIn("voting")) return;
         const id = btn.getAttribute("data-id");
@@ -690,9 +1091,9 @@
 
       // Top-level comment composer
       html += '<form class="oaw-ctree-composer" data-sform="c-top">';
-      html += `<textarea class="oaw-soc-textarea" name="top_body" rows="2" placeholder="Add a comment to this discussion…">${esc(st.topDraft)}</textarea>`;
+      html += `<textarea id="comment-body" data-role="comment-body" class="oaw-soc-textarea" name="top_body" rows="2" placeholder="Add a comment to this discussion…">${esc(st.topDraft)}</textarea>`;
       html += '<div class="oaw-soc-bar"><span class="sp"></span>';
-      html += `<button type="submit" class="btn sm primary"${st.submitting ? " disabled" : ""}>${st.submitting ? "Posting…" : "Comment"}</button>`;
+      html += `<button type="submit" data-act="submit-comment" class="btn sm primary"${st.submitting ? " disabled" : ""}>${st.submitting ? "Posting…" : "Comment"}</button>`;
       html += "</div></form>";
 
       if (st.error) {
@@ -1320,28 +1721,38 @@
   }
 
   /* =====================================================================
-   * 5. OPPORTUNITIES BOARD: openOpportunitiesModal()
+   * 5. OPPORTUNITIES BOARD: mountOpportunitiesView() & openOpportunitiesModal()
    * ===================================================================== */
-  function openOpportunitiesModal(initialFilter) {
-    let alive = true;
-    const box = openModalShell({
-      wide: true,
-      onClose: () => { alive = false; },
-    });
-
+  function renderOpportunitiesCore(targetEl, opts) {
+    const isModal = !!(opts && opts.isModal);
+    const ctrl = isModal ? null : claimContainer(targetEl);
+    let modalAlive = true;
+    const isAlive = () => (isModal ? modalAlive : ctrl && ctrl.active);
+    const initialFilter = opts && opts.initialFilter;
+    const focusOppId = opts && opts.focusOppId ? String(opts.focusOppId) : "";
     const wantSec = String(initialFilter || "").toLowerCase() === "security";
+    const wantMine = String(initialFilter || "").toLowerCase() === "mine";
+
     const st = {
-      kind: wantSec ? "security" : "",
+      kind: wantSec ? "security" : wantMine ? "mine" : "",
       q: "",
       loading: true,
       error: "",
       items: [],
+      myApps: [],
       showCreate: false,
       creating: false,
       form: { kind: "bounty", title: "", project_slug: "", compensation: "", skills: "", external_url: "", body: "" },
+      applyOpenId: null,
       applyNotes: {},
-      noteOpen: new Set(),
       applying: new Set(),
+      reviewOppId: focusOppId || null,
+      reviewAppsByOpp: {},
+      reviewLoading: new Set(),
+      reviewNotes: {},
+      reviewBusy: new Set(),
+      editingOppId: null,
+      editForm: { title: "", compensation: "", status: "open", body: "" },
     };
 
     function kindChipClass(k) {
@@ -1353,7 +1764,8 @@
     }
 
     function render() {
-      if (!alive) return;
+      if (!isAlive()) return;
+      const me = getMe();
       const kinds = [
         ["", "All"],
         ["bounty", "Bounty"],
@@ -1361,22 +1773,25 @@
         ["job", "Job"],
         ["gig", "Gig"],
         ["collab", "Collab"],
+        ["mine", "My Applications"],
       ];
 
-      let h = '<div class="oaw-soc-modal-head">';
-      h += '<h3>Opportunities <span class="chip">Jobs · Bounties · 🛡 Security · Gigs</span></h3>';
+      let h = isModal ? '<div class="oaw-soc-modal-head">' : '<div class="oaw-view-head">';
+      h += isModal
+        ? '<h3>Opportunities <span class="chip">Jobs · Bounties · 🛡 Security · Gigs</span></h3>'
+        : '<div><h2>Opportunities</h2><p class="sub">Jobs, Bounties, Security Audits &amp; Collaborations across openAW</p></div>';
       h += `<button type="button" class="btn sm primary" data-sact="opp-toggle-create">${st.showCreate ? "Close Form" : "+ Post Opportunity"}</button>`;
-      h += '<button type="button" class="ibtn" data-sact="close" aria-label="Close">✕</button>';
+      if (isModal) h += '<button type="button" class="ibtn" data-sact="close" aria-label="Close">✕</button>';
       h += "</div>";
 
-      h += '<div class="oaw-soc-modal-body">';
+      h += isModal ? '<div class="oaw-soc-modal-body">' : '<div class="oaw-view-body">';
 
       if (st.showCreate) {
         h += '<form class="oaw-soc-form" data-sform="opp-create">';
         h += '<div class="oaw-soc-label">Post a New Opportunity</div>';
         h += '<div class="oaw-soc-form-grid">';
         h += '<div class="fld"><label>Kind</label><select class="oaw-soc-select" name="f_kind">';
-        for (const [k, lbl] of kinds.slice(1).filter(([k]) => k !== "security")) {
+        for (const [k, lbl] of kinds.slice(1).filter(([k]) => k !== "security" && k !== "mine")) {
           h += `<option value="${esc(k)}"${st.form.kind === k ? " selected" : ""}>${esc(lbl)}</option>`;
         }
         h += "</select></div>";
@@ -1402,15 +1817,40 @@
         h += `<button type="button" class="oaw-soc-pill${st.kind === k ? " on" : ""}" data-sact="opp-kind" data-kind="${esc(k)}">${esc(lbl)}</button>`;
       }
       h += "</div>";
-      h += '<form class="oaw-soc-bar" data-sform="opp-search" style="flex:1;max-width:280px">';
-      h += `<input type="search" class="oaw-soc-input" name="q" value="${esc(st.q)}" placeholder="Filter by title or skill…" style="padding:5px 9px;font-size:12.5px">`;
-      h += '<button type="submit" class="btn sm">Search</button>';
-      h += "</form></div>";
+      if (st.kind !== "mine") {
+        h += '<form class="oaw-soc-bar" data-sform="opp-search" style="flex:1;max-width:280px">';
+        h += `<input type="search" class="oaw-soc-input" name="q" value="${esc(st.q)}" placeholder="Filter by title or skill…" style="padding:5px 9px;font-size:12.5px">`;
+        h += '<button type="submit" class="btn sm">Search</button>';
+        h += "</form>";
+      }
+      h += "</div>";
 
       if (st.error) {
         h += `<div class="oaw-soc-err">${esc(st.error)}</div>`;
       } else if (st.loading) {
         h += '<div class="oaw-soc-empty">Loading opportunities…</div>';
+      } else if (st.kind === "mine") {
+        if (!me) {
+          h += '<div class="oaw-soc-empty">Sign in to view your submitted applications.</div>';
+        } else if (!st.myApps.length) {
+          h += '<div class="oaw-soc-empty">You have not applied to any opportunities yet.</div>';
+        } else {
+          h += '<div class="oaw-opp-list">';
+          for (const a of st.myApps) {
+            h += '<article class="oaw-soc-card">';
+            h += '<div class="oaw-soc-meta">';
+            h += `<span class="${kindChipClass(a.opp_kind)}">${esc(a.opp_kind || "collab")}</span>`;
+            h += `<span class="chip g">${esc(a.status || "submitted")}</span>`;
+            if (a.compensation) h += `<span class="chip">${esc(a.compensation)}</span>`;
+            h += `<span class="oaw-soc-time" style="margin-left:auto">${esc(ago(a.created_at))}</span>`;
+            h += "</div>";
+            h += `<div class="oaw-soc-card-title">${esc(a.opp_title || "Opportunity")}</div>`;
+            if (a.note) h += `<div class="oaw-soc-card-body">Your note: ${esc(a.note)}</div>`;
+            if (a.reviewer_note) h += `<div class="oaw-soc-card-body">Reviewer note: ${esc(a.reviewer_note)}</div>`;
+            h += "</article>";
+          }
+          h += "</div>";
+        }
       } else if (!st.items.length) {
         h += '<div class="oaw-soc-empty">No matching opportunities found. Post the first bounty, gig, or collaboration above!</div>';
       } else {
@@ -1422,11 +1862,14 @@
           const applicants = Number(o.applicant_count || 0);
           const applied = !!o.applied;
           const busy = st.applying.has(id);
-          const showNote = st.noteOpen.has(id);
+          const isPoster = !!(me && o.author_login && String(me.login || "").toLowerCase() === String(o.author_login).toLowerCase());
+          const isApplyOpen = st.applyOpenId === id;
+          const isReviewOpen = st.reviewOppId === id;
 
-          h += '<article class="oaw-soc-card">';
+          h += `<article class="oaw-soc-card" data-opp-card="${esc(id)}">`;
           h += '<div class="oaw-soc-meta">';
           h += `<span class="${kindChipClass(o.kind)}">${esc(o.kind || "collab")}</span>`;
+          if (o.status === "closed") h += '<span class="chip">closed</span>';
           if (o.compensation) h += `<span class="chip g">${esc(o.compensation)}</span>`;
           if (o.project_slug) {
             h += `<button type="button" class="chip y" style="cursor:pointer" data-sact="opp-space" data-slug="${esc(o.project_slug)}">s/${esc(o.project_slug)}</button>`;
@@ -1435,43 +1878,115 @@
           h += `<span class="oaw-soc-time" style="margin-left:auto">${esc(ago(o.created_at))}</span>`;
           h += "</div>";
 
-          h += `<div class="oaw-soc-card-title">${esc(o.title || "Untitled Opportunity")}</div>`;
-          if (o.author_login) {
-            h += `<div class="oaw-soc-meta">Posted by <button type="button" class="oaw-soc-handle" data-sact="opp-profile" data-login="${esc(o.author_login)}">@${esc(o.author_login)}</button></div>`;
-          }
-          if (o.body) {
-            h += `<div class="oaw-soc-card-body">${renderMd(o.body)}</div>`;
-          }
-          if (skills.length) {
-            h += '<div class="oaw-soc-bar">';
-            for (const sk of skills.slice(0, 10)) {
-              h += `<span class="chip i">${esc(sk)}</span>`;
+          if (st.editingOppId === id) {
+            h += `<form class="oaw-soc-form" data-sform="opp-edit" data-opp-id="${esc(id)}">`;
+            h += `<div class="fld"><label>Title</label><input type="text" class="oaw-soc-input" name="e_title" value="${esc(st.editForm.title)}"></div>`;
+            h += `<div class="oaw-soc-form-grid"><div class="fld"><label>Compensation</label><input type="text" class="oaw-soc-input" name="e_compensation" value="${esc(st.editForm.compensation)}"></div>`;
+            h += `<div class="fld"><label>Status</label><select class="oaw-soc-select" name="e_status"><option value="open"${st.editForm.status === "open" ? " selected" : ""}>open</option><option value="closed"${st.editForm.status === "closed" ? " selected" : ""}>closed</option></select></div></div>`;
+            h += `<div class="fld"><label>Details</label><textarea class="oaw-soc-textarea" name="e_body">${esc(st.editForm.body)}</textarea></div>`;
+            h += '<div class="oaw-soc-bar"><span class="sp"></span><button type="button" class="btn sm" data-sact="opp-edit-cancel">Cancel</button><button type="submit" class="btn sm primary">Save Changes</button></div>';
+            h += "</form>";
+          } else {
+            h += `<div class="oaw-soc-card-title">${esc(o.title || "Untitled Opportunity")}</div>`;
+            if (o.author_login) {
+              h += `<div class="oaw-soc-meta">Posted by <button type="button" class="oaw-soc-handle" data-sact="opp-profile" data-login="${esc(o.author_login)}">@${esc(o.author_login)}</button></div>`;
             }
-            h += "</div>";
+            if (o.body) {
+              h += `<div class="oaw-soc-card-body">${renderMd(o.body)}</div>`;
+            }
+            if (skills.length) {
+              h += '<div class="oaw-soc-bar">';
+              for (const sk of skills.slice(0, 10)) {
+                h += `<span class="chip i">${esc(sk)}</span>`;
+              }
+              h += "</div>";
+            }
           }
 
           h += '<div class="oaw-apply-row">';
           if (applied) {
-            h += '<span class="chip g">✓ Applied with openAW Profile</span>';
-          } else {
-            if (showNote) {
-              h += `<input type="text" class="oaw-soc-input oaw-apply-note" data-opp-note="${esc(id)}" value="${esc(st.applyNotes[id] || "")}" placeholder="Optional note (your openAW profile is attached automatically)…">`;
-            }
-            h += `<button type="button" class="btn sm primary" data-sact="opp-apply" data-id="${esc(id)}"${busy ? " disabled" : ""}>${busy ? "Applying…" : "⚡ Apply with openAW Profile"}</button>`;
-            if (!showNote) {
-              h += `<button type="button" class="btn sm" data-sact="opp-note-toggle" data-id="${esc(id)}">+ Add Note</button>`;
-            }
+            h += '<span class="chip g">✓ Applied (submitted)</span>';
+          } else if (o.status !== "closed") {
+            h += `<button type="button" class="btn sm primary" data-act="apply-opp" data-opp-id="${esc(id)}"${busy ? " disabled" : ""}>⚡ Apply</button>`;
+          }
+          if (isPoster) {
+            h += `<button type="button" class="btn sm" data-act="review-applicants" data-opp-id="${esc(id)}">Review Applicants (${applicants})</button>`;
+            h += `<button type="button" class="btn sm" data-sact="opp-edit-start" data-id="${esc(id)}">✎ Edit</button>`;
+            h += `<button type="button" class="btn sm" data-sact="opp-toggle-status" data-id="${esc(id)}">${o.status === "closed" ? "Reopen" : "Close"}</button>`;
           }
           if (ext) {
             h += `<a class="btn sm" href="${esc(ext)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;margin-left:auto">External Link ↗</a>`;
           }
-          h += "</div></article>";
+          h += "</div>";
+
+          if (isApplyOpen && !applied) {
+            h += '<div class="oaw-opp-drawer">';
+            h += `<label class="oaw-soc-label" for="opp-apply-note">Application Note</label>`;
+            h += `<textarea id="opp-apply-note" name="note" class="oaw-soc-textarea" rows="2" data-opp-note="${esc(id)}" placeholder="Pitch your background, PR links, or timeline…">${esc(st.applyNotes[id] || "")}</textarea>`;
+            h += '<div class="oaw-soc-bar" style="margin-top:6px"><span class="sp"></span>';
+            h += `<button type="button" class="btn sm" data-sact="opp-apply-cancel">Cancel</button>`;
+            h += `<button type="button" class="btn sm primary" data-act="submit-apply" data-opp-id="${esc(id)}"${busy ? " disabled" : ""}>${busy ? "Submitting…" : "Submit Application"}</button>`;
+            h += "</div></div>";
+          }
+
+          if (isReviewOpen && isPoster) {
+            const rLoading = st.reviewLoading.has(id);
+            const apps = st.reviewAppsByOpp[id] || [];
+            h += '<div class="oaw-opp-drawer">';
+            h += '<div class="oaw-soc-bar" style="justify-content:space-between"><span class="oaw-soc-label">Applicant Review</span>';
+            h += `<button type="button" class="btn sm" data-sact="opp-review-close">Close</button></div>`;
+            if (rLoading && !apps.length) {
+              h += '<div class="oaw-soc-time">Loading applications…</div>';
+            } else if (!apps.length) {
+              h += '<div class="oaw-soc-time">No applications received yet.</div>';
+            } else {
+              for (const app of apps) {
+                const appId = String(app.id || "");
+                const rBusy = st.reviewBusy.has(appId);
+                h += `<div class="oaw-opp-app" data-app-id="${esc(appId)}">`;
+                h += '<div class="oaw-soc-meta">';
+                h += `<button type="button" class="oaw-soc-handle" data-sact="opp-profile" data-login="${esc(app.applicant_login)}">@${esc(app.applicant_login)}</button>`;
+                h += `<span class="chip g">${esc(app.status || "submitted")}</span>`;
+                if (app.profile_summary && app.profile_summary.headline) {
+                  h += `<span class="oaw-soc-time">${esc(app.profile_summary.headline)}</span>`;
+                }
+                h += "</div>";
+                if (app.note) h += `<div class="oaw-soc-card-body">${esc(app.note)}</div>`;
+                h += `<div class="oaw-soc-bar" style="margin-top:6px">`;
+                h += `<input type="text" class="oaw-soc-input" data-review-note="${esc(appId)}" value="${esc(st.reviewNotes[appId] != null ? st.reviewNotes[appId] : app.reviewer_note || "")}" placeholder="Reviewer note (optional)">`;
+                h += `<button type="button" class="btn sm primary" data-act="accept-application" data-opp-id="${esc(id)}" data-app-id="${esc(appId)}"${rBusy ? " disabled" : ""}>Accept</button>`;
+                h += `<button type="button" class="btn sm" data-sact="opp-app-status" data-opp-id="${esc(id)}" data-app-id="${esc(appId)}" data-status="reviewing"${rBusy ? " disabled" : ""}>Reviewing</button>`;
+                h += `<button type="button" class="btn sm" data-sact="opp-app-status" data-opp-id="${esc(id)}" data-app-id="${esc(appId)}" data-status="shortlisted"${rBusy ? " disabled" : ""}>Shortlist</button>`;
+                h += `<button type="button" class="btn sm" data-sact="opp-app-status" data-opp-id="${esc(id)}" data-app-id="${esc(appId)}" data-status="rejected"${rBusy ? " disabled" : ""}>Reject</button>`;
+                h += "</div></div>";
+              }
+            }
+            h += "</div>";
+          }
+
+          h += "</article>";
         }
         h += "</div>";
       }
 
       h += "</div>";
-      box.innerHTML = h;
+      targetEl.innerHTML = h;
+    }
+
+    async function loadApplicationsFor(oppId) {
+      const hasCached = Array.isArray(st.reviewAppsByOpp[oppId]);
+      if (!hasCached) st.reviewLoading.add(oppId);
+      render();
+      try {
+        const res = await apiFetch("GET", `/api/opportunities/${encodeURIComponent(oppId)}/applications`);
+        if (!isAlive()) return;
+        st.reviewAppsByOpp[oppId] = Array.isArray(res && res.applications) ? res.applications : [];
+      } catch (err) {
+        if (!hasCached) errToast(err);
+      } finally {
+        st.reviewLoading.delete(oppId);
+        render();
+      }
     }
 
     async function load() {
@@ -1479,28 +1994,91 @@
       st.error = "";
       render();
       try {
-        const qs = new URLSearchParams();
-        if (st.kind === "security") {
-          qs.set("kind", "bounty");
-          qs.set("project", "aitherium-security");
-        } else if (st.kind) {
-          qs.set("kind", st.kind);
+        if (st.kind === "mine") {
+          if (getMe()) {
+            const res = await apiFetch("GET", "/api/me/applications");
+            if (!isAlive()) return;
+            st.myApps = Array.isArray(res && res.applications) ? res.applications : [];
+          } else {
+            st.myApps = [];
+          }
+        } else {
+          const qs = new URLSearchParams();
+          if (st.kind === "security") {
+            qs.set("kind", "bounty");
+            qs.set("project", "aitherium-security");
+          } else if (st.kind) {
+            qs.set("kind", st.kind);
+          }
+          if (st.q.trim()) qs.set("q", st.q.trim());
+          const res = await apiFetch("GET", `/api/opportunities?${qs.toString()}`);
+          if (!isAlive()) return;
+          st.items = Array.isArray(res && res.opportunities) ? res.opportunities : [];
+          const me = getMe();
+          if (me && me.login) {
+            const myLow = String(me.login).toLowerCase();
+            const mineWithApps = st.items
+              .filter((o) => String(o.author_login || "").toLowerCase() === myLow && Number(o.applicant_count || 0) > 0)
+              .slice(0, 5);
+            await Promise.all(
+              mineWithApps.map((o) =>
+                apiFetch("GET", `/api/opportunities/${encodeURIComponent(o.id)}/applications`)
+                  .then((r) => {
+                    if (isAlive() && r && Array.isArray(r.applications)) {
+                      st.reviewAppsByOpp[String(o.id)] = r.applications;
+                    }
+                  })
+                  .catch(() => {})
+              )
+            );
+            if (!isAlive()) return;
+          }
         }
-        if (st.q.trim()) qs.set("q", st.q.trim());
-        const res = await apiFetch("GET", `/api/opportunities?${qs.toString()}`);
-        if (!alive) return;
-        st.items = Array.isArray(res && res.opportunities) ? res.opportunities : [];
         st.loading = false;
         render();
+        if (st.reviewOppId && getMe()) {
+          const targetOpp = st.items.find((x) => String(x.id) === String(st.reviewOppId));
+          if (targetOpp && String(targetOpp.author_login || "").toLowerCase() === String(getMe().login || "").toLowerCase()) {
+            loadApplicationsFor(st.reviewOppId);
+          }
+        }
       } catch (e) {
-        if (!alive) return;
+        if (!isAlive()) return;
         st.loading = false;
         st.error = (e && e.message) || "Failed to load opportunities";
         render();
       }
     }
 
-    box.oninput = (e) => {
+    async function updateApplicationStatus(oppId, appId, status) {
+      if (st.reviewBusy.has(appId)) return;
+      st.reviewBusy.add(appId);
+      render();
+      try {
+        const res = await apiFetch(
+          "PATCH",
+          `/api/opportunities/${encodeURIComponent(oppId)}/applications/${encodeURIComponent(appId)}`,
+          { status, reviewer_note: String(st.reviewNotes[appId] || "").trim() }
+        );
+        if (!isAlive()) return;
+        const list = st.reviewAppsByOpp[oppId] || [];
+        const app = list.find((a) => String(a.id) === String(appId));
+        if (app) app.status = (res && res.application && res.application.status) || status;
+        toast(`Application marked ${status}`);
+      } catch (err) {
+        errToast(err);
+      } finally {
+        st.reviewBusy.delete(appId);
+        render();
+      }
+    }
+
+    const bind = (evt, fn) => {
+      if (isModal) targetEl["on" + evt] = fn;
+      else on(ctrl, targetEl, evt, fn);
+    };
+
+    bind("input", (e) => {
       const t = e.target;
       if (!t) return;
       const noteId = t.getAttribute("data-opp-note");
@@ -1508,22 +2086,48 @@
         st.applyNotes[noteId] = t.value;
         return;
       }
+      const rNoteId = t.getAttribute("data-review-note");
+      if (rNoteId) {
+        st.reviewNotes[rNoteId] = t.value;
+        return;
+      }
       if (t.name === "q") st.q = t.value;
       else if (t.name && t.name.startsWith("f_")) st.form[t.name.slice(2)] = t.value;
-    };
+      else if (t.name && t.name.startsWith("e_")) st.editForm[t.name.slice(2)] = t.value;
+    });
 
-    box.onchange = (e) => {
+    bind("change", (e) => {
       const t = e.target;
-      if (t && t.name && t.name.startsWith("f_")) st.form[t.name.slice(2)] = t.value;
-    };
+      if (!t || !t.name) return;
+      if (t.name.startsWith("f_")) st.form[t.name.slice(2)] = t.value;
+      else if (t.name.startsWith("e_")) st.editForm[t.name.slice(2)] = t.value;
+    });
 
-    box.onsubmit = async (e) => {
+    bind("submit", async (e) => {
       const form = e.target.closest("[data-sform]");
       if (!form) return;
       e.preventDefault();
       const ft = form.getAttribute("data-sform");
       if (ft === "opp-search") {
         load();
+        return;
+      }
+      if (ft === "opp-edit") {
+        const oppId = form.getAttribute("data-opp-id");
+        try {
+          await apiFetch("PATCH", `/api/opportunities/${encodeURIComponent(oppId)}`, {
+            title: String(st.editForm.title || "").trim(),
+            compensation: String(st.editForm.compensation || "").trim(),
+            status: st.editForm.status || "open",
+            body: String(st.editForm.body || "").trim(),
+          });
+          if (!isAlive()) return;
+          st.editingOppId = null;
+          toast("Opportunity updated");
+          load();
+        } catch (err) {
+          errToast(err);
+        }
         return;
       }
       if (ft === "opp-create") {
@@ -1554,50 +2158,86 @@
             skills,
             external_url: ext,
           });
-          if (!alive) return;
+          if (!isAlive()) return;
           st.form = { kind: "bounty", title: "", project_slug: "", compensation: "", skills: "", external_url: "", body: "" };
           st.showCreate = false;
           st.creating = false;
           toast("Opportunity published");
           load();
         } catch (err) {
-          if (!alive) return;
+          if (!isAlive()) return;
           st.creating = false;
           render();
           errToast(err);
         }
       }
-    };
+    });
 
-    box.onclick = async (e) => {
-      const btn = e.target.closest("[data-sact]");
+    bind("click", async (e) => {
+      const btn = e.target.closest("[data-sact], [data-act]");
       if (!btn) return;
-      const act = btn.getAttribute("data-sact");
-      if (act === "close") closeModal();
-      else if (act === "opp-toggle-create") {
+      const sact = btn.getAttribute("data-sact");
+      const act = btn.getAttribute("data-act");
+      if (sact === "close") closeModal();
+      else if (sact === "opp-toggle-create") {
         if (!st.showCreate && !requireSignIn("posting an opportunity")) return;
         st.showCreate = !st.showCreate;
         render();
-      } else if (act === "opp-kind") {
+      } else if (sact === "opp-kind") {
         st.kind = btn.getAttribute("data-kind") || "";
         load();
-      } else if (act === "opp-space") {
+      } else if (sact === "opp-space") {
         const slug = btn.getAttribute("data-slug");
-        closeModal();
+        if (isModal) closeModal();
         if (slug && CTX.openSpace) CTX.openSpace(slug);
-      } else if (act === "opp-profile") {
+      } else if (sact === "opp-profile") {
         const login = btn.getAttribute("data-login");
-        closeModal();
+        if (isModal) closeModal();
         if (login && CTX.openProfile) CTX.openProfile(login);
-      } else if (act === "opp-note-toggle") {
-        const id = btn.getAttribute("data-id");
-        st.noteOpen.add(id);
+      } else if (sact === "opp-apply-cancel") {
+        st.applyOpenId = null;
         render();
-        const inp = box.querySelector(`[data-opp-note="${CSS.escape(id)}"]`);
-        if (inp) inp.focus();
-      } else if (act === "opp-apply") {
-        if (!requireSignIn("applying to opportunities")) return;
+      } else if (sact === "opp-review-close") {
+        st.reviewOppId = null;
+        render();
+      } else if (sact === "opp-edit-start") {
         const id = btn.getAttribute("data-id");
+        const opp = st.items.find((x) => String(x.id) === String(id));
+        if (!opp) return;
+        st.editingOppId = id;
+        st.editForm = {
+          title: String(opp.title || ""),
+          compensation: String(opp.compensation || ""),
+          status: opp.status || "open",
+          body: String(opp.body || ""),
+        };
+        render();
+      } else if (sact === "opp-edit-cancel") {
+        st.editingOppId = null;
+        render();
+      } else if (sact === "opp-toggle-status") {
+        const id = btn.getAttribute("data-id");
+        const opp = st.items.find((x) => String(x.id) === String(id));
+        if (!opp) return;
+        try {
+          const nextStatus = opp.status === "closed" ? "open" : "closed";
+          await apiFetch("PATCH", `/api/opportunities/${encodeURIComponent(id)}`, { status: nextStatus });
+          opp.status = nextStatus;
+          toast(`Opportunity ${nextStatus}`);
+          render();
+        } catch (err) {
+          errToast(err);
+        }
+      } else if (act === "apply-opp") {
+        if (!requireSignIn("applying to opportunities")) return;
+        const id = btn.getAttribute("data-opp-id");
+        st.applyOpenId = st.applyOpenId === id ? null : id;
+        render();
+        const ta = targetEl.querySelector("#opp-apply-note");
+        if (ta) ta.focus();
+      } else if (act === "submit-apply") {
+        if (!requireSignIn("applying to opportunities")) return;
+        const id = btn.getAttribute("data-opp-id");
         const opp = st.items.find((x) => String(x.id) === String(id));
         if (!opp || st.applying.has(id)) return;
         st.applying.add(id);
@@ -1606,21 +2246,55 @@
           await apiFetch("POST", `/api/opportunities/${encodeURIComponent(id)}/apply`, {
             note: String(st.applyNotes[id] || "").trim(),
           });
-          if (!alive) return;
+          if (!isAlive()) return;
           opp.applied = true;
           opp.applicant_count = Number(opp.applicant_count || 0) + 1;
-          st.noteOpen.delete(id);
-          toast("Applied with your openAW profile!");
+          st.applyOpenId = null;
+          toast("Application submitted!");
         } catch (err) {
           errToast(err);
         } finally {
           st.applying.delete(id);
           render();
         }
+      } else if (act === "review-applicants") {
+        if (!requireSignIn("reviewing applicants")) return;
+        const id = btn.getAttribute("data-opp-id");
+        if (st.reviewOppId === id) {
+          st.reviewOppId = null;
+          render();
+        } else {
+          st.reviewOppId = id;
+          loadApplicationsFor(id);
+        }
+      } else if (act === "accept-application") {
+        const oppId = btn.getAttribute("data-opp-id");
+        const appId = btn.getAttribute("data-app-id");
+        if (oppId && appId) updateApplicationStatus(oppId, appId, "accepted");
+      } else if (sact === "opp-app-status") {
+        const oppId = btn.getAttribute("data-opp-id");
+        const appId = btn.getAttribute("data-app-id");
+        const status = btn.getAttribute("data-status");
+        if (oppId && appId && status) updateApplicationStatus(oppId, appId, status);
       }
-    };
+    });
 
     load();
+    return () => { modalAlive = false; };
+  }
+
+  function mountOpportunitiesView(containerEl, opts) {
+    if (!containerEl) return;
+    renderOpportunitiesCore(containerEl, Object.assign({}, opts, { isModal: false }));
+  }
+
+  function openOpportunitiesModal(initialFilter) {
+    let cleanup = null;
+    const box = openModalShell({
+      wide: true,
+      onClose: () => { if (cleanup) cleanup(); },
+    });
+    cleanup = renderOpportunitiesCore(box, { initialFilter, isModal: true });
   }
 
   /* =====================================================================
@@ -1985,12 +2659,13 @@
   /* =====================================================================
    * 8. PROFILE SOCIAL BAR & ENDORSEMENTS: mountProfileSocialBar(profile, el)
    * ===================================================================== */
-  function mountProfileSocialBar(profile, containerEl) {
+  function mountProfileSocialBar(profile, containerEl, opts) {
     if (!containerEl || !profile) return;
     const login = cleanHandle(typeof profile === "string" ? profile : profile.login || "");
     if (!login) return;
 
     const ctrl = claimContainer(containerEl);
+    const hideSpaceBtn = !!(opts && opts.hideSpaceBtn);
     const me = getMe();
     const isSelf = !!(me && String(me.login || "").toLowerCase() === login.toLowerCase());
     const suggestedSkills = Array.from(
@@ -2010,6 +2685,12 @@
       isFollowing: false,
       isMutual: false,
       followBusy: false,
+      friendState: "none", // none | friends | outgoing | incoming
+      friendReqId: null,
+      friendBusy: false,
+      connState: "none", // none | connected | outgoing | incoming
+      connReqId: null,
+      connBusy: false,
       endorsements: [],
       showEndorse: false,
       endorseBusy: false,
@@ -2028,6 +2709,12 @@
       if (st.isMutual && !isSelf) {
         h += '<span class="chip g">Mutual ✓</span>';
       }
+      if (st.friendState === "friends" && !isSelf) {
+        h += '<span class="chip g">Friends ✓</span>';
+      }
+      if (st.connState === "connected" && !isSelf) {
+        h += '<span class="chip i">Connected ✓</span>';
+      }
       h += "</div>";
 
       h += '<div class="oaw-prof-acts">';
@@ -2035,7 +2722,31 @@
         const followLabel = st.isMutual ? "Mutual ✓" : st.isFollowing ? "Following ✓" : "+ Follow";
         const followCls = st.isFollowing ? "btn sm oaw-soc-ok" : "btn sm primary";
         h += `<button type="button" class="${followCls}" data-sact="prof-follow"${st.followBusy ? " disabled" : ""} title="${st.isFollowing ? "Click to unfollow" : "Follow @" + esc(login)}">${esc(followLabel)}</button>`;
+
+        const frLabel =
+          st.friendState === "friends"
+            ? "Unfriend"
+            : st.friendState === "incoming"
+              ? "Accept Friend"
+              : st.friendState === "outgoing"
+                ? "Friend Pending"
+                : "+ Add Friend";
+        h += `<button type="button" class="btn sm" data-sact="prof-friend"${st.friendBusy || st.friendState === "outgoing" ? " disabled" : ""}>${esc(frLabel)}</button>`;
+
+        const cnLabel =
+          st.connState === "connected"
+            ? "Disconnect"
+            : st.connState === "incoming"
+              ? "Accept Connect"
+              : st.connState === "outgoing"
+                ? "Connect Pending"
+                : "+ Connect";
+        h += `<button type="button" class="btn sm" data-sact="prof-connect"${st.connBusy || st.connState === "outgoing" ? " disabled" : ""}>${esc(cnLabel)}</button>`;
+
         h += `<button type="button" class="btn sm" data-sact="prof-dm">✉ Message</button>`;
+      }
+      if (!hideSpaceBtn) {
+        h += `<a class="btn sm" href="#u=${encodeURIComponent(login)}" data-sact="prof-user-space" data-login="${esc(login)}" style="text-decoration:none">✦ Space</a>`;
       }
       h += `<button type="button" class="btn sm" data-sact="prof-copy-link">⧉ Copy /u/${esc(login)}</button>`;
       h += "</div></div>";
@@ -2102,9 +2813,12 @@
       st.loading = true;
       render();
       try {
-        const [net, end] = await Promise.all([
+        const wantPeerRel = !isSelf && !!getMe();
+        const [net, end, fr, cn] = await Promise.all([
           apiFetch("GET", `/api/profiles/${encodeURIComponent(login)}/network`).catch(() => null),
           apiFetch("GET", `/api/profiles/${encodeURIComponent(login)}/endorsements`).catch(() => null),
+          wantPeerRel ? apiFetch("GET", "/api/friends").catch(() => null) : Promise.resolve(null),
+          wantPeerRel ? apiFetch("GET", "/api/connections").catch(() => null) : Promise.resolve(null),
         ]);
         if (!ctrl.active) return;
         if (net) {
@@ -2115,6 +2829,25 @@
         }
         if (end && Array.isArray(end.endorsements)) {
           st.endorsements = end.endorsements;
+        }
+        const low = login.toLowerCase();
+        if (fr) {
+          const isFr = (fr.friends || []).some((x) => String(x.login || "").toLowerCase() === low);
+          const incFr = (fr.incoming || []).find((x) => String(x.requester_login || x.login || "").toLowerCase() === low);
+          const outFr = (fr.outgoing || []).find((x) => String(x.recipient_login || x.login || "").toLowerCase() === low);
+          if (isFr) { st.friendState = "friends"; st.friendReqId = null; }
+          else if (incFr) { st.friendState = "incoming"; st.friendReqId = incFr.id; }
+          else if (outFr) { st.friendState = "outgoing"; st.friendReqId = outFr.id; }
+          else { st.friendState = "none"; st.friendReqId = null; }
+        }
+        if (cn) {
+          const isCn = (cn.connections || []).some((x) => String(x.login || "").toLowerCase() === low);
+          const incCn = (cn.incoming || []).find((x) => String(x.requester_login || x.login || "").toLowerCase() === low);
+          const outCn = (cn.outgoing || []).find((x) => String(x.recipient_login || x.login || "").toLowerCase() === low);
+          if (isCn) { st.connState = "connected"; st.connReqId = null; }
+          else if (incCn) { st.connState = "incoming"; st.connReqId = incCn.id; }
+          else if (outCn) { st.connState = "outgoing"; st.connReqId = outCn.id; }
+          else { st.connState = "none"; st.connReqId = null; }
         }
         st.loading = false;
         render();
@@ -2178,6 +2911,12 @@
       } else if (act === "prof-open") {
         const target = btn.getAttribute("data-login");
         if (target && CTX.openProfile) CTX.openProfile(target);
+      } else if (act === "prof-user-space") {
+        const target = btn.getAttribute("data-login");
+        if (target && CTX.openUserSpace) {
+          e.preventDefault();
+          CTX.openUserSpace(target);
+        }
       } else if (act === "prof-space") {
         const slug = btn.getAttribute("data-slug");
         if (slug && CTX.openSpace) CTX.openSpace(slug);
@@ -2215,6 +2954,1019 @@
           st.followBusy = false;
           render();
         }
+      } else if (act === "prof-friend") {
+        if (!requireSignIn("adding friends")) return;
+        if (st.friendBusy) return;
+        st.friendBusy = true;
+        render();
+        try {
+          if (st.friendState === "friends") {
+            await apiFetch("DELETE", `/api/friends/${encodeURIComponent(login)}`);
+            st.friendState = "none";
+            toast(`Removed @${login} from friends`);
+          } else if (st.friendState === "incoming" && st.friendReqId) {
+            await apiFetch("POST", `/api/friends/requests/${encodeURIComponent(st.friendReqId)}/accept`);
+            st.friendState = "friends";
+            toast(`You and @${login} are now friends`);
+          } else {
+            const res = await apiFetch("POST", "/api/friends/request", { login });
+            st.friendState = res && res.status === "accepted" ? "friends" : "outgoing";
+            toast(st.friendState === "friends" ? `You and @${login} are now friends` : `Friend request sent to @${login}`);
+          }
+        } catch (err) {
+          errToast(err);
+        } finally {
+          st.friendBusy = false;
+          render();
+        }
+      } else if (act === "prof-connect") {
+        if (!requireSignIn("connecting")) return;
+        if (st.connBusy) return;
+        st.connBusy = true;
+        render();
+        try {
+          if (st.connState === "connected") {
+            await apiFetch("DELETE", `/api/connections/${encodeURIComponent(login)}`);
+            st.connState = "none";
+            toast(`Disconnected from @${login}`);
+          } else if (st.connState === "incoming" && st.connReqId) {
+            await apiFetch("POST", `/api/connections/requests/${encodeURIComponent(st.connReqId)}/accept`);
+            st.connState = "connected";
+            toast(`Connected with @${login}`);
+          } else {
+            const res = await apiFetch("POST", "/api/connections/request", { login, note: "" });
+            st.connState = res && res.status === "accepted" ? "connected" : "outgoing";
+            toast(st.connState === "connected" ? `Connected with @${login}` : `Connection request sent to @${login}`);
+          }
+        } catch (err) {
+          errToast(err);
+        } finally {
+          st.connBusy = false;
+          render();
+        }
+      }
+    });
+
+    load();
+  }
+
+  /* =====================================================================
+   * 9. FRIENDS VIEW & MODAL: mountFriendsView() / openFriendsModal()
+   * ===================================================================== */
+  function renderFriendsCore(targetEl, isModal) {
+    const ctrl = isModal ? null : claimContainer(targetEl);
+    let modalAlive = true;
+    const isAlive = () => (isModal ? modalAlive : ctrl && ctrl.active);
+    const st = { loading: true, error: "", friends: [], incoming: [], outgoing: [], targetLogin: "", busy: false };
+
+    function render() {
+      if (!isAlive()) return;
+      const me = getMe();
+      let h = isModal ? '<div class="oaw-soc-modal-head">' : '<div class="oaw-view-head">';
+      h += isModal ? "<h3>Friends</h3>" : '<div><h2>Friends</h2><p class="sub">Mutual friendships unlock friend-only feed posts and Personal Spaces</p></div>';
+      h += '<button type="button" class="btn sm" data-sact="fr-refresh">↻ Refresh</button>';
+      if (isModal) h += '<button type="button" class="ibtn" data-sact="close" aria-label="Close">✕</button>';
+      h += "</div>";
+      h += isModal ? '<div class="oaw-soc-modal-body">' : '<div class="oaw-view-body">';
+
+      if (!me) {
+        h += '<div class="oaw-soc-empty">Sign in to manage friend requests and mutual friends.</div>';
+      } else {
+        h += '<form class="oaw-soc-bar" data-sform="fr-add" style="margin-bottom:12px">';
+        h += `<input type="text" class="oaw-soc-input" name="friend_login" value="${esc(st.targetLogin)}" placeholder="Send friend request by @login (e.g. bob)">`;
+        h += `<button type="submit" class="btn sm primary"${st.busy ? " disabled" : ""}>Add Friend</button>`;
+        h += "</form>";
+
+        if (st.error) h += `<div class="oaw-soc-err">${esc(st.error)}</div>`;
+        else if (st.loading) h += '<div class="oaw-soc-empty">Loading friends…</div>';
+        else {
+          if (st.incoming.length) {
+            h += `<div class="oaw-soc-label" style="margin-top:8px">Incoming Requests (${st.incoming.length})</div><div class="oaw-opp-list">`;
+            for (const r of st.incoming) {
+              h += '<div class="oaw-soc-card"><div class="oaw-soc-meta">';
+              h += avatar(r.requester_login, 24);
+              h += `<button type="button" class="oaw-soc-handle" data-sact="fr-space" data-login="${esc(r.requester_login)}">@${esc(r.requester_login)}</button>`;
+              h += `<span class="sp"></span>`;
+              h += `<button type="button" class="btn sm primary" data-sact="fr-accept" data-id="${esc(r.id)}">Accept</button>`;
+              h += `<button type="button" class="btn sm" data-sact="fr-decline" data-id="${esc(r.id)}">Decline</button>`;
+              h += "</div></div>";
+            }
+            h += "</div>";
+          }
+          if (st.outgoing.length) {
+            h += `<div class="oaw-soc-label" style="margin-top:12px">Sent Requests (${st.outgoing.length})</div><div class="oaw-opp-list">`;
+            for (const r of st.outgoing) {
+              h += '<div class="oaw-soc-card"><div class="oaw-soc-meta">';
+              h += avatar(r.recipient_login, 24);
+              h += `<button type="button" class="oaw-soc-handle" data-sact="fr-space" data-login="${esc(r.recipient_login)}">@${esc(r.recipient_login)}</button>`;
+              h += '<span class="chip">Pending</span><span class="sp"></span>';
+              h += `<button type="button" class="btn sm" data-sact="fr-cancel" data-id="${esc(r.id)}">Cancel</button>`;
+              h += "</div></div>";
+            }
+            h += "</div>";
+          }
+          h += `<div class="oaw-soc-label" style="margin-top:12px">Friends (${st.friends.length})</div>`;
+          if (!st.friends.length) {
+            h += '<div class="oaw-soc-empty">No friends added yet.</div>';
+          } else {
+            h += '<div class="oaw-opp-list">';
+            for (const f of st.friends) {
+              h += '<div class="oaw-soc-card"><div class="oaw-soc-meta">';
+              h += avatar(f.login, 26);
+              h += `<b>${esc(f.name || f.login)}</b> `;
+              h += `<button type="button" class="oaw-soc-handle" data-sact="fr-space" data-login="${esc(f.login)}">@${esc(f.login)}</button>`;
+              h += '<span class="sp"></span>';
+              h += `<a class="btn sm" href="#u=${encodeURIComponent(f.login)}" style="text-decoration:none">Space</a>`;
+              h += `<button type="button" class="btn sm" data-sact="fr-dm" data-login="${esc(f.login)}">DM</button>`;
+              h += `<button type="button" class="btn sm oaw-soc-danger" data-sact="fr-remove" data-login="${esc(f.login)}">Unfriend</button>`;
+              h += "</div></div>";
+            }
+            h += "</div>";
+          }
+        }
+      }
+      h += "</div>";
+      targetEl.innerHTML = h;
+    }
+
+    async function load() {
+      if (!getMe()) {
+        st.loading = false;
+        render();
+        return;
+      }
+      st.loading = true;
+      st.error = "";
+      render();
+      try {
+        const res = await apiFetch("GET", "/api/friends");
+        if (!isAlive()) return;
+        st.friends = Array.isArray(res && res.friends) ? res.friends : [];
+        st.incoming = Array.isArray(res && res.incoming) ? res.incoming : [];
+        st.outgoing = Array.isArray(res && res.outgoing) ? res.outgoing : [];
+        st.loading = false;
+        render();
+      } catch (err) {
+        if (!isAlive()) return;
+        st.loading = false;
+        st.error = (err && err.message) || "Failed to load friends";
+        render();
+      }
+    }
+
+    const bind = (evt, fn) => {
+      if (isModal) targetEl["on" + evt] = fn;
+      else on(ctrl, targetEl, evt, fn);
+    };
+
+    bind("input", (e) => {
+      if (e.target && e.target.name === "friend_login") st.targetLogin = e.target.value;
+    });
+
+    bind("submit", async (e) => {
+      const form = e.target.closest('[data-sform="fr-add"]');
+      if (!form) return;
+      e.preventDefault();
+      const login = cleanHandle(st.targetLogin);
+      if (!login) { toast("Enter a valid login handle"); return; }
+      st.busy = true;
+      render();
+      try {
+        await apiFetch("POST", "/api/friends/request", { login });
+        if (!isAlive()) return;
+        st.targetLogin = "";
+        toast(`Friend request sent to @${login}`);
+        load();
+      } catch (err) {
+        errToast(err);
+      } finally {
+        st.busy = false;
+        render();
+      }
+    });
+
+    bind("click", async (e) => {
+      const btn = e.target.closest("[data-sact]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-sact");
+      if (act === "close") closeModal();
+      else if (act === "fr-refresh") load();
+      else if (act === "fr-space") {
+        const login = btn.getAttribute("data-login");
+        if (isModal) closeModal();
+        if (login && CTX.openUserSpace) CTX.openUserSpace(login);
+        else if (login && CTX.openProfile) CTX.openProfile(login);
+      } else if (act === "fr-dm") {
+        const login = btn.getAttribute("data-login");
+        if (isModal) closeModal();
+        if (login) openDmsModal(login);
+      } else if (act === "fr-accept" || act === "fr-decline" || act === "fr-cancel") {
+        const id = btn.getAttribute("data-id");
+        const verb = act === "fr-accept" ? "accept" : act === "fr-decline" ? "decline" : "cancel";
+        try {
+          await apiFetch("POST", `/api/friends/requests/${encodeURIComponent(id)}/${verb}`);
+          toast(`Friend request ${verb}ed`);
+          load();
+        } catch (err) { errToast(err); }
+      } else if (act === "fr-remove") {
+        const login = btn.getAttribute("data-login");
+        try {
+          await apiFetch("DELETE", `/api/friends/${encodeURIComponent(login)}`);
+          toast(`Removed @${login} from friends`);
+          load();
+        } catch (err) { errToast(err); }
+      }
+    });
+
+    load();
+    return () => { modalAlive = false; };
+  }
+
+  function mountFriendsView(containerEl) {
+    if (!containerEl) return;
+    renderFriendsCore(containerEl, false);
+  }
+
+  function openFriendsModal() {
+    let cleanup = null;
+    const box = openModalShell({ wide: false, onClose: () => { if (cleanup) cleanup(); } });
+    cleanup = renderFriendsCore(box, true);
+  }
+
+  /* =====================================================================
+   * 10. PROFESSIONAL CONNECTIONS NETWORK: mountNetworkView() / openNetworkModal()
+   * ===================================================================== */
+  function renderNetworkCore(targetEl, isModal) {
+    const ctrl = isModal ? null : claimContainer(targetEl);
+    let modalAlive = true;
+    const isAlive = () => (isModal ? modalAlive : ctrl && ctrl.active);
+    const st = { loading: true, error: "", connections: [], incoming: [], outgoing: [], targetLogin: "", note: "", busy: false };
+
+    function render() {
+      if (!isAlive()) return;
+      const me = getMe();
+      let h = isModal ? '<div class="oaw-soc-modal-head">' : '<div class="oaw-view-head">';
+      h += isModal ? "<h3>Professional Network</h3>" : '<div><h2>Professional Network</h2><p class="sub">Builder connections, companies, roles, and endorsements</p></div>';
+      h += '<button type="button" class="btn sm" data-sact="cn-refresh">↻ Refresh</button>';
+      if (isModal) h += '<button type="button" class="ibtn" data-sact="close" aria-label="Close">✕</button>';
+      h += "</div>";
+      h += isModal ? '<div class="oaw-soc-modal-body">' : '<div class="oaw-view-body">';
+
+      if (!me) {
+        h += '<div class="oaw-soc-empty">Sign in to manage your professional connections.</div>';
+      } else {
+        h += '<form class="oaw-soc-form" data-sform="cn-add" style="margin-bottom:12px">';
+        h += '<div class="oaw-soc-form-grid">';
+        h += `<input type="text" class="oaw-soc-input" name="conn_login" value="${esc(st.targetLogin)}" placeholder="Builder @login">`;
+        h += `<input type="text" class="oaw-soc-input" name="conn_note" value="${esc(st.note)}" placeholder="Optional intro note">`;
+        h += "</div>";
+        h += `<div class="oaw-soc-bar"><span class="sp"></span><button type="submit" class="btn sm primary"${st.busy ? " disabled" : ""}>Send Connection Request</button></div>`;
+        h += "</form>";
+
+        if (st.error) h += `<div class="oaw-soc-err">${esc(st.error)}</div>`;
+        else if (st.loading) h += '<div class="oaw-soc-empty">Loading connections…</div>';
+        else {
+          if (st.incoming.length) {
+            h += `<div class="oaw-soc-label" style="margin-top:8px">Incoming Requests (${st.incoming.length})</div><div class="oaw-opp-list">`;
+            for (const r of st.incoming) {
+              h += '<div class="oaw-soc-card"><div class="oaw-soc-meta">';
+              h += avatar(r.requester_login, 24);
+              h += `<button type="button" class="oaw-soc-handle" data-sact="cn-profile" data-login="${esc(r.requester_login)}">@${esc(r.requester_login)}</button>`;
+              if (r.title || r.company) h += `<span class="chip">${esc([r.title, r.company].filter(Boolean).join(" @ "))}</span>`;
+              h += '<span class="sp"></span>';
+              h += `<button type="button" class="btn sm primary" data-sact="cn-accept" data-id="${esc(r.id)}">Accept</button>`;
+              h += `<button type="button" class="btn sm" data-sact="cn-decline" data-id="${esc(r.id)}">Decline</button>`;
+              h += "</div>";
+              if (r.note) h += `<div class="oaw-soc-card-body">${esc(r.note)}</div>`;
+              h += "</div>";
+            }
+            h += "</div>";
+          }
+          if (st.outgoing.length) {
+            h += `<div class="oaw-soc-label" style="margin-top:12px">Pending Invitations (${st.outgoing.length})</div><div class="oaw-opp-list">`;
+            for (const r of st.outgoing) {
+              h += '<div class="oaw-soc-card"><div class="oaw-soc-meta">';
+              h += avatar(r.recipient_login, 24);
+              h += `<button type="button" class="oaw-soc-handle" data-sact="cn-profile" data-login="${esc(r.recipient_login)}">@${esc(r.recipient_login)}</button>`;
+              h += '<span class="chip">Pending</span><span class="sp"></span>';
+              h += `<button type="button" class="btn sm" data-sact="cn-cancel" data-id="${esc(r.id)}">Withdraw</button>`;
+              h += "</div></div>";
+            }
+            h += "</div>";
+          }
+          h += `<div class="oaw-soc-label" style="margin-top:12px">Connections (${st.connections.length})</div>`;
+          if (!st.connections.length) {
+            h += '<div class="oaw-soc-empty">No accepted connections yet.</div>';
+          } else {
+            h += '<div class="oaw-opp-list">';
+            for (const c of st.connections) {
+              h += '<div class="oaw-soc-card"><div class="oaw-soc-meta">';
+              h += avatar(c.login, 26);
+              h += `<b>${esc(c.name || c.login)}</b>`;
+              h += `<button type="button" class="oaw-soc-handle" data-sact="cn-profile" data-login="${esc(c.login)}">@${esc(c.login)}</button>`;
+              if (c.title || c.company) h += `<span class="chip i">${esc([c.title, c.company].filter(Boolean).join(" @ "))}</span>`;
+              h += '<span class="sp"></span>';
+              h += `<a class="btn sm" href="#u=${encodeURIComponent(c.login)}" style="text-decoration:none">Space</a>`;
+              h += `<button type="button" class="btn sm" data-sact="cn-dm" data-login="${esc(c.login)}">Message</button>`;
+              h += `<button type="button" class="btn sm oaw-soc-danger" data-sact="cn-remove" data-login="${esc(c.login)}">Remove</button>`;
+              h += "</div>";
+              if (c.headline) h += `<div class="oaw-soc-card-body">${esc(c.headline)}</div>`;
+              h += "</div>";
+            }
+            h += "</div>";
+          }
+        }
+      }
+      h += "</div>";
+      targetEl.innerHTML = h;
+    }
+
+    async function load() {
+      if (!getMe()) {
+        st.loading = false;
+        render();
+        return;
+      }
+      st.loading = true;
+      st.error = "";
+      render();
+      try {
+        const res = await apiFetch("GET", "/api/connections");
+        if (!isAlive()) return;
+        st.connections = Array.isArray(res && res.connections) ? res.connections : [];
+        st.incoming = Array.isArray(res && res.incoming) ? res.incoming : [];
+        st.outgoing = Array.isArray(res && res.outgoing) ? res.outgoing : [];
+        st.loading = false;
+        render();
+      } catch (err) {
+        if (!isAlive()) return;
+        st.loading = false;
+        st.error = (err && err.message) || "Failed to load connections";
+        render();
+      }
+    }
+
+    const bind = (evt, fn) => {
+      if (isModal) targetEl["on" + evt] = fn;
+      else on(ctrl, targetEl, evt, fn);
+    };
+
+    bind("input", (e) => {
+      if (!e.target) return;
+      if (e.target.name === "conn_login") st.targetLogin = e.target.value;
+      else if (e.target.name === "conn_note") st.note = e.target.value;
+    });
+
+    bind("submit", async (e) => {
+      const form = e.target.closest('[data-sform="cn-add"]');
+      if (!form) return;
+      e.preventDefault();
+      const login = cleanHandle(st.targetLogin);
+      if (!login) { toast("Enter a valid login handle"); return; }
+      st.busy = true;
+      render();
+      try {
+        await apiFetch("POST", "/api/connections/request", { login, note: String(st.note || "").trim() });
+        if (!isAlive()) return;
+        st.targetLogin = "";
+        st.note = "";
+        toast(`Connection request sent to @${login}`);
+        load();
+      } catch (err) { errToast(err); }
+      finally { st.busy = false; render(); }
+    });
+
+    bind("click", async (e) => {
+      const btn = e.target.closest("[data-sact]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-sact");
+      if (act === "close") closeModal();
+      else if (act === "cn-refresh") load();
+      else if (act === "cn-profile") {
+        const login = btn.getAttribute("data-login");
+        if (isModal) closeModal();
+        if (login && CTX.openProfile) CTX.openProfile(login);
+      } else if (act === "cn-dm") {
+        const login = btn.getAttribute("data-login");
+        if (isModal) closeModal();
+        if (login) openDmsModal(login);
+      } else if (act === "cn-accept" || act === "cn-decline" || act === "cn-cancel") {
+        const id = btn.getAttribute("data-id");
+        const verb = act === "cn-accept" ? "accept" : act === "cn-decline" ? "decline" : "cancel";
+        try {
+          await apiFetch("POST", `/api/connections/requests/${encodeURIComponent(id)}/${verb}`);
+          toast(`Connection ${verb}ed`);
+          load();
+        } catch (err) { errToast(err); }
+      } else if (act === "cn-remove") {
+        const login = btn.getAttribute("data-login");
+        try {
+          await apiFetch("DELETE", `/api/connections/${encodeURIComponent(login)}`);
+          toast(`Removed @${login} from connections`);
+          load();
+        } catch (err) { errToast(err); }
+      }
+    });
+
+    load();
+    return () => { modalAlive = false; };
+  }
+
+  function mountNetworkView(containerEl) {
+    if (!containerEl) return;
+    renderNetworkCore(containerEl, false);
+  }
+
+  function openNetworkModal() {
+    let cleanup = null;
+    const box = openModalShell({ wide: true, onClose: () => { if (cleanup) cleanup(); } });
+    cleanup = renderNetworkCore(box, true);
+  }
+
+  /* =====================================================================
+   * 11. PERSONAL SPACES STUDIO (#space) & SPACE VIEWER (#u=<login>)
+   * ===================================================================== */
+  const SPACE_PRESETS = {
+    darkglass: { accent: "#5FA8FF", bg: "#0d0c0a", surface: "#171512", text: "#f3efe6" },
+    retro: { accent: "#FF6EC7", bg: "#140c24", surface: "#1e1336", text: "#f6ecff" },
+    neon: { accent: "#39FF88", bg: "#071013", surface: "#0e1c21", text: "#e8fff3" },
+    minimal: { accent: "#2563EB", bg: "#f8fafc", surface: "#ffffff", text: "#0f172a" },
+    warm: { accent: "#F59E0B", bg: "#1a130d", surface: "#261c13", text: "#fdf4e7" },
+    ocean: { accent: "#38BDF8", bg: "#081420", surface: "#0f2236", text: "#e0f2fe" },
+  };
+
+  function spaceCanvasStyleAttr(sp) {
+    const accent = safeHex(sp && sp.accent_color, "#5FA8FF");
+    const bg = safeHex(sp && sp.bg_color, "#0d0c0a");
+    const surface = safeHex(sp && sp.surface_color, "#171512");
+    const text = safeHex(sp && sp.text_color, "#f3efe6");
+    const fontKey = safeSpaceFont(sp && sp.font_family);
+    const fontStack = SPACE_FONT_STACKS[fontKey];
+    return `--space-accent:${accent};--space-bg:${bg};--space-surface:${surface};--space-text:${text};--space-font:${fontStack}`;
+  }
+
+  function renderGuestbookHtml(entries, spaceLogin, me, stDraft, stBusy) {
+    let h = '<section class="oaw-space-card oaw-space-gb">';
+    h += `<div class="oaw-soc-label">Guestbook (${entries.length})</div>`;
+    if (me) {
+      h += '<form class="oaw-soc-bar" data-sform="gb-post" style="margin:8px 0">';
+      h += `<input type="text" class="oaw-soc-input" name="gb_body" value="${esc(stDraft || "")}" placeholder="Sign @${esc(spaceLogin)}'s guestbook…">`;
+      h += `<button type="submit" class="btn sm primary"${stBusy ? " disabled" : ""}>Sign</button>`;
+      h += "</form>";
+    }
+    if (!entries.length) {
+      h += '<div class="oaw-soc-time">No guestbook entries yet.</div>';
+    } else {
+      h += '<div class="oaw-gb-list">';
+      for (const e of entries) {
+        const canDel = !!(
+          me &&
+          (String(me.login || "").toLowerCase() === String(spaceLogin || "").toLowerCase() ||
+            String(me.login || "").toLowerCase() === String(e.author_login || "").toLowerCase())
+        );
+        h += `<div class="oaw-gb-item" data-gb-id="${esc(e.id)}">`;
+        h += '<div class="oaw-soc-meta">';
+        h += avatar(e.author_login, 20);
+        h += `<button type="button" class="oaw-soc-handle" data-sact="sp-visit" data-login="${esc(e.author_login)}">@${esc(e.author_login)}</button>`;
+        h += `<span class="oaw-soc-time">${esc(ago(e.created_at))}</span>`;
+        if (canDel) {
+          h += `<button type="button" class="btn sm" style="margin-left:auto" data-sact="gb-del" data-id="${esc(e.id)}">Delete</button>`;
+        }
+        h += "</div>";
+        h += `<div class="oaw-gb-body">${esc(e.body || "")}</div>`;
+        h += "</div>";
+      }
+      h += "</div>";
+    }
+    h += "</section>";
+    return h;
+  }
+
+  function mountSpaceStudio(containerEl) {
+    if (!containerEl) return;
+    const ctrl = claimContainer(containerEl);
+    const me = getMe();
+    const st = {
+      loading: true,
+      error: "",
+      saving: false,
+      uploadingMedia: false,
+      uploadingSong: false,
+      uploadPromise: null,
+      songUploadPromise: null,
+      gbDraft: "",
+      gbBusy: false,
+      guestbook: [],
+      form: {
+        title: me ? `${me.name || me.login}'s Space` : "My Space",
+        tagline: "",
+        theme_preset: "darkglass",
+        accent_color: "#5FA8FF",
+        bg_color: "#0d0c0a",
+        surface_color: "#171512",
+        text_color: "#f3efe6",
+        font_family: "system",
+        layout_mode: "classic",
+        custom_bio_md: "",
+        featured_media_id: null,
+        featured_media_url: "",
+        top_friends_text: "",
+        profile_song_title: "",
+        profile_song_media_id: null,
+        profile_song_media_url: "",
+        visibility: "public",
+      },
+    };
+
+    function render() {
+      if (!ctrl.active) return;
+      const curMe = getMe();
+      let h = '<div class="oaw-view-head">';
+      h += '<div><h2>Personal Space Studio</h2><p class="sub">Customize your MySpace-inspired openAW corner with safe CSS themes, bio markdown, music, featured media &amp; guestbook</p></div>';
+      if (curMe) {
+        h += `<a class="btn sm" href="#u=${encodeURIComponent(curMe.login)}" style="text-decoration:none">View Public Space ↗</a>`;
+      }
+      h += "</div>";
+
+      if (!curMe) {
+        h += '<div class="oaw-soc-empty">Sign in to customize your Personal Space.</div>';
+        containerEl.innerHTML = h;
+        return;
+      }
+      if (st.error) h += `<div class="oaw-soc-err">${esc(st.error)}</div>`;
+      if (st.loading) {
+        h += '<div class="oaw-soc-empty">Loading your Personal Space…</div>';
+        containerEl.innerHTML = h;
+        return;
+      }
+
+      const f = st.form;
+      const imgUrl = safeMediaUrl(f.featured_media_url);
+      const songUrl = safeMediaUrl(f.profile_song_media_url);
+
+      h += '<div class="oaw-space-studio-grid">';
+      h += '<form class="oaw-soc-form oaw-space-editor" data-sform="space-save">';
+      h += `<div class="fld"><label for="space-title">Space Title</label><input id="space-title" type="text" class="oaw-soc-input" name="space_title" value="${esc(f.title)}" placeholder="My Retro Synth Lab"></div>`;
+      h += `<div class="fld"><label>Tagline</label><input type="text" class="oaw-soc-input" name="tagline" value="${esc(f.tagline)}" placeholder="Building decentralized tools at midnight"></div>`;
+      h += `<div class="fld"><label>Custom Bio (Markdown)</label><textarea class="oaw-soc-textarea" name="custom_bio_md" rows="4" placeholder="Write your Space bio in Markdown…">${esc(f.custom_bio_md)}</textarea></div>`;
+
+      h += '<div class="oaw-soc-form-grid">';
+      h += '<div class="fld"><label>Theme Preset</label><select class="oaw-soc-select" name="theme_preset">';
+      for (const p of Object.keys(SPACE_PRESETS)) {
+        h += `<option value="${esc(p)}"${f.theme_preset === p ? " selected" : ""}>${esc(p)}</option>`;
+      }
+      h += "</select></div>";
+      h += '<div class="fld"><label>Font</label><select class="oaw-soc-select" name="font_family">';
+      for (const fk of Object.keys(SPACE_FONT_STACKS)) {
+        h += `<option value="${esc(fk)}"${f.font_family === fk ? " selected" : ""}>${esc(fk)}</option>`;
+      }
+      h += "</select></div>";
+      h += "</div>";
+
+      h += '<div class="oaw-soc-form-grid">';
+      h += `<div class="fld"><label>Accent Hex</label><input type="text" class="oaw-soc-input" name="accent_color" value="${esc(f.accent_color)}" placeholder="#5FA8FF"></div>`;
+      h += `<div class="fld"><label>Background Hex</label><input type="text" class="oaw-soc-input" name="bg_color" value="${esc(f.bg_color)}" placeholder="#0d0c0a"></div>`;
+      h += `<div class="fld"><label>Surface Hex</label><input type="text" class="oaw-soc-input" name="surface_color" value="${esc(f.surface_color)}" placeholder="#171512"></div>`;
+      h += `<div class="fld"><label>Text Hex</label><input type="text" class="oaw-soc-input" name="text_color" value="${esc(f.text_color)}" placeholder="#f3efe6"></div>`;
+      h += "</div>";
+
+      h += '<div class="oaw-soc-form-grid">';
+      h += '<div class="fld"><label>Layout</label><select class="oaw-soc-select" name="layout_mode">';
+      for (const lm of ["classic", "zine", "showcase"]) {
+        h += `<option value="${esc(lm)}"${f.layout_mode === lm ? " selected" : ""}>${esc(lm)}</option>`;
+      }
+      h += "</select></div>";
+      h += '<div class="fld"><label>Visibility</label><select class="oaw-soc-select" name="visibility">';
+      for (const v of ["public", "friends", "private"]) {
+        h += `<option value="${esc(v)}"${f.visibility === v ? " selected" : ""}>${esc(v)}</option>`;
+      }
+      h += "</select></div>";
+      h += "</div>";
+
+      h += `<div class="fld"><label>Top Friends (comma-separated logins, max 8)</label><input type="text" class="oaw-soc-input" name="top_friends" value="${esc(f.top_friends_text)}" placeholder="alice, bob, carol"></div>`;
+      h += `<div class="fld"><label>Profile Song Title</label><input type="text" class="oaw-soc-input" name="profile_song_title" value="${esc(f.profile_song_title)}" placeholder="Midnight Synthwave"></div>`;
+
+      h += '<div class="oaw-soc-form-grid">';
+      h += `<div class="fld"><label for="space-media-file">Featured Image</label><input id="space-media-file" data-role="space-media" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="oaw-soc-input">${st.uploadingMedia ? '<span class="chip i">Uploading image…</span>' : ""}</div>`;
+      h += `<div class="fld"><label for="space-song-file">Profile Song Audio</label><input id="space-song-file" data-role="space-song" type="file" accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/webm" class="oaw-soc-input">${st.uploadingSong ? '<span class="chip i">Uploading audio…</span>' : ""}</div>`;
+      h += "</div>";
+
+      h += '<div class="oaw-soc-bar"><span class="sp"></span>';
+      h += `<button id="space-save" data-act="save-space" type="submit" class="btn sm primary"${st.saving ? " disabled" : ""}>${st.saving ? "Saving…" : "Save Space"}</button>`;
+      h += "</div></form>";
+
+      // Live Preview + Guestbook (strictly CSS custom properties, no style tags)
+      h += `<div class="oaw-space-canvas layout-${esc(f.layout_mode || "classic")}" style="${esc(spaceCanvasStyleAttr(f))}">`;
+      h += '<div class="oaw-space-hero">';
+      h += avatar(curMe.login, 44);
+      h += '<div class="oaw-space-hero-text">';
+      h += `<h3 class="oaw-space-title">${esc(f.title || (curMe.login + "'s Space"))}</h3>`;
+      if (f.tagline) h += `<p class="oaw-space-tagline">${esc(f.tagline)}</p>`;
+      h += `<div class="oaw-soc-meta"><span>@${esc(curMe.login)}</span><span class="chip">${esc(f.visibility)}</span></div>`;
+      h += "</div></div>";
+
+      if (imgUrl) {
+        h += `<div class="oaw-space-card"><img class="oaw-space-media" src="${esc(imgUrl)}" alt="Featured Space media"></div>`;
+      }
+      if (songUrl || f.profile_song_title) {
+        h += '<div class="oaw-space-card oaw-space-song">';
+        if (f.profile_song_title) h += `<div class="oaw-soc-label">♫ ${esc(f.profile_song_title)}</div>`;
+        if (songUrl) h += `<audio controls src="${esc(songUrl)}" style="width:100%;margin-top:6px"></audio>`;
+        h += "</div>";
+      }
+      if (f.custom_bio_md) {
+        h += `<div class="oaw-space-card oaw-space-bio">${renderMd(f.custom_bio_md)}</div>`;
+      }
+      const tfList = String(f.top_friends_text || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 8);
+      if (tfList.length) {
+        h += '<div class="oaw-space-card"><div class="oaw-soc-label">Top Friends</div><div class="oaw-top-friends">';
+        for (const fl of tfList) {
+          h += `<button type="button" class="oaw-top-friend" data-sact="sp-visit" data-login="${esc(fl)}">${avatar(fl, 28)}<span>@${esc(fl)}</span></button>`;
+        }
+        h += "</div></div>";
+      }
+      h += renderGuestbookHtml(st.guestbook, curMe.login, curMe, st.gbDraft, st.gbBusy);
+      h += "</div></div>";
+
+      containerEl.innerHTML = h;
+    }
+
+    async function load() {
+      const curMe = getMe();
+      if (!curMe) {
+        st.loading = false;
+        render();
+        return;
+      }
+      st.loading = true;
+      st.error = "";
+      render();
+      try {
+        const [spRes, gbRes] = await Promise.all([
+          apiFetch("GET", `/api/spaces/user/${encodeURIComponent(curMe.login)}`),
+          apiFetch("GET", `/api/spaces/user/${encodeURIComponent(curMe.login)}/guestbook`).catch(() => ({ entries: [] })),
+        ]);
+        if (!ctrl.active) return;
+        const sp = (spRes && spRes.space) || {};
+        st.form = {
+          title: sp.title || `${curMe.name || curMe.login}'s Space`,
+          tagline: sp.tagline || "",
+          theme_preset: sp.theme_preset || "darkglass",
+          accent_color: safeHex(sp.accent_color, "#5FA8FF"),
+          bg_color: safeHex(sp.bg_color, "#0d0c0a"),
+          surface_color: safeHex(sp.surface_color, "#171512"),
+          text_color: safeHex(sp.text_color, "#f3efe6"),
+          font_family: safeSpaceFont(sp.font_family),
+          layout_mode: sp.layout_mode || "classic",
+          custom_bio_md: sp.custom_bio_md || "",
+          featured_media_id: sp.featured_media_id || null,
+          featured_media_url: sp.featured_media_url || (sp.featured_media_id ? `/api/media/${sp.featured_media_id}` : ""),
+          top_friends_text: Array.isArray(sp.top_friends_json) ? sp.top_friends_json.join(", ") : "",
+          profile_song_title: sp.profile_song_title || "",
+          profile_song_media_id: sp.profile_song_media_id || null,
+          profile_song_media_url: sp.profile_song_media_url || (sp.profile_song_media_id ? `/api/media/${sp.profile_song_media_id}` : ""),
+          visibility: sp.visibility || "public",
+        };
+        st.guestbook = Array.isArray(gbRes && gbRes.entries) ? gbRes.entries : [];
+        st.loading = false;
+        render();
+      } catch (err) {
+        if (!ctrl.active) return;
+        st.loading = false;
+        st.error = (err && err.message) || "Failed to load Personal Space";
+        render();
+      }
+    }
+
+    on(ctrl, containerEl, "input", (e) => {
+      const t = e.target;
+      if (!t || !t.name) return;
+      if (t.name === "space_title") st.form.title = t.value;
+      else if (t.name === "tagline") st.form.tagline = t.value;
+      else if (t.name === "custom_bio_md") st.form.custom_bio_md = t.value;
+      else if (t.name === "accent_color") st.form.accent_color = t.value;
+      else if (t.name === "bg_color") st.form.bg_color = t.value;
+      else if (t.name === "surface_color") st.form.surface_color = t.value;
+      else if (t.name === "text_color") st.form.text_color = t.value;
+      else if (t.name === "top_friends") st.form.top_friends_text = t.value;
+      else if (t.name === "profile_song_title") st.form.profile_song_title = t.value;
+      else if (t.name === "gb_body") st.gbDraft = t.value;
+    });
+
+    on(ctrl, containerEl, "change", (e) => {
+      const t = e.target;
+      if (!t) return;
+      if (t.name === "theme_preset") {
+        const key = t.value;
+        st.form.theme_preset = key;
+        const p = SPACE_PRESETS[key];
+        if (p) {
+          st.form.accent_color = p.accent;
+          st.form.bg_color = p.bg;
+          st.form.surface_color = p.surface;
+          st.form.text_color = p.text;
+        }
+        render();
+      } else if (t.name === "font_family") {
+        st.form.font_family = safeSpaceFont(t.value);
+        render();
+      } else if (t.name === "layout_mode") {
+        st.form.layout_mode = t.value;
+        render();
+      } else if (t.name === "visibility") {
+        st.form.visibility = t.value;
+        render();
+      } else if (t.getAttribute("data-role") === "space-media" && t.files && t.files[0]) {
+        const file = t.files[0];
+        st.uploadingMedia = true;
+        render();
+        const p = uploadMediaFile(file)
+          .then((up) => {
+            if (!ctrl.active) return;
+            st.form.featured_media_id = up && up.id ? String(up.id) : null;
+            st.form.featured_media_url = safeMediaUrl(up && up.url) || (up && up.id ? `/api/media/${up.id}` : "");
+            st.uploadingMedia = false;
+            toast("Media uploaded");
+            render();
+          })
+          .catch((err) => {
+            if (!ctrl.active) return;
+            st.uploadingMedia = false;
+            render();
+            errToast(err);
+          })
+          .finally(() => {
+            if (st.uploadPromise === p) st.uploadPromise = null;
+          });
+        st.uploadPromise = p;
+      } else if (t.getAttribute("data-role") === "space-song" && t.files && t.files[0]) {
+        const file = t.files[0];
+        st.uploadingSong = true;
+        render();
+        const p = uploadMediaFile(file)
+          .then((up) => {
+            if (!ctrl.active) return;
+            st.form.profile_song_media_id = up && up.id ? String(up.id) : null;
+            st.form.profile_song_media_url = safeMediaUrl(up && up.url) || (up && up.id ? `/api/media/${up.id}` : "");
+            st.uploadingSong = false;
+            toast("Audio uploaded");
+            render();
+          })
+          .catch((err) => {
+            if (!ctrl.active) return;
+            st.uploadingSong = false;
+            render();
+            errToast(err);
+          })
+          .finally(() => {
+            if (st.songUploadPromise === p) st.songUploadPromise = null;
+          });
+        st.songUploadPromise = p;
+      }
+    });
+
+    on(ctrl, containerEl, "submit", async (e) => {
+      const form = e.target.closest("[data-sform]");
+      if (!form) return;
+      e.preventDefault();
+      const ft = form.getAttribute("data-sform");
+      const curMe = getMe();
+      if (!curMe) return;
+
+      if (ft === "space-save") {
+        if (st.uploadPromise) { try { await st.uploadPromise; } catch (_) {} }
+        if (st.songUploadPromise) { try { await st.songUploadPromise; } catch (_) {} }
+        st.saving = true;
+        render();
+        try {
+          const topFriends = String(st.form.top_friends_text || "")
+            .split(",")
+            .map((s) => cleanHandle(s))
+            .filter(Boolean)
+            .slice(0, 8);
+          const payload = {
+            title: String(st.form.title || "").trim() || `${curMe.login}'s Space`,
+            tagline: String(st.form.tagline || "").trim(),
+            theme_preset: st.form.theme_preset || "darkglass",
+            accent_color: safeHex(st.form.accent_color, "#5FA8FF"),
+            bg_color: safeHex(st.form.bg_color, "#0d0c0a"),
+            surface_color: safeHex(st.form.surface_color, "#171512"),
+            text_color: safeHex(st.form.text_color, "#f3efe6"),
+            font_family: safeSpaceFont(st.form.font_family),
+            layout_mode: st.form.layout_mode || "classic",
+            custom_bio_md: String(st.form.custom_bio_md || ""),
+            featured_media_id: st.form.featured_media_id || null,
+            top_friends_json: topFriends,
+            profile_song_title: String(st.form.profile_song_title || "").trim(),
+            profile_song_media_id: st.form.profile_song_media_id || null,
+            visibility: st.form.visibility || "public",
+          };
+          const res = await apiFetch("PUT", "/api/me/space", payload);
+          if (!ctrl.active) return;
+          if (res && res.space) {
+            st.form.featured_media_url = res.space.featured_media_url || st.form.featured_media_url;
+            st.form.profile_song_media_url = res.space.profile_song_media_url || st.form.profile_song_media_url;
+          }
+          st.saving = false;
+          toast("Personal Space saved");
+          render();
+        } catch (err) {
+          if (!ctrl.active) return;
+          st.saving = false;
+          render();
+          errToast(err);
+        }
+      } else if (ft === "gb-post") {
+        const body = String(st.gbDraft || "").trim();
+        if (!body) return;
+        st.gbBusy = true;
+        render();
+        try {
+          const res = await apiFetch("POST", `/api/spaces/user/${encodeURIComponent(curMe.login)}/guestbook`, { body });
+          if (!ctrl.active) return;
+          if (res && res.entry) st.guestbook.unshift(res.entry);
+          st.gbDraft = "";
+          toast("Signed guestbook");
+        } catch (err) {
+          errToast(err);
+        } finally {
+          st.gbBusy = false;
+          render();
+        }
+      }
+    });
+
+    on(ctrl, containerEl, "click", async (e) => {
+      const btn = e.target.closest("[data-sact]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-sact");
+      const curMe = getMe();
+      if (act === "sp-visit") {
+        const target = btn.getAttribute("data-login");
+        if (target && CTX.openUserSpace) CTX.openUserSpace(target);
+      } else if (act === "gb-del" && curMe) {
+        const entryId = btn.getAttribute("data-id");
+        try {
+          await apiFetch("DELETE", `/api/spaces/user/${encodeURIComponent(curMe.login)}/guestbook/${encodeURIComponent(entryId)}`);
+          st.guestbook = st.guestbook.filter((x) => String(x.id) !== String(entryId));
+          toast("Guestbook entry deleted");
+          render();
+        } catch (err) { errToast(err); }
+      }
+    });
+
+    load();
+  }
+
+  function mountPersonalSpace(containerEl, login) {
+    if (!containerEl || !login) return;
+    const targetLogin = cleanHandle(login);
+    if (!targetLogin) return;
+    const ctrl = claimContainer(containerEl);
+    const st = {
+      loading: true,
+      error: "",
+      space: null,
+      owner: null,
+      profile: null,
+      topFriends: [],
+      guestbook: [],
+      gbDraft: "",
+      gbBusy: false,
+    };
+
+    function render() {
+      if (!ctrl.active) return;
+      if (st.loading) {
+        containerEl.innerHTML = '<div class="oaw-soc-empty">Loading Personal Space…</div>';
+        return;
+      }
+      if (st.error || !st.space) {
+        containerEl.innerHTML = `<div class="oaw-soc-err">${esc(st.error || "Space not found")}</div>`;
+        return;
+      }
+      const sp = st.space;
+      const owner = st.owner || { login: targetLogin, name: targetLogin };
+      const prof = st.profile || {};
+      const me = getMe();
+      const isOwner = !!(me && String(me.login || "").toLowerCase() === targetLogin.toLowerCase());
+      const imgUrl = safeMediaUrl(sp.featured_media_url);
+      const songUrl = safeMediaUrl(sp.profile_song_media_url);
+
+      let h = `<div class="oaw-space-canvas layout-${esc(sp.layout_mode || "classic")}" style="${esc(spaceCanvasStyleAttr(sp))}">`;
+      h += '<div class="oaw-space-hero">';
+      h += avatar(owner.login, 54);
+      h += '<div class="oaw-space-hero-text">';
+      h += `<h2 class="oaw-space-title">${esc(sp.title || `${owner.name || owner.login}'s Space`)}</h2>`;
+      if (sp.tagline) h += `<p class="oaw-space-tagline">${esc(sp.tagline)}</p>`;
+      h += '<div class="oaw-soc-meta">';
+      h += `<span><b>${esc(owner.name || owner.login)}</b> (@${esc(owner.login)})</span>`;
+      if (prof.title || prof.company) {
+        h += `<span class="chip i">${esc([prof.title, prof.company].filter(Boolean).join(" @ "))}</span>`;
+      }
+      if (prof.open_to_work) h += '<span class="chip g">Open to Work</span>';
+      if (isOwner) h += `<a class="btn sm" href="#space" style="text-decoration:none;margin-left:auto">✎ Edit Space</a>`;
+      h += "</div></div></div>";
+
+      h += '<div class="oaw-space-card" id="oaw-space-social-slot"></div>';
+
+      if (imgUrl) {
+        h += `<div class="oaw-space-card"><img class="oaw-space-media" src="${esc(imgUrl)}" alt="Featured Space media"></div>`;
+      }
+      if (songUrl || sp.profile_song_title) {
+        h += '<div class="oaw-space-card oaw-space-song">';
+        if (sp.profile_song_title) h += `<div class="oaw-soc-label">♫ ${esc(sp.profile_song_title)}</div>`;
+        if (songUrl) h += `<audio controls src="${esc(songUrl)}" style="width:100%;margin-top:6px"></audio>`;
+        h += "</div>";
+      }
+      if (sp.custom_bio_md) {
+        h += `<div class="oaw-space-card oaw-space-bio">${renderMd(sp.custom_bio_md)}</div>`;
+      }
+      if (st.topFriends.length) {
+        h += '<div class="oaw-space-card"><div class="oaw-soc-label">Top Friends</div><div class="oaw-top-friends">';
+        for (const tf of st.topFriends) {
+          h += `<button type="button" class="oaw-top-friend" data-sact="sp-visit" data-login="${esc(tf.login)}">${avatar(tf.login, 30)}<span>@${esc(tf.login)}</span></button>`;
+        }
+        h += "</div></div>";
+      }
+
+      h += renderGuestbookHtml(st.guestbook, targetLogin, me, st.gbDraft, st.gbBusy);
+      h += "</div>";
+      containerEl.innerHTML = h;
+
+      const socialSlot = containerEl.querySelector("#oaw-space-social-slot");
+      if (socialSlot) {
+        mountProfileSocialBar(Object.assign({ login: owner.login }, prof), socialSlot, { hideSpaceBtn: true });
+      }
+    }
+
+    async function load() {
+      st.loading = true;
+      st.error = "";
+      render();
+      try {
+        const [spRes, gbRes] = await Promise.all([
+          apiFetch("GET", `/api/spaces/user/${encodeURIComponent(targetLogin)}`),
+          apiFetch("GET", `/api/spaces/user/${encodeURIComponent(targetLogin)}/guestbook`).catch(() => ({ entries: [] })),
+        ]);
+        if (!ctrl.active) return;
+        st.space = (spRes && spRes.space) || null;
+        st.owner = (spRes && spRes.owner) || { login: targetLogin, name: targetLogin };
+        st.profile = (spRes && spRes.profile) || {};
+        st.topFriends = Array.isArray(spRes && spRes.top_friends) ? spRes.top_friends : [];
+        st.guestbook = Array.isArray(gbRes && gbRes.entries) ? gbRes.entries : [];
+        st.loading = false;
+        render();
+      } catch (err) {
+        if (!ctrl.active) return;
+        st.loading = false;
+        st.error = (err && err.message) || "Space not found";
+        render();
+      }
+    }
+
+    on(ctrl, containerEl, "input", (e) => {
+      if (e.target && e.target.name === "gb_body") st.gbDraft = e.target.value;
+    });
+
+    on(ctrl, containerEl, "submit", async (e) => {
+      const form = e.target.closest('[data-sform="gb-post"]');
+      if (!form) return;
+      e.preventDefault();
+      if (!requireSignIn("signing guestbook")) return;
+      const body = String(st.gbDraft || "").trim();
+      if (!body) return;
+      st.gbBusy = true;
+      render();
+      try {
+        const res = await apiFetch("POST", `/api/spaces/user/${encodeURIComponent(targetLogin)}/guestbook`, { body });
+        if (!ctrl.active) return;
+        if (res && res.entry) st.guestbook.unshift(res.entry);
+        st.gbDraft = "";
+        toast("Signed guestbook");
+      } catch (err) {
+        errToast(err);
+      } finally {
+        st.gbBusy = false;
+        render();
+      }
+    });
+
+    on(ctrl, containerEl, "click", async (e) => {
+      const btn = e.target.closest("[data-sact]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-sact");
+      if (act === "sp-visit") {
+        const target = btn.getAttribute("data-login");
+        if (target && CTX.openUserSpace) CTX.openUserSpace(target);
+      } else if (act === "gb-del") {
+        const entryId = btn.getAttribute("data-id");
+        try {
+          await apiFetch("DELETE", `/api/spaces/user/${encodeURIComponent(targetLogin)}/guestbook/${encodeURIComponent(entryId)}`);
+          st.guestbook = st.guestbook.filter((x) => String(x.id) !== String(entryId));
+          toast("Guestbook entry deleted");
+          render();
+        } catch (err) { errToast(err); }
       }
     });
 
@@ -2239,10 +3991,19 @@
     openNotificationsModal,
     refreshUnreadBadge,
     openDmsModal,
+    mountOpportunitiesView,
     openOpportunitiesModal,
     openEventsModal,
     openModQueueModal,
     mountProfileSocialBar,
+    mountFriendsView,
+    openFriendsModal,
+    mountNetworkView,
+    openNetworkModal,
+    mountSpaceStudio,
+    mountPersonalSpace,
+    safeHttpUrl,
+    safeMediaUrl,
   };
 
   global.OpenAWSocial = OpenAWSocial;

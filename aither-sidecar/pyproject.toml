@@ -1,0 +1,37 @@
+[project]
+name = "aither-sidecar"
+version = "0.1.0"
+description = "Self-contained aither-core@6f1e926 sovereign identity, RBAC, OIDC, media/URL security, and hash-chained audit sidecar for openAW"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "starlette>=0.41.0",
+    "pydantic>=2.0",
+    "aiosqlite>=0.20.0",
+    "cryptography>=41.0.0",
+    "bcrypt>=4.0.0",
+    "PyJWT>=2.8.0",
+    "PyYAML>=6.0",
+    "httpx>=0.27.0",
+    "python-multipart>=0.0.12",
+    "pillow>=10.4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["sidecar*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    "ignore::DeprecationWarning:pydantic.*",
+]

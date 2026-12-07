@@ -4,11 +4,26 @@ wrangler.toml
 .dev.vars
 .dev.vars.*
 
+# Self-hosted local runtime state & secrets
+.openaw-data/
+.secrets.json
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
 # Dependencies & build output
 node_modules/
 dist/
 public/downloads/
 
-# Python cache
+# Python cache & sidecar venv
 scripts/__pycache__/
+aither-sidecar/.venv/
+aither-sidecar/.pytest_cache/
+**/.pytest_cache/
+**/__pycache__/
 *.pyc
+
+# Private BUSL-1.1 Aitherium/aither-core checkout (supplied locally by operators,
+# never committed to public AGPL-3.0 Aitherium/openaw; override via AITHER_CORE_VENDOR_DIR)
+aither-sidecar/vendor/aither_core/

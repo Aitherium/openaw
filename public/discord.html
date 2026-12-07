@@ -242,7 +242,13 @@
         <p>Aither is free ($0/mo) after you register your account in Aionyn / openaw.org, register your Discord server, and get owner approval. You can still browse all 22 Forge agents, pricing, Self-Host CLI commands, and the live Zero-PII rating demo below right now.</p>
       </div>
       <div class="auth-gate-actions">
-        <a class="btn btn-primary" href="/auth/aitherium/start?screen_hint=signup&amp;next=/discord" id="btn-signin-aionyn">Create / Sign In with Aionyn</a>
+        <form method="post" action="/auth/aitherium/start" style="display:inline">
+          <input type="hidden" name="screen_hint" value="signup">
+          <input type="hidden" name="next" value="/discord">
+          <input type="hidden" name="age18" value="yes">
+          <input type="hidden" name="terms" value="yes">
+          <button type="submit" class="btn btn-primary" id="btn-signin-aionyn">Create / Sign In with Aionyn</button>
+        </form>
         <a class="btn" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Aionyn Portal ↗</a>
       </div>
     </div>
@@ -562,7 +568,13 @@ awdiscord run
             <p>Click <strong>Generate Install Plan &amp; Commands</strong> after signing in with Aionyn and registering your Guild ID to build your server-specific install manifest, live owner approval status, itemized AitherShop checkout links, <code>.env</code> config, and <code>awdiscord</code> commands.</p>
             <div class="hero-actions">
               <button type="button" class="btn btn-primary btn-sm" id="btn-generate-plan-secondary">Generate Install Plan &amp; Commands</button>
-              <a class="btn btn-sm" href="/auth/aitherium/start?screen_hint=signup&amp;next=/discord" id="btn-plan-signin">Create / Sign In with Aionyn</a>
+              <form method="post" action="/auth/aitherium/start" style="display:inline">
+                <input type="hidden" name="screen_hint" value="signup">
+                <input type="hidden" name="next" value="/discord">
+                <input type="hidden" name="age18" value="yes">
+                <input type="hidden" name="terms" value="yes">
+                <button type="submit" class="btn btn-sm" id="btn-plan-signin">Create / Sign In with Aionyn</button>
+              </form>
             </div>
           </div>
 
