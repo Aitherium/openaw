@@ -9485,18 +9485,18 @@ var NIXMAS_FALLBACK_HTML = `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>25 Days of Nixmas · openAW</title>
-  <meta name="description" content="25 daily drops from Dec 7 to Dec 31 leading into the Jan 1, 2027 launch of Aitheros WS (Free) and Eusyra Studio (Paid).">
+  <meta name="description" content="25 daily drops from Dec 7 to Dec 31 leading into the Jan 1, 2027 launch of Hearth — the free base desktop with family apps, tools, and your local Aither agent.">
   <link rel="canonical" href="https://www.openaw.org/nixmas">
   <meta property="og:site_name" content="openAW — Open Access World">
   <meta property="og:type" content="website">
   <meta property="og:title" content="25 Days of Nixmas · openAW">
-  <meta property="og:description" content="25 daily drops from Dec 7 to Dec 31 leading into the Jan 1, 2027 launch of Aitheros WS (Free) and Eusyra Studio (Paid).">
+  <meta property="og:description" content="25 daily drops from Dec 7 to Dec 31 leading into the Jan 1, 2027 launch of Hearth — the free base desktop with family apps, tools, and your local Aither agent.">
   <meta property="og:url" content="https://www.openaw.org/nixmas">
 </head>
 <body>
   <main>
     <h1>25 Days of Nixmas</h1>
-    <p>25 daily drops from Dec 7 to Dec 31, 2026 leading into the Jan 1, 2027 launch of Aitheros WS (Free) + Eusyra Studio (Paid).</p>
+    <p>25 daily drops from Dec 7 to Dec 31, 2026 leading into the Jan 1, 2027 launch of Hearth — the free base desktop with family apps, tools, and your local Aither agent.</p>
     <p><a href="/api/nixmas">View 25 Days of Nixmas Schedule (JSON)</a> · <a href="/api/nixmas/calendar.ics">Subscribe All (.ics)</a></p>
   </main>
 </body>

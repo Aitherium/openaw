@@ -5774,7 +5774,7 @@ function renderEntryHome() {
         '</div>' +
         '<div>' +
           '<h1 class="nixmas-home-title" id="homeNixTitle">Countdown to Nixmas</h1>' +
-          '<p class="nixmas-home-sub">Twenty-five daily open-source drops across <strong>Aitheros</strong>, <strong>AitherZeal 35B v2</strong>, <code>awnix</code>, and <code>awzeal</code> — counting down to the January 1 official launch of <strong>Aitheros WS (Free)</strong> and <strong>Eusyra Studio</strong>.</p>' +
+          '<p class="nixmas-home-sub">Twenty-five daily open-source drops across <strong>AitherZeal 35B v2</strong>, <code>awnix</code>, and <code>awzeal</code> — counting down to the January 1 launch of <strong>Hearth ($0 Free)</strong>, the base desktop with family apps, tools, and your local Aither agent.</p>' +
         '</div>' +
         '<div class="nixmas-home-timers">' +
           '<div class="nixmas-home-timer">' +
@@ -5785,7 +5785,7 @@ function renderEntryHome() {
           '<div class="nixmas-home-timer is-launch">' +
             '<div class="nixmas-home-t-head"><span class="nixmas-home-t-kicker">JAN 1 OFFICIAL LAUNCH</span><span>Jan 1, 2027 · 16:00 UTC</span></div>' +
             '<div class="nixmas-home-readout" id="homeNixLaunchTimer">' + esc(nixSnap.launchCountdown) + '</div>' +
-            '<div class="nixmas-home-t-sub">Aitheros WS ($0 Free) + Eusyra Studio (Paid)</div>' +
+            '<div class="nixmas-home-t-sub">Hearth ($0 Free) · Base Desktop, Family Apps &amp; Local Agent</div>' +
           '</div>' +
         '</div>' +
         '<div class="nixmas-home-progress">' +

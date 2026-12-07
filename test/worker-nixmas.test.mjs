@@ -334,4 +334,6 @@ test('nixmas.html leads with the Advent Calendar before trailer, model drop, and
   assert.ok(gridIdx < specialIdx, 'Advent grid should precede the special-day banner')
   assert.ok(gridSectionIdx < trailerIdx, 'Advent calendar section should lead before #launch-trailer')
   assert.ok(trailerIdx < dropIdx, 'Launch trailer should appear before #aitherzeal-drop')
+  assert.ok(html.includes('Hearth Base Desktop'), 'nixmas.html should feature Hearth Base Desktop')
+  assert.equal(/Aither[Oo][Ss]\s+(WS|Home)/i.test(html), false, 'nixmas.html must not contain legacy Aitheros WS / Home label')
 })
