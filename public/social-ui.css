@@ -392,16 +392,50 @@
   gap: 6px;
 }
 .oaw-feed-title {
+  display: inline-block;
   border: 0;
   background: transparent;
   padding: 0;
   text-align: left;
+  text-decoration: none;
   color: var(--soc-ink);
   font: 700 15.5px/1.3 var(--soc-sans);
   cursor: pointer;
 }
 .oaw-feed-title:hover {
   color: var(--soc-acc);
+  text-decoration: underline;
+}
+.oaw-feed-more-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.oaw-feed-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--soc-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--soc-acc);
+  font: 600 12px/1 var(--soc-sans);
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.oaw-feed-more:hover {
+  background: rgba(96, 165, 250, 0.12);
+  border-color: var(--soc-acc);
+}
+.oaw-feed-more--open {
+  color: var(--soc-ink);
+}
+.oaw-feed-act {
+  text-decoration: none;
 }
 .oaw-feed-body {
   font-size: 14px;
@@ -893,6 +927,134 @@
 .oaw-ev-tm {
   font: 10.5px var(--soc-mono);
   color: var(--soc-ink2);
+}
+.oaw-ev-viewtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.oaw-ev-nixmas-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border: 1px solid var(--soc-line);
+  border-left: 3px solid var(--soc-acc);
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: var(--soc-bg);
+  font-size: 13px;
+  color: var(--soc-ink);
+}
+.oaw-cal-wrap {
+  border: 1px solid var(--soc-line);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--soc-bg);
+  display: grid;
+  gap: 10px;
+}
+.oaw-cal-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.oaw-cal-title {
+  font: 700 14px var(--soc-sans);
+  color: var(--soc-ink);
+}
+.oaw-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.oaw-cal-wd {
+  text-align: center;
+  font: 700 10.5px var(--soc-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--soc-ink3);
+  padding-bottom: 4px;
+}
+.oaw-cal-cell {
+  min-height: 70px;
+  border: 1px solid var(--soc-line);
+  border-radius: 9px;
+  background: var(--soc-surface);
+  color: var(--soc-ink);
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+}
+.oaw-cal-cell.empty {
+  border-style: dashed;
+  opacity: 0.35;
+  cursor: default;
+}
+.oaw-cal-cell:not(.empty):hover {
+  border-color: var(--soc-acc);
+}
+.oaw-cal-cell.today {
+  border-color: var(--soc-acc);
+}
+.oaw-cal-cell.nixmas {
+  border-top: 2px solid var(--soc-acc);
+}
+.oaw-cal-cell.selected {
+  border-color: var(--soc-acc);
+  background: var(--soc-acc-soft);
+}
+.oaw-cal-num {
+  font: 700 11.5px var(--soc-mono);
+  color: var(--soc-ink);
+}
+.oaw-cal-dots {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.oaw-cal-chip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 10px/1.25 var(--soc-sans);
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--soc-acc-soft);
+  color: var(--soc-ink);
+}
+.oaw-cal-more {
+  font: 10px var(--soc-mono);
+  color: var(--soc-ink2);
+}
+@media (max-width: 740px) {
+  .oaw-cal-grid {
+    gap: 4px;
+  }
+  .oaw-cal-cell {
+    min-height: 48px;
+    padding: 4px;
+  }
+  .oaw-cal-chip {
+    display: none;
+  }
+  .oaw-cal-cell.has-ev::after {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--soc-acc);
+    margin-top: auto;
+  }
 }
 
 /* ---------- 8. Profile Social Bar & Endorsements ---------- */

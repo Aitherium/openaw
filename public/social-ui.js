@@ -289,8 +289,28 @@
       showLink: false,
       posting: false,
       voting: new Set(),
+      expanded: new Set(),
       seq: 0,
     };
+
+    function truncatePreview(raw, limit = 650) {
+      const s = String(raw || "");
+      if (s.length <= limit) return s;
+      let cut = s.slice(0, limit);
+      const lastBreak = Math.max(cut.lastIndexOf("\n\n"), cut.lastIndexOf("\n"), cut.lastIndexOf(" "));
+      if (lastBreak > Math.floor(limit * 0.6)) cut = cut.slice(0, lastBreak);
+      cut = cut.replace(/[\s,;:–—-]+$/, "");
+      // Avoid dangling unclosed inline code or bold markers
+      if ((cut.match(/`/g) || []).length % 2 === 1) {
+        const idx = cut.lastIndexOf("`");
+        if (idx > 0) cut = cut.slice(0, idx).trimEnd();
+      }
+      if ((cut.match(/\*\*/g) || []).length % 2 === 1) {
+        const idx = cut.lastIndexOf("**");
+        if (idx > 0) cut = cut.slice(0, idx).trimEnd();
+      }
+      return cut + "…";
+    }
 
     function render() {
       if (!ctrl.active) return;
@@ -394,14 +414,25 @@
 
       if (it.title) {
         if (kind === "thread") {
-          h += `<button type="button" class="oaw-feed-title" data-sact="open-thread" data-id="${esc(id)}">${esc(it.title)}</button>`;
+          h += `<a class="oaw-feed-title" href="/t/${encodeURIComponent(id)}" data-sact="open-thread" data-id="${esc(id)}">${esc(it.title)}</a>`;
         } else {
           h += `<div class="oaw-feed-title" style="cursor:default">${esc(it.title)}</div>`;
         }
       }
       if (it.body) {
-        const preview = String(it.body).length > 650 ? String(it.body).slice(0, 650) + "…" : String(it.body);
-        h += `<div class="oaw-feed-body">${renderMd(preview)}</div>`;
+        const fullBody = String(it.body);
+        const isTruncated = fullBody.length > 650;
+        const isExpanded = st.expanded.has(id);
+        const shown = isTruncated && !isExpanded ? truncatePreview(fullBody, 650) : fullBody;
+        h += `<div class="oaw-feed-body">${renderMd(shown)}</div>`;
+        if (isTruncated) {
+          h += '<div class="oaw-feed-more-row">';
+          h += `<button type="button" class="oaw-feed-more" data-sact="feed-expand" data-id="${esc(id)}" aria-expanded="${isExpanded ? "true" : "false"}">${isExpanded ? "Show less" : "Show full post"}</button>`;
+          if (kind === "thread") {
+            h += `<a class="oaw-feed-more oaw-feed-more--open" href="/t/${encodeURIComponent(id)}" data-sact="open-thread" data-id="${esc(id)}">Open full post →</a>`;
+          }
+          h += "</div>";
+        }
       }
       if (img) {
         h += `<img class="oaw-feed-media" src="${esc(img)}" alt="Attached media" loading="lazy">`;
@@ -420,6 +451,7 @@
       // Action bar
       h += '<div class="oaw-feed-acts">';
       if (kind === "thread") {
+        h += `<a class="oaw-feed-act" href="/t/${encodeURIComponent(id)}" data-sact="open-thread" data-id="${esc(id)}">↗ Full post</a>`;
         h += `<button type="button" class="oaw-feed-act" data-sact="open-thread" data-id="${esc(id)}">💬 ${replies} ${replies === 1 ? "reply" : "replies"}</button>`;
       }
       if (it.project_slug) {
@@ -524,7 +556,18 @@
       } else if (act === "open-space") {
         const slug = btn.getAttribute("data-slug");
         if (slug && CTX.openSpace) CTX.openSpace(slug);
+      } else if (act === "feed-expand") {
+        const id = btn.getAttribute("data-id");
+        if (id) {
+          if (st.expanded.has(id)) st.expanded.delete(id);
+          else st.expanded.add(id);
+          render();
+        }
       } else if (act === "open-thread") {
+        if (btn.tagName === "A" && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) {
+          return;
+        }
+        e.preventDefault();
         const id = btn.getAttribute("data-id");
         const item = st.items.find((x) => String(x.id) === String(id)) || { id };
         if (CTX.openThread) CTX.openThread(item);
@@ -1628,12 +1671,19 @@
    * ===================================================================== */
   function formatEventDateParts(iso) {
     const ts = Date.parse(iso || "");
-    if (!Number.isFinite(ts)) return { mon: "TBD", day: "--", time: "" };
+    if (!Number.isFinite(ts)) return { mon: "TBD", day: "--", time: "", dateKey: "" };
     const d = new Date(ts);
     const mon = d.toLocaleDateString([], { month: "short" }).toUpperCase();
     const day = String(d.getDate()).padStart(2, "0");
     const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    return { mon, day, time };
+    const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${day}`;
+    return { mon, day, time, dateKey };
+  }
+
+  function shiftCalendarMonth(ym, delta) {
+    const [yStr, mStr] = String(ym || "2026-12").split("-");
+    const d = new Date(Number(yStr) || 2026, (Number(mStr) || 12) - 1 + delta, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   }
 
   function openEventsModal(projectSlug) {
@@ -1644,8 +1694,15 @@
     });
 
     const initialSlug = String(projectSlug || "").trim();
+    const now = new Date();
+    const defaultMonth = now.getFullYear() === 2026 && now.getMonth() === 11
+      ? "2026-12"
+      : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     const st = {
       scopeSlug: initialSlug,
+      view: "grid",
+      month: defaultMonth,
+      selectedDay: "",
       loading: true,
       error: "",
       events: [],
@@ -1665,7 +1722,11 @@
     function render() {
       if (!alive) return;
       let h = '<div class="oaw-soc-modal-head">';
-      h += `<h3>World Events ${st.scopeSlug ? `<span class="chip y">s/${esc(st.scopeSlug)}</span>` : '<span class="chip">All Worlds</span>'}</h3>`;
+      h += `<h3>World Calendar ${st.scopeSlug ? `<span class="chip y">s/${esc(st.scopeSlug)}</span>` : '<span class="chip">All Worlds</span>'}</h3>`;
+      h += '<div class="oaw-ev-viewtabs" role="group" aria-label="Calendar view">';
+      h += `<button type="button" class="btn sm${st.view === "grid" ? " primary" : ""}" data-sact="ev-view" data-view="grid">Month Grid</button>`;
+      h += `<button type="button" class="btn sm${st.view === "list" ? " primary" : ""}" data-sact="ev-view" data-view="list">List</button>`;
+      h += "</div>";
       if (initialSlug) {
         h += `<button type="button" class="btn sm" data-sact="ev-toggle-scope">${st.scopeSlug ? "Show All Worlds" : "Only s/" + esc(initialSlug)}</button>`;
       }
@@ -1674,6 +1735,10 @@
       h += "</div>";
 
       h += '<div class="oaw-soc-modal-body">';
+      h += '<div class="oaw-ev-nixmas-bar">';
+      h += '<span><strong>25 Days of Nixmas</strong> · Dec 7 – Jan 1 Launch Countdown</span>';
+      h += '<a class="btn sm" href="/nixmas">Open Interactive Advent Calendar →</a>';
+      h += "</div>";
 
       if (st.showCreate) {
         h += '<form class="oaw-soc-form" data-sform="ev-create">';
@@ -1697,52 +1762,131 @@
       if (st.error) {
         h += `<div class="oaw-soc-err">${esc(st.error)}</div>`;
       } else if (st.loading) {
-        h += '<div class="oaw-soc-empty">Loading upcoming events…</div>';
-      } else if (!st.events.length) {
-        h += '<div class="oaw-soc-empty">No upcoming events scheduled yet. Create the first one above!</div>';
+        h += '<div class="oaw-soc-empty">Loading calendar events…</div>';
       } else {
-        h += '<div class="oaw-ev-list">';
+        const byDay = new Map();
         for (const ev of st.events) {
-          const id = String(ev.id || "");
           const dp = formatEventDateParts(ev.starts_at);
-          const locUrl = safeUrl(ev.location_url);
-          const going = Number(ev.going_count || 0);
-          const interested = Number(ev.interested_count || 0);
-          const rsvp = String(ev.my_rsvp || "");
-          const busy = st.rsvping.has(id);
-
-          h += '<article class="oaw-soc-card oaw-ev-card">';
-          h += '<div class="oaw-ev-date">';
-          h += `<span class="oaw-ev-mon">${esc(dp.mon)}</span>`;
-          h += `<span class="oaw-ev-day">${esc(dp.day)}</span>`;
-          h += `<span class="oaw-ev-tm">${esc(dp.time)}</span>`;
-          h += "</div>";
-
-          h += '<div style="min-width:0;display:grid;gap:6px">';
-          h += '<div class="oaw-soc-meta">';
-          if (ev.project_slug) {
-            h += `<button type="button" class="chip y" style="cursor:pointer" data-sact="ev-space" data-slug="${esc(ev.project_slug)}">s/${esc(ev.project_slug)}</button>`;
-          }
-          h += `<span class="chip g">${going} going</span>`;
-          h += `<span class="chip">${interested} interested</span>`;
-          h += "</div>";
-          h += `<div class="oaw-soc-card-title">${esc(ev.title || "Untitled Event")}</div>`;
-          if (ev.description) {
-            h += `<div class="oaw-soc-card-body">${renderMd(ev.description)}</div>`;
-          }
-          if (locUrl) {
-            h += `<a class="oaw-feed-link" href="${esc(locUrl)}" target="_blank" rel="noopener noreferrer">📍 Join / Location ↗</a>`;
-          } else if (ev.location_url) {
-            h += `<div class="oaw-soc-meta">📍 ${esc(ev.location_url)}</div>`;
-          }
-
-          h += '<div class="oaw-soc-bar" style="padding-top:2px">';
-          h += `<button type="button" class="btn sm oaw-soc-ok${rsvp === "going" ? " on" : ""}" data-sact="ev-rsvp" data-id="${esc(id)}" data-status="${rsvp === "going" ? "none" : "going"}"${busy ? " disabled" : ""}>${rsvp === "going" ? "✓ Going" : "Going"}</button>`;
-          h += `<button type="button" class="btn sm${rsvp === "interested" ? " primary" : ""}" data-sact="ev-rsvp" data-id="${esc(id)}" data-status="${rsvp === "interested" ? "none" : "interested"}"${busy ? " disabled" : ""}>${rsvp === "interested" ? "★ Interested" : "Interested"}</button>`;
-          h += `<a class="btn sm" href="/api/events/${encodeURIComponent(id)}/ics" download style="text-decoration:none;margin-left:auto">↓ .ics</a>`;
-          h += "</div></div></article>";
+          if (!dp.dateKey) continue;
+          if (!byDay.has(dp.dateKey)) byDay.set(dp.dateKey, []);
+          byDay.get(dp.dateKey).push(ev);
         }
-        h += "</div>";
+
+        let visibleEvents = st.events;
+        if (st.view === "grid") {
+          const [yStr, mStr] = st.month.split("-");
+          const year = Number(yStr) || 2026;
+          const monthIdx = (Number(mStr) || 12) - 1;
+          const monthStart = new Date(year, monthIdx, 1);
+          const monthLabel = monthStart.toLocaleDateString([], { month: "long", year: "numeric" });
+          const firstWeekday = monthStart.getDay();
+          const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+          const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+          h += '<div class="oaw-cal-wrap">';
+          h += '<div class="oaw-cal-nav">';
+          h += '<button type="button" class="btn sm" data-sact="ev-month" data-delta="-1">← Prev</button>';
+          h += `<div class="oaw-cal-title">${esc(monthLabel)}</div>`;
+          h += '<div style="display:flex;gap:6px;align-items:center">';
+          if (st.selectedDay) {
+            h += '<button type="button" class="btn sm" data-sact="ev-clear-day">All Month</button>';
+          }
+          h += '<button type="button" class="btn sm" data-sact="ev-month" data-delta="1">Next →</button>';
+          h += "</div></div>";
+
+          h += '<div class="oaw-cal-grid">';
+          for (const wd of ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]) {
+            h += `<div class="oaw-cal-wd">${wd}</div>`;
+          }
+          for (let i = 0; i < firstWeekday; i++) {
+            h += '<div class="oaw-cal-cell empty"></div>';
+          }
+          for (let d = 1; d <= daysInMonth; d++) {
+            const key = `${year}-${String(monthIdx + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+            const dayEvents = byDay.get(key) || [];
+            const isSelected = st.selectedDay === key;
+            const isToday = todayKey === key;
+            const hasNixmas = dayEvents.some((x) => x.source === "nixmas-2026");
+            h += `<button type="button" class="oaw-cal-cell${dayEvents.length ? " has-ev" : ""}${isSelected ? " selected" : ""}${isToday ? " today" : ""}${hasNixmas ? " nixmas" : ""}" data-sact="ev-select-day" data-day="${esc(key)}">`;
+            h += `<span class="oaw-cal-num">${d}</span>`;
+            if (dayEvents.length) {
+              h += '<div class="oaw-cal-dots">';
+              for (let j = 0; j < Math.min(2, dayEvents.length); j++) {
+                h += `<span class="oaw-cal-chip">${esc(dayEvents[j].title || "Event")}</span>`;
+              }
+              if (dayEvents.length > 2) {
+                h += `<span class="oaw-cal-more">+${dayEvents.length - 2} more</span>`;
+              }
+              h += "</div>";
+            }
+            h += "</button>";
+          }
+          h += "</div></div>";
+
+          visibleEvents = st.selectedDay
+            ? (byDay.get(st.selectedDay) || [])
+            : st.events.filter((ev) => formatEventDateParts(ev.starts_at).dateKey.startsWith(st.month));
+        }
+
+        if (!visibleEvents.length) {
+          h += st.selectedDay
+            ? `<div class="oaw-soc-empty">No events on ${esc(st.selectedDay)}. Click "+ Create Event" to schedule one for this world.</div>`
+            : '<div class="oaw-soc-empty">No events scheduled in this view yet. Create the first one above!</div>';
+        } else {
+          h += '<div class="oaw-ev-list">';
+          for (const ev of visibleEvents) {
+            const id = String(ev.id || "");
+            const dp = formatEventDateParts(ev.starts_at);
+            const locUrl = safeUrl(ev.location_url);
+            const going = Number(ev.going_count || 0);
+            const interested = Number(ev.interested_count || 0);
+            const rsvp = String(ev.my_rsvp || "");
+            const busy = st.rsvping.has(id);
+            const isSyntheticNixmas = Boolean(ev._nixmas_virtual);
+
+            h += '<article class="oaw-soc-card oaw-ev-card">';
+            h += '<div class="oaw-ev-date">';
+            h += `<span class="oaw-ev-mon">${esc(dp.mon)}</span>`;
+            h += `<span class="oaw-ev-day">${esc(dp.day)}</span>`;
+            h += `<span class="oaw-ev-tm">${esc(dp.time)}</span>`;
+            h += "</div>";
+
+            h += '<div style="min-width:0;display:grid;gap:6px">';
+            h += '<div class="oaw-soc-meta">';
+            if (ev.source === "nixmas-2026") {
+              h += `<span class="chip b">Nixmas${ev._nixmas_day ? ` Day ${ev._nixmas_day}` : ""}</span>`;
+            }
+            if (ev.project_slug) {
+              h += `<button type="button" class="chip y" style="cursor:pointer" data-sact="ev-space" data-slug="${esc(ev.project_slug)}">s/${esc(ev.project_slug)}</button>`;
+            }
+            if (!isSyntheticNixmas) {
+              h += `<span class="chip g">${going} going</span>`;
+              h += `<span class="chip">${interested} interested</span>`;
+            }
+            h += "</div>";
+            h += `<div class="oaw-soc-card-title">${esc(ev.title || "Untitled Event")}</div>`;
+            if (ev.description) {
+              h += `<div class="oaw-soc-card-body">${renderMd(ev.description)}</div>`;
+            }
+            if (locUrl) {
+              h += `<a class="oaw-feed-link" href="${esc(locUrl)}" target="_blank" rel="noopener noreferrer">📍 Join / Open ↗</a>`;
+            } else if (ev.location_url) {
+              h += `<div class="oaw-soc-meta">📍 ${esc(ev.location_url)}</div>`;
+            }
+
+            h += '<div class="oaw-soc-bar" style="padding-top:2px">';
+            if (!isSyntheticNixmas) {
+              h += `<button type="button" class="btn sm oaw-soc-ok${rsvp === "going" ? " on" : ""}" data-sact="ev-rsvp" data-id="${esc(id)}" data-status="${rsvp === "going" ? "none" : "going"}"${busy ? " disabled" : ""}>${rsvp === "going" ? "✓ Going" : "Going"}</button>`;
+              h += `<button type="button" class="btn sm${rsvp === "interested" ? " primary" : ""}" data-sact="ev-rsvp" data-id="${esc(id)}" data-status="${rsvp === "interested" ? "none" : "interested"}"${busy ? " disabled" : ""}>${rsvp === "interested" ? "★ Interested" : "Interested"}</button>`;
+              h += `<a class="btn sm" href="/api/events/${encodeURIComponent(id)}/ics" download style="text-decoration:none;margin-left:auto">↓ .ics</a>`;
+            } else {
+              h += `<a class="btn sm primary" href="/nixmas${ev._nixmas_day ? `/day/${ev._nixmas_day}` : ""}" style="text-decoration:none">Open in Nixmas →</a>`;
+              h += '<a class="btn sm" href="/api/nixmas/calendar.ics" download style="text-decoration:none;margin-left:auto">↓ .ics</a>';
+            }
+            h += "</div></div></article>";
+          }
+          h += "</div>";
+        }
       }
 
       h += "</div>";
@@ -1755,9 +1899,42 @@
       render();
       try {
         const qs = st.scopeSlug ? `?project=${encodeURIComponent(st.scopeSlug)}` : "";
-        const res = await apiFetch("GET", `/api/events${qs}`);
+        const [evRes, nixRes] = await Promise.all([
+          apiFetch("GET", `/api/events${qs}`),
+          apiFetch("GET", "/api/nixmas").catch(() => null),
+        ]);
         if (!alive) return;
-        st.events = Array.isArray(res && res.events) ? res.events : [];
+        const dbEvents = Array.isArray(evRes && evRes.events) ? evRes.events : [];
+        const seenExt = new Set(
+          dbEvents
+            .filter((e) => e && e.source === "nixmas-2026" && e.external_id)
+            .map((e) => String(e.external_id))
+        );
+        const merged = [...dbEvents];
+        if (nixRes && Array.isArray(nixRes.days)) {
+          for (const d of nixRes.days) {
+            const slugMatch = !st.scopeSlug || String(d.project_slug || "").toLowerCase() === st.scopeSlug.toLowerCase();
+            if (!slugMatch || seenExt.has(d.external_id)) continue;
+            merged.push({
+              id: d.event_id || `nixmas-${d.day}`,
+              _nixmas_virtual: !d.event_id,
+              _nixmas_day: d.day,
+              source: "nixmas-2026",
+              external_id: d.external_id,
+              project_slug: d.project_slug || "",
+              title: !d.unlocked ? `Nixmas Day ${d.day} (${d.category}) — Unlocks ${d.date_label}` : `Nixmas Day ${d.day}: ${d.title}`,
+              description: !d.unlocked ? d.teaser : d.description,
+              starts_at: d.starts_at,
+              ends_at: d.ends_at,
+              location_url: !d.unlocked ? `/nixmas/day/${d.day}` : (d.location_url || `/nixmas/day/${d.day}`),
+              going_count: d.going_count || 0,
+              interested_count: d.interested_count || 0,
+              my_rsvp: d.my_rsvp || "",
+            });
+          }
+        }
+        merged.sort((a, b) => Date.parse(a.starts_at || "") - Date.parse(b.starts_at || ""));
+        st.events = merged;
         st.loading = false;
         render();
       } catch (e) {
@@ -1815,7 +1992,25 @@
       if (!btn) return;
       const act = btn.getAttribute("data-sact");
       if (act === "close") closeModal();
-      else if (act === "ev-toggle-create") {
+      else if (act === "ev-view") {
+        const view = btn.getAttribute("data-view");
+        if (view === "grid" || view === "list") {
+          st.view = view;
+          render();
+        }
+      } else if (act === "ev-month") {
+        const delta = Number(btn.getAttribute("data-delta") || "0");
+        st.month = shiftCalendarMonth(st.month, delta);
+        st.selectedDay = "";
+        render();
+      } else if (act === "ev-select-day") {
+        const day = btn.getAttribute("data-day") || "";
+        st.selectedDay = st.selectedDay === day ? "" : day;
+        render();
+      } else if (act === "ev-clear-day") {
+        st.selectedDay = "";
+        render();
+      } else if (act === "ev-toggle-create") {
         if (!st.showCreate && !requireSignIn("creating an event")) return;
         st.showCreate = !st.showCreate;
         render();

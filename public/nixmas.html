@@ -14,11 +14,11 @@
 <meta property="og:url" content="https://www.openaw.org/nixmas">
 <meta property="og:image" content="https://www.openaw.org/og.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/nixmas.css?v=20261207c">
-<link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
+<link rel="stylesheet" href="/nixmas.css?v=20261207f">
+<link rel="stylesheet" href="/openaw-themes.css?v=20261207c">
 <script defer src="/constellation-bar.js?v=20261203i"></script>
-<script defer src="/openaw-themes.js?v=20261207a"></script>
-<script type="module" src="/nixmas.js?v=20261207c"></script>
+<script defer src="/openaw-themes.js?v=20261207d"></script>
+<script type="module" src="/nixmas.js?v=20261207e"></script>
 </head>
 <body>
 <a class="skip" href="#main-content">Skip to content</a>
@@ -63,11 +63,10 @@
       </div>
 
       <div class="hero-actions">
-        <a class="btn btn-primary" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Subscribe All (.ics)</a>
-        <a class="btn btn-emerald" href="#aitherzeal-drop">AitherZeal 35B v2 Drop</a>
-        <a class="btn" href="#advent-grid-section">Browse 25 Doors</a>
-        <a class="btn" href="#jan1-launch">Jan 1 Launch Pricing</a>
-        <a class="btn" href="/">Open World Events ↗</a>
+        <a class="btn btn-primary" href="#launch-trailer">▶ Watch 60s Trailer</a>
+        <a class="btn btn-emerald" href="#aitherzeal-drop">AitherZeal 35B v2</a>
+        <a class="btn" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Subscribe (.ics)</a>
+        <a class="btn" href="#jan1-launch">Jan 1 Launch</a>
       </div>
     </div>
 
@@ -90,6 +89,76 @@
         <div class="countdown-sub">Aitheros WS ($0 Free) + Eusyra Studio (Paid)</div>
       </div>
     </aside>
+  </section>
+
+  <section id="advent-grid-section" class="grid-section" aria-labelledby="grid-heading">
+    <div class="section-head">
+      <div>
+        <h2 id="grid-heading">Advent Calendar</h2>
+        <p class="section-sub">Each door unlocks at 16:00 UTC. Tap any unlocked door for drops, weights, and trailer.</p>
+      </div>
+      <div class="filter-bar" role="group" aria-label="Filter doors">
+        <button type="button" class="filter-btn is-active" data-filter="all">All (25)</button>
+        <button type="button" class="filter-btn" data-filter="unlocked">Unlocked</button>
+        <button type="button" class="filter-btn" data-filter="locked">Sealed</button>
+      </div>
+    </div>
+
+    <div id="nixmas-status" class="status-banner" hidden></div>
+
+    <div id="advent-grid" class="advent-grid" aria-live="polite">
+      <div class="grid-skeleton mono">Loading 25 Days of Nixmas schedule…</div>
+    </div>
+
+    <div class="special-day-banner" role="region" aria-label="Special Celebration Day: Dec 10">
+      <div class="special-day-main">
+        <div class="eyebrow-row">
+          <span class="pill pill-gold">★ SPECIAL DAY · DEC 10 · DAY 04</span>
+          <span class="mono muted special-day-subtag">Born Dec 10, 1815 (Note G) · Aither's Official Birthday</span>
+        </div>
+        <h3 class="special-day-title">Ada Lovelace Day &amp; Aither's Birthday</h3>
+        <p class="special-day-desc">
+          December 10 honors <strong>Ada Lovelace</strong> — the first computer programmer — and celebrates <strong>Aither's official birthday</strong> with our origin essay, <code>/noteg</code> tribute, community posts across X, LinkedIn, and Discord, plus a Sovereign Router bonus drop.
+        </p>
+      </div>
+      <div class="special-day-actions">
+        <button type="button" class="btn btn-primary" data-open-day="4">Open Day 04 · Dec 10</button>
+        <a class="btn" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Save Dec 10 (.ics)</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="launch-trailer" class="trailer-section" aria-labelledby="launch-trailer-heading">
+    <div class="featured-drop-head">
+      <div>
+        <div class="eyebrow-row">
+          <span class="pill pill-gold">DAY 01 · OFFICIAL LAUNCH TRAILER</span>
+          <span class="mono muted featured-sub-tag">60s · 16:9 Widescreen + 9:16 Vertical · Chatterbox-Turbo VO</span>
+        </div>
+        <h2 id="launch-trailer-heading">25 Days of Nixmas — Launch Trailer</h2>
+        <p class="section-sub">
+          AitherZeal 35B v2 &amp; AitherBits 4B v2 open weights, browser WebGPU &amp; 31 KB WASM, <code>awnix</code> immutable Linux, and the January 1 launch of <strong>Aitheros WS ($0 Free)</strong> + <strong>Eusyra Studio</strong>.
+        </p>
+      </div>
+      <div class="featured-drop-actions">
+        <a class="btn btn-sm" href="https://receipts.a30.run/media/nixmas-2026-day01-launch-trailer-16x9.mp4" target="_blank" rel="noopener noreferrer">16:9 MP4 (1080p) ↗</a>
+        <a class="btn btn-sm" href="https://receipts.a30.run/media/nixmas-2026-day01-launch-trailer-9x16.mp4" target="_blank" rel="noopener noreferrer">9:16 Vertical Cut ↗</a>
+        <button type="button" class="btn btn-sm btn-primary" data-open-day="1">Open Day 01 Details</button>
+      </div>
+    </div>
+
+    <div class="trailer-shell">
+      <video
+        id="nixmas-launch-video"
+        class="trailer-video"
+        controls
+        playsinline
+        preload="metadata"
+        poster="/media/nixmas-day01-trailer-poster.jpg"
+      >
+        <source src="https://receipts.a30.run/media/nixmas-2026-day01-launch-trailer-16x9.mp4" type="video/mp4">
+      </video>
+    </div>
   </section>
 
   <section id="aitherzeal-drop" class="featured-drop" aria-labelledby="aitherzeal-drop-heading">
@@ -155,43 +224,6 @@
         <p class="variant-desc">Companion compact tier: 51 tok/s WebGPU or 222 MiB browser RAM in a 31 KB freestanding WASM SIMD128 build.</p>
         <a class="variant-link mono" href="https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0" target="_blank" rel="noopener noreferrer">Hugging Face Weights ↗</a>
       </article>
-    </div>
-  </section>
-
-  <section id="advent-grid-section" class="grid-section" aria-labelledby="grid-heading">
-    <div class="section-head">
-      <div>
-        <h2 id="grid-heading">Advent Calendar</h2>
-        <p class="section-sub">Each door unlocks at 16:00 UTC. Sealed doors withhold spoilers server-side until unlock time.</p>
-      </div>
-      <div class="filter-bar" role="group" aria-label="Filter doors">
-        <button type="button" class="filter-btn is-active" data-filter="all">All (25)</button>
-        <button type="button" class="filter-btn" data-filter="unlocked">Unlocked</button>
-        <button type="button" class="filter-btn" data-filter="locked">Sealed</button>
-      </div>
-    </div>
-
-    <div id="nixmas-status" class="status-banner" hidden></div>
-
-    <div class="special-day-banner" role="region" aria-label="Special Celebration Day: Dec 10">
-      <div class="special-day-main">
-        <div class="eyebrow-row">
-          <span class="pill pill-gold">★ SPECIAL DAY · DEC 10 · DAY 04</span>
-          <span class="mono muted special-day-subtag">Born Dec 10, 1815 (Note G) · Aither's Official Birthday</span>
-        </div>
-        <h3 class="special-day-title">Ada Lovelace Day &amp; Aither's Birthday</h3>
-        <p class="special-day-desc">
-          December 10 honors <strong>Ada Lovelace</strong> — the first computer programmer — and celebrates <strong>Aither's official birthday</strong> with our origin essay, <code>/noteg</code> tribute, community posts across X, LinkedIn, and Discord, plus a Sovereign Router bonus drop.
-        </p>
-      </div>
-      <div class="special-day-actions">
-        <button type="button" class="btn btn-primary" data-open-day="4">Open Day 04 · Dec 10</button>
-        <a class="btn" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Save Dec 10 (.ics)</a>
-      </div>
-    </div>
-
-    <div id="advent-grid" class="advent-grid" aria-live="polite">
-      <div class="grid-skeleton mono">Loading 25 Days of Nixmas schedule…</div>
     </div>
   </section>
 

@@ -243,6 +243,8 @@ test('buildNixmasPayload redacts future days and unlocks past days deterministic
   const payload = buildNixmasPayload({ nowMs: midDec })
   assert.equal(payload.unlocked_count, 4)
   assert.equal(payload.days[0].unlocked, true)
+  assert.ok(payload.days[0].video_url.startsWith('https://receipts.a30.run/media/'))
+  assert.ok(payload.days[0].video_vertical_url.startsWith('https://receipts.a30.run/media/'))
   assert.ok(payload.days[0].links.some((l) => l.url.includes('AitherZeal-35B-v2-PTQ1_0-MoTE')))
   assert.equal(payload.days[3].unlocked, true)
   assert.equal(payload.days[3].special, true)
@@ -319,4 +321,17 @@ test('GET /api/nixmas/calendar.ics emits valid VCALENDAR with 26 VEVENTs (25 day
   assert.ok(ics.includes('Ada Lovelace Day'))
   const count = (ics.match(/BEGIN:VEVENT/g) || []).length
   assert.equal(count, 26)
+})
+
+test('nixmas.html leads with the Advent Calendar before trailer, model drop, and special-day banner', () => {
+  const html = readFileSync(join(PUBLIC_DIR, 'nixmas.html'), 'utf8')
+  const gridSectionIdx = html.indexOf('id="advent-grid-section"')
+  const gridIdx = html.indexOf('id="advent-grid"')
+  const specialIdx = html.indexOf('class="special-day-banner"')
+  const trailerIdx = html.indexOf('id="launch-trailer"')
+  const dropIdx = html.indexOf('id="aitherzeal-drop"')
+  assert.ok(gridSectionIdx > 0 && gridIdx > gridSectionIdx)
+  assert.ok(gridIdx < specialIdx, 'Advent grid should precede the special-day banner')
+  assert.ok(gridSectionIdx < trailerIdx, 'Advent calendar section should lead before #launch-trailer')
+  assert.ok(trailerIdx < dropIdx, 'Launch trailer should appear before #aitherzeal-drop')
 })

@@ -3607,19 +3607,49 @@ runItem = function (r) {
   return _runItem(r);
 };
 async function openRemote(slug, key, threadSid) {
-  const pname = nameOf(slug); if (!pname) return;
-  if (state.project !== pname) { _switchProject(pname); if (!store(pname)._channelsLoaded) await loadChannels(pname); }
-  if (!threadSid && key === "roadmap") { state.channel = "welcome"; state.view = "channel"; await loadChannel(pname, "welcome"); await loadChannel(pname, "roadmap"); renderAll(); return; }
-  if (!threadSid && key === "rfcs") { state.channel = "dev"; state.devTab = "rfcs"; state.view = "channel"; await loadChannel(pname, "rfcs"); renderAll(); return; }
-  if (!threadSid && key === "contribute") { state.channel = "updates"; state.view = "channel"; await loadChannel(pname, "updates"); renderAll(); return; }
-  state.channel = key; state.view = "channel";
-  await loadChannel(pname, key);
+  let pname = nameOf(slug);
+  if (!pname && slug) {
+    try {
+      const pj = await apiFetch("GET", "/api/projects/" + encodeURIComponent(slug) + "/channels");
+      if (pj && pj.project && pj.project.slug) {
+        const p = pj.project;
+        if (!PROJECTS.some((x) => x.slug === p.slug)) {
+          PROJECTS.push({
+            n: p.name, slug: p.slug, ab: p.is_hub ? "oA" : p.name.slice(0, 2), blurb: p.description || "",
+            visibility: p.visibility || "public", group_kind: p.group_kind || "community", world_link: p.world_link || null,
+            join_policy: p.join_policy || "open", repo: p.repo || null, rawRole: pj.role || null,
+            space_link: p.space_link || null, wiki_link: p.wiki_link || null
+          });
+        }
+        state.roles[p.name] = ME ? (ROLE_MAP[pj.role] || "member") : "visitor";
+        if (pj.joined) state.joined[p.name] = true;
+        pname = p.name;
+      }
+    } catch (_) {
+      try { await loadProjects(); pname = nameOf(slug); } catch (__) {}
+    }
+  }
+  if (!pname) {
+    if (threadSid) { window.location.href = "/t/" + encodeURIComponent(threadSid); }
+    return;
+  }
+  if (state.project !== pname) _switchProject(pname);
+  if (!store(pname)._channelsLoaded) await loadChannels(pname);
+  const targetKey = key || "updates";
+  if (!threadSid && targetKey === "roadmap") { state.channel = "welcome"; state.view = "channel"; await loadChannel(pname, "welcome"); await loadChannel(pname, "roadmap"); renderAll(); return; }
+  if (!threadSid && targetKey === "rfcs") { state.channel = "dev"; state.devTab = "rfcs"; state.view = "channel"; await loadChannel(pname, "rfcs"); renderAll(); return; }
+  if (!threadSid && targetKey === "contribute") { state.channel = "updates"; state.view = "channel"; await loadChannel(pname, "updates"); renderAll(); return; }
+  state.channel = targetKey; state.view = "channel";
+  await loadChannel(pname, targetKey);
   if (threadSid) {
-    const c = chan(key), list = c.type === "feed" ? store().feed : (store().posts[key] || []);
+    const s = store(pname);
+    const c = chan(targetKey) || rawChan(targetKey, s) || { type: "forum" };
+    if (c.type !== "feed" && !s.posts[targetKey]) s.posts[targetKey] = [];
+    const list = c.type === "feed" ? s.feed : s.posts[targetKey];
     let it = list.find((x) => x.sid === threadSid);
     if (!it) { const lidv = lid(threadSid); list.push({ id: lidv, sid: threadSid, title: "", tags: [], replies: [], msgs: [], _stub: true }); it = list[list.length - 1]; }
     state.view = "post"; state.postId = it.id;
-    await loadThread(pname, key, it.id);
+    await loadThread(pname, targetKey, it.id);
   }
   renderAll();
 }
@@ -7886,7 +7916,32 @@ async function boot() {
       toast,
       errToast,
       requireSignIn,
-      openThread: (slug, threadId) => openRemote(slug || "openaw", "updates", threadId),
+      openThread: async (arg1, arg2, arg3) => {
+        try {
+          if (arg1 && typeof arg1 === "object") {
+            const slug = arg1.project_slug || arg1.slug || "";
+            const chanKey = arg1.channel_key || arg1.channel || "updates";
+            const tid = arg1.id || arg1.thread_id || "";
+            if (slug && tid) {
+              await openRemote(slug, chanKey, tid);
+              return;
+            }
+            if (tid) {
+              const info = await apiFetch("GET", "/api/threads/" + encodeURIComponent(tid));
+              const th = (info && info.thread) || info || {};
+              if (th.project_slug) {
+                await openRemote(th.project_slug, th.channel_key || "updates", tid);
+                return;
+              }
+              window.location.href = "/t/" + encodeURIComponent(tid);
+              return;
+            }
+          }
+          await openRemote(arg1 || "openaw", arg3 || "updates", arg2);
+        } catch (err) {
+          errToast(err);
+        }
+      },
       openProfile: (login) => {
         if (!login) return;
         state.modal = { type: "profileview", login, loading: true, profile: null };

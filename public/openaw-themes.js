@@ -87,6 +87,7 @@
     ".door-card",
     ".launch-card",
     ".featured-drop",
+    ".trailer-shell",
     ".btn-primary",
     ".sbox",
     ".cta",
@@ -216,25 +217,44 @@
         if (rect.top < 14 || rect.top > vh - 12) continue;
         if (rect.right <= 0 || rect.left >= vw) continue;
 
-        const binsNeeded = Math.max(4, Math.ceil(rect.width / BIN_W) + 1);
+        let rL = 0;
+        let rR = 0;
+        try {
+          const cs = window.getComputedStyle(el);
+          const maxR = Math.min(rect.height * 0.5, rect.width * 0.25);
+          rL = Math.min(maxR, Math.max(0, parseFloat(cs.borderTopLeftRadius) || 0));
+          rR = Math.min(maxR, Math.max(0, parseFloat(cs.borderTopRightRadius) || 0));
+        } catch (_) {}
+        const insetL = Math.max(3, Math.ceil(rL * 0.88));
+        const insetR = Math.max(3, Math.ceil(rR * 0.88));
+        const usableWidth = rect.width - insetL - insetR;
+        if (usableWidth < 24) continue;
+
+        const binsNeeded = Math.max(5, Math.round(usableWidth / BIN_W) + 1);
         let bins = this.store.get(el);
         if (!bins || bins.length !== binsNeeded) {
           const next = new Float32Array(binsNeeded);
           if (bins) {
             const m = Math.min(bins.length, binsNeeded);
             for (let b = 0; b < m; b++) next[b] = bins[b];
+            next[0] = 0;
+            next[binsNeeded - 1] = 0;
           } else if (this.seeded) {
-            this.seedInitialDusting(next, 1.4, 3.8);
+            this.seedInitialDusting(next, 1.4, 3.8, false);
           }
           bins = next;
           this.store.set(el, bins);
         }
+        bins[0] = 0;
+        bins[bins.length - 1] = 0;
         out.push({
           el,
-          left: rect.left + 4,
-          right: rect.right - 4,
+          rectLeft: rect.left,
+          rectRight: rect.right,
+          left: rect.left + insetL,
+          right: rect.right - insetR,
           top: rect.top,
-          width: Math.max(12, rect.width - 8),
+          width: usableWidth,
           bins,
           maxDepth: rect.height < 46 ? 7.5 : MAX_CARD_DEPTH,
         });
@@ -244,19 +264,19 @@
       if (!this.seeded && (out.length > 0 || this.floorBins.length > 0)) {
         this.seeded = true;
         for (const ledge of out) {
-          this.seedInitialDusting(ledge.bins, 1.6, Math.min(4.4, ledge.maxDepth * 0.45));
+          this.seedInitialDusting(ledge.bins, 1.6, Math.min(4.4, ledge.maxDepth * 0.45), false);
         }
-        this.seedInitialDusting(this.floorBins, 2.5, 6.2);
+        this.seedInitialDusting(this.floorBins, 2.5, 6.2, true);
       }
     }
 
-    seedInitialDusting(bins, minH, maxH) {
+    seedInitialDusting(bins, minH, maxH, isFloor) {
       const n = bins.length;
       if (n < 3) return;
       const phase = Math.random() * Math.PI * 2;
       for (let i = 1; i < n - 1; i++) {
         const t = i / (n - 1);
-        const edgeFade = Math.sin(t * Math.PI);
+        const edgeFade = isFloor ? Math.sin(t * Math.PI) : Math.pow(Math.sin(t * Math.PI), 1.45);
         const wave = 0.55 + 0.45 * Math.sin(t * 7.2 + phase);
         bins[i] = Math.max(bins[i], edgeFade * (minH + (maxH - minH) * wave));
       }
@@ -264,11 +284,26 @@
       bins[n - 1] = 0;
     }
 
-    relaxBins(bins, idx, maxDepth) {
+    spawnSpill(x, y, dir, amount) {
+      const count = amount > 1.0 ? 2 : 1;
+      for (let k = 0; k < count && this.puffs.length < 140; k++) {
+        this.puffs.push({
+          x: x + dir * (1 + Math.random() * 2.5),
+          y: y - Math.random() * 1.5,
+          vx: dir * (0.45 + Math.random() * 0.9),
+          vy: 0.35 + Math.random() * 0.85,
+          r: Math.min(2.3, 1.0 + amount * 0.4 + Math.random() * 0.4),
+          life: 0.95,
+        });
+      }
+    }
+
+    relaxBins(bins, idx, maxDepth, ledge) {
       const n = bins.length;
+      if (n < 3) return;
       for (let pass = 0; pass < 2; pass++) {
-        const lo = Math.max(1, idx - 3);
-        const hi = Math.min(n - 2, idx + 3);
+        const lo = Math.max(1, idx - 4);
+        const hi = Math.min(n - 2, idx + 4);
         for (let i = lo; i <= hi; i++) {
           if (bins[i] > maxDepth) bins[i] = maxDepth;
           const diffL = bins[i] - bins[i - 1];
@@ -285,8 +320,30 @@
           }
         }
       }
-      bins[0] = Math.min(bins[0], 1.2);
-      bins[n - 1] = Math.min(bins[n - 1], 1.2);
+      if (ledge) {
+        const lipCap = maxDepth * 0.38;
+        if (n > 3 && bins[1] > lipCap) {
+          const excess = (bins[1] - lipCap) * 0.5;
+          bins[1] -= excess;
+          bins[0] += excess;
+        }
+        if (n > 3 && bins[n - 2] > lipCap) {
+          const excess = (bins[n - 2] - lipCap) * 0.5;
+          bins[n - 2] -= excess;
+          bins[n - 1] += excess;
+        }
+        if (bins[0] > 0.08) {
+          this.spawnSpill(ledge.left, ledge.top, -1, bins[0]);
+        }
+        if (bins[n - 1] > 0.08) {
+          this.spawnSpill(ledge.right, ledge.top, 1, bins[n - 1]);
+        }
+        bins[0] = 0;
+        bins[n - 1] = 0;
+      } else {
+        bins[0] = Math.min(bins[0], 1.2);
+        bins[n - 1] = Math.min(bins[n - 1], 1.2);
+      }
     }
 
     handlePointer(e) {
@@ -303,14 +360,15 @@
         const l = this.ledges[i];
         if (mx < l.left - 12 || mx > l.right + 12) continue;
         if (Math.abs(my - l.top) > 18) continue;
-        const center = Math.floor((mx - l.left) / BIN_W);
-        for (let b = Math.max(0, center - 2); b <= Math.min(l.bins.length - 1, center + 2); b++) {
+        const step = l.width / Math.max(1, l.bins.length - 1);
+        const center = Math.round((mx - l.left) / step);
+        for (let b = Math.max(1, center - 2); b <= Math.min(l.bins.length - 2, center + 2); b++) {
           if (l.bins[b] > 0.8) {
             const scooped = Math.min(l.bins[b], 2.8);
             l.bins[b] -= scooped;
-            if (this.puffs.length < 90 && Math.random() < 0.7) {
+            if (this.puffs.length < 110 && Math.random() < 0.7) {
               this.puffs.push({
-                x: l.left + b * BIN_W + (Math.random() - 0.5) * 5,
+                x: l.left + b * step + (Math.random() - 0.5) * 5,
                 y: l.top - l.bins[b] - 2,
                 vx: Math.max(-3.5, Math.min(3.5, dx * 0.16 + (Math.random() - 0.5) * 1.4)),
                 vy: -0.9 - Math.random() * 1.8,
@@ -326,11 +384,12 @@
     shake() {
       if (!this.running) return;
       for (const l of this.ledges) {
+        const step = l.width / Math.max(1, l.bins.length - 1);
         for (let b = 0; b < l.bins.length; b++) {
           const h = l.bins[b];
           if (h > 1.0 && this.puffs.length < 180 && b % 2 === 0) {
             this.puffs.push({
-              x: l.left + b * BIN_W,
+              x: l.left + b * step,
               y: l.top - h,
               vx: (Math.random() - 0.5) * 3.8,
               vy: -1.4 - Math.random() * 2.8,
@@ -392,14 +451,17 @@
       }
     }
 
-    drawDrift(ctx, left, baseY, bins, withIcicles) {
+    drawDrift(ctx, left, width, baseY, bins, withIcicles) {
       const n = bins.length;
-      if (n < 3) return;
+      if (n < 3 || width < 8) return;
       let maxH = 0;
       for (let i = 0; i < n; i++) if (bins[i] > maxH) maxH = bins[i];
       if (maxH < 0.45) return;
 
-      const grad = ctx.createLinearGradient(0, baseY - maxH - 1, 0, baseY + 2);
+      const step = width / (n - 1);
+      const right = left + width;
+
+      const grad = ctx.createLinearGradient(0, baseY - maxH - 1, 0, baseY + 1);
       if (currentTheme === "frost") {
         grad.addColorStop(0, "rgba(244, 250, 255, 0.94)");
         grad.addColorStop(1, "rgba(186, 224, 250, 0.72)");
@@ -408,42 +470,62 @@
         grad.addColorStop(1, "rgba(218, 236, 248, 0.76)");
       }
 
-      ctx.beginPath();
-      ctx.moveTo(left, baseY + 1);
-      for (let i = 0; i < n; i++) {
-        const x = left + i * BIN_W;
-        const y = baseY - bins[i];
-        if (i === 0) {
-          ctx.lineTo(x, y);
-        } else {
-          const prevX = left + (i - 1) * BIN_W;
+      const traceTop = () => {
+        ctx.moveTo(left, baseY - bins[0]);
+        for (let i = 1; i < n - 1; i++) {
+          const prevX = left + (i - 1) * step;
           const prevY = baseY - bins[i - 1];
-          const midX = (prevX + x) * 0.5;
-          const midY = (prevY + y) * 0.5;
-          ctx.quadraticCurveTo(prevX, prevY, midX, midY);
+          const x = left + i * step;
+          const y = baseY - bins[i];
+          ctx.quadraticCurveTo(prevX, prevY, (prevX + x) * 0.5, (prevY + y) * 0.5);
         }
+        ctx.quadraticCurveTo(
+          left + (n - 2) * step,
+          baseY - bins[n - 2],
+          right,
+          baseY - bins[n - 1]
+        );
+      };
+
+      ctx.beginPath();
+      ctx.moveTo(left, baseY + 0.5);
+      ctx.lineTo(left, baseY - bins[0]);
+      for (let i = 1; i < n - 1; i++) {
+        const prevX = left + (i - 1) * step;
+        const prevY = baseY - bins[i - 1];
+        const x = left + i * step;
+        const y = baseY - bins[i];
+        ctx.quadraticCurveTo(prevX, prevY, (prevX + x) * 0.5, (prevY + y) * 0.5);
       }
-      ctx.lineTo(left + (n - 1) * BIN_W, baseY + 1);
+      ctx.quadraticCurveTo(
+        left + (n - 2) * step,
+        baseY - bins[n - 2],
+        right,
+        baseY - bins[n - 1]
+      );
+      ctx.lineTo(right, baseY + 0.5);
       ctx.closePath();
       ctx.fillStyle = grad;
       ctx.fill();
 
-      // Subtle crisp rim glint along top of drift
+      // Subtle crisp rim glint along top contour only (never strokes past corners)
+      ctx.beginPath();
+      traceTop();
       ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
       ctx.lineWidth = 0.75;
       ctx.stroke();
 
-      // Delicate icicles hanging under deep card snowcaps
+      // Delicate icicles hanging under deep card snowcaps (strictly interior)
       if (withIcicles && maxH > 7.2) {
         ctx.fillStyle = "rgba(210, 238, 255, 0.48)";
-        for (let i = 2; i < n - 2; i += 5) {
+        for (let i = 3; i < n - 3; i += 5) {
           if (bins[i] > 7.5) {
-            const ix = left + i * BIN_W;
+            const ix = left + i * step;
             const len = Math.min(7, (bins[i] - 6.5) * 1.15);
             ctx.beginPath();
-            ctx.moveTo(ix - 1.4, baseY + 1);
-            ctx.lineTo(ix + 1.4, baseY + 1);
-            ctx.lineTo(ix, baseY + 1 + len);
+            ctx.moveTo(ix - 1.4, baseY + 0.5);
+            ctx.lineTo(ix + 1.4, baseY + 0.5);
+            ctx.lineTo(ix, baseY + 0.5 + len);
             ctx.closePath();
             ctx.fill();
           }
@@ -459,10 +541,10 @@
       // Draw accumulated snow on every visible card/ledge
       for (let i = 0; i < this.ledges.length; i++) {
         const l = this.ledges[i];
-        this.drawDrift(ctx, l.left, l.top + 1, l.bins, true);
+        this.drawDrift(ctx, l.left, l.width, l.top + 1, l.bins, true);
       }
       // Draw gentle bottom-of-viewport snowbank
-      this.drawDrift(ctx, 0, this.h, this.floorBins, false);
+      this.drawDrift(ctx, 0, this.w, this.h, this.floorBins, false);
 
       // Draw falling snowflakes
       for (let i = 0; i < this.flakes.length; i++) {
@@ -484,7 +566,7 @@
         }
       }
 
-      // Draw interactive powder puffs
+      // Draw interactive powder puffs & edge-spill snow drops
       for (let i = 0; i < this.puffs.length; i++) {
         const p = this.puffs[i];
         ctx.fillStyle = `rgba(255, 255, 255, ${(p.life * 0.85).toFixed(2)})`;
@@ -518,13 +600,40 @@
         if (f.collides) {
           for (let j = 0; j < this.ledges.length; j++) {
             const l = this.ledges[j];
-            if (f.x < l.left || f.x > l.right) continue;
-            const bin = Math.max(0, Math.min(l.bins.length - 1, Math.floor((f.x - l.left) / BIN_W)));
+            if (f.x < l.rectLeft || f.x > l.rectRight) continue;
+            if (f.y < l.top - l.maxDepth - 2 || f.y > l.top + 8) continue;
+
+            // Flakes hitting the rounded corner shoulder slide right off the edge
+            if (f.x < l.left) {
+              if (f.y >= l.top - 1) {
+                f.vx = -Math.max(0.65, Math.abs(f.vx) + 0.45);
+                f.vy = Math.max(f.vy, 1.1);
+              }
+              continue;
+            }
+            if (f.x > l.right) {
+              if (f.y >= l.top - 1) {
+                f.vx = Math.max(0.65, Math.abs(f.vx) + 0.45);
+                f.vy = Math.max(f.vy, 1.1);
+              }
+              continue;
+            }
+
+            const step = l.width / (l.bins.length - 1);
+            const bin = Math.max(0, Math.min(l.bins.length - 1, Math.round((f.x - l.left) / step)));
             const surfaceY = l.top - l.bins[bin];
             if (f.y >= surfaceY && f.y <= l.top + 6) {
+              // Lip bins never hold overhangs — snow spills off the edge
+              if (bin === 0 || bin === l.bins.length - 1) {
+                const dir = bin === 0 ? -1 : 1;
+                this.spawnSpill(dir < 0 ? l.left : l.right, l.top, dir, 0.7);
+                f.vx = dir * (0.75 + Math.random() * 0.55);
+                f.vy = Math.max(f.vy, 1.15);
+                break;
+              }
               if (l.bins[bin] < l.maxDepth && Math.random() < 0.72) {
                 l.bins[bin] = Math.min(l.maxDepth, l.bins[bin] + 0.75 + f.r * 0.25);
-                this.relaxBins(l.bins, bin, l.maxDepth);
+                this.relaxBins(l.bins, bin, l.maxDepth, l);
                 landed = true;
                 break;
               }
@@ -533,10 +642,10 @@
         }
 
         if (!landed && f.y >= this.h - 2) {
-          const fb = Math.max(0, Math.min(this.floorBins.length - 1, Math.floor(f.x / BIN_W)));
+          const fb = Math.max(0, Math.min(this.floorBins.length - 1, Math.floor((f.x / Math.max(1, this.w)) * (this.floorBins.length - 1))));
           if (f.collides && this.floorBins[fb] < MAX_FLOOR_DEPTH) {
             this.floorBins[fb] = Math.min(MAX_FLOOR_DEPTH, this.floorBins[fb] + 0.65);
-            this.relaxBins(this.floorBins, fb, MAX_FLOOR_DEPTH);
+            this.relaxBins(this.floorBins, fb, MAX_FLOOR_DEPTH, null);
           }
           landed = true;
         }

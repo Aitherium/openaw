@@ -228,6 +228,23 @@ function openDayModal(dayNum, pushUrl = true) {
   }
   if (day.unlocked) {
     h += `<h3 id="modal-title" class="modal-title">${esc(day.title)}</h3>`;
+    const vidUrl = safeHttps(day.video_url);
+    const vidVert = safeHttps(day.video_vertical_url);
+    const posterUrl = safeHttps(day.poster_url);
+    if (vidUrl) {
+      h += `<div class="modal-video-wrap">`;
+      h += `<video class="modal-video" controls playsinline preload="metadata"${posterUrl ? ` poster="${esc(posterUrl)}"` : ""}>`;
+      h += `<source src="${esc(vidUrl)}" type="video/mp4">`;
+      h += `</video>`;
+      h += `<div class="modal-video-bar">`;
+      h += `<span class="mono muted">Official Launch Trailer${day.video_duration ? ` · ${esc(day.video_duration)}` : ""}</span>`;
+      h += `<div class="modal-video-links">`;
+      h += `<a class="btn btn-sm" href="${esc(vidUrl)}" target="_blank" rel="noopener noreferrer">16:9 MP4 ↗</a>`;
+      if (vidVert) {
+        h += `<a class="btn btn-sm" href="${esc(vidVert)}" target="_blank" rel="noopener noreferrer">9:16 Vertical ↗</a>`;
+      }
+      h += `</div></div></div>`;
+    }
     h += `<p class="modal-desc">${esc(day.description)}</p>`;
     const specs = Array.isArray(day.specs) ? day.specs.filter(Boolean) : [];
     if (specs.length) {
@@ -297,6 +314,11 @@ function openDayModal(dayNum, pushUrl = true) {
 
 function closeDayModal() {
   if (!els.modalBackdrop) return;
+  if (els.modalBody) {
+    els.modalBody.querySelectorAll("video").forEach((v) => {
+      try { v.pause(); } catch (_) {}
+    });
+  }
   els.modalBackdrop.hidden = true;
   state.activeDayNum = null;
   if (window.history && typeof window.history.replaceState === "function") {

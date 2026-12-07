@@ -141,12 +141,17 @@ test('Required public/ static page bundles exist on disk (blocks partial-worktre
 
   const indexHtml = readFileSync(join(PUBLIC_DIR, 'index.html'), 'utf8')
   assert.ok(indexHtml.includes('data-theme="nixmas"'), 'index.html should first-paint in Nixmas holiday theme')
-  assert.ok(indexHtml.includes('/app.js?v=20261207b'), 'index.html must cache-bust app.js so returning visitors do not run stale pre-Nixmas theme code')
-  assert.ok(indexHtml.includes('/openaw-themes.js?v=20261207b'), 'index.html must load cache-busted openaw-themes.js')
+  assert.match(indexHtml, /\/app\.js\?v=202612\d{2}[a-z0-9]*/, 'index.html must cache-bust app.js so returning visitors do not run stale pre-Nixmas theme code')
+  assert.match(indexHtml, /\/openaw-themes\.js\?v=202612\d{2}[a-z0-9]*/, 'index.html must load cache-busted openaw-themes.js')
+  assert.match(indexHtml, /\/social-ui\.js\?v=202612\d{2}[a-z0-9]*/, 'index.html must load cache-busted social-ui.js')
 
   const themeJs = readFileSync(join(PUBLIC_DIR, 'openaw-themes.js'), 'utf8')
   assert.ok(themeJs.includes('openaw.theme.season2026'), 'openaw-themes.js must upgrade pre-holiday saved dark/light into nixmas for Nixmas 2026 season')
   assert.ok(themeJs.includes('rescanSnow'), 'openaw-themes.js must expose rescanSnow for dynamic SPA homepage ledges')
+  assert.ok(themeJs.includes('spawnSpill'), 'openaw-themes.js must spill snow off rounded ledge edges instead of overhanging')
+
+  const socialJs = readFileSync(join(PUBLIC_DIR, 'social-ui.js'), 'utf8')
+  assert.ok(socialJs.includes('feed-expand'), 'social-ui.js must allow expanding truncated feed posts inline')
 
   const appJs = readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8')
   assert.ok(appJs.includes('Countdown to Nixmas'), 'openaw.org homepage must render Countdown to Nixmas hero')

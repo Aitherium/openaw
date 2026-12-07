@@ -487,8 +487,20 @@ html[data-theme="nixmas"] .oaw-garland {
     radial-gradient(620px 260px at 12% -10%, rgba(52, 211, 153, 0.18), transparent 68%),
     var(--surface, #0B1518);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.34);
+  font-family: var(--sans, "Inter", system-ui, -apple-system, "Segoe UI", sans-serif);
   display: grid;
   gap: 16px;
+}
+
+.user-foot .theme-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.user-foot .theme-seg button {
+  padding: 5px 4px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .nixmas-home-top {
@@ -586,11 +598,12 @@ html[data-theme="nixmas"] .oaw-garland {
 
 .nixmas-home-readout {
   font-family: var(--mono, ui-monospace, monospace);
-  font-size: clamp(20px, 3vw, 27px);
+  font-size: clamp(17px, 2.05vw, 22px);
   font-weight: 600;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: var(--ink, #EFF6F9);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .nixmas-home-t-sub {
