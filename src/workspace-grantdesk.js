@@ -19,6 +19,19 @@ const SSN_RE = /\b\d{3}-\d{2}-\d{4}\b/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 const PHONE_RE = /(?<!\d)(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}(?!\d)/g;
 
+function isValidLawPath(rawPath) {
+  const s = String(rawPath || "").trim();
+  if (!s || s.length > 200) return false;
+  if (s.startsWith("/") || s.endsWith("/") || s.includes("%") || s.includes("\\") || s.includes("\0") || s.includes("..")) {
+    return false;
+  }
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9/_.-]{0,199}$/.test(s)) return false;
+  for (const seg of s.split("/")) {
+    if (!seg || seg === "." || seg === ".." || seg.startsWith(".")) return false;
+  }
+  return true;
+}
+
 const DEFAULT_KB_CARDS = [
   {
     slug: "grantdesk-501c3-eligibility-checklist",
@@ -908,15 +921,43 @@ async function runEdgeInvestigation(env, user, body, { authHeader = null, ctx = 
 }
 
 export async function handleGrantLawRoute(req, env, ctx, url, deps) {
-  const { json, errorResponse, readJson, sessionUser, tokenUser, rateLimit, clientIp, handleApi, appOrigin, isSiteAdmin } = deps;
+  const { json, errorResponse, readJson, sessionUser, tokenUser, rateLimit, clientIp, handleApi, appOrigin, isSiteAdmin, assertSameOrigin } = deps;
   const fetchImpl = (env && env.__GRANT_FETCH) || fetch;
   const p = url.pathname;
   const m = req.method;
 
+  const authHeaderVal = (req.headers && req.headers.get && req.headers.get("authorization")) || "";
+  const hasBearer = /^Bearer\s+/i.test(authHeaderVal);
+  const hasCookie = Boolean(req.headers && req.headers.get && req.headers.get("cookie"));
+  let cookieUser = null;
+  let bearerUser = null;
+  let authResolved = false;
+  async function resolveAuth() {
+    if (authResolved) return;
+    authResolved = true;
+    if (hasCookie) {
+      cookieUser = await sessionUser(req, env, { allowBanned: true });
+    }
+    if (hasBearer) {
+      bearerUser = await tokenUser(req, env, { allowBanned: true });
+    }
+  }
   async function resolveUser() {
-    const bearer = await tokenUser(req, env);
-    if (bearer) return bearer;
-    return await sessionUser(req, env);
+    await resolveAuth();
+    if (hasBearer) {
+      return bearerUser || null;
+    }
+    return cookieUser || null;
+  }
+
+  await resolveAuth();
+  if ((cookieUser && cookieUser.banned_at) || (bearerUser && bearerUser.banned_at)) {
+    return errorResponse(403, "banned", "This account is suspended");
+  }
+
+  const viaToken = !cookieUser && Boolean(bearerUser);
+  if (m !== "GET" && m !== "HEAD" && !viaToken && typeof assertSameOrigin === "function") {
+    assertSameOrigin(req, env);
   }
 
   // ── /api/law/* (Global Law read-only proxy + immutable D1 edge cache) ─────
@@ -947,10 +988,12 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
   if (p === "/api/law/kb/sync" && m === "POST") {
     const user = await resolveUser();
     if (!user) return errorResponse(401, "unauthorized", "Sign in or send a Bearer PAT with write scope to sync Global Law KB cards.");
+    if (user.banned_at) return errorResponse(403, "banned", "This account is suspended");
     if (user.scopes && !user.scopes.includes("write")) return errorResponse(403, "forbidden", "Token requires write scope.");
-    if (typeof isSiteAdmin === "function" && !isSiteAdmin(user)) {
+    if (typeof isSiteAdmin === "function" && !isSiteAdmin(user, env)) {
       return errorResponse(403, "forbidden", "Global Law KB sync is restricted to site administrators.");
     }
+    await rateLimit(env.RL_WRITE, `law-sync:${user.id}`);
     await ensureGrantDeskTables(env);
     const body = await readJson(req).catch(() => ({}));
     let cards = Array.isArray(body && body.cards) ? body.cards : null;
@@ -1002,13 +1045,17 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
   if (p === "/api/law/read" && (m === "GET" || m === "HEAD")) {
     const lawPath = String(url.searchParams.get("path") || "").trim();
     const date = String(url.searchParams.get("date") || "").trim();
-    if (!lawPath || lawPath.includes("..") || lawPath.startsWith("/")) {
+    if (!isValidLawPath(lawPath) || (date && !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
       return errorResponse(422, "invalid_path", "Pass a valid Global Law corpus path (from /api/law/find).");
     }
     const immutable = /^\d{4}-\d{2}-\d{2}$/.test(date);
+    const qs = new URLSearchParams({ path: lawPath });
+    if (date) qs.set("date", date);
+    const incText = url.searchParams.get("include_text");
+    if (incText === "true" || incText === "false") qs.set("include_text", incText);
     const up = await callUpstreamLaw(
       env,
-      `/law/read${url.search}`,
+      `/law/read?${qs.toString()}`,
       { method: "GET", immutable, cacheTtlMs: immutable ? 0 : 900000, cacheKind: "law_read", cachePath: lawPath, asOfDate: date },
       fetchImpl
     );
@@ -1019,12 +1066,13 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
     const lawPath = String(url.searchParams.get("path") || "").trim();
     const dateA = String(url.searchParams.get("date_a") || "").trim();
     const dateB = String(url.searchParams.get("date_b") || "").trim();
-    if (!lawPath || lawPath.includes("..") || !/^\d{4}-\d{2}-\d{2}$/.test(dateA) || !/^\d{4}-\d{2}-\d{2}$/.test(dateB)) {
+    if (!isValidLawPath(lawPath) || !/^\d{4}-\d{2}-\d{2}$/.test(dateA) || !/^\d{4}-\d{2}-\d{2}$/.test(dateB)) {
       return errorResponse(422, "invalid", "Pass path, date_a, and date_b (YYYY-MM-DD).");
     }
+    const qs = new URLSearchParams({ path: lawPath, date_a: dateA, date_b: dateB });
     const up = await callUpstreamLaw(
       env,
-      `/law/compare${url.search}`,
+      `/law/compare?${qs.toString()}`,
       { method: "GET", immutable: true, cacheKind: "law_compare", cachePath: lawPath, asOfDate: `${dateA}..${dateB}` },
       fetchImpl
     );
@@ -1262,7 +1310,9 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
   if (p === "/api/grantdesk/kb/publish" && m === "POST") {
     const user = await resolveUser();
     if (!user) return errorResponse(401, "unauthorized", "Sign in or send a Bearer PAT with write scope.");
+    if (user.banned_at) return errorResponse(403, "banned", "This account is suspended");
     if (user.scopes && !user.scopes.includes("write")) return errorResponse(403, "forbidden", "Token requires write scope.");
+    await rateLimit(env.RL_WRITE, `gd-pub:${user.id}`);
     const body = await readJson(req);
     const projectSlug = String((body && body.project) || "").trim();
     if (!projectSlug) return errorResponse(422, "invalid", "Provide project slug to publish KB cards into workspace_docs.");
@@ -1552,6 +1602,7 @@ export const GRANT_LAW_MCP_TOOLS = [
 
 export async function handleGrantLawMcpTool(name, args, deps) {
   const { env, ctx, user, handleApi, appOrigin, need, ToolError } = deps;
+  if (user && user.banned_at) throw new ToolError("This account is suspended");
   const fetchImpl = (env && env.__GRANT_FETCH) || fetch;
   const base = appOrigin(env) || "https://www.openaw.org";
 
@@ -1594,7 +1645,7 @@ export async function handleGrantLawMcpTool(name, args, deps) {
   }
   if (name === "law_read") {
     const lawPath = need(args.path, "path");
-    if (lawPath.includes("..") || lawPath.startsWith("/")) throw new ToolError("Invalid corpus path.");
+    if (!isValidLawPath(lawPath)) throw new ToolError("Invalid corpus path.");
     const qs = new URLSearchParams({ path: lawPath });
     if (args.date) qs.set("date", String(args.date));
     if (args.include_text === false) qs.set("include_text", "false");
@@ -1612,7 +1663,7 @@ export async function handleGrantLawMcpTool(name, args, deps) {
     const lawPath = need(args.path, "path");
     const da = need(args.date_a, "date_a");
     const db = need(args.date_b, "date_b");
-    if (lawPath.includes("..") || lawPath.startsWith("/")) throw new ToolError("Invalid corpus path.");
+    if (!isValidLawPath(lawPath)) throw new ToolError("Invalid corpus path.");
     const qs = new URLSearchParams({ path: lawPath, date_a: da, date_b: db });
     const up = await callUpstreamLaw(
       env,

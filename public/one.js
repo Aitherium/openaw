@@ -20,6 +20,56 @@
       .replace(/"/g, "&quot;");
   }
 
+  function decodeUrlEntities(str) {
+    let out = String(str == null ? "" : str);
+    const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", colon: ":", tab: "\t", newline: "\n", nbsp: " ", sol: "/", bsol: "\\" };
+    for (let pass = 0; pass < 2; pass++) {
+      const next = out.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);?/g, (m, ent) => {
+        if (ent[0] === "#") {
+          const hex = ent[1] === "x" || ent[1] === "X";
+          const code = parseInt(hex ? ent.slice(2) : ent.slice(1), hex ? 16 : 10);
+          if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return "";
+          try { return String.fromCodePoint(code); } catch (_) { return ""; }
+        }
+        const k = ent.toLowerCase();
+        return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m;
+      });
+      if (next === out) break;
+      out = next;
+    }
+    return out;
+  }
+
+  function safeHttpUrl(raw, fallback = "#") {
+    if (window.OpenAWMarkdown && typeof window.OpenAWMarkdown.safeHttpUrl === "function") {
+      return window.OpenAWMarkdown.safeHttpUrl(raw, fallback);
+    }
+    if (raw == null) return fallback;
+    const rawTrimmed = String(raw).trim();
+    if (!rawTrimmed || /\s|["']/.test(rawTrimmed) || /%00|&#0+(?![0-9])|&#x0+(?![0-9a-f])/i.test(rawTrimmed)) return fallback;
+    const decoded = decodeUrlEntities(rawTrimmed);
+    const compact = decoded.replace(/[\u0000-\u0020\u007f]+/g, "").toLowerCase();
+    const trimmed = decoded.replace(/[\u0000-\u001f\u007f]+/g, "").trim();
+    if (!compact || !trimmed || /\s|["']/.test(trimmed) || /%00|&#0+(?![0-9])|&#x0+(?![0-9a-f])/i.test(trimmed)) return fallback;
+    if (/^(?:javascript|vbscript|data|file|blob):/i.test(compact)) return fallback;
+    if (trimmed.startsWith("/")) {
+      if (trimmed.startsWith("//") || trimmed.startsWith("/\\") || trimmed.split(/[?#]/)[0].includes(":")) return fallback;
+      try {
+        const u = new URL(trimmed, "https://openaw.invalid");
+        return u.origin === "https://openaw.invalid" ? trimmed : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+    if (!/^https?:\/\//i.test(compact) || !/^https?:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(trimmed)) return fallback;
+    try {
+      const u = new URL(trimmed);
+      return ((u.protocol === "http:" || u.protocol === "https:") && !u.username && !u.password) ? trimmed : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
   function showToast(msg) {
     const el = $("one-toast");
     el.textContent = msg;
@@ -29,7 +79,12 @@
   }
 
   async function apiJson(url, opts = {}) {
-    const res = await fetch(url, opts);
+    const method = String((opts && opts.method) || "GET").toUpperCase();
+    const headers = Object.assign({}, (opts && opts.headers) || {});
+    if (method !== "GET" && method !== "HEAD") {
+      headers["x-openaw-csrf"] = "1";
+    }
+    const res = await fetch(url, Object.assign({}, opts, { headers }));
     const ct = (res.headers.get("content-type") || "").toLowerCase();
     const data = ct.includes("application/json") ? await res.json() : await res.text();
     return { ok: res.ok, status: res.status, data };

@@ -322,21 +322,23 @@ async function listRelayBindings(env, project, channel = "") {
   return { bindings, active_binding: active };
 }
 
-function canConfigureRelay({ user, membership, project, can, isSiteAdmin }) {
-  if (!user) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
-  if (typeof can === "function" && can("lead", { user, membership, project })) return true;
-  if (membership && ["owner", "lead"].includes(membership.role)) return true;
+function canConfigureRelay({ user, membership, project, can, isSiteAdmin, env }) {
+  if (!user || user.banned_at) return false;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
+  if (typeof can === "function" && can("lead", { user, membership, project }, env)) return true;
+  if (membership && !membership.banned_at && ["owner", "lead"].includes(membership.role)) return true;
   return false;
 }
 
 export function createRealtimeRoutes(deps) {
-  const { json, fail, newId, nowIso, readJson, loadProject, membershipOf, can, isSiteAdmin, audit } = deps;
+  const { json, fail, one, newId, nowIso, readJson, loadProject, membershipOf, can, isSiteAdmin, audit } = deps;
 
   async function requireRead(env, user, slug) {
+    if (user && user.banned_at) fail(403, "banned", "This account is suspended");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
+    if (user && membership && membership.banned_at) fail(403, "banned", "You are banned from this workspace");
     return { project, membership };
   }
 
@@ -399,6 +401,36 @@ export function createRealtimeRoutes(deps) {
               const sleepMs = Math.min(750, Math.max(50, deadline - Date.now()));
               await new Promise((r) => setTimeout(r, sleepMs));
               if (req.signal && req.signal.aborted) break;
+              let stillAllowed = true;
+              try {
+                let freshUser = user || null;
+                if (user && user.id && env && env.DB) {
+                  const dbUser = typeof one === "function"
+                    ? await one(env, "SELECT * FROM users WHERE id = ?", user.id)
+                    : await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(user.id).first();
+                  if (!dbUser || dbUser.banned_at) {
+                    stillAllowed = false;
+                  } else {
+                    freshUser = dbUser;
+                  }
+                }
+                if (stillAllowed) {
+                  const freshProject = await loadProject(env, slug);
+                  const freshMembership = await membershipOf(env, freshProject.id, freshUser && freshUser.id);
+                  if (!can("read", { user: freshUser, membership: freshMembership, project: freshProject }, env)) {
+                    stillAllowed = false;
+                  } else if (freshUser && freshMembership && freshMembership.banned_at) {
+                    stillAllowed = false;
+                  }
+                }
+              } catch {
+                stillAllowed = false;
+              }
+              if (!stillAllowed) {
+                send(`event: revoked\ndata: ${JSON.stringify({ code: "access_revoked" })}\n\n`);
+                try { controller.close(); } catch { /* ignore */ }
+                return;
+              }
               const delta = await queryWorkspaceEvents(env, project, { since: cursor, channel, type, limit: 50 });
               if (delta.events.length > 0) {
                 for (const ev of delta.events) {
@@ -437,7 +469,13 @@ export function createRealtimeRoutes(deps) {
     // POST /api/projects/:slug/presence — heartbeat { channel, typing, status }
     ["POST", /^\/api\/projects\/([\w-]+)\/presence$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to publish workspace presence");
+      if (user.banned_at) fail(403, "banned", "This account is suspended");
       const { project, membership } = await requireRead(env, user, slug);
+      if (membership && membership.banned_at) fail(403, "banned", "You are banned from this workspace");
+      const isAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
+      if (!isAdmin && !membership) {
+        fail(403, "forbidden", "Join this workspace to publish workspace presence");
+      }
       await ensureRealtimeTables(env);
       const body = await readJson(req);
       const channel = cleanChannel(body.channel, "general");
@@ -446,7 +484,7 @@ export function createRealtimeRoutes(deps) {
         : "online";
       const typing = Boolean(body.typing);
       const now = nowIso();
-      const role = (membership && membership.role) || (isSiteAdmin && isSiteAdmin(user) ? "lead" : "member");
+      const role = (membership && !membership.banned_at && membership.role) || (isSiteAdmin && isSiteAdmin(user, env) ? "lead" : "member");
 
       await env.DB.prepare(
         `INSERT INTO workspace_presence
@@ -489,15 +527,17 @@ export function createRealtimeRoutes(deps) {
         project: { id: project.id, slug: project.slug, name: project.name },
         bindings,
         active_binding,
-        can_configure: canConfigureRelay({ user, membership, project, can, isSiteAdmin })
+        can_configure: canConfigureRelay({ user, membership, project, can, isSiteAdmin, env })
       });
     }],
 
     // PUT /api/projects/:slug/relay
     ["PUT", /^\/api\/projects\/([\w-]+)\/relay$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to configure AitherRelay bindings");
+      if (user.banned_at) fail(403, "banned", "This account is suspended");
       const { project, membership } = await requireRead(env, user, slug);
-      if (!canConfigureRelay({ user, membership, project, can, isSiteAdmin })) {
+      if (membership && membership.banned_at) fail(403, "banned", "You are banned from this workspace");
+      if (!canConfigureRelay({ user, membership, project, can, isSiteAdmin, env })) {
         fail(403, "forbidden", "Only Space leads or owners can configure AitherRelay bindings");
       }
       await ensureRealtimeTables(env);

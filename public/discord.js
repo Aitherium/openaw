@@ -1,6 +1,56 @@
 // openAW Discord Agent Roster, Server Onboarding & Inference Mode (/discord)
 // Strict CSP: external ES module, zero innerHTML from untrusted strings, zero inline handlers.
 
+function decodeUrlEntities(str) {
+  let out = String(str == null ? '' : str)
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", colon: ':', tab: '\t', newline: '\n', nbsp: ' ', sol: '/', bsol: '\\' }
+  for (let pass = 0; pass < 2; pass++) {
+    const next = out.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);?/g, (m, ent) => {
+      if (ent[0] === '#') {
+        const hex = ent[1] === 'x' || ent[1] === 'X'
+        const code = parseInt(hex ? ent.slice(2) : ent.slice(1), hex ? 16 : 10)
+        if (!Number.isFinite(code) || code <= 0 || code > 0x10ffff) return ''
+        try { return String.fromCodePoint(code) } catch (_) { return '' }
+      }
+      const k = ent.toLowerCase()
+      return Object.prototype.hasOwnProperty.call(named, k) ? named[k] : m
+    })
+    if (next === out) break
+    out = next
+  }
+  return out
+}
+
+function safeHttpUrl(raw, fallback = '#') {
+  if (typeof window !== 'undefined' && window.OpenAWMarkdown && typeof window.OpenAWMarkdown.safeHttpUrl === 'function') {
+    return window.OpenAWMarkdown.safeHttpUrl(raw, fallback)
+  }
+  if (raw == null) return fallback
+  const rawTrimmed = String(raw).trim()
+  if (!rawTrimmed || /\s|["']/.test(rawTrimmed) || /%00|&#0+(?![0-9])|&#x0+(?![0-9a-f])/i.test(rawTrimmed)) return fallback
+  const decoded = decodeUrlEntities(rawTrimmed)
+  const compact = decoded.replace(/[\u0000-\u0020\u007f]+/g, '').toLowerCase()
+  const trimmed = decoded.replace(/[\u0000-\u001f\u007f]+/g, '').trim()
+  if (!compact || !trimmed || /\s|["']/.test(trimmed) || /%00|&#0+(?![0-9])|&#x0+(?![0-9a-f])/i.test(trimmed)) return fallback
+  if (/^(?:javascript|vbscript|data|file|blob):/i.test(compact)) return fallback
+  if (trimmed.startsWith('/')) {
+    if (trimmed.startsWith('//') || trimmed.startsWith('/\\') || trimmed.split(/[?#]/)[0].includes(':')) return fallback
+    try {
+      const u = new URL(trimmed, 'https://openaw.invalid')
+      return u.origin === 'https://openaw.invalid' ? trimmed : fallback
+    } catch (_) {
+      return fallback
+    }
+  }
+  if (!/^https?:\/\//i.test(compact) || !/^https?:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(trimmed)) return fallback
+  try {
+    const u = new URL(trimmed)
+    return ((u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password) ? trimmed : fallback
+  } catch (_) {
+    return fallback
+  }
+}
+
 const FALLBACK_FAMILIES = [
   { id: 'core', label: 'Core' },
   { id: 'engineering_security', label: 'Engineering & Security' },
@@ -702,7 +752,7 @@ function renderCredits() {
   linksWrap.replaceChildren(
     ...state.hostedCredits.map((c) => {
       const a = el('a', 'btn btn-sm', `${c.name || `$${c.price_usd} Credits`} ↗`)
-      a.href = c.shop_url || `https://aitherium.com/shop?sku=${encodeURIComponent(c.sku || c.id)}`
+      a.href = safeHttpUrl(c.shop_url, `https://aitherium.com/shop?sku=${encodeURIComponent(c.sku || c.id)}`)
       a.target = '_blank'
       a.rel = 'noopener noreferrer'
       return a
@@ -1111,6 +1161,7 @@ async function submitOwnerDecision(guildId, action, serverName, buttons) {
       headers: {
         'content-type': 'application/json',
         accept: 'application/json',
+        'x-openaw-csrf': '1',
       },
       credentials: 'same-origin',
       body: JSON.stringify(notes ? { notes } : {}),
@@ -1206,9 +1257,37 @@ function renderErrorWithLogin(container, msg, loginUrl) {
   }
   container.replaceChildren(document.createTextNode(msg))
   if (loginUrl) {
-    const link = el('a', '', 'Create / Sign In with Aionyn →')
-    link.href = loginUrl
-    container.appendChild(link)
+    try {
+      const u = new URL(loginUrl, window.location.origin)
+      if (u.pathname === '/auth/aitherium/start') {
+        const form = el('form', '')
+        form.method = 'post'
+        form.action = '/auth/aitherium/start'
+        form.style.display = 'inline'
+        form.style.marginLeft = '8px'
+        const fields = {
+          age18: 'yes',
+          terms: 'yes',
+          next: u.searchParams.get('next') || '/discord',
+          screen_hint: u.searchParams.get('screen_hint') || 'signup',
+        }
+        for (const [k, v] of Object.entries(fields)) {
+          const inp = document.createElement('input')
+          inp.type = 'hidden'
+          inp.name = k
+          inp.value = v
+          form.appendChild(inp)
+        }
+        const btn = el('button', 'btn btn-sm', 'Create / Sign In with Aionyn →')
+        btn.type = 'submit'
+        form.appendChild(btn)
+        container.appendChild(form)
+      } else if (u.protocol === 'http:' || u.protocol === 'https:') {
+        const link = el('a', '', 'Create / Sign In with Aionyn →')
+        link.href = u.href
+        container.appendChild(link)
+      }
+    } catch (_) {}
   }
   container.hidden = false
 }
@@ -1371,6 +1450,7 @@ async function submitServerValidation(payloadOverride) {
       headers: {
         'content-type': 'application/json',
         accept: 'application/json',
+        'x-openaw-csrf': '1',
       },
       credentials: 'same-origin',
       body: JSON.stringify(body),
@@ -1549,9 +1629,10 @@ function renderInstallPlan(data) {
 
       const actions = el('div', 'sku-actions')
       actions.appendChild(el('span', 'sku-price', formatUsd(item.price_monthly_usd)))
-      if (item.shop_url) {
+      const shopHref = safeHttpUrl(item.shop_url, '')
+      if (shopHref) {
         const link = el('a', 'btn btn-sm btn-primary', 'Checkout on AitherShop ↗')
-        link.href = item.shop_url
+        link.href = shopHref
         link.target = '_blank'
         link.rel = 'noopener noreferrer'
         actions.appendChild(link)
@@ -1663,6 +1744,7 @@ async function generateInstallPlan() {
       headers: {
         'content-type': 'application/json',
         accept: 'application/json',
+        'x-openaw-csrf': '1',
       },
       credentials: 'same-origin',
       body: JSON.stringify(body),
@@ -1779,6 +1861,7 @@ async function sendAnonymousFeedback(rating) {
       headers: {
         'content-type': 'application/json',
         accept: 'application/json',
+        'x-openaw-csrf': '1',
       },
       body: JSON.stringify(payload),
     })

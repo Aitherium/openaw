@@ -174,6 +174,7 @@ const BASE_ENV = {
   APP_ORIGIN: ORIGIN,
   API_ORIGIN: 'https://api.aitherium.com',
   MIN_GITHUB_ACCOUNT_DAYS: '7',
+  SITE_ADMIN_LOGINS: 'david',
   DB: db,
   RL_WRITE: { async limit() { return { success: true } } },
   RL_AUTH: { async limit() { return { success: true } } },

@@ -320,6 +320,9 @@ function can(action, { user, membership, project, channel, thread }) {
       if (channel.type === 'feed') return r >= 1
       if (channel.type === 'forum') return project.discussion_policy === 'members' ? r >= 1 : r >= 2
       return false
+    case 'vote':
+      if (membership && membership.muted_until && membership.muted_until > new Date().toISOString()) return false
+      return project && project.discussion_policy === 'members' ? r >= 1 : r >= 2
     case 'lead':
       return r >= 3 || isSiteAdmin(user)
     default:
@@ -979,7 +982,8 @@ test('renderOgPermalink: /u/:login, /s/:slug, /t/:id with strict HTML escaping, 
   assert.equal(uHtml.includes('<script>alert(1)</script>'), false, 'raw script tag MUST be escaped')
   assert.ok(uHtml.includes('name="twitter:card" content="summary_large_image"'))
   assert.ok(uHtml.includes('http-equiv="refresh" content="0;url=/#u=david"'))
-  assert.ok(uHtml.includes('window.location.replace("/#u=david")'))
+  assert.equal(uHtml.includes('window.location.replace'), false, 'CSP-safe redirect uses meta refresh without inline script')
+  assert.equal(/<script(?![^>]*\bsrc=)/i.test(uHtml), false, 'permalink HTML must contain zero inline scripts')
 
   // 2. Public Space permalink
   const sRes = await renderOgPermalink(BASE_ENV, new URL(`${ORIGIN}/s/openaw`), deps)
@@ -1011,4 +1015,116 @@ test('renderOgPermalink: /u/:login, /s/:slug, /t/:id with strict HTML escaping, 
   // 6. Unmatched path returns null
   const unmatched = await renderOgPermalink(BASE_ENV, new URL(`${ORIGIN}/api/config`), deps)
   assert.equal(unmatched, null)
+})
+
+test('GAP-03 & GAP-06: Opportunities & Events enforce project_slug membership/ban checks, prevent Space-lead hijack, and reject schemaless/credentialed URLs', async () => {
+  // 1. Non-member outsider cannot tag public Space "openaw" in opportunities or events (403)
+  assert.equal((await callRoute('POST', '/api/opportunities', {
+    user: USERS.stranger,
+    body: { kind: 'bounty', project_slug: 'openaw', title: 'Spoofed Hub Bounty' },
+  })).status, 403)
+  assert.equal((await callRoute('POST', '/api/events', {
+    user: USERS.stranger,
+    body: { project_slug: 'openaw', title: 'Spoofed Event', starts_at: '2026-12-20T12:00:00Z' },
+  })).status, 403)
+
+  // Non-existent project_slug rejected (404)
+  assert.equal((await callRoute('POST', '/api/opportunities', {
+    user: USERS.alice,
+    body: { kind: 'bounty', project_slug: 'no-such-space', title: 'Ghost Space Bounty' },
+  })).status, 404)
+
+  // 2. Project-banned member cannot tag that Space in opportunities or events (403)
+  await run(BASE_ENV, "INSERT OR REPLACE INTO memberships (project_id, user_id, role, banned_at) VALUES ('prj_pub','u_alice','member',?)", nowIso())
+  try {
+    assert.equal((await callRoute('POST', '/api/opportunities', {
+      user: USERS.alice,
+      body: { kind: 'job', project_slug: 'openaw', title: 'Banned Member Opp' },
+    })).status, 403)
+    assert.equal((await callRoute('POST', '/api/events', {
+      user: USERS.alice,
+      body: { project_slug: 'openaw', title: 'Banned Member Event', starts_at: '2026-12-20T12:00:00Z' },
+    })).status, 403)
+  } finally {
+    await run(BASE_ENV, "UPDATE memberships SET banned_at = NULL WHERE project_id = 'prj_pub' AND user_id = 'u_alice'")
+  }
+
+  // 3. Even if a legacy opportunity row exists for a non-member tagged to openaw, Space lead cannot PATCH/hijack it (403)
+  await run(
+    BASE_ENV,
+    "INSERT INTO opportunities (id, author_id, project_slug, kind, title, body, compensation, skills_json, external_url, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    'opp_legacy_outsider', 'u_stranger', 'openaw', 'bounty', 'Outsider Opp', 'Body', '$10', '[]', '', 'open', nowIso()
+  )
+  assert.equal((await callRoute('PATCH', '/api/opportunities/opp_legacy_outsider', {
+    user: USERS.roger, // lead of openaw
+    body: { title: 'Hijacked Title', status: 'closed' },
+  })).status, 403)
+  assert.equal((await callRoute('GET', '/api/opportunities/opp_legacy_outsider/applications', {
+    user: USERS.roger,
+  })).status, 403)
+
+  // 4. URL sanitizer rejects schemaless https:host, credentialed/empty userinfo, and authority backslash (400)
+  for (const badUrl of [
+    'https:evil.example/foo',
+    'https://user:pass@evil.example/foo',
+    'https://@evil.example/foo',
+    'https://:@evil.example/foo',
+    'https://evil.example\\@good.example/foo',
+  ]) {
+    assert.equal((await callRoute('POST', '/api/opportunities', {
+      user: USERS.alice,
+      body: { kind: 'bounty', title: 'Bad URL Opp', external_url: badUrl },
+    })).status, 400, `POST /api/opportunities must reject ${badUrl}`)
+    assert.equal((await callRoute('POST', '/api/feed/posts', {
+      user: USERS.alice,
+      body: { body: 'Bad URL Feed', link_url: badUrl },
+    })).status, 400, `POST /api/feed/posts must reject ${badUrl}`)
+    assert.equal((await callRoute('POST', '/api/events', {
+      user: USERS.alice,
+      body: { title: 'Bad URL Event', starts_at: '2026-12-20T12:00:00Z', location_url: badUrl },
+    })).status, 400, `POST /api/events must reject ${badUrl}`)
+  }
+})
+
+test('R2-GAP-03: POST /api/comments/:id/vote enforces can("vote") and blocks non-members and project-banned members in public Spaces', async () => {
+  await run(
+    BASE_ENV,
+    "INSERT INTO projects (id, slug, name, description, is_hub, visibility, join_policy, discussion_policy, position) VALUES ('prj_contrib','contrib-space','Contrib Space','Contrib-only public space',0,'public','open','contributors',2)"
+  )
+  await run(BASE_ENV, "INSERT INTO memberships (project_id, user_id, role) VALUES ('prj_contrib','u_david','owner')")
+  await run(BASE_ENV, "INSERT INTO memberships (project_id, user_id, role) VALUES ('prj_contrib','u_alice','contributor')")
+  await run(BASE_ENV, "INSERT INTO channels (id, project_id, key, name, type, indexable) VALUES ('ch_contrib_upd','prj_contrib','updates','Updates','forum',1)")
+  const now = nowIso()
+  await run(
+    BASE_ENV,
+    "INSERT INTO threads (id, channel_id, project_id, kind, title, body, author_id, tags, reply_count, vote_count, created_at, updated_at, last_activity_at) VALUES ('thr_contrib_1','ch_contrib_upd','prj_contrib','post','Contrib Thread','Body','u_david','[\"Update\"]',1,0,?,?,?)",
+    now, now, now
+  )
+  await run(
+    BASE_ENV,
+    "INSERT INTO messages (id, channel_id, thread_id, author_id, body, vote_score, created_at) VALUES ('msg_contrib_1','ch_contrib_upd','thr_contrib_1','u_david','Contrib comment',0,?)",
+    now
+  )
+
+  // Non-member (stranger) -> 403
+  assert.equal(
+    (await callRoute('POST', '/api/comments/msg_contrib_1/vote', { user: USERS.stranger, body: { dir: 1 } })).status,
+    403
+  )
+
+  // Active contributor (alice) -> 200
+  const okVote = await callRoute('POST', '/api/comments/msg_contrib_1/vote', { user: USERS.alice, body: { dir: 1 } })
+  assert.equal(okVote.status, 200)
+  assert.equal((await okVote.json()).vote_score, 1)
+
+  // Project-banned member (alice banned in prj_contrib) -> 403
+  await run(BASE_ENV, "UPDATE memberships SET banned_at = ? WHERE project_id = 'prj_contrib' AND user_id = 'u_alice'", now)
+  try {
+    assert.equal(
+      (await callRoute('POST', '/api/comments/msg_contrib_1/vote', { user: USERS.alice, body: { dir: -1 } })).status,
+      403
+    )
+  } finally {
+    await run(BASE_ENV, "UPDATE memberships SET banned_at = NULL WHERE project_id = 'prj_contrib' AND user_id = 'u_alice'")
+  }
 })

@@ -2,9 +2,9 @@
 """Generate the Aitherium Universe catalogs for cloudflare/openaw-app from real repo manifests.
 
 Outputs (ZERO fabricated entries):
-  - public/data/mcp-catalog.json      (all 334 AitherOS mcp_*.py modules / ~2,000+ AST-extracted tools)
+  - public/data/mcp-catalog.json      (all 358 AitherOS mcp_*.py modules / ~2,749 AST-extracted tools)
   - public/data/shop-catalog.json     (AitherShop canonical commerce spine from shop_catalog_seed + marketplace_catalog + product_billing)
-  - public/data/bricks-catalog.json   (102 bricks + 14 guides from awkno, 123 skills from SKILL.md, 63 Forge agents from roster.yaml)
+  - public/data/bricks-catalog.json   (97 bricks + 14 guides from awkno, 126 skills from SKILL.md, 63 Forge agents from roster.yaml)
   - public/ecosystem-catalog.js       (lean boot bundle: awpack packs, 23 flagship constellation surfaces with 100% bidirectional crossLinks, aionyn, counts)
   - public/constellation-bar.js       (zero-dependency Obsidian Shadow-DOM top switcher derived from ecosystem.yaml)
 """
@@ -1097,7 +1097,6 @@ def ecosystem_surfaces(
             "openawRoute": "/#app=aithersearch",
             "localPort": 8114,
             "installCmd": "adk search 'AitherOS architecture'",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "openaw",
             "action": "openbuiltin",
             "appSlug": "aithersearch",
@@ -1139,7 +1138,6 @@ def ecosystem_surfaces(
             "url": "https://aitherium.com/shop",
             "openawRoute": "/#app=aithershop",
             "installCmd": "adk pack list",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aithershop",
@@ -1161,7 +1159,6 @@ def ecosystem_surfaces(
             "openawRoute": "/#app=mcp-portal",
             "localPort": 8182,
             "installCmd": "adk mcp status",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "mcp-portal",
@@ -1248,7 +1245,7 @@ def ecosystem_surfaces(
             "discordInviteUrl": "https://discord.gg/GMbqjgtGh7",
             "discordGuildId": "1572106292145950720",
             "openawRoute": "/#app=eusyra",
-            "repoUrl": "https://github.com/Aitherium/eusyra-studio",
+            "repoUrl": "https://github.com/Aitherium/eusyra",
             "projectSlug": "openaw",
             "action": "openbuiltin",
             "appSlug": "eusyra",
@@ -1268,7 +1265,6 @@ def ecosystem_surfaces(
             "summary": "Shared creator rendering engine powering Eusyra Studio: image, video, 3D avatars, LUT/EXR color grading, and LoRA pipelines.",
             "url": "https://forge.aitherium.com/",
             "openawRoute": "/#app=media-forge",
-            "repoUrl": "https://github.com/Aitherium/media-forge",
             "projectSlug": "openaw",
             "action": "openbuiltin",
             "appSlug": "media-forge",
@@ -1289,7 +1285,6 @@ def ecosystem_surfaces(
             "url": "/#app=aithercanvas",
             "openawRoute": "/#app=aithercanvas",
             "installCmd": "adk pack enable aithercanvas",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aithercanvas",
@@ -1310,7 +1305,6 @@ def ecosystem_surfaces(
             "url": "/#app=forge-ide",
             "openawRoute": "/#app=forge-ide",
             "installCmd": "adk doctor && awgit status",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "forge-ide",
@@ -1331,7 +1325,6 @@ def ecosystem_surfaces(
             "url": "/#app=prometheus",
             "openawRoute": "/#app=prometheus",
             "installCmd": "awpredict engines",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "prometheus",
@@ -1373,7 +1366,6 @@ def ecosystem_surfaces(
             "url": "/#app=aithermesh",
             "openawRoute": "/#app=aithermesh",
             "installCmd": "adk agents ls",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aithermesh",
@@ -1437,7 +1429,6 @@ def ecosystem_surfaces(
             "url": "https://app.aitherium.com/",
             "openawRoute": "/#app=aitheros",
             "installCmd": "pip install awdk && adk doctor",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aitheros",
@@ -1560,7 +1551,7 @@ def ecosystem_surfaces(
             "status": "Live",
             "comingSoon": False,
             "domainNote": "Live at developer.aitherium.com · 173 topics · OpenAPI 3.1 · llms.txt · MCP & awdk v4",
-            "summary": "Official developer portal for awdk v4, Bonsai 2.5 inference, routed MCP gateway, 102 awkno bricks, OpenAPI 3.1 specs, and unified Aionyn + openAW Bearer auth.",
+            "summary": "Official developer portal for awdk v4, Bonsai 2.5 inference, routed MCP gateway, 97 awkno bricks, OpenAPI 3.1 specs, and unified Aionyn + openAW Bearer auth.",
             "url": "https://developer.aitherium.com/",
             "secondaryUrl": "https://developer.aitherium.com/dev-console",
             "secondaryLabel": "Dev Console",

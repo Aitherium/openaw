@@ -292,6 +292,11 @@ test('adversarial XSS suite: >= 16 distinct XSS payloads are completely neutrali
     { name: 'html anchor javascript + onclick', input: '<a href="javascript:alert(1)" onclick="alert(2)">click</a>' },
     { name: 'details ontoggle + summary onclick', input: '<details open ontoggle="alert(1)"><summary onclick="alert(2)">Title</summary>Safe body</details>' },
     { name: 'attribute breakout via quotes', input: '<a href="https://example.com/a&quot;onclick=&quot;alert(1)">breakout</a>' },
+    { name: 'empty userinfo link', input: '[x](https://@evil.example/)' },
+    { name: 'colon empty userinfo link', input: '[x](https://:@evil.example/)' },
+    { name: 'authority backslash link', input: '[x](https://evil.example\\@good.example/)' },
+    { name: 'nul entity link', input: '[x](https://evil.example/&#x00;foo)' },
+    { name: 'percent nul link', input: '[x](https://evil.example/%00)' },
   ];
 
   for (const { name, input } of payloads) {

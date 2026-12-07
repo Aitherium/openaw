@@ -39,6 +39,8 @@
     tab: '\t',
     newline: '\n',
     nbsp: ' ',
+    sol: '/',
+    bsol: '\\',
   };
 
   function decodeEntities(str) {
@@ -66,13 +68,20 @@
 
   /**
    * Strict URL sanitizer.
-   * kind === 'src'  -> https:// ONLY
+   * kind === 'src'  -> https:// or self-hosted /api/media/<id> ONLY
    * kind === 'href' -> https://, http://, or single-leading-slash relative path (/...) ONLY
-   * Explicitly blocks javascript:, vbscript:, data:, protocol-relative //, and control-char obfuscations.
+   * Explicitly blocks javascript:, vbscript:, data:, file:, blob:, protocol-relative //, /\, and control-char obfuscations.
    */
+  const SAFE_MEDIA_PATH_RE = /^\/api\/media\/[A-Za-z0-9_-]{4,80}$/;
+  const FORBIDDEN_SCHEME_RE = /^(?:javascript|vbscript|data|file|blob):/i;
+  const NUL_OBFUSCATION_RE = /%00|&#0+(?![0-9])|&#x0+(?![0-9a-f])/i;
+
   function sanitizeUrl(rawUrl, kind) {
     if (rawUrl == null) return null;
-    const decoded = decodeEntities(String(rawUrl));
+    const rawTrimmed = String(rawUrl).trim();
+    if (!rawTrimmed || /\s|["']/.test(rawTrimmed) || NUL_OBFUSCATION_RE.test(rawTrimmed)) return null;
+    const decoded = decodeEntities(rawTrimmed);
+    if (NUL_OBFUSCATION_RE.test(decoded)) return null;
     // Remove ASCII control characters and whitespace used to obfuscate schemes (e.g. "java\tscript:")
     const strippedForCheck = decoded.replace(/[\u0000-\u0020\u007f]+/g, '');
     if (!strippedForCheck) return null;
@@ -80,31 +89,72 @@
     const trimmed = decoded.replace(/[\u0000-\u001f\u007f]+/g, '').trim();
     if (!trimmed) return null;
 
-    // Reject whitespace inside URLs to prevent attribute/parser tricks
-    if (/\s/.test(trimmed)) return null;
+    // Reject whitespace or quotes inside URLs to prevent attribute/parser tricks
+    if (/\s|["']/.test(trimmed)) return null;
 
     const lower = strippedForCheck.toLowerCase();
+    if (FORBIDDEN_SCHEME_RE.test(lower)) return null;
 
     if (kind === 'src') {
+      if (SAFE_MEDIA_PATH_RE.test(trimmed)) return trimmed;
       if (!lower.startsWith('https://')) return null;
-      // Must have a host after https://
-      if (!/^https:\/\/[^\s/?#]+/i.test(trimmed)) return null;
-      return trimmed;
+      if (!/^https:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(trimmed)) return null;
+      try {
+        const u = new URL(trimmed);
+        return (u.protocol === 'https:' && !u.username && !u.password) ? trimmed : null;
+      } catch (_) {
+        return null;
+      }
     }
 
     // href
     if (lower.startsWith('https://') || lower.startsWith('http://')) {
-      if (!/^https?:\/\/[^\s/?#]+/i.test(trimmed)) return null;
-      return trimmed;
+      if (!/^https?:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(trimmed)) return null;
+      try {
+        const u = new URL(trimmed);
+        return ((u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password) ? trimmed : null;
+      } catch (_) {
+        return null;
+      }
     }
 
     // Relative path starting with single '/' (strictly disallow '//' protocol-relative and '/\')
     if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')) {
-      // Ensure no sneaky scheme before a slash
-      return trimmed;
+      const beforeQuery = trimmed.split(/[?#]/)[0];
+      if (beforeQuery.includes(':')) return null;
+      try {
+        const u = new URL(trimmed, 'https://openaw.invalid');
+        if (u.origin !== 'https://openaw.invalid') return null;
+        return trimmed;
+      } catch (_) {
+        return null;
+      }
     }
 
     return null;
+  }
+
+  function safeHttpUrl(rawUrl, fallback = '#') {
+    const clean = sanitizeUrl(rawUrl, 'href');
+    return clean || fallback;
+  }
+
+  function safeMediaUrl(rawUrl, fallback = '') {
+    if (rawUrl == null) return fallback;
+    const clean = sanitizeUrl(rawUrl, 'src');
+    if (clean) return clean;
+    const rawTrimmed = String(rawUrl).trim();
+    if (!rawTrimmed || /\s|["']/.test(rawTrimmed) || NUL_OBFUSCATION_RE.test(rawTrimmed)) return fallback;
+    const decoded = decodeEntities(rawTrimmed).replace(/[\u0000-\u001f\u007f]+/g, '').trim();
+    if (!decoded || /\s|["']/.test(decoded) || NUL_OBFUSCATION_RE.test(decoded)) return fallback;
+    if (FORBIDDEN_SCHEME_RE.test(decoded.replace(/[\u0000-\u0020\u007f]+/g, '').toLowerCase())) return fallback;
+    if (typeof location !== 'undefined' && location && location.origin && /^http:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(decoded)) {
+      try {
+        const u = new URL(decoded);
+        if (!u.username && !u.password && u.origin === location.origin && SAFE_MEDIA_PATH_RE.test(u.pathname)) return u.pathname;
+      } catch (_) {}
+    }
+    return fallback;
   }
 
   // Tags whose entire element AND inner contents are stripped
@@ -1433,5 +1483,7 @@
     renderInline,
     escapeHtml,
     sanitizeUrl,
+    safeHttpUrl,
+    safeMediaUrl,
   });
 });

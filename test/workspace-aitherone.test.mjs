@@ -181,6 +181,7 @@ async function seedDb(db) {
     db.prepare('INSERT INTO projects (id, slug, name, visibility, join_policy) VALUES (?,?,?,?,?)')
       .bind('p_priv', 'secret-org', 'Secret Org', 'private', 'invite'),
     db.prepare('INSERT INTO memberships (project_id, user_id, role) VALUES (?,?,?)').bind('p_priv', 'u_m', 'owner'),
+    db.prepare('INSERT INTO memberships (project_id, user_id, role) VALUES (?,?,?)').bind('p_openaw', 'u_m', 'owner'),
   ])
 }
 
@@ -327,6 +328,63 @@ test('AitherOne on openAW: free status, notebooks, unified docs, proposals, data
     const payload = JSON.parse(mcpCall.result.content[0].text)
     assert.equal(payload.pricing.tier, 'free_for_openaw_members')
   } finally {
+    db.close()
+  }
+})
+
+test('R2-GAP-06: repoForProject() rejects .. traversal segments in description and repo_full_name for docs/tasks sync', async () => {
+  const db = makeSqliteD1()
+  const origFetch = globalThis.fetch
+  const fetchedUrls = []
+  try {
+    await seedDb(db)
+    await db.prepare('INSERT INTO projects (id, slug, name, description, repo_full_name, visibility, join_policy) VALUES (?,?,?,?,?,?,?)')
+      .bind('p_trav1', 'trav-desc', 'Trav Desc', 'Repo: https://github.com/../acme check', null, 'public', 'open')
+      .run()
+    await db.prepare('INSERT INTO projects (id, slug, name, description, repo_full_name, visibility, join_policy) VALUES (?,?,?,?,?,?,?)')
+      .bind('p_trav2', 'trav-col', 'Trav Col', '', '../acme', 'public', 'open')
+      .run()
+    await db.prepare('INSERT INTO memberships (project_id, user_id, role) VALUES (?,?,?)')
+      .bind('p_trav1', 'u_m', 'owner')
+      .run()
+    await db.prepare('INSERT INTO memberships (project_id, user_id, role) VALUES (?,?,?)')
+      .bind('p_trav2', 'u_m', 'owner')
+      .run()
+
+    globalThis.fetch = async (url) => {
+      fetchedUrls.push(String(url))
+      return new Response('not found', { status: 404 })
+    }
+
+    const env = { DB: db, ASSETS: { fetch: () => new Response('not found', { status: 404 }) } }
+    for (const slug of ['trav-desc', 'trav-col']) {
+      const docsSync = await worker.fetch(new Request(`${ORIGIN}/api/projects/${slug}/docs/sync-github`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${TOK_MEMBER}`, 'content-type': 'application/json' },
+        body: '{}',
+      }), env, CTX)
+      assert.equal(docsSync.status, 400)
+
+      const tasksSync = await worker.fetch(new Request(`${ORIGIN}/api/projects/${slug}/tasks/sync-github`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${TOK_MEMBER}`, 'content-type': 'application/json' },
+        body: '{}',
+      }), env, CTX)
+      assert.equal(tasksSync.status, 400)
+
+      const docsList = await worker.fetch(new Request(`${ORIGIN}/api/projects/${slug}/docs`), env, CTX)
+      assert.equal(docsList.status, 200)
+      assert.equal((await docsList.json()).repo, null)
+
+      const tasksList = await worker.fetch(new Request(`${ORIGIN}/api/projects/${slug}/tasks`), env, CTX)
+      assert.equal(tasksList.status, 200)
+      assert.equal((await tasksList.json()).repo, null)
+    }
+
+    assert.equal(fetchedUrls.some((u) => u.includes('..')), false, `Unexpected .. fetch: ${fetchedUrls.join(', ')}`)
+    assert.equal(fetchedUrls.length, 0)
+  } finally {
+    globalThis.fetch = origFetch
     db.close()
   }
 })

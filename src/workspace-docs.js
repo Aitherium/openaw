@@ -66,8 +66,28 @@ function cleanIcon(v) {
 function cleanUrl(v) {
   if (v === null || v === void 0 || v === "") return null;
   const s = String(v).trim().slice(0, 400);
-  if (!/^https?:\/\//i.test(s)) return null;
-  return s;
+  if (!s || /\s|["']|%00|\0/.test(s)) return null;
+  if (!/^https?:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(s)) return null;
+  try {
+    const u = new URL(s);
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+function isValidGithubRepo(candidate) {
+  if (!candidate || typeof candidate !== "string") return false;
+  const parts = candidate.split("/");
+  if (parts.length !== 2) return false;
+  const [owner, repo] = parts;
+  if (!owner || !repo) return false;
+  if (owner === "." || owner === ".." || owner.includes("..")) return false;
+  if (repo === "." || repo === ".." || repo.includes("..")) return false;
+  if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(owner)) return false;
+  if (!/^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?$/.test(repo)) return false;
+  return true;
 }
 
 function repoForProject(project) {
@@ -76,18 +96,21 @@ function repoForProject(project) {
     .replace(/^https?:\/\/github\.com\//i, "")
     .replace(/\.git$/i, "")
     .replace(/^\/+|\/+$/g, "");
-  if (/^[\w.-]+\/[\w.-]+$/.test(direct)) return direct;
+  if (isValidGithubRepo(direct)) return direct;
   const desc = String((project && project.description) || "");
-  const m = /github\.com\/([\w.-]+\/[\w.-]+)/i.exec(desc);
-  if (m && m[1]) return m[1].replace(/[.,;)]+$/, "").replace(/\.git$/i, "");
+  const m = /github\.com\/([^\s/?#]+\/[^\s/?#]+)/i.exec(desc);
+  if (m && m[1]) {
+    const cand = m[1].replace(/[.,;)]+$/, "").replace(/\.git$/i, "");
+    if (isValidGithubRepo(cand)) return cand;
+  }
   return null;
 }
 
-function canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin }) {
-  if (!user) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
-  if (can("lead", { user, membership, project })) return true;
-  if (membership && ["owner", "lead", "contributor", "member"].includes(membership.role)) return true;
+function canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env }) {
+  if (!user || user.banned_at) return false;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
+  if (can("lead", { user, membership, project }, env)) return true;
+  if (membership && !membership.banned_at && ["owner", "lead", "contributor", "member"].includes(membership.role)) return true;
   return false;
 }
 
@@ -147,18 +170,22 @@ export function createDocRoutes(deps) {
   } = deps;
 
   async function requireRead(env, user, slug) {
+    if (user && user.banned_at) fail(403, "banned", "This account is suspended");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
+    if (user && membership && membership.banned_at) fail(403, "banned", "You are banned from this workspace");
     return { project, membership };
   }
 
   async function requireEdit(env, user, slug) {
     if (!user) fail(401, "auth_required", "Sign in to edit workspace docs");
+    if (user.banned_at) fail(403, "banned", "This account is suspended");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
-    if (!canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin })) {
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
+    if (membership && membership.banned_at) fail(403, "banned", "You are banned from this workspace");
+    if (!canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env })) {
       fail(403, "forbidden", "Join this workspace to create or edit docs");
     }
     return { project, membership };
@@ -207,7 +234,7 @@ export function createDocRoutes(deps) {
     return null;
   }
 
-  async function syncGithubIntoDocs(env, project, actorLogin, { throwOnError = false } = {}) {
+  async function syncGithubIntoDocs(env, project, actorLogin, { throwOnError = false, useProjectToken = true } = {}) {
     const repo = repoForProject(project);
     if (!repo) {
       if (throwOnError) fail(400, "no_repo_linked", `No GitHub repository is linked to ${project.name} yet.`);
@@ -215,7 +242,7 @@ export function createDocRoutes(deps) {
     }
     await ensureDocsTables(env);
     const rawHeaders = { "user-agent": "openAW-DocsSync/1.0" };
-    const projTok = typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
+    const projTok = useProjectToken && typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
     if (projTok) rawHeaders.authorization = `Bearer ${projTok}`;
 
     const results = await Promise.all(
@@ -296,7 +323,7 @@ export function createDocRoutes(deps) {
       repo: repoForProject(project),
       docs: filtered.map(formatDocSummary),
       total: rows.length,
-      can_edit: canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin })
+      can_edit: canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env })
     };
   }
 
@@ -309,11 +336,10 @@ export function createDocRoutes(deps) {
       let syncNote = null;
       if (repo && project.visibility === "public") {
         const lastAt = autoDocsSyncAt.get(project.id) || 0;
-        const wantForce = url.searchParams.get("sync") === "github";
-        if (wantForce || (Date.now() - lastAt) > AUTO_DOCS_COOLDOWN_MS) {
+        if ((Date.now() - lastAt) > AUTO_DOCS_COOLDOWN_MS) {
           const existing = await one(env, "SELECT COUNT(*) AS n FROM workspace_docs WHERE project_id = ?", project.id);
-          if (wantForce || !existing || Number(existing.n || 0) === 0) {
-            const sr = await syncGithubIntoDocs(env, project, (user && user.login) || "github-sync", { throwOnError: false }).catch(() => null);
+          if (!existing || Number(existing.n || 0) === 0) {
+            const sr = await syncGithubIntoDocs(env, project, (user && user.login) || "github-sync", { throwOnError: false, useProjectToken: false }).catch(() => null);
             if (sr && sr.note) syncNote = sr.note;
           } else {
             autoDocsSyncAt.set(project.id, Date.now());
@@ -327,12 +353,9 @@ export function createDocRoutes(deps) {
     }],
 
     ["POST", /^\/api\/projects\/([\w-]+)\/docs\/sync-github$/, async ({ env, user }, slug) => {
-      if (!user) fail(401, "auth_required", "Sign in to sync GitHub docs");
-      const { project, membership } = await requireRead(env, user, slug);
-      if (project.visibility !== "public" && !canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin })) {
-        fail(403, "forbidden", "Join this workspace to sync GitHub docs");
-      }
-      const sr = await syncGithubIntoDocs(env, project, user.login || user.id, { throwOnError: true });
+      const { project, membership } = await requireEdit(env, user, slug);
+      const useProjectToken = Boolean(can("lead", { user, membership, project }, env));
+      const sr = await syncGithubIntoDocs(env, project, user.login || user.id, { throwOnError: true, useProjectToken });
       await audit(env, {
         projectId: project.id,
         actorId: user.id,
@@ -423,7 +446,7 @@ export function createDocRoutes(deps) {
         project: project.slug,
         doc: formatDocFull(doc),
         revisions,
-        can_edit: canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin })
+        can_edit: canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env })
       });
     }],
 
@@ -544,7 +567,7 @@ export function createDocRoutes(deps) {
       await ensureDocsTables(env);
       const existing = await findDoc(env, project.id, docKey);
       if (!existing) fail(404, "not_found", "Document not found");
-      const isLeadOrAdmin = can("lead", { user, membership, project }) || (typeof isSiteAdmin === "function" && isSiteAdmin(user));
+      const isLeadOrAdmin = can("lead", { user, membership, project }, env) || (typeof isSiteAdmin === "function" && isSiteAdmin(user, env));
       const actor = user.login || user.id;
       if (!isLeadOrAdmin && existing.created_by !== actor && existing.created_by !== user.id) {
         fail(403, "forbidden", "Only the page creator or a workspace lead can delete pages");

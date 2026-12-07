@@ -32,8 +32,8 @@
     <h1>AitherOS = Windows = macOS = <span class="gold-text">RHEL</span>.</h1>
     <p class="lede">Every computing era created a new operating system. AI still runs inside rented browser tabs. We built the complete sovereign OS stack — from immutable bare-metal Linux (<code>awnix</code>) and a zero-libc inference kernel (<code>awzeal</code>) up to a Living Desktop (<code>AitherDesktop</code>).</p>
     <div class="grid-4">
-      <div class="panel highlight"><span class="metric-num gold">1 / 62</span><span class="metric-lbl">Aither in Core · 62 Forge agents (paid / Enterprise)</span></div>
-      <div class="panel"><span class="metric-num em">40+ / 2,543</span><span class="metric-lbl">Core local tools · Paid packs &amp; Enterprise catalog</span></div>
+      <div class="panel highlight"><span class="metric-num gold">1 / 63</span><span class="metric-lbl">Aither in Core · 63 Forge agents (paid / Enterprise)</span></div>
+      <div class="panel"><span class="metric-num em">40+ / 2,749</span><span class="metric-lbl">Core local tools · 358 MCP modules &amp; Enterprise catalog</span></div>
       <div class="panel"><span class="metric-num">Core / 314</span><span class="metric-lbl">Free local OS · 314 full Enterprise services</span></div>
       <div class="panel"><span class="metric-num gold">0 B</span><span class="metric-lbl">Data forced off your hardware</span></div>
     </div>
@@ -168,11 +168,11 @@
     <p class="kicker em">04 · Bare-Metal &amp; Fleet Provisioning</p>
     <h2>Plug Into Gigabit LAN. Provisioned in 60 Seconds.</h2>
     <p class="lede"><code>awnix</code> is an immutable <code>bootc</code> Linux OS paired with <code>awboot</code> (built-in ProxyDHCP + TFTP + HTTP Boot + remote <code>inst.sshd</code> console + automatic error log telemetry).</p>
-    <pre class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://192.168.1.112:8141
-$ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
-  [proxydhcp] mac=9c:bf:0d:02:47:dd ipxe=True -> http://192.168.1.112:8141/boot/9c:bf:0d:02:47:dd.ipxe
-  [http]      streaming container.tar 2087M @ 105 MB/s (19s) -> /tmp/awnix-container
-  [inst.sshd] remote console LIVE at root@192.168.1.194 (zero screen-reading, auto %onerror log upload)
+    <pre class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://192.0.2.112:8141
+$ awboot host pxe-once 00:00:5e:00:53:01 --image awnix-hypr
+  [proxydhcp] mac=00:00:5e:00:53:01 ipxe=True -> http://192.0.2.112:8141/boot/00:00:5e:00:53:01.ipxe
+  [http]      streaming container.tar 2087M @ 105 MB/s (19s) -> /var/tmp/awnix-container
+  [inst.sshd] remote console LIVE at root@192.0.2.194 (zero screen-reading, auto %onerror log upload)
   [bootc]     switched to localhost/awnix-hypr:latest · atomic rollback via greenboot armed</pre>
   </section>
 
@@ -191,7 +191,7 @@ $ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
       </div>
       <div class="panel highlight">
         <h3><code>Aither</code> (Default Daemon)</h3>
-        <p>Always-on default spirit included in Core — orchestrates any licensed specialist Forge agents you add (62-agent paid/Enterprise roster), scheduled <code>awrise</code> wakes, and WireGuard mesh peers.</p>
+        <p>Always-on default spirit included in Core — orchestrates any licensed specialist Forge agents you add (63-agent paid/Enterprise roster), scheduled <code>awrise</code> wakes, and WireGuard mesh peers.</p>
       </div>
     </div>
   </section>
@@ -220,7 +220,7 @@ $ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
            4. <strong>AitherCanvas</strong> ($49/mo spatial workflows)<br>
            5. <strong>Plutus Markets</strong> ($29/mo or $149 once · Coming Soon)<br>
            6. <strong>TaxDesk</strong> ($199/mo local 1040/1099-B · Coming Soon)<br>
-           7. <strong>Specialist Forge Agents &amp; 68 MCP Packs</strong> (62-agent catalog · 2,090+ tools · $5–$199/mo)<br>
+           7. <strong>Specialist Forge Agents &amp; 68 MCP Packs</strong> (63-agent catalog · 2,749 tools across 358 modules · $5–$199/mo)<br>
            8. <strong>Enterprise Appliances, 406 Operator Tools &amp; Rooms</strong> ($299–$12k/mo)</p>
       </div>
     </div>
@@ -265,7 +265,7 @@ $ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
       </div>
       <div class="panel highlight">
         <h3>4. Sovereign Enterprise &amp; Defense</h3>
-        <p>Air-gapped / on-prem appliances ($299–$12,000/mo), Secure MCP Hosting ($19/mo), and dedicated Company Rooms ($999–$2,999/mo).</p>
+        <p>Air-gapped / on-prem appliances ($299–$12,000/mo), Secure MCP Hosting ($19/mo), and dedicated Company Rooms ($299–$999/mo).</p>
       </div>
     </div>
   </section>

@@ -1,4 +1,4 @@
-import { ensureSocialTables, createSocialRoutes, renderOgPermalink } from "./social/social-api.js";
+import { ensureSocialTables, createSocialRoutes, renderOgPermalink, VALID_REACTION_EMOJIS, isForbiddenPublicHost } from "./social/social-api.js";
 import { ensureTasksTables, createTaskRoutes, TASK_MCP_TOOLS, handleTaskMcpTool, TASK_OPENAPI_PATHS } from "./workspace-tasks.js";
 import { ensureDocsTables, createDocRoutes, DOC_MCP_TOOLS, handleDocMcpTool, DOC_OPENAPI_PATHS } from "./workspace-docs.js";
 import { ensureRealtimeTables, emitWorkspaceEvent, createRealtimeRoutes, REALTIME_MCP_TOOLS, handleRealtimeMcpTool, REALTIME_OPENAPI_PATHS } from "./workspace-realtime.js";
@@ -39,6 +39,48 @@ var CSP = [
   "frame-ancestors 'none'",
   "upgrade-insecure-requests"
 ].join("; ");
+var CSP_HTTP = CSP.replace(/;\s*upgrade-insecure-requests\b/, "");
+function isLoopbackUrlOrigin(rawUrl) {
+  if (!rawUrl) return null;
+  try {
+    const u = new URL(String(rawUrl));
+    const h = u.hostname.toLowerCase();
+    if (h === "127.0.0.1" || h === "localhost" || h === "[::1]" || h === "::1") {
+      return u.origin;
+    }
+  } catch {
+  }
+  return null;
+}
+__name(isLoopbackUrlOrigin, "isLoopbackUrlOrigin");
+function buildSecurityCsp(env) {
+  const httpsApp = isHttpsApp(env);
+  if (env && env.SELF_HOSTED_OFFLINE === "1") {
+    const issuerOrigin = isLoopbackUrlOrigin(aitheriumIssuer(env));
+    const formAction = issuerOrigin ? `form-action 'self' ${issuerOrigin}` : "form-action 'self'";
+    const parts = [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "style-src-attr 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "media-src 'self' blob:",
+      "connect-src 'self'",
+      "frame-src 'self'",
+      "worker-src 'self' blob:",
+      "font-src 'self'",
+      "manifest-src 'self'",
+      "base-uri 'none'",
+      "object-src 'none'",
+      formAction,
+      "frame-ancestors 'none'"
+    ];
+    if (httpsApp) parts.push("upgrade-insecure-requests");
+    return parts.join("; ");
+  }
+  return httpsApp ? CSP : CSP_HTTP;
+}
+__name(buildSecurityCsp, "buildSecurityCsp");
 var SECURITY_HEADERS = {
   "Content-Security-Policy": CSP,
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
@@ -52,7 +94,19 @@ var SECURITY_HEADERS = {
 function withSecurity(res, env) {
   if (res.status === 101 || res.webSocket) return res;
   const out = new Response(res.body, res);
-  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  const httpsApp = isHttpsApp(env);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    if (k === "Strict-Transport-Security") {
+      if (httpsApp && !out.headers.has(k)) out.headers.set(k, v);
+      else if (!httpsApp) out.headers.delete(k);
+      continue;
+    }
+    if (k === "Content-Security-Policy") {
+      if (!out.headers.has(k)) out.headers.set(k, buildSecurityCsp(env));
+      continue;
+    }
+    if (!out.headers.has(k)) out.headers.set(k, v);
+  }
   if (env && env.NOINDEX === "1") out.headers.set("X-Robots-Tag", "noindex, nofollow");
   return out;
 }
@@ -84,11 +138,11 @@ function redirect(location, status = 303, headers = {}) {
 }
 __name(redirect, "redirect");
 var MAX_BODY = 64 * 1024;
-async function readJson(req) {
+async function readJson(req, maxBytes = MAX_BODY) {
   const ct = req.headers.get("content-type") || "";
   if (!ct.toLowerCase().startsWith("application/json")) fail(415, "unsupported_media_type", "Send JSON");
   const raw = await req.text();
-  if (raw.length > MAX_BODY) fail(413, "too_large", "Request body too large");
+  if (raw.length > maxBytes) fail(413, "too_large", "Request body too large");
   try {
     const v = JSON.parse(raw || "{}");
     if (v === null || typeof v !== "object" || Array.isArray(v)) throw 0;
@@ -108,19 +162,29 @@ function parseCookies(req) {
   const out = {};
   for (const part of (req.headers.get("cookie") || "").split(";")) {
     const i = part.indexOf("=");
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0) {
+      const k = part.slice(0, i).trim();
+      const rawVal = part.slice(i + 1).trim();
+      if (!k) continue;
+      try {
+        out[k] = decodeURIComponent(rawVal);
+      } catch {
+        out[k] = rawVal;
+      }
+    }
   }
   return out;
 }
 __name(parseCookies, "parseCookies");
-function setCookie(name, value, { maxAge, sameSite = "Lax", httpOnly = true } = {}) {
-  let c = `${name}=${encodeURIComponent(value)}; Path=/; Secure; SameSite=${sameSite}`;
+function setCookie(name, value, { maxAge, sameSite = "Lax", httpOnly = true, secure = true } = {}) {
+  let c = `${name}=${encodeURIComponent(value)}; Path=/; SameSite=${sameSite}`;
+  if (secure !== false) c += "; Secure";
   if (httpOnly) c += "; HttpOnly";
   if (maxAge !== void 0) c += `; Max-Age=${maxAge}`;
   return c;
 }
 __name(setCookie, "setCookie");
-var clearCookie = /* @__PURE__ */ __name((name) => setCookie(name, "", { maxAge: 0 }), "clearCookie");
+var clearCookie = /* @__PURE__ */ __name((name, opts = {}) => setCookie(name, "", { maxAge: 0, ...opts }), "clearCookie");
 var str = /* @__PURE__ */ __name((v, max, { min = 0, name = "value" } = {}) => {
   if (typeof v !== "string") fail(400, "invalid", `${name} must be text`);
   const s = v.trim();
@@ -144,6 +208,126 @@ function b64url(bytes) {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 __name(b64url, "b64url");
+function fromB64url(raw) {
+  const s = String(raw || "").replace(/-/g, "+").replace(/_/g, "/");
+  const pad = s.length % 4 === 0 ? "" : "=".repeat(4 - (s.length % 4));
+  const bin = atob(s + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+__name(fromB64url, "fromB64url");
+function safeHttpUrl(raw, { allowRelative = false } = {}) {
+  const s = String(raw || "").trim();
+  if (!s || /[\r\n\0]/.test(s)) return "";
+  if (allowRelative && s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\")) return s;
+  if (!/^https?:\/\/[^/?#\\@\s]+(?=[/?#]|$)/i.test(s)) return "";
+  try {
+    const u = new URL(s);
+    if (u.username || u.password) return "";
+    if (u.protocol === "https:" || u.protocol === "http:") return u.toString();
+  } catch {
+  }
+  return "";
+}
+__name(safeHttpUrl, "safeHttpUrl");
+function patMasterSecret(env) {
+  return String((env && (env.TOKEN_ENCRYPTION_KEY || env.SESSION_SECRET)) || "");
+}
+__name(patMasterSecret, "patMasterSecret");
+async function derivePatAesKey(secret, usages) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey("raw", enc.encode(secret), "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    {
+      name: "HKDF",
+      hash: "SHA-256",
+      salt: enc.encode("openaw-local-secrets-v1"),
+      info: enc.encode("aes-256-gcm")
+    },
+    baseKey,
+    { name: "AES-GCM", length: 256 },
+    false,
+    usages
+  );
+}
+__name(derivePatAesKey, "derivePatAesKey");
+async function encryptGithubToken(env, plaintext) {
+  const secret = patMasterSecret(env);
+  if (secret.length < 16) {
+    fail(503, "encryption_not_configured", "TOKEN_ENCRYPTION_KEY or SESSION_SECRET (>=16 chars) is required to store GitHub tokens");
+  }
+  const key = await derivePatAesKey(secret, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const sealed = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext))
+  );
+  const ct = sealed.slice(0, sealed.length - 16);
+  const tag = sealed.slice(sealed.length - 16);
+  return `v1:${b64url(iv)}.${b64url(tag)}.${b64url(ct)}`;
+}
+__name(encryptGithubToken, "encryptGithubToken");
+async function decryptGithubToken(env, encoded) {
+  const raw = String(encoded || "");
+  if (!raw) return null;
+  if (!raw.startsWith("v1:")) {
+    return env && env.ALLOW_LEGACY_PLAINTEXT_GITHUB_TOKENS === "1" ? raw : null;
+  }
+  const secret = patMasterSecret(env);
+  if (secret.length < 16) return null;
+  const parts = raw.slice(3).split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const iv = fromB64url(parts[0]);
+    const tag = fromB64url(parts[1]);
+    const ct = fromB64url(parts[2]);
+    if (iv.length !== 12 || tag.length !== 16) return null;
+    const combined = new Uint8Array(ct.length + tag.length);
+    combined.set(ct, 0);
+    combined.set(tag, ct.length);
+    const key = await derivePatAesKey(secret, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, combined);
+    return new TextDecoder().decode(plain);
+  } catch {
+    return null;
+  }
+}
+__name(decryptGithubToken, "decryptGithubToken");
+async function sessionTokenDigest(env, raw) {
+  const secret = String((env && env.SESSION_SECRET) || "");
+  if (secret.length >= 16) {
+    return hmacSha256Hex(secret, `session:${raw}`);
+  }
+  return sha256hex(raw);
+}
+__name(sessionTokenDigest, "sessionTokenDigest");
+async function signOAuthState(env, payload) {
+  const secret = String((env && env.SESSION_SECRET) || "");
+  if (secret.length >= 16) {
+    const sig = await hmacSha256Hex(secret, `oauth_state:${payload}`);
+    return `${payload}.${sig}`;
+  }
+  return payload;
+}
+__name(signOAuthState, "signOAuthState");
+async function verifyOAuthState(env, rawCookie, { isLink = false } = {}) {
+  const val = String(rawCookie || "");
+  if (!val) return null;
+  const parts = val.split(".");
+  const secret = String((env && env.SESSION_SECRET) || "");
+  const expectedCoreLen = isLink ? 5 : 3;
+  if (secret.length >= 16) {
+    if (parts.length !== expectedCoreLen + 1) return null;
+    const sig = parts[parts.length - 1];
+    const core = parts.slice(0, expectedCoreLen).join(".");
+    const expectedSig = await hmacSha256Hex(secret, `oauth_state:${core}`);
+    if (!safeEqual(sig, expectedSig)) return null;
+    return parts.slice(0, expectedCoreLen);
+  }
+  if (parts.length !== expectedCoreLen) return null;
+  return parts;
+}
+__name(verifyOAuthState, "verifyOAuthState");
 var randomToken = /* @__PURE__ */ __name((n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n))), "randomToken");
 async function sha256(input) {
   const data = typeof input === "string" ? new TextEncoder().encode(input) : input;
@@ -660,6 +844,12 @@ async function ensureMemberProfilesTable(env) {
       bsky_handle TEXT NOT NULL DEFAULT '',
       substack_url TEXT NOT NULL DEFAULT '',
       verification_tier TEXT NOT NULL DEFAULT 'unverified',
+      company TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL DEFAULT '',
+      open_to_work INTEGER NOT NULL DEFAULT 0,
+      experience_json TEXT NOT NULL DEFAULT '[]',
+      education_json TEXT NOT NULL DEFAULT '[]',
+      certifications_json TEXT NOT NULL DEFAULT '[]',
       updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )`
   );
@@ -670,7 +860,13 @@ async function ensureMemberProfilesTable(env) {
     ["x_handle", "TEXT NOT NULL DEFAULT ''"],
     ["bsky_handle", "TEXT NOT NULL DEFAULT ''"],
     ["substack_url", "TEXT NOT NULL DEFAULT ''"],
-    ["verification_tier", "TEXT NOT NULL DEFAULT 'unverified'"]
+    ["verification_tier", "TEXT NOT NULL DEFAULT 'unverified'"],
+    ["company", "TEXT NOT NULL DEFAULT ''"],
+    ["title", "TEXT NOT NULL DEFAULT ''"],
+    ["open_to_work", "INTEGER NOT NULL DEFAULT 0"],
+    ["experience_json", "TEXT NOT NULL DEFAULT '[]'"],
+    ["education_json", "TEXT NOT NULL DEFAULT '[]'"],
+    ["certifications_json", "TEXT NOT NULL DEFAULT '[]'"]
   ];
   for (const [col, def] of extraCols) {
     try {
@@ -871,16 +1067,83 @@ __name(sanitizeTagList, "sanitizeTagList");
 function sanitizeHttpsUrl(raw, maxLen = 200) {
   const s = String(raw || "").trim().slice(0, maxLen);
   if (!s) return "";
+  if (/[\r\n\0\s\\@]/.test(s.split(/[?#]/)[0])) {
+    fail(400, "invalid", "Website URL must be a valid https:// URL");
+  }
+  const hasExplicitHttp = /^https?:\/\//i.test(s);
+  if (!hasExplicitHttp) {
+    const beforeSlash = s.split(/[/?#]/)[0];
+    if (beforeSlash.includes(":")) {
+      fail(400, "invalid", "URLs must use https://");
+    }
+  }
+  const candidate = hasExplicitHttp ? s : `https://${s}`;
+  if (!/^https:\/\/[^/?#\\@\s]+(?=[/?#]|$)/i.test(candidate)) {
+    fail(400, "invalid", "URLs must use https://");
+  }
   let u;
   try {
-    u = new URL(s.startsWith("http://") || s.startsWith("https://") ? s : `https://${s}`);
+    u = new URL(candidate);
   } catch {
     fail(400, "invalid", "Website URL must be a valid https:// URL");
   }
   if (u.protocol !== "https:") fail(400, "invalid", "URLs must use https://");
+  if (u.username || u.password) fail(400, "invalid", "URLs cannot contain credentials");
+  if (isForbiddenPublicHost(u.hostname)) {
+    fail(400, "invalid", "URL cannot target a private or loopback host");
+  }
   return u.toString();
 }
 __name(sanitizeHttpsUrl, "sanitizeHttpsUrl");
+var PROFILE_ENTRY_XSS_RE = /<\s*\/?\s*(script|style|iframe|object|embed)\b|javascript:|vbscript:|on[a-z]+\s*=/i;
+function sanitizeProfileEntries(raw, fieldName) {
+  if (!Array.isArray(raw)) {
+    fail(400, "invalid", `${fieldName} must be an array`);
+  }
+  if (raw.length > 20) {
+    fail(400, "invalid", `${fieldName} supports at most 20 items`);
+  }
+  if (JSON.stringify(raw).length > 16384) {
+    fail(400, "invalid", `${fieldName} exceeds 16384 bytes`);
+  }
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      fail(400, "invalid", `${fieldName} items must be objects`);
+    }
+    const clean = {};
+    for (const [k, v] of Object.entries(item)) {
+      if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+      if (!/^[a-zA-Z0-9_]{1,40}$/.test(k)) {
+        fail(400, "invalid", `${fieldName} contains invalid key`);
+      }
+      if (v === undefined || v === null) continue;
+      if (typeof v === "string") {
+        const s = v.trim();
+        if (PROFILE_ENTRY_XSS_RE.test(s)) {
+          fail(400, "invalid", `${fieldName} contains disallowed markup`);
+        }
+        if (k === "url" || k === "credential_url" || k === "link") {
+          clean[k] = s ? sanitizeHttpsUrl(s, 300) : "";
+        } else {
+          const maxF = k === "description" || k === "summary" ? 1000 : 200;
+          if (s.length > maxF) fail(400, "invalid", `${fieldName}.${k} exceeds ${maxF} characters`);
+          clean[k] = s;
+        }
+      } else if (typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) {
+        clean[k] = v;
+      } else {
+        fail(400, "invalid", `${fieldName} values must be strings, numbers, or booleans`);
+      }
+    }
+    out.push(clean);
+  }
+  if (JSON.stringify(out).length > 16384) {
+    fail(400, "invalid", `${fieldName} exceeds 16384 bytes`);
+  }
+  return out;
+}
+__name(sanitizeProfileEntries, "sanitizeProfileEntries");
 function serializeMemberProfile(row) {
   if (!row) return null;
   const handle = String(row.aither_space_handle || "").trim().toLowerCase();
@@ -894,12 +1157,21 @@ function serializeMemberProfile(row) {
   const computedTier = VALID_VERIFICATION_TIERS.has(storedTier) && storedTier !== "unverified"
     ? storedTier
     : (Number(row.github_id || 0) < 0 ? "aionyn_verified" : (ghLogin ? "github_verified" : "unverified"));
+  const expArr = parseJson(row.experience_json, []);
+  const eduArr = parseJson(row.education_json, []);
+  const certArr = parseJson(row.certifications_json, []);
   return {
     login: row.login,
     name: row.name || row.login,
     avatar_url: row.avatar_url || "",
     headline: row.headline || "",
     bio: row.bio || "",
+    company: row.company || "",
+    title: row.title || "",
+    open_to_work: Boolean(row.open_to_work),
+    experience_json: Array.isArray(expArr) ? expArr : [],
+    education_json: Array.isArray(eduArr) ? eduArr : [],
+    certifications_json: Array.isArray(certArr) ? certArr : [],
     skills: parseJson(row.skills_json, []),
     languages: parseJson(row.languages_json, []),
     non_tech_skills: parseJson(row.non_tech_skills_json, []),
@@ -932,7 +1204,9 @@ async function getMemberProfile(env, userId) {
     env,
     `SELECT u.id, u.login, u.name, u.avatar_url, u.github_id,
             gl.github_login AS linked_github_login,
-            p.headline, p.bio, p.skills_json, p.languages_json, p.non_tech_skills_json,
+            p.headline, p.bio, p.company, p.title, p.open_to_work,
+            p.experience_json, p.education_json, p.certifications_json,
+            p.skills_json, p.languages_json, p.non_tech_skills_json,
             p.featured_projects_json, p.availability, p.aither_space_handle, p.github_url,
             p.linkedin_url, p.discord_handle, p.x_handle, p.bsky_handle, p.substack_url,
             p.website_url, p.location, p.verification_tier, p.updated_at
@@ -970,9 +1244,11 @@ async function ensureWikiLinksTable(env) {
 }
 __name(ensureWikiLinksTable, "ensureWikiLinksTable");
 function isForbiddenWikiHost(host) {
-  const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "");
-  if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h.endsWith(".localhost")) return true;
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(":")) return true;
+  const h = String(host || "").trim().toLowerCase().replace(/\.+$/, "").replace(/^\[|\]$/g, "");
+  if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h.endsWith(".localhost") || h.endsWith(".arpa")) return true;
+  if (/^\d+$/.test(h) || /^0x[0-9a-f]+$/i.test(h)) return true;
+  if (/^(0x[0-9a-f]+|0[0-7]+|\d+)(\.(0x[0-9a-f]+|0[0-7]+|\d+)){1,3}$/i.test(h)) return true;
+  if (h.includes(":")) return true;
   if (!h.includes(".")) return true;
   return false;
 }
@@ -1012,9 +1288,13 @@ function normalizeWikiBaseUrl(rawUrl, rawApiUrl = "", rawType = "") {
 }
 __name(normalizeWikiBaseUrl, "normalizeWikiBaseUrl");
 function wikiPageUrl(baseUrl, title, wikiType = "mediawiki", webui = "") {
-  const origin = String(baseUrl || "").replace(/\/+$/, "");
+  const origin = safeHttpUrl(String(baseUrl || "").replace(/\/+$/, ""));
+  if (!origin) return "";
   if (wikiType === "aerie") {
-    if (webui) return webui.startsWith("http") ? webui : `${origin}${webui.startsWith("/") ? "" : "/"}${webui}`;
+    if (webui) {
+      const candidate = webui.startsWith("http") ? webui : `${origin}${webui.startsWith("/") ? "" : "/"}${webui}`;
+      return safeHttpUrl(candidate) || origin;
+    }
     return origin;
   }
   const clean = String(title || "Main Page").trim().replace(/ /g, "_");
@@ -1055,23 +1335,93 @@ async function getProjectWikiLink(env, projectId, includePages = false) {
   return serializeWikiLink(row, includePages);
 }
 __name(getProjectWikiLink, "getProjectWikiLink");
-async function fetchMediaWikiJson(apiUrl, params, fetchFn = fetch) {
+var MAX_WIKI_BYTES = 2 * 1024 * 1024;
+function validateWikiFetchTarget(rawUrl) {
+  let u;
+  try {
+    u = new URL(String(rawUrl || ""));
+  } catch {
+    fail(400, "invalid", "Invalid wiki URL");
+  }
+  if (u.protocol !== "https:" || u.username || u.password || u.port || isForbiddenWikiHost(u.hostname)) {
+    fail(502, "wiki_forbidden_host", "Refused redirect or fetch to disallowed wiki host");
+  }
+  return u;
+}
+__name(validateWikiFetchTarget, "validateWikiFetchTarget");
+async function readBoundedWikiJson(res, maxBytes = MAX_WIKI_BYTES) {
+  const clHeader = res.headers && typeof res.headers.get === "function" ? res.headers.get("content-length") : null;
+  if (clHeader !== null && Number(clHeader) > maxBytes) {
+    fail(502, "wiki_too_large", "Wiki response exceeded size limit");
+  }
+  let rawText = "";
+  if (res.body && typeof res.body.getReader === "function") {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let total = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value ? value.byteLength : 0;
+      if (total > maxBytes) {
+        try { await reader.cancel(); } catch {}
+        fail(502, "wiki_too_large", "Wiki response exceeded size limit");
+      }
+      rawText += decoder.decode(value, { stream: true });
+    }
+    rawText += decoder.decode();
+  } else {
+    rawText = await res.text();
+    if (new TextEncoder().encode(rawText).length > maxBytes) {
+      fail(502, "wiki_too_large", "Wiki response exceeded size limit");
+    }
+  }
+  let data = null;
+  try {
+    data = JSON.parse(rawText);
+  } catch {
+    data = null;
+  }
+  return data;
+}
+__name(readBoundedWikiJson, "readBoundedWikiJson");
+async function safeWikiFetch(urlStr, { env = null, fetchFn = fetch, maxBytes = MAX_WIKI_BYTES, timeoutMs = 8e3, maxRedirects = 3 } = {}) {
+  if (env && env.SELF_HOSTED_OFFLINE === "1") {
+    fail(503, "offline_mode", "External wiki fetching is disabled in SELF_HOSTED_OFFLINE mode");
+  }
+  let curUrl = validateWikiFetchTarget(urlStr).toString();
+  let res = null;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    res = await fetchFn(curUrl, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { accept: "application/json", "user-agent": "openaw-worker/1.0 (https://www.openaw.org)" }
+    });
+    if (res.status >= 300 && res.status < 400) {
+      if (hop >= maxRedirects) fail(502, "wiki_redirect_limit", "Too many wiki redirects");
+      const loc = res.headers && typeof res.headers.get === "function" ? res.headers.get("location") : "";
+      if (!loc) fail(502, "wiki_invalid_redirect", "Invalid wiki redirect");
+      curUrl = validateWikiFetchTarget(new URL(loc, curUrl).toString()).toString();
+      continue;
+    }
+    break;
+  }
+  return { res, maxBytes };
+}
+__name(safeWikiFetch, "safeWikiFetch");
+async function fetchMediaWikiJson(apiUrl, params, fetchFn = fetch, env = null) {
   const qs = new URLSearchParams({ format: "json", ...params });
-  const r = await fetchFn(`${apiUrl}?${qs.toString()}`, {
-    headers: { accept: "application/json", "user-agent": "openaw-worker/1.0 (https://www.openaw.org)" }
-  });
+  const { res: r, maxBytes } = await safeWikiFetch(`${apiUrl}?${qs.toString()}`, { env, fetchFn });
   if (!r.ok) fail(502, "wiki_unreachable", `Wiki API answered HTTP ${r.status}`);
-  const data = await r.json().catch(() => null);
+  const data = await readBoundedWikiJson(r, maxBytes);
   if (!data || typeof data !== "object") fail(502, "wiki_invalid", "Wiki API returned invalid JSON");
   return data;
 }
 __name(fetchMediaWikiJson, "fetchMediaWikiJson");
-async function fetchAerieJson(urlStr, fetchFn = fetch) {
-  const r = await fetchFn(urlStr, {
-    headers: { accept: "application/json", "user-agent": "openaw-worker/1.0 (https://www.openaw.org)" }
-  });
+async function fetchAerieJson(urlStr, fetchFn = fetch, env = null) {
+  const { res: r, maxBytes } = await safeWikiFetch(urlStr, { env, fetchFn });
   if (!r.ok) fail(502, "wiki_unreachable", `Aerie / Confluence API answered HTTP ${r.status}`);
-  const data = await r.json().catch(() => null);
+  const data = await readBoundedWikiJson(r, maxBytes);
   if (!data || typeof data !== "object") fail(502, "wiki_invalid", "Aerie API returned invalid JSON");
   return data;
 }
@@ -1082,7 +1432,7 @@ async function syncProjectWiki({ env, ctx, user, project, baseUrl, apiUrl, wikiT
   let mainPage = wikiType === "aerie" ? "Home" : "Main Page";
   let pages = [];
   if (wikiType === "aerie") {
-    const data = await fetchAerieJson(`${apiUrl}?limit=100&expand=space,version`, fetchFn);
+    const data = await fetchAerieJson(`${apiUrl}?limit=100&expand=space,version`, fetchFn, env);
     const results = Array.isArray(data.results) ? data.results : [];
     const firstSpace = results[0] && results[0].space && results[0].space.name;
     siteName = firstSpace ? `${firstSpace} (Aerie KB)` : `Aerie KB (${new URL(baseUrl).hostname})`;
@@ -1098,7 +1448,7 @@ async function syncProjectWiki({ env, ctx, user, project, baseUrl, apiUrl, wikiT
       meta: "siteinfo",
       list: "allpages",
       aplimit: "100"
-    }, fetchFn);
+    }, fetchFn, env);
     const general = (data.query && data.query.general) || {};
     siteName = String(general.sitename || siteName);
     mainPage = String(general.mainpage || "Main Page");
@@ -1344,7 +1694,23 @@ __name(githubLinkForUser, "githubLinkForUser");
 function normalizeRepo(raw) {
   if (raw === void 0 || raw === null || raw === "") return null;
   const s = str(raw, 120, { name: "repo" }).replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "");
-  if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(s)) fail(400, "invalid", "repo must be owner/name (e.g. Aitherium/awdk)");
+  const parts = s.split("/");
+  if (parts.length !== 2) fail(400, "invalid", "repo must be owner/name (e.g. Aitherium/awdk)");
+  const [owner, repo] = parts;
+  if (
+    !owner ||
+    !repo ||
+    owner === "." ||
+    owner === ".." ||
+    owner.includes("..") ||
+    repo === "." ||
+    repo === ".." ||
+    repo.includes("..") ||
+    !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$/.test(owner) ||
+    !/^[a-zA-Z0-9](?:[a-zA-Z0-9._-]{0,98}[a-zA-Z0-9])?$/.test(repo)
+  ) {
+    fail(400, "invalid", "repo must be owner/name (e.g. Aitherium/awdk)");
+  }
   return s.toLowerCase();
 }
 __name(normalizeRepo, "normalizeRepo");
@@ -1398,6 +1764,33 @@ function serializeChannel(c) {
   };
 }
 __name(serializeChannel, "serializeChannel");
+var threadVotesTableReady = new WeakSet();
+async function ensureThreadVotesTable(env) {
+  if (!env || !env.DB) return;
+  if (threadVotesTableReady.has(env.DB)) return;
+  await run(
+    env,
+    `CREATE TABLE IF NOT EXISTS thread_votes (
+      thread_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      dir INTEGER NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (thread_id, user_id)
+    )`
+  );
+  await run(
+    env,
+    `CREATE TABLE IF NOT EXISTS thread_reactions (
+      thread_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      emoji TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (thread_id, user_id, emoji)
+    )`
+  );
+  threadVotesTableReady.add(env.DB);
+}
+__name(ensureThreadVotesTable, "ensureThreadVotesTable");
 var MSG_SELECT = `
   SELECT m.id, m.channel_id, m.thread_id, m.body, m.embed, m.created_at, m.edited_at, m.reply_to,
          u.login, u.name, u.avatar_url, COALESCE(mb.role, 'member') AS role,
@@ -1409,7 +1802,18 @@ var MSG_SELECT = `
     LEFT JOIN memberships mb ON mb.user_id = m.author_id AND mb.project_id = ?
     LEFT JOIN messages rm ON rm.id = m.reply_to AND rm.deleted_at IS NULL
     LEFT JOIN users ru ON ru.id = rm.author_id`;
-function serializeMessage(r) {
+function serializeMessage(r, extraReactions = null, myReactions = null) {
+  const reactions = { "+1": Number(r.plus || 0) };
+  if (extraReactions) {
+    for (const [k, v] of Object.entries(extraReactions)) {
+      if (Number(v) > 0) reactions[k] = Number(v);
+    }
+  }
+  const mineList = Array.isArray(myReactions)
+    ? myReactions
+    : Number(r.mine || 0) > 0
+      ? ["+1"]
+      : [];
   return {
     id: r.id,
     channel_id: r.channel_id,
@@ -1420,11 +1824,44 @@ function serializeMessage(r) {
     edited_at: r.edited_at || null,
     author: { login: r.login, name: r.name || r.login, avatar_url: r.avatar_url || null, role: r.login === "openaw" ? "system" : r.role },
     reply_to: r.reply_to && r.reply_login ? { id: r.reply_to, login: r.reply_login, body: String(r.reply_body || "").slice(0, 200) } : null,
-    reactions: { "+1": Number(r.plus || 0) },
-    reacted: Number(r.mine || 0) > 0
+    reactions,
+    my_reactions: mineList,
+    reacted: mineList.includes("+1")
   };
 }
 __name(serializeMessage, "serializeMessage");
+async function enrichMessagesReactions(env, rows, viewerId) {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const ph = ids.map(() => "?").join(",");
+  const countMap = new Map();
+  const mineMap = new Map();
+  try {
+    const cRows = await all(
+      env,
+      `SELECT message_id, emoji, COUNT(*) AS n FROM reactions WHERE message_id IN (${ph}) GROUP BY message_id, emoji`,
+      ...ids
+    );
+    for (const cr of cRows) {
+      if (!countMap.has(cr.message_id)) countMap.set(cr.message_id, {});
+      countMap.get(cr.message_id)[cr.emoji] = Number(cr.n || 0);
+    }
+    if (viewerId) {
+      const mRows = await all(
+        env,
+        `SELECT message_id, emoji FROM reactions WHERE message_id IN (${ph}) AND user_id = ?`,
+        ...ids,
+        viewerId
+      );
+      for (const mr of mRows) {
+        if (!mineMap.has(mr.message_id)) mineMap.set(mr.message_id, []);
+        mineMap.get(mr.message_id).push(mr.emoji);
+      }
+    }
+  } catch {}
+  return rows.map((r) => serializeMessage(r, countMap.get(r.id) || null, viewerId ? (mineMap.get(r.id) || []) : []));
+}
+__name(enrichMessagesReactions, "enrichMessagesReactions");
 async function listMessages(env, { channel, threadId = null, before = null, limit = 50, viewerId = null }) {
   limit = Math.max(1, Math.min(100, Number(limit) || 50));
   const rows = await all(
@@ -1440,12 +1877,14 @@ async function listMessages(env, { channel, threadId = null, before = null, limi
     before,
     limit
   );
-  return rows.reverse().map(serializeMessage);
+  return enrichMessagesReactions(env, rows.reverse(), viewerId);
 }
 __name(listMessages, "listMessages");
 async function getMessage(env, id, projectId, viewerId = null) {
   const r = await one(env, `${MSG_SELECT} WHERE m.id = ? AND m.deleted_at IS NULL`, viewerId, projectId, id);
-  return r ? serializeMessage(r) : null;
+  if (!r) return null;
+  const enriched = await enrichMessagesReactions(env, [r], viewerId);
+  return enriched[0] || null;
 }
 __name(getMessage, "getMessage");
 async function insertMessage(env, { channel, threadId = null, userId, body, replyTo = null, embed = null }) {
@@ -1491,11 +1930,16 @@ __name(insertMessage, "insertMessage");
 var THREAD_SELECT = `
   SELECT t.*, u.login AS author_login, u.name AS author_name, u.avatar_url AS author_avatar,
          COALESCE(mb.role, 'member') AS author_role,
-         (SELECT COUNT(*) FROM votes v WHERE v.thread_id = t.id AND v.user_id = ?) AS voted
+         COALESCE(
+           (SELECT tv.dir FROM thread_votes tv WHERE tv.thread_id = t.id AND tv.user_id = ?),
+           CASE WHEN EXISTS (SELECT 1 FROM votes v WHERE v.thread_id = t.id AND v.user_id = ?) THEN 1 ELSE 0 END
+         ) AS my_vote
     FROM threads t
     LEFT JOIN users u ON u.id = t.author_id
     LEFT JOIN memberships mb ON mb.user_id = t.author_id AND mb.project_id = t.project_id`;
-function serializeThread(t) {
+function serializeThread(t, reactions = null, myReactions = null) {
+  const votes = Number(t.vote_count || 0);
+  const myVote = Number(t.my_vote !== void 0 ? t.my_vote : (t.voted ? 1 : 0));
   return {
     id: t.id,
     channel_id: t.channel_id,
@@ -1509,28 +1953,79 @@ function serializeThread(t) {
     author: t.author_login ? { login: t.author_login, name: t.author_name || t.author_login, avatar_url: t.author_avatar || null, role: t.author_role } : null,
     external: t.external_kind ? { kind: t.external_kind, number: t.external_number, url: t.external_url, state: t.external_state, meta: parseJson(t.meta, {}) } : null,
     reply_count: t.reply_count,
-    votes: t.vote_count,
-    voted: Number(t.voted || 0) > 0,
+    votes,
+    vote_count: votes,
+    my_vote: myVote,
+    voted: myVote > 0,
+    reactions: reactions || {},
+    my_reactions: Array.isArray(myReactions) ? myReactions : [],
     created_at: t.created_at,
     updated_at: t.updated_at,
     last_activity_at: t.last_activity_at
   };
 }
 __name(serializeThread, "serializeThread");
-async function listThreads(env, { channel, limit = 50, viewerId = null }) {
+function threadHotScore(t, nowMs = Date.now()) {
+  const ts = Date.parse(t.created_at || "");
+  const ageHours = Number.isFinite(ts) ? Math.max(0, (nowMs - ts) / 3600000) : 0;
+  return (Number(t.vote_count || 0) + Number(t.reply_count || 0) * 1.5 + 1) / Math.pow(ageHours + 2, 1.5);
+}
+__name(threadHotScore, "threadHotScore");
+async function listThreads(env, { channel, limit = 50, viewerId = null, sort = "" }) {
+  await ensureThreadVotesTable(env);
   limit = Math.max(1, Math.min(100, Number(limit) || 50));
+  const rawSort = String(sort || "").trim().toLowerCase();
+  const effectiveSort = ["hot", "new", "top", "best"].includes(rawSort) ? rawSort : (rawSort ? "new" : "activity");
+  const fetchLimit = effectiveSort === "activity" ? limit : Math.max(limit, 100);
+  const orderSql =
+    effectiveSort === "top"
+      ? "t.vote_count DESC, t.created_at DESC"
+      : effectiveSort === "new"
+        ? "t.created_at DESC, t.rowid DESC"
+        : "t.last_activity_at DESC, t.created_at DESC";
   const rows = await all(
     env,
-    `${THREAD_SELECT} WHERE t.channel_id = ? AND t.deleted_at IS NULL ORDER BY t.last_activity_at DESC LIMIT ?`,
+    `${THREAD_SELECT} WHERE t.channel_id = ? AND t.deleted_at IS NULL ORDER BY ${orderSql} LIMIT ?`,
+    viewerId,
     viewerId,
     channel.id,
-    limit
+    fetchLimit
   );
-  return rows.map(serializeThread);
+  const reactionCounts = new Map();
+  const myReactionMap = new Map();
+  if (rows.length) {
+    const tids = rows.map((r) => r.id);
+    const ph = tids.map(() => "?").join(",");
+    try {
+      const cRows = await all(env, `SELECT thread_id, emoji, COUNT(*) AS n FROM thread_reactions WHERE thread_id IN (${ph}) GROUP BY thread_id, emoji`, ...tids);
+      for (const cr of cRows) {
+        if (!reactionCounts.has(cr.thread_id)) reactionCounts.set(cr.thread_id, {});
+        reactionCounts.get(cr.thread_id)[cr.emoji] = Number(cr.n || 0);
+      }
+      if (viewerId) {
+        const mRows = await all(env, `SELECT thread_id, emoji FROM thread_reactions WHERE thread_id IN (${ph}) AND user_id = ?`, ...tids, viewerId);
+        for (const mr of mRows) {
+          if (!myReactionMap.has(mr.thread_id)) myReactionMap.set(mr.thread_id, []);
+          myReactionMap.get(mr.thread_id).push(mr.emoji);
+        }
+      }
+    } catch {}
+  }
+  const serialized = rows.map((r) => serializeThread(r, reactionCounts.get(r.id) || {}, viewerId ? (myReactionMap.get(r.id) || []) : []));
+  if (effectiveSort === "top") {
+    serialized.sort((a, b) => (b.vote_count - a.vote_count) || (b.reply_count - a.reply_count) || String(b.created_at).localeCompare(String(a.created_at)));
+  } else if (effectiveSort === "hot" || effectiveSort === "best") {
+    const nowMs = Date.now();
+    serialized.sort((a, b) => (threadHotScore(b, nowMs) - threadHotScore(a, nowMs)) || (b.vote_count - a.vote_count) || String(b.created_at).localeCompare(String(a.created_at)));
+  } else if (effectiveSort === "new") {
+    serialized.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  }
+  return serialized.slice(0, limit);
 }
 __name(listThreads, "listThreads");
 async function threadById(env, id, viewerId = null) {
-  return one(env, `${THREAD_SELECT} WHERE t.id = ? AND t.deleted_at IS NULL`, viewerId, id);
+  await ensureThreadVotesTable(env);
+  return one(env, `${THREAD_SELECT} WHERE t.id = ? AND t.deleted_at IS NULL`, viewerId, viewerId, id);
 }
 __name(threadById, "threadById");
 async function audit(env, { projectId = null, actorId = null, action, target = null, detail = null }) {
@@ -1552,6 +2047,12 @@ var SESSION_COOKIE = "__Host-oaw_s";
 var STATE_COOKIE = "__Host-oaw_oauth";
 var SESSION_DAYS = 30;
 var appOrigin = /* @__PURE__ */ __name((env) => (env.APP_ORIGIN || "").replace(/\/$/, ""), "appOrigin");
+var isHttpsApp = /* @__PURE__ */ __name((env) => {
+  const o = appOrigin(env);
+  return !o || o.startsWith("https://");
+}, "isHttpsApp");
+var sessionCookieName = /* @__PURE__ */ __name((env) => isHttpsApp(env) ? "__Host-oaw_s" : "oaw_s", "sessionCookieName");
+var stateCookieName = /* @__PURE__ */ __name((env) => isHttpsApp(env) ? "__Host-oaw_oauth" : "oaw_oauth", "stateCookieName");
 var clientIp = /* @__PURE__ */ __name((req) => req.headers.get("cf-connecting-ip") || "0.0.0.0", "clientIp");
 var back = /* @__PURE__ */ __name((code, headers) => redirect(`/?signin_error=${code}`, 303, headers), "back");
 async function rateLimit(binding, key) {
@@ -1571,21 +2072,25 @@ function assertSameOrigin(req, env, { requireHeader = true } = {}) {
 }
 __name(assertSameOrigin, "assertSameOrigin");
 async function requireComputeAuth(req, env, label) {
-  let user = await sessionUser(req, env);
-  if (!user) user = await tokenUser(req, env);
+  let user = await sessionUser(req, env, { allowBanned: true });
+  if (!user) user = await tokenUser(req, env, { allowBanned: true });
+  if (user && user.banned_at) {
+    return errorResponse(403, "banned", "This account is suspended");
+  }
   if (!user) {
     return errorResponse(401, "auth_required", `Sign in with a free openAW account to use ${label}.`);
   }
   return null;
 }
 __name(requireComputeAuth, "requireComputeAuth");
-async function sessionUser(req, env) {
-  const raw = parseCookies(req)[SESSION_COOKIE];
+async function sessionUser(req, env, { allowBanned = false } = {}) {
+  const raw = parseCookies(req)[sessionCookieName(env)];
   if (!raw || raw.length > 100) return null;
+  const banClause = allowBanned ? "" : " AND u.banned_at IS NULL";
   const row = await one(
     env,
-    `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?`,
-    await sha256hex(raw),
+    `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?${banClause}`,
+    await sessionTokenDigest(env, raw),
     nowIso()
   );
   return row || null;
@@ -1596,62 +2101,450 @@ async function createSession(env, userId) {
   await run(
     env,
     "INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?,?,?)",
-    await sha256hex(raw),
+    await sessionTokenDigest(env, raw),
     userId,
     isoIn(SESSION_DAYS * 86400)
   );
-  return setCookie(SESSION_COOKIE, raw, { maxAge: SESSION_DAYS * 86400 });
+  return setCookie(sessionCookieName(env), raw, { maxAge: SESSION_DAYS * 86400, secure: isHttpsApp(env) });
 }
 __name(createSession, "createSession");
 async function logout(req, env) {
   assertSameOrigin(req, env, { requireHeader: false });
-  const raw = parseCookies(req)[SESSION_COOKIE];
-  if (raw) await run(env, "DELETE FROM sessions WHERE id_hash = ?", await sha256hex(raw));
-  return redirect("/", 303, { "set-cookie": clearCookie(SESSION_COOKIE) });
+  const cName = sessionCookieName(env);
+  const raw = parseCookies(req)[cName];
+  if (raw) await run(env, "DELETE FROM sessions WHERE id_hash = ?", await sessionTokenDigest(env, raw));
+  return redirect("/", 303, { "set-cookie": clearCookie(cName, { secure: isHttpsApp(env) }) });
 }
 __name(logout, "logout");
-async function verifyAitheriumBearer(env, rawToken) {
-  const issuer = aitheriumIssuer(env);
-  const headers = { authorization: `Bearer ${rawToken}`, accept: "application/json", "user-agent": "openaw-worker/1.0" };
-  let info = null;
-  for (const suffix of ["/oidc/userinfo", "/auth/me"]) {
+var BEARER_VERIFY_CACHE = new Map();
+var JWKS_CACHE = new Map();
+var MAX_BEARER_CACHE = 512;
+var deletedUsersTableReady = new WeakSet();
+async function ensureDeletedUsersTable(env) {
+  if (!env || !env.DB) return;
+  if (deletedUsersTableReady.has(env.DB)) return;
+  await run(
+    env,
+    `CREATE TABLE IF NOT EXISTS deleted_users (
+      key TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      aither_sub TEXT,
+      login TEXT,
+      deleted_at_ms INTEGER NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1,
+      deleted_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    )`
+  );
+  deletedUsersTableReady.add(env.DB);
+}
+__name(ensureDeletedUsersTable, "ensureDeletedUsersTable");
+async function recordDeletionTombstone(env, target) {
+  if (!env || !env.DB || !target) return;
+  await ensureDeletedUsersTable(env);
+  const nowMs = Date.now();
+  const deletedAt = nowIso();
+  const normLogin = String(target.login || "").trim().toLowerCase();
+  const normSub = target.aither_sub ? String(target.aither_sub).trim() : "";
+  if (normLogin) {
+    await run(
+      env,
+      `INSERT INTO deleted_users (key, kind, aither_sub, login, deleted_at_ms, active, deleted_at)
+       VALUES (?, 'login', ?, ?, ?, 1, ?)
+       ON CONFLICT(key) DO UPDATE SET aither_sub = excluded.aither_sub, deleted_at_ms = excluded.deleted_at_ms, active = 1, deleted_at = excluded.deleted_at`,
+      `login:${normLogin}`,
+      normSub || null,
+      normLogin,
+      nowMs,
+      deletedAt
+    );
+  }
+  if (normSub) {
+    await run(
+      env,
+      `INSERT INTO deleted_users (key, kind, aither_sub, login, deleted_at_ms, active, deleted_at)
+       VALUES (?, 'sub', ?, ?, ?, 1, ?)
+       ON CONFLICT(key) DO UPDATE SET login = excluded.login, deleted_at_ms = excluded.deleted_at_ms, active = 1, deleted_at = excluded.deleted_at`,
+      `sub:${normSub}`,
+      normSub,
+      normLogin || null,
+      nowMs,
+      deletedAt
+    );
+  }
+  if (target.github_id !== null && target.github_id !== void 0 && Number(target.github_id) < 0) {
+    await run(
+      env,
+      `INSERT INTO deleted_users (key, kind, aither_sub, login, deleted_at_ms, active, deleted_at)
+       VALUES (?, 'ghid', ?, ?, ?, 1, ?)
+       ON CONFLICT(key) DO UPDATE SET aither_sub = excluded.aither_sub, login = excluded.login, deleted_at_ms = excluded.deleted_at_ms, active = 1, deleted_at = excluded.deleted_at`,
+      `ghid:${Number(target.github_id)}`,
+      normSub || null,
+      normLogin || null,
+      nowMs,
+      deletedAt
+    );
+  }
+}
+__name(recordDeletionTombstone, "recordDeletionTombstone");
+async function clearLoginDeletionTombstone(env, login) {
+  if (!env || !env.DB) return;
+  const normLogin = String(login || "").trim().toLowerCase();
+  if (!normLogin) return;
+  await ensureDeletedUsersTable(env);
+  await run(env, "UPDATE deleted_users SET active = 0 WHERE key = ?", `login:${normLogin}`);
+}
+__name(clearLoginDeletionTombstone, "clearLoginDeletionTombstone");
+async function findDeletionTombstones(env, { sub, login, rawLogin, syntheticId } = {}) {
+  if (!env || !env.DB) return { subRow: null, ghidRow: null, loginRow: null };
+  await ensureDeletedUsersTable(env);
+  const keys = [];
+  const subKey = sub ? `sub:${String(sub).trim()}` : "";
+  const ghidKey = syntheticId !== null && syntheticId !== void 0 && Number.isFinite(Number(syntheticId)) && Number(syntheticId) < 0
+    ? `ghid:${Number(syntheticId)}`
+    : "";
+  const loginNorm = String(login || "").trim().toLowerCase();
+  const loginKey = loginNorm ? `login:${loginNorm}` : "";
+  const rawNorm = String(rawLogin || "").trim().toLowerCase();
+  const rawLoginKey = rawNorm && rawNorm !== loginNorm ? `login:${rawNorm}` : "";
+  if (subKey) keys.push(subKey);
+  if (ghidKey) keys.push(ghidKey);
+  if (loginKey) keys.push(loginKey);
+  if (rawLoginKey) keys.push(rawLoginKey);
+  if (!keys.length) return { subRow: null, ghidRow: null, loginRow: null };
+  const placeholders = keys.map(() => "?").join(",");
+  const rows = await all(env, `SELECT key, kind, deleted_at_ms, active FROM deleted_users WHERE key IN (${placeholders})`, ...keys);
+  let subRow = null;
+  let ghidRow = null;
+  let loginRow = null;
+  for (const r of rows) {
+    if (r.key === subKey) subRow = r;
+    else if (r.key === ghidKey) ghidRow = r;
+    else if (r.key === loginKey || r.key === rawLoginKey) {
+      if (!loginRow || r.active) loginRow = r;
+    }
+  }
+  return { subRow, ghidRow, loginRow };
+}
+__name(findDeletionTombstones, "findDeletionTombstones");
+function purgeBearerCacheForUser({ sub, login, syntheticId } = {}) {
+  const normSub = sub ? String(sub).trim() : "";
+  const normLogin = login ? String(login).trim().toLowerCase() : "";
+  const hasSynth = syntheticId !== null && syntheticId !== void 0 && Number.isFinite(Number(syntheticId));
+  for (const [k, v] of BEARER_VERIFY_CACHE.entries()) {
+    if (!v || !v.ok) continue;
+    if (
+      (normSub && v.sub && String(v.sub) === normSub) ||
+      (normLogin && (v.login === normLogin || v.handle === normLogin)) ||
+      (hasSynth && v.syntheticId !== null && v.syntheticId !== void 0 && Number(v.syntheticId) === Number(syntheticId))
+    ) {
+      BEARER_VERIFY_CACHE.delete(k);
+    }
+  }
+}
+__name(purgeBearerCacheForUser, "purgeBearerCacheForUser");
+function setBoundedCache(map, key, val, maxEntries = MAX_BEARER_CACHE) {
+  if (map.size >= maxEntries) {
+    const oldest = map.keys().next().value;
+    if (oldest !== void 0) map.delete(oldest);
+  }
+  map.set(key, val);
+}
+__name(setBoundedCache, "setBoundedCache");
+function extractTokenScopes(claims) {
+  const raw = claims && (claims.scope ?? claims.scp ?? claims.scopes);
+  let list = [];
+  if (Array.isArray(raw)) list = raw.map((x) => String(x || "").trim().toLowerCase()).filter(Boolean);
+  else if (typeof raw === "string") list = raw.trim().toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const out = new Set(["read"]);
+  if (list.includes("write") || list.includes("openaw:write") || list.includes("openaw:admin")) {
+    out.add("write");
+  }
+  return [...out];
+}
+__name(extractTokenScopes, "extractTokenScopes");
+function tryParseJwtParts(rawToken) {
+  const parts = String(rawToken || "").split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const dec = new TextDecoder();
+    const hdr = JSON.parse(dec.decode(fromB64url(parts[0])));
+    const pay = JSON.parse(dec.decode(fromB64url(parts[1])));
+    if (!hdr || typeof hdr !== "object" || Array.isArray(hdr)) return null;
+    if (!pay || typeof pay !== "object" || Array.isArray(pay)) return null;
+    return { header: hdr, payload: pay, signingInput: `${parts[0]}.${parts[1]}`, sigBytes: fromB64url(parts[2]) };
+  } catch {
+    return null;
+  }
+}
+__name(tryParseJwtParts, "tryParseJwtParts");
+async function fetchIssuerJwks(issuer) {
+  const now = Date.now();
+  const cached = JWKS_CACHE.get(issuer);
+  if (cached && now < cached.expiresAt) return cached.keys;
+  try {
+    const r = await fetch(`${issuer}/.well-known/jwks.json`, {
+      headers: { accept: "application/json", "user-agent": "openaw-worker/1.0" },
+      signal: AbortSignal.timeout(5e3)
+    });
+    if (!r.ok) return null;
+    const body = await r.json().catch(() => null);
+    const keys = body && Array.isArray(body.keys) ? body.keys : null;
+    if (!keys) return null;
+    setBoundedCache(JWKS_CACHE, issuer, { keys, expiresAt: now + 300e3 }, 64);
+    return keys;
+  } catch {
+    return null;
+  }
+}
+__name(fetchIssuerJwks, "fetchIssuerJwks");
+async function verifyJwtWithJwk(jwt, jwk) {
+  const alg = String(jwt.header.alg || "");
+  if (alg === "RS256") {
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, jwt.sigBytes, new TextEncoder().encode(jwt.signingInput));
+  }
+  if (alg === "ES256") {
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    return crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, jwt.sigBytes, new TextEncoder().encode(jwt.signingInput));
+  }
+  return false;
+}
+__name(verifyJwtWithJwk, "verifyJwtWithJwk");
+async function verifyStructuredJwt(env, issuer, jwt) {
+  const alg = String(jwt.header.alg || "");
+  if (alg !== "RS256" && alg !== "ES256") return null;
+  if (String(jwt.header.typ || "").toLowerCase() === "id+jwt") return null;
+  const p = jwt.payload;
+  if (p.nonce !== void 0 || p.at_hash !== void 0 || String(p.token_use || "").toLowerCase() === "id") return null;
+  const nowSec = Math.floor(Date.now() / 1e3);
+  if (typeof p.exp !== "number" || !Number.isFinite(p.exp) || p.exp <= nowSec) return null;
+  if (p.nbf !== void 0 && (typeof p.nbf !== "number" || !Number.isFinite(p.nbf) || nowSec < p.nbf)) return null;
+  if (typeof p.iss !== "string" || !p.iss.trim() || p.iss.trim().replace(/\/$/, "") !== issuer) return null;
+  if (p.aud !== void 0) {
+    const expectedClientId = aitheriumClientId(env) || "aionyn-openaw";
+    const allowedAuds = new Set([expectedClientId]);
+    if (env && env.AITHERIUM_OIDC_ALLOWED_AUDS) {
+      for (const a of String(env.AITHERIUM_OIDC_ALLOWED_AUDS).split(",")) {
+        const trimmed = a.trim();
+        if (trimmed) allowedAuds.add(trimmed);
+      }
+    }
+    const audList = Array.isArray(p.aud) ? p.aud : [p.aud];
+    if (!audList.some((a) => typeof a === "string" && allowedAuds.has(a.trim()))) return null;
+  }
+  if (!p.sub) return null;
+  if (env && env.SELF_HOSTED_OFFLINE === "1" && !isLoopbackUrlOrigin(issuer)) return null;
+  const keys = await fetchIssuerJwks(issuer);
+  if (!keys || !keys.length) return null;
+  const kid = jwt.header.kid ? String(jwt.header.kid) : null;
+  const wantKty = alg === "RS256" ? "RSA" : "EC";
+  const candidates = keys.filter((k) => k && k.kty === wantKty && (!kid || k.kid === kid));
+  for (const jwk of candidates) {
     try {
-      const r = await fetch(`${issuer}${suffix}`, { headers, signal: AbortSignal.timeout(5e3) });
-      if (!r.ok) continue;
-      const body = await r.json().catch(() => null);
-      if (body && (body.sub || body.id || body.user_id)) {
-        info = {
-          sub: String(body.sub || body.id || body.user_id),
-          preferred_username: body.preferred_username || body.username || body.login || "",
-          name: body.name || body.display_name || "",
-          email: body.email || "",
-          picture: body.picture || body.avatar_url || null
+      if (await verifyJwtWithJwk(jwt, jwk)) {
+        return {
+          info: {
+            sub: String(p.sub),
+            preferred_username: p.preferred_username || p.username || p.login || "",
+            name: p.name || p.display_name || "",
+            email: p.email || "",
+            picture: p.picture || p.avatar_url || null
+          },
+          scopes: extractTokenScopes(p),
+          jti: p.jti ? String(p.jti) : "",
+          aud: typeof p.aud === "string" ? p.aud.trim() : Array.isArray(p.aud) && p.aud.length ? String(p.aud[0] || "").trim() : "",
+          expMs: p.exp * 1e3,
+          iatMs: typeof p.iat === "number" && Number.isFinite(p.iat) ? p.iat * 1e3 : 0
         };
-        break;
       }
     } catch {
       continue;
     }
   }
-  if (!info || !info.sub) return null;
-  const user = await upsertAitheriumUser(env, info);
-  if (!user || user.banned_at) return null;
+  return null;
+}
+__name(verifyStructuredJwt, "verifyStructuredJwt");
+async function verifyAitheriumBearer(env, rawToken, { allowBanned = false } = {}) {
+  const issuer = aitheriumIssuer(env);
+  const cacheKey = `${issuer}:${await sha256hex(rawToken)}`;
+  const nowMs = Date.now();
+  const cached = BEARER_VERIFY_CACHE.get(cacheKey);
+  let verified = null;
+  if (cached && nowMs < cached.expiresAt) {
+    if (!cached.ok) return null;
+    verified = cached;
+  } else {
+    const jwt = tryParseJwtParts(rawToken);
+    if (jwt) {
+      const jwtRes = await verifyStructuredJwt(env, issuer, jwt);
+      if (!jwtRes) {
+        setBoundedCache(BEARER_VERIFY_CACHE, cacheKey, { ok: false, expiresAt: nowMs + 30e3 });
+        return null;
+      }
+      const syntheticId = await aitheriumSyntheticId(jwtRes.info.sub);
+      const handle = aitheriumLoginHandle(jwtRes.info, syntheticId).toLowerCase();
+      const rawLogin = String(jwtRes.info.preferred_username || jwtRes.info.username || jwtRes.info.login || "").trim().toLowerCase();
+      verified = {
+        ok: true,
+        ...jwtRes,
+        sub: String(jwtRes.info.sub),
+        login: rawLogin,
+        handle,
+        syntheticId,
+        isJwt: true,
+        expiresAt: Math.min(nowMs + 60e3, jwtRes.expMs)
+      };
+      setBoundedCache(BEARER_VERIFY_CACHE, cacheKey, verified);
+    } else {
+      if (env && env.SELF_HOSTED_OFFLINE === "1" && !isLoopbackUrlOrigin(issuer)) {
+        return null;
+      }
+      const headers = { authorization: `Bearer ${rawToken}`, accept: "application/json", "user-agent": "openaw-worker/1.0" };
+      let info = null;
+      let scopes = ["read"];
+      for (const suffix of ["/oidc/userinfo", "/auth/me"]) {
+        try {
+          const r = await fetch(`${issuer}${suffix}`, { headers, signal: AbortSignal.timeout(5e3) });
+          if (!r.ok) continue;
+          const body = await r.json().catch(() => null);
+          if (body && (body.sub || body.id || body.user_id)) {
+            info = {
+              sub: String(body.sub || body.id || body.user_id),
+              preferred_username: body.preferred_username || body.username || body.login || "",
+              name: body.name || body.display_name || "",
+              email: body.email || "",
+              picture: body.picture || body.avatar_url || null
+            };
+            scopes = extractTokenScopes(body);
+            break;
+          }
+        } catch {
+          continue;
+        }
+      }
+      if (!info || !info.sub) {
+        setBoundedCache(BEARER_VERIFY_CACHE, cacheKey, { ok: false, expiresAt: nowMs + 30e3 });
+        return null;
+      }
+      const syntheticId = await aitheriumSyntheticId(info.sub);
+      const handle = aitheriumLoginHandle(info, syntheticId).toLowerCase();
+      const rawLogin = String(info.preferred_username || info.username || info.login || "").trim().toLowerCase();
+      verified = {
+        ok: true,
+        info,
+        scopes,
+        jti: "",
+        aud: aitheriumClientId(env) || "aionyn-openaw",
+        sub: String(info.sub),
+        login: rawLogin,
+        handle,
+        syntheticId,
+        isJwt: false,
+        iatMs: 0,
+        expiresAt: nowMs + 60e3
+      };
+      setBoundedCache(BEARER_VERIFY_CACHE, cacheKey, verified);
+    }
+  }
+  const sidecarUrl = String((env && env.AITHER_SIDECAR_URL) || "").replace(/\/+$/, "");
+  const sidecarSecret = String((env && env.AITHER_SIDECAR_INTERNAL_SECRET) || "");
+  let matchesSidecar = false;
+  if (sidecarUrl && sidecarSecret) {
+    if (issuer === sidecarUrl) {
+      matchesSidecar = true;
+    } else if (isLoopbackUrlOrigin(issuer) && isLoopbackUrlOrigin(sidecarUrl)) {
+      try {
+        matchesSidecar = new URL(issuer).port === new URL(sidecarUrl).port;
+      } catch {
+        matchesSidecar = false;
+      }
+    }
+  }
+  if (matchesSidecar) {
+    const sidecarFetch = (env && env.__SIDECAR_FETCH) || fetch;
+    try {
+      const statusRes = await sidecarFetch(`${sidecarUrl}/internal/auth/token-status`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json",
+          "x-aither-sidecar-secret": sidecarSecret
+        },
+        body: JSON.stringify({
+          token: verified.isJwt ? "" : rawToken,
+          jti: verified.jti || "",
+          sub: verified.sub || verified.info.sub || "",
+          aud: verified.aud || "",
+          iat: verified.iatMs ? Math.floor(verified.iatMs / 1e3) : 0
+        }),
+        signal: AbortSignal.timeout(5e3)
+      });
+      const statusBody = statusRes.ok ? await statusRes.json().catch(() => null) : null;
+      if (!statusRes.ok || !statusBody || statusBody.active !== true) {
+        BEARER_VERIFY_CACHE.delete(cacheKey);
+        return null;
+      }
+    } catch {
+      BEARER_VERIFY_CACHE.delete(cacheKey);
+      return null;
+    }
+  }
+  const tomb = await findDeletionTombstones(env, {
+    sub: verified.sub || verified.info.sub,
+    login: verified.handle || verified.login,
+    rawLogin: verified.login,
+    syntheticId: verified.syntheticId
+  });
+  if ((tomb.subRow && tomb.subRow.active) || (tomb.ghidRow && tomb.ghidRow.active)) {
+    BEARER_VERIFY_CACHE.delete(cacheKey);
+    return null;
+  }
+  if (tomb.loginRow && tomb.loginRow.active) {
+    BEARER_VERIFY_CACHE.delete(cacheKey);
+    return null;
+  }
+  if (
+    tomb.loginRow &&
+    !tomb.loginRow.active &&
+    verified.isJwt &&
+    (!verified.iatMs || verified.iatMs <= Number(tomb.loginRow.deleted_at_ms || 0))
+  ) {
+    BEARER_VERIFY_CACHE.delete(cacheKey);
+    return null;
+  }
+  let user = null;
+  try {
+    user = await upsertAitheriumUser(env, verified.info);
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 403) {
+      BEARER_VERIFY_CACHE.delete(cacheKey);
+      return null;
+    }
+    throw err;
+  }
+  if (!user || (!allowBanned && user.banned_at)) {
+    if (user && user.banned_at) {
+      purgeBearerCacheForUser({ sub: user.aither_sub || verified.info.sub, login: user.login, syntheticId: user.github_id });
+    }
+    return null;
+  }
   return {
     ...user,
     token_id: `aitherium:${user.id}`,
-    scopes: ["read", "write"],
+    scopes: verified.scopes || ["read"],
     auth_via: "aitherium_bearer"
   };
 }
 __name(verifyAitheriumBearer, "verifyAitheriumBearer");
-async function tokenUser(req, env) {
+async function tokenUser(req, env, { allowBanned = false } = {}) {
   const h = req.headers.get("authorization") || "";
   const m = /^Bearer\s+(oaw_pat_[A-Za-z0-9_-]{20,80})$/.exec(h);
   if (m) {
+    const banClause = allowBanned ? "" : " AND u.banned_at IS NULL";
     const row = await one(
       env,
       `SELECT u.*, t.id AS token_id, t.scopes AS token_scopes FROM api_tokens t JOIN users u ON u.id = t.user_id
-        WHERE t.token_hash = ? AND t.revoked_at IS NULL AND t.expires_at > ?`,
+        WHERE t.token_hash = ? AND t.revoked_at IS NULL AND t.expires_at > ?${banClause}`,
       await sha256hex(m[1]),
       nowIso()
     );
@@ -1661,7 +2554,8 @@ async function tokenUser(req, env) {
   }
   const mIdp = /^Bearer\s+([A-Za-z0-9._~+/=-]{20,4096})$/.exec(h);
   if (!mIdp || mIdp[1].startsWith("oaw_pat_")) return null;
-  return verifyAitheriumBearer(env, mIdp[1]);
+  await rateLimit(env.RL_AUTH, `bearer:${clientIp(req)}`);
+  return verifyAitheriumBearer(env, mIdp[1], { allowBanned });
 }
 __name(tokenUser, "tokenUser");
 async function createToken(env, userId, name, scopes) {
@@ -1682,6 +2576,9 @@ async function createToken(env, userId, name, scopes) {
 __name(createToken, "createToken");
 var TURNSTILE_HOSTS = ["openaw.org", "www.openaw.org"];
 async function verifyTurnstile(env, token, ip) {
+  if (env && env.SELF_HOSTED_OFFLINE === "1") {
+    return false;
+  }
   // Fail CLOSED: no secret, no token, a network error, a timeout or an unparsable reply all reject.
   if (!env.TURNSTILE_SECRET) {
     console.error("turnstile: TURNSTILE_SECRET is not bound; refusing sign-in");
@@ -1748,7 +2645,8 @@ async function githubStart(req, env) {
     code_challenge_method: "S256",
     allow_signup: "true"
   });
-  const cookie = setCookie(STATE_COOKIE, `${state}.${verifier}.${Date.now()}`, { maxAge: 600 });
+  const statePayload = await signOAuthState(env, `${state}.${verifier}.${Date.now()}`);
+  const cookie = setCookie(stateCookieName(env), statePayload, { maxAge: 600, secure: isHttpsApp(env) });
   return redirect(`https://github.com/login/oauth/authorize?${params}`, 303, { "set-cookie": cookie });
 }
 __name(githubStart, "githubStart");
@@ -1769,7 +2667,8 @@ async function githubLinkStart(req, env) {
     code_challenge: challenge,
     code_challenge_method: "S256"
   });
-  const cookie = setCookie(STATE_COOKIE, `link.${user.id}.${state}.${verifier}.${Date.now()}`, { maxAge: 600 });
+  const statePayload = await signOAuthState(env, `link.${user.id}.${state}.${verifier}.${Date.now()}`);
+  const cookie = setCookie(stateCookieName(env), statePayload, { maxAge: 600, secure: isHttpsApp(env) });
   return redirect(`https://github.com/login/oauth/authorize?${params}`, 303, { "set-cookie": cookie });
 }
 __name(githubLinkStart, "githubLinkStart");
@@ -1799,14 +2698,16 @@ async function mergeNativeGithubUser(env, fromUserId, toUserId, ghId) {
 __name(mergeNativeGithubUser, "mergeNativeGithubUser");
 async function githubCallback(req, env, url, fetchImpl = fetch) {
   await rateLimit(env.RL_AUTH, `auth:${clientIp(req)}`);
-  const rawStateCookie = String(parseCookies(req)[STATE_COOKIE] || "");
-  const parts = rawStateCookie.split(".");
+  const sCookieName = stateCookieName(env);
+  const rawStateCookie = String(parseCookies(req)[sCookieName] || "");
+  const isLinkHint = rawStateCookie.startsWith("link.");
+  const parts = (await verifyOAuthState(env, rawStateCookie, { isLink: isLinkHint })) || [];
   const isLink = parts[0] === "link" && parts.length === 5;
   const linkUserId = isLink ? parts[1] : null;
   const state = isLink ? parts[2] : parts[0];
   const verifier = isLink ? parts[3] : parts[1];
   const ts = isLink ? parts[4] : parts[2];
-  const clear = { "set-cookie": clearCookie(STATE_COOKIE) };
+  const clear = { "set-cookie": clearCookie(sCookieName, { secure: isHttpsApp(env) }) };
   const errOut = (code, detail) => {
     const qs = detail ? `&detail=${encodeURIComponent(String(detail).slice(0, 60))}` : "";
     return isLink ? redirect(`/?github_link_error=${code}${qs}`, 303, clear) : back(code, clear);
@@ -1899,12 +2800,54 @@ var AITHERIUM_OIDC_DEFAULT_ISSUER = "https://idp.aitherium.com/identity";
 var AITHERIUM_OIDC_DEFAULT_CLIENT_ID = "aionyn-openaw";
 var aitheriumIssuer = /* @__PURE__ */ __name((env) => (env.AITHERIUM_OIDC_ISSUER || AITHERIUM_OIDC_DEFAULT_ISSUER).replace(/\/$/, ""), "aitheriumIssuer");
 var aitheriumClientId = /* @__PURE__ */ __name((env) => (env.AITHERIUM_OIDC_CLIENT_ID || AITHERIUM_OIDC_DEFAULT_CLIENT_ID).trim(), "aitheriumClientId");
+var userSchemaColsCache = new WeakMap();
+async function getUserSchemaCols(env) {
+  if (!env || !env.DB) return new Set();
+  if (userSchemaColsCache.has(env.DB)) return userSchemaColsCache.get(env.DB);
+  let cols = new Set();
+  try {
+    const rows = await all(env, "PRAGMA table_info(users)");
+    cols = new Set(rows.map((r) => String(r.name || "").toLowerCase()).filter(Boolean));
+  } catch {
+  }
+  userSchemaColsCache.set(env.DB, cols);
+  return cols;
+}
+__name(getUserSchemaCols, "getUserSchemaCols");
 async function aitheriumSyntheticId(sub) {
   const h = await sha256hex(`aitherium:${String(sub || "")}`);
   const n = Number.parseInt(h.slice(0, 13), 16) || 1;
   return -Math.abs(n);
 }
 __name(aitheriumSyntheticId, "aitheriumSyntheticId");
+function loginHandleVariants(value) {
+  const cleaned = String(value || "").trim().toLowerCase();
+  if (!cleaned) return new Set();
+  const canonical = cleaned.replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32).replace(/-+$/g, "");
+  const strippedR = cleaned.replace(/[._-]+$/g, "");
+  const strippedL = cleaned.replace(/^[._-]+/g, "");
+  const strippedBoth = cleaned.replace(/^[._-]+|[._-]+$/g, "");
+  const seeds = [cleaned, canonical, strippedR, strippedL, strippedBoth];
+  if (strippedBoth) {
+    seeds.push(strippedBoth.replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32).replace(/-+$/g, ""));
+  }
+  const out = new Set();
+  for (const cand of seeds) {
+    if (!cand) continue;
+    out.add(cand);
+    const trimmed = cand.replace(/^[._-]+|[._-]+$/g, "");
+    if (trimmed) {
+      out.add(trimmed);
+      out.add(trimmed.replace(/[._-]+/g, "-"));
+      out.add(trimmed.replace(/[._-]+/g, ""));
+    }
+    out.add(cand.replace(/[._-]+/g, "-"));
+    out.add(cand.replace(/[._-]+/g, ""));
+  }
+  out.delete("");
+  return out;
+}
+__name(loginHandleVariants, "loginHandleVariants");
 function aitheriumLoginHandle(info, syntheticId) {
   const raw = String(info.preferred_username || (info.email ? String(info.email).split("@")[0] : "") || info.name || info.sub || "aither");
   const clean = raw.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32);
@@ -1912,16 +2855,23 @@ function aitheriumLoginHandle(info, syntheticId) {
 }
 __name(aitheriumLoginHandle, "aitheriumLoginHandle");
 async function aitheriumStart(req, env) {
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: { code: "method_not_allowed", message: "Use POST to start sign-in" } }), {
+      status: 405,
+      headers: { allow: "POST", "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+    });
+  }
+  assertSameOrigin(req, env, { requireHeader: false });
   await rateLimit(env.RL_AUTH, `auth:${clientIp(req)}`);
   const reqUrl = new URL(req.url);
-  let screenHint = reqUrl.searchParams.get("screen_hint") || reqUrl.searchParams.get("mode") || "";
-  if (req.method === "POST") {
-    assertSameOrigin(req, env, { requireHeader: false });
-    const form = await readForm(req);
-    if (form.get("age18") !== "yes" || form.get("terms") !== "yes")
-      return back("attestation_required");
-    screenHint = form.get("screen_hint") || form.get("mode") || screenHint;
+  const form = await readForm(req);
+  if (form.get("age18") !== "yes" || form.get("terms") !== "yes")
+    return back("attestation_required");
+  if (env && env.TURNSTILE_SECRET && env.SELF_HOSTED_OFFLINE !== "1") {
+    if (!(await verifyTurnstile(env, form.get("cf-turnstile-response"), clientIp(req))))
+      return back("bot_check_failed");
   }
+  const screenHint = form.get("screen_hint") || form.get("mode") || reqUrl.searchParams.get("screen_hint") || reqUrl.searchParams.get("mode") || "";
   const clientId = aitheriumClientId(env);
   if (!clientId) return back("not_configured");
   const state = randomToken(24);
@@ -1940,36 +2890,127 @@ async function aitheriumStart(req, env) {
   if (normHint === "signup" || normHint === "register" || normHint === "create") {
     params.set("screen_hint", "signup");
   }
-  const cookie = setCookie(STATE_COOKIE, `${state}.${verifier}.${Date.now()}`, { maxAge: 600 });
+  const statePayload = await signOAuthState(env, `${state}.${verifier}.${Date.now()}`);
+  const cookie = setCookie(stateCookieName(env), statePayload, { maxAge: 600, secure: isHttpsApp(env) });
   return redirect(`${aitheriumIssuer(env)}/oidc/authorize?${params}`, 303, { "set-cookie": cookie });
 }
 __name(aitheriumStart, "aitheriumStart");
-async function upsertAitheriumUser(env, info) {
+async function upsertAitheriumUser(env, info, { allowNewLoginOnTombstone = false } = {}) {
   const syntheticId = await aitheriumSyntheticId(info.sub);
-  let user = await one(env, "SELECT * FROM users WHERE github_id = ?", syntheticId);
+  const cols = await getUserSchemaCols(env);
+  const hasExtendedCols = cols.has("aither_sub") && cols.has("auth_provider");
+  let user = hasExtendedCols
+    ? await one(env, "SELECT * FROM users WHERE aither_sub = ? OR github_id = ?", String(info.sub), syntheticId)
+    : await one(env, "SELECT * FROM users WHERE github_id = ?", syntheticId);
+  const rawHandle = String(
+    (info && (info.preferred_username || info.username || info.login)) ||
+      (info && info.email ? String(info.email).split("@")[0] : "") ||
+      (info && info.name) ||
+      ""
+  ).trim();
   const baseLogin = aitheriumLoginHandle(info, syntheticId);
+  const tomb = await findDeletionTombstones(env, {
+    sub: String(info.sub),
+    login: baseLogin,
+    rawLogin: rawHandle,
+    syntheticId
+  });
+  if ((tomb.subRow && tomb.subRow.active) || (tomb.ghidRow && tomb.ghidRow.active)) {
+    fail(403, "account_deleted", "This account has been deleted");
+  }
+  if (!user && tomb.loginRow && tomb.loginRow.active && !allowNewLoginOnTombstone) {
+    fail(403, "account_deleted", "This account has been deleted");
+  }
   const displayName = info.name || info.preferred_username || baseLogin;
   const avatarUrl = typeof info.picture === "string" && info.picture.startsWith("https://") ? info.picture : null;
+  const emailVal = typeof info.email === "string" && info.email.trim() ? info.email.trim().toLowerCase() : null;
   const now = nowIso();
   if (!user) {
-    const id = newId("usr");
-    const existingLogin = await one(env, "SELECT id FROM users WHERE login = ?", baseLogin);
-    const login = existingLogin ? `${baseLogin.slice(0, 24)}-${Math.abs(syntheticId).toString(36).slice(0, 4)}` : baseLogin;
-    await run(
-      env,
-      `INSERT INTO users (id, github_id, login, name, avatar_url, gh_created_at, age_attested_at, tos_accepted_at)
-       VALUES (?,?,?,?,?,?,?,?)`,
-      id,
-      syntheticId,
-      login,
-      displayName,
-      avatarUrl,
-      null,
-      now,
-      now
+    const envAdmins = envSiteAdminLogins(env);
+    const blockedAdmins = new Set();
+    for (const adm of envAdmins) {
+      for (const v of loginHandleVariants(adm)) blockedAdmins.add(v);
+    }
+    const blockedStatic = new Set();
+    for (const resv of LOCAL_RESERVED_LOGINS) {
+      for (const v of loginHandleVariants(resv)) blockedStatic.add(v);
+    }
+    const handleVariants = new Set([
+      ...loginHandleVariants(baseLogin),
+      ...loginHandleVariants(rawHandle),
+    ]);
+    let matchesEnvAdmin = false;
+    let matchesStaticReserved = false;
+    for (const v of handleVariants) {
+      if (blockedAdmins.has(v)) matchesEnvAdmin = true;
+      if (blockedStatic.has(v)) matchesStaticReserved = true;
+    }
+    const rawLower = rawHandle.toLowerCase();
+    const isSelfHosted = String((env && env.SELF_HOSTED_OFFLINE) || "") === "1";
+    const punctuationCollapsed = Boolean(
+      (rawHandle && rawLower !== baseLogin) ||
+      (matchesStaticReserved && !LOCAL_RESERVED_LOGINS.has(rawLower))
     );
+    if (
+      matchesEnvAdmin ||
+      (isSelfHosted && matchesStaticReserved) ||
+      (punctuationCollapsed && (matchesStaticReserved || matchesEnvAdmin))
+    ) {
+      fail(403, "reserved_login", "Reserved or administrator login cannot be self-registered");
+    }
+    const id = newId("usr");
+    const existingLogin = hasExtendedCols
+      ? await one(env, "SELECT id FROM users WHERE LOWER(login) = LOWER(?)", baseLogin)
+      : await one(env, "SELECT id FROM users WHERE login = ?", baseLogin);
+    const login = existingLogin ? `${baseLogin.slice(0, 24)}-${Math.abs(syntheticId).toString(36).slice(0, 4)}` : baseLogin;
+    if (hasExtendedCols) {
+      let safeEmail = emailVal;
+      if (safeEmail && cols.has("email")) {
+        const emailOwner = await one(env, "SELECT id FROM users WHERE LOWER(email) = LOWER(?)", safeEmail);
+        if (emailOwner) safeEmail = null;
+      }
+      await run(
+        env,
+        `INSERT INTO users (id, github_id, login, email, name, avatar_url, auth_provider, aither_sub, gh_created_at, age_attested_at, tos_accepted_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+        id,
+        syntheticId,
+        login,
+        safeEmail,
+        displayName,
+        avatarUrl,
+        "aionyn",
+        String(info.sub),
+        null,
+        now,
+        now
+      );
+    } else {
+      await run(
+        env,
+        `INSERT INTO users (id, github_id, login, name, avatar_url, gh_created_at, age_attested_at, tos_accepted_at)
+         VALUES (?,?,?,?,?,?,?,?)`,
+        id,
+        syntheticId,
+        login,
+        displayName,
+        avatarUrl,
+        null,
+        now,
+        now
+      );
+    }
     user = await one(env, "SELECT * FROM users WHERE id = ?", id);
     await audit(env, { actorId: id, action: "user.signup", detail: { provider: "aionyn", sub: String(info.sub), login, age_attested: true } });
+  } else if (hasExtendedCols) {
+    await run(
+      env,
+      "UPDATE users SET name = ?, avatar_url = ?, aither_sub = COALESCE(aither_sub, ?), auth_provider = COALESCE(auth_provider, 'aionyn') WHERE id = ?",
+      displayName,
+      avatarUrl,
+      String(info.sub),
+      user.id
+    );
   } else {
     await run(env, "UPDATE users SET name = ?, avatar_url = ? WHERE id = ?", displayName, avatarUrl, user.id);
   }
@@ -1980,10 +3021,12 @@ async function upsertAitheriumUser(env, info) {
   return user;
 }
 __name(upsertAitheriumUser, "upsertAitheriumUser");
-async function aitheriumCallback(req, env, url) {
+async function aitheriumCallback(req, env, url, fetchImpl = fetch) {
   await rateLimit(env.RL_AUTH, `auth:${clientIp(req)}`);
-  const [state, verifier, ts] = String(parseCookies(req)[STATE_COOKIE] || "").split(".");
-  const clear = { "set-cookie": clearCookie(STATE_COOKIE) };
+  const sCookieName = stateCookieName(env);
+  const rawStateCookie = String(parseCookies(req)[sCookieName] || "");
+  const [state, verifier, ts] = (await verifyOAuthState(env, rawStateCookie, { isLink: false })) || [];
+  const clear = { "set-cookie": clearCookie(sCookieName, { secure: isHttpsApp(env) }) };
   if (!state || !safeEqual(state, url.searchParams.get("state")) || Date.now() - Number(ts) > 6e5)
     return back("expired", clear);
   const errCode = url.searchParams.get("error") || "";
@@ -1997,7 +3040,7 @@ async function aitheriumCallback(req, env, url) {
   }
   const issuer = aitheriumIssuer(env);
   const clientId = aitheriumClientId(env);
-  const tok = await fetch(`${issuer}/oidc/token`, {
+  const tok = await fetchImpl(`${issuer}/oidc/token`, {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -2009,26 +3052,249 @@ async function aitheriumCallback(req, env, url) {
     }).toString()
   }).then((r) => r.ok ? r.json() : {}).catch(() => ({}));
   if (!tok || !tok.access_token) return back("aitherium_error", clear);
-  const info = await fetch(`${issuer}/oidc/userinfo`, {
+  const info = await fetchImpl(`${issuer}/oidc/userinfo`, {
     headers: { authorization: `Bearer ${tok.access_token}`, accept: "application/json" }
   }).then((r) => r.ok ? r.json() : null).catch(() => null);
   if (!info || !info.sub) return back("aitherium_error", clear);
-  const user = await upsertAitheriumUser(env, info);
+  let user;
+  try {
+    user = await upsertAitheriumUser(env, info, { allowNewLoginOnTombstone: true });
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 403 && err.code === "reserved_login") {
+      return json({ error: { code: "reserved_login", message: err.message } }, 403, clear);
+    }
+    if (err instanceof HttpError && err.status === 403 && err.code === "account_deleted") {
+      return back("suspended", clear);
+    }
+    throw err;
+  }
   if (!user || user.banned_at) return back("suspended", clear);
+  await clearLoginDeletionTombstone(env, user.login);
   const h = new Headers({ location: "/", "cache-control": "no-store" });
   h.append("set-cookie", clear["set-cookie"]);
   h.append("set-cookie", await createSession(env, user.id));
   return new Response(null, { status: 303, headers: h });
 }
 __name(aitheriumCallback, "aitheriumCallback");
-var SITE_ADMIN_LOGINS = new Set(["david", "wizzense"]);
+var LOCAL_LOGIN_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{2,31}$/;
+var LOCAL_EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/;
+var LOCAL_RESERVED_LOGINS = new Set(["openaw", "demo", "david", "wizzense", "root", "admin", "system", "public", "aither", "administrator"]);
+function isTruthyAttestation(v) {
+  if (v === true || v === 1) return true;
+  if (typeof v === "string") {
+    const s = v.trim().toLowerCase();
+    return s === "yes" || s === "true" || s === "1" || s === "on";
+  }
+  return false;
+}
+__name(isTruthyAttestation, "isTruthyAttestation");
+async function readAuthBody(req) {
+  const ct = (req.headers.get("content-type") || "").toLowerCase();
+  if (ct.startsWith("application/json")) {
+    return { body: await readJson(req), isJson: true };
+  }
+  if (ct.startsWith("application/x-www-form-urlencoded")) {
+    const form = await readForm(req);
+    const body = {};
+    for (const [k, v] of form.entries()) body[k] = v;
+    return { body, isJson: false };
+  }
+  fail(415, "unsupported_media_type", "Send JSON or form-urlencoded");
+}
+__name(readAuthBody, "readAuthBody");
+async function callSidecarInternal(env, pathSuffix, payload, fetchImpl = fetch) {
+  const sidecarUrl = String((env && env.AITHER_SIDECAR_URL) || "").replace(/\/$/, "");
+  const sidecarSecret = String((env && env.AITHER_SIDECAR_INTERNAL_SECRET) || "");
+  if (!sidecarUrl || !sidecarSecret) {
+    fail(503, "auth_unavailable", "Local authentication sidecar is not configured");
+  }
+  let res;
+  try {
+    res = await fetchImpl(`${sidecarUrl}${pathSuffix}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        "x-aither-sidecar-secret": sidecarSecret
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8e3)
+    });
+  } catch {
+    fail(503, "auth_unavailable", "Local authentication sidecar is unreachable");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const errObj = (data && data.error) || {};
+    const code = errObj.code || (res.status === 423 ? "account_locked" : res.status === 409 ? "exists" : res.status === 401 ? "invalid_credentials" : res.status === 403 ? "forbidden" : "auth_failed");
+    const msg = errObj.message || data.detail || "Authentication failed";
+    fail(res.status, code, msg);
+  }
+  return data;
+}
+__name(callSidecarInternal, "callSidecarInternal");
+async function localRegister(req, env, fetchImpl = fetch) {
+  const { body, isJson } = await readAuthBody(req);
+  assertSameOrigin(req, env, { requireHeader: isJson });
+  await rateLimit(env.RL_AUTH, `auth:${clientIp(req)}`);
+  if (!isTruthyAttestation(body.age18) || !isTruthyAttestation(body.terms)) {
+    fail(400, "attestation_required", "You must confirm you are 18+ and accept the Terms of Service");
+  }
+  const login = str(body.login ?? body.username ?? "", 32, { min: 3, name: "login" });
+  const siteAdminExtra = envSiteAdminLogins(env);
+  const blockedAdmins = new Set();
+  for (const adm of siteAdminExtra) {
+    for (const v of loginHandleVariants(adm)) blockedAdmins.add(v);
+  }
+  const blockedReserved = new Set();
+  for (const resv of LOCAL_RESERVED_LOGINS) {
+    for (const v of loginHandleVariants(resv)) blockedReserved.add(v);
+  }
+  const candidateVariants = loginHandleVariants(login);
+  let isBlockedLogin = !LOCAL_LOGIN_RE.test(login);
+  if (!isBlockedLogin) {
+    for (const v of candidateVariants) {
+      if (blockedReserved.has(v) || blockedAdmins.has(v)) {
+        isBlockedLogin = true;
+        break;
+      }
+    }
+  }
+  if (isBlockedLogin) {
+    fail(400, "invalid_login", "Username must be 3-32 characters (letters, digits, ., _, -) and not reserved");
+  }
+  const email = str(body.email || "", 160, { min: 5, name: "email" }).toLowerCase();
+  if (!LOCAL_EMAIL_RE.test(email) || email.includes("..")) {
+    fail(400, "invalid_email", "Valid email address is required");
+  }
+  const password = typeof body.password === "string" ? body.password : "";
+  const pwBytes = new TextEncoder().encode(password).length;
+  if (password.length < 12 || pwBytes > 72) {
+    fail(400, "invalid_password", "Password must be at least 12 characters (max 72 UTF-8 bytes)");
+  }
+  const displayName = body.display_name || body.name ? str(body.display_name || body.name, 80, { min: 1, name: "display_name" }) : login;
+  if (!env || !env.DB) fail(503, "unavailable", "Database is not configured");
+  const existing = await one(
+    env,
+    "SELECT id FROM users WHERE LOWER(login) = LOWER(?) OR (email IS NOT NULL AND LOWER(email) = LOWER(?)) LIMIT 1",
+    login,
+    email
+  );
+  if (existing) fail(409, "exists", "An account with that username or email already exists");
+  const sidecarData = await callSidecarInternal(
+    env,
+    "/internal/auth/register",
+    { username: login, email, password, display_name: displayName, issue_session: false },
+    fetchImpl
+  );
+  const now = nowIso();
+  const id = newId("usr");
+  await run(
+    env,
+    `INSERT INTO users (id, github_id, login, email, name, avatar_url, password_hash, auth_provider, aither_sub, role, age_attested_at, tos_accepted_at)
+     VALUES (?,NULL,?,?,?,NULL,NULL,'local',?,?,?,?)`,
+    id,
+    login,
+    email,
+    displayName,
+    String(sidecarData.user_id || login),
+    String(sidecarData.role || "member"),
+    now,
+    now
+  );
+  const user = await one(env, "SELECT * FROM users WHERE id = ?", id);
+  await clearLoginDeletionTombstone(env, login);
+  const hub = await hubProject(env);
+  if (hub) await run(env, "INSERT OR IGNORE INTO memberships (project_id, user_id, role) VALUES (?,?,'member')", hub.id, id);
+  await audit(env, { actorId: id, action: "user.signup", detail: { provider: "local", login, age_attested: true } });
+  const cookie = await createSession(env, id);
+  return json({ ok: true, user: publicUser(user, env) }, 201, { "set-cookie": cookie });
+}
+__name(localRegister, "localRegister");
+async function localLogin(req, env, fetchImpl = fetch) {
+  const { body, isJson } = await readAuthBody(req);
+  assertSameOrigin(req, env, { requireHeader: isJson });
+  await rateLimit(env.RL_AUTH, `auth:${clientIp(req)}`);
+  const loginInput = str(body.login ?? body.username ?? "", 160, { min: 1, name: "login" });
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!password || new TextEncoder().encode(password).length > 72) {
+    fail(401, "invalid_credentials", "Invalid credentials");
+  }
+  if (!env || !env.DB) fail(503, "unavailable", "Database is not configured");
+  const preUser = await one(
+    env,
+    "SELECT id, banned_at FROM users WHERE LOWER(login) = LOWER(?) OR (email IS NOT NULL AND LOWER(email) = LOWER(?)) LIMIT 1",
+    loginInput,
+    loginInput
+  );
+  if (preUser && preUser.banned_at) fail(403, "banned", "This account is suspended");
+  const sidecarData = await callSidecarInternal(
+    env,
+    "/internal/auth/login",
+    { username: loginInput, password, client_ip: clientIp(req), issue_session: false },
+    fetchImpl
+  );
+  const sub = String(sidecarData.user_id || sidecarData.username || loginInput);
+  let user = await one(
+    env,
+    "SELECT * FROM users WHERE aither_sub = ? OR LOWER(login) = LOWER(?) OR (email IS NOT NULL AND LOWER(email) = LOWER(?)) LIMIT 1",
+    sub,
+    String(sidecarData.username || loginInput),
+    String(sidecarData.email || loginInput)
+  );
+  const loginTomb = await findDeletionTombstones(env, {
+    sub,
+    login: String(sidecarData.username || loginInput),
+    rawLogin: loginInput
+  });
+  if ((loginTomb.subRow && loginTomb.subRow.active) || (!user && loginTomb.loginRow && loginTomb.loginRow.active)) {
+    fail(403, "account_deleted", "This account has been deleted");
+  }
+  if (!user) {
+    const id = newId("usr");
+    const now = nowIso();
+    const safeLogin = String(sidecarData.username || loginInput).toLowerCase();
+    const safeEmail = sidecarData.email ? String(sidecarData.email).toLowerCase() : null;
+    await run(
+      env,
+      `INSERT INTO users (id, github_id, login, email, name, auth_provider, aither_sub, role, age_attested_at, tos_accepted_at)
+       VALUES (?,NULL,?,?,?,'local',?,?,?,?)`,
+      id,
+      safeLogin,
+      safeEmail,
+      String(sidecarData.display_name || safeLogin),
+      sub,
+      String(sidecarData.role || "member"),
+      now,
+      now
+    );
+    user = await one(env, "SELECT * FROM users WHERE id = ?", id);
+  }
+  if (!user || user.banned_at) fail(403, "banned", "This account is suspended");
+  const hub = await hubProject(env);
+  if (hub) await run(env, "INSERT OR IGNORE INTO memberships (project_id, user_id, role) VALUES (?,?,'member')", hub.id, user.id);
+  await audit(env, { actorId: user.id, action: "user.login", detail: { provider: "local" } });
+  const cookie = await createSession(env, user.id);
+  return json({ ok: true, user: publicUser(user, env) }, 200, { "set-cookie": cookie });
+}
+__name(localLogin, "localLogin");
+function envSiteAdminLogins(env) {
+  const out = new Set();
+  const raw = env && env.SITE_ADMIN_LOGINS ? String(env.SITE_ADMIN_LOGINS) : "";
+  for (const part of raw.split(",")) {
+    const item = part.trim().toLowerCase();
+    if (item) out.add(item);
+  }
+  return out;
+}
+__name(envSiteAdminLogins, "envSiteAdminLogins");
 function isSiteAdmin(user, env) {
   if (!user || user.banned_at || !user.login) return false;
-  const extra = env && env.SITE_ADMIN_LOGINS ? String(env.SITE_ADMIN_LOGINS).split(",").map((s) => s.trim().toLowerCase()).filter(Boolean) : [];
-  const login = String(user.login).toLowerCase();
-  return SITE_ADMIN_LOGINS.has(login) || extra.includes(login);
+  const admins = envSiteAdminLogins(env);
+  if (admins.size === 0) return false;
+  return admins.has(String(user.login).toLowerCase());
 }
-var publicUser = /* @__PURE__ */ __name((u, env) => u ? { login: u.login, name: u.name || u.login, avatar_url: u.avatar_url || null, provider: Number(u.github_id) < 0 ? "aionyn" : "github", is_site_admin: isSiteAdmin(u, env) } : null, "publicUser");
+var publicUser = /* @__PURE__ */ __name((u, env) => u ? { login: u.login, name: u.name || u.login, avatar_url: u.avatar_url || null, provider: u.auth_provider || (Number(u.github_id) < 0 ? "aionyn" : "github"), is_site_admin: isSiteAdmin(u, env) } : null, "publicUser");
 
 // src/lib/perm.js
 var RANK = { visitor: 0, member: 1, contributor: 2, lead: 3, owner: 4 };
@@ -2039,7 +3305,7 @@ function effectiveRole(user, membership) {
 }
 __name(effectiveRole, "effectiveRole");
 var muted = /* @__PURE__ */ __name((m) => m && m.muted_until && m.muted_until > (/* @__PURE__ */ new Date()).toISOString(), "muted");
-function can(action, { user, membership, project, channel, thread }) {
+function can(action, { user, membership, project, channel, thread }, env) {
   const role = effectiveRole(user, membership);
   const r = RANK[role];
   if (action === "read") {
@@ -2053,7 +3319,7 @@ function can(action, { user, membership, project, channel, thread }) {
     case "report":
       return true;
     case "react":
-      return r >= 1;
+      return r >= 1 && !muted(membership);
     case "card":
       return r === 1 || r === 2;
     case "chat":
@@ -2062,18 +3328,19 @@ function can(action, { user, membership, project, channel, thread }) {
       if (channel.type === "info") return r >= 3;
       return false;
     case "create_thread":
-      return channel.type === "forum" && ((r >= 2 && !muted(membership)) || isSiteAdmin(user));
+      return channel.type === "forum" && ((r >= 2 && !muted(membership)) || isSiteAdmin(user, env));
     case "reply_thread":
       if (muted(membership) || !thread) return false;
       if (channel.type === "feed") return r >= 1;
       if (channel.type === "forum") return project.discussion_policy === "members" ? r >= 1 : r >= 2;
       return false;
     case "vote":
-      return r >= 2;
+      if (muted(membership)) return false;
+      return project && project.discussion_policy === "members" ? r >= 1 : r >= 2;
     case "lead":
-      return r >= 3 || isSiteAdmin(user);
+      return r >= 3 || isSiteAdmin(user, env);
     case "owner":
-      return r >= 4 || isSiteAdmin(user);
+      return r >= 4 || isSiteAdmin(user, env);
     default:
       return false;
   }
@@ -2091,6 +3358,45 @@ async function broadcast(env, channelId, event) {
   }
 }
 __name(broadcast, "broadcast");
+async function evictRoom(env, channelId, payload) {
+  if (!env || !env.ROOMS || typeof env.ROOMS.get !== "function" || typeof env.ROOMS.idFromName !== "function") return;
+  try {
+    const stub = env.ROOMS.get(env.ROOMS.idFromName(channelId));
+    if (!stub || typeof stub.fetch !== "function") return;
+    await stub.fetch("https://room/evict", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload || {})
+    });
+  } catch (e) {
+    console.error("evictRoom failed", e && e.message);
+  }
+}
+__name(evictRoom, "evictRoom");
+async function evictProjectRooms(env, projectId, payload) {
+  if (!env || !env.ROOMS || !projectId) return;
+  try {
+    const channels = await all(env, "SELECT id FROM channels WHERE project_id = ?", projectId);
+    for (const ch of channels) {
+      if (ch && ch.id) await evictRoom(env, ch.id, payload);
+    }
+  } catch (e) {
+    console.error("evictProjectRooms failed", e && e.message);
+  }
+}
+__name(evictProjectRooms, "evictProjectRooms");
+async function evictUserRooms(env, userId) {
+  if (!env || !env.ROOMS || !userId) return;
+  try {
+    const channels = await all(env, "SELECT id FROM channels");
+    for (const ch of channels) {
+      if (ch && ch.id) await evictRoom(env, ch.id, { userIds: [userId] });
+    }
+  } catch (e) {
+    console.error("evictUserRooms failed", e && e.message);
+  }
+}
+__name(evictUserRooms, "evictUserRooms");
 async function wsUpgrade(req, env, url) {
   if ((req.headers.get("upgrade") || "").toLowerCase() !== "websocket") fail(426, "upgrade_required", "Expected a WebSocket upgrade");
   if (req.headers.get("origin") !== appOrigin(env)) fail(403, "bad_origin", "Cross-site WebSocket blocked");
@@ -2098,11 +3404,21 @@ async function wsUpgrade(req, env, url) {
   const channel = await channelById(env, id);
   if (!channel) fail(404, "not_found", "Channel not found");
   const project = await projectById(env, channel.project_id);
-  const user = await sessionUser(req, env);
+  if (!project) fail(404, "not_found", "Channel not found");
+  const user = await sessionUser(req, env, { allowBanned: true });
+  if (user && user.banned_at) fail(403, "banned", "This account is suspended");
   const membership = await membershipOf(env, project.id, user && user.id);
-  if (!can("read", { user, membership, project, channel })) fail(404, "not_found", "Channel not found");
+  if (!can("read", { user, membership, project, channel }, env)) fail(404, "not_found", "Channel not found");
+  if (user && membership && membership.banned_at) fail(403, "banned", "You are banned from this project");
   if (!env.ROOMS) fail(503, "unavailable", "Realtime is not configured");
-  return env.ROOMS.get(env.ROOMS.idFromName(channel.id)).fetch(req);
+  const fwdHeaders = new Headers();
+  for (const [k, v] of req.headers.entries()) {
+    if (k.toLowerCase().startsWith("x-openaw-")) continue;
+    fwdHeaders.append(k, v);
+  }
+  fwdHeaders.set("x-openaw-user-id", user && user.id ? String(user.id) : "");
+  const fwdReq = new Request(req.url, { method: req.method, headers: fwdHeaders });
+  return env.ROOMS.get(env.ROOMS.idFromName(channel.id)).fetch(fwdReq);
 }
 __name(wsUpgrade, "wsUpgrade");
 
@@ -2115,9 +3431,9 @@ async function handleApi(req, env, ctx, url, userOverride) {
   let user = userOverride;
   let viaToken = Boolean(userOverride && userOverride.token_id);
   if (user === void 0) {
-    user = await sessionUser(req, env);
+    user = await sessionUser(req, env, { allowBanned: true });
     if (!user) {
-      const tok = await tokenUser(req, env);
+      const tok = await tokenUser(req, env, { allowBanned: true });
       if (tok) {
         user = tok;
         viaToken = true;
@@ -2126,15 +3442,34 @@ async function handleApi(req, env, ctx, url, userOverride) {
   }
   const write = method !== "GET" && method !== "HEAD";
   if (write) {
-    if (!userOverride && !viaToken) assertSameOrigin(req, env);
+    if (!userOverride && !viaToken) {
+      if (user || req.headers.has("cookie") || req.headers.has("origin") || req.headers.has("sec-fetch-site")) {
+        assertSameOrigin(req, env);
+      }
+    }
+    if (user && user.banned_at) fail(403, "banned", "This account is suspended");
     if (!user) fail(401, "sign_in_required", "Sign in or send Authorization: Bearer oaw_pat_... to do that");
-    if (user.banned_at) fail(403, "banned", "This account is suspended");
     if (viaToken && (!Array.isArray(user.scopes) || !user.scopes.includes("write"))) {
       fail(403, "insufficient_scope", "This token is read-only. Create a token with the write scope.");
     }
     await rateLimit(env.RL_WRITE, `w:${user.id}`);
-  } else if (viaToken && user && user.banned_at) {
+  } else if (user && user.banned_at) {
     fail(403, "banned", "This account is suspended");
+  }
+  if (path.startsWith("/api/one/")) {
+    const oneRes = await handleAitherOneRoute(req, env, ctx, url, {
+      json,
+      errorResponse,
+      readJson,
+      sessionUser: async () => user,
+      tokenUser: async () => user,
+      isSiteAdmin,
+      effectiveProject,
+      projectBySlug,
+      assertSameOrigin,
+      viaHandleApi: true
+    });
+    if (oneRes) return oneRes;
   }
   const ctxw = { req, env, ctx, url, user, viaToken };
   let m;
@@ -2155,7 +3490,7 @@ async function loadChannel(env, id, user) {
   if (!channel) fail(404, "not_found", "Channel not found");
   const project = await projectById(env, channel.project_id);
   const membership = await membershipOf(env, project.id, user && user.id);
-  if (!can("read", { user, membership, project, channel })) fail(404, "not_found", "Channel not found");
+  if (!can("read", { user, membership, project, channel }, env)) fail(404, "not_found", "Channel not found");
   return { channel, project, membership };
 }
 __name(loadChannel, "loadChannel");
@@ -2191,6 +3526,8 @@ var ROUTES = [
   ["GET", /^\/api\/config$/, async ({ env, url }) => json({
     github: !!env.GITHUB_CLIENT_ID,
     aitherium: !!aitheriumClientId(env),
+    local_auth: true,
+    self_hosted: env.SELF_HOSTED_OFFLINE === "1",
     aionyn_url: "https://aionyn.aitherium.com/",
     turnstile_site_key: env.TURNSTILE_SITE_KEY || null,
     min_age: 18,
@@ -2217,10 +3554,27 @@ var ROUTES = [
   }],
   ["PUT", /^\/api\/me\/profile$/, async ({ req, env, user }) => {
     await ensureMemberProfilesTable(env);
-    const body = await readJson(req);
+    const body = await readJson(req, 256 * 1024);
     const cur = (await getMemberProfile(env, user.id)) || {};
     const headline = str(body.headline !== void 0 ? body.headline : (cur.headline || ""), 140, { min: 0, name: "headline" });
     const bio = str(body.bio !== void 0 ? body.bio : (cur.bio || ""), 1000, { min: 0, name: "bio" });
+    const company = str(body.company !== void 0 ? body.company : (cur.company || ""), 120, { min: 0, name: "company" });
+    const title = str(body.title !== void 0 ? body.title : (cur.title || ""), 120, { min: 0, name: "title" });
+    let openToWork = cur.open_to_work ? 1 : 0;
+    if (body.open_to_work !== void 0) {
+      if (typeof body.open_to_work === "boolean") openToWork = body.open_to_work ? 1 : 0;
+      else if (body.open_to_work === 0 || body.open_to_work === 1) openToWork = body.open_to_work;
+      else fail(400, "invalid", "open_to_work must be a boolean");
+    }
+    const experience = body.experience_json !== void 0
+      ? sanitizeProfileEntries(body.experience_json, "experience_json")
+      : (Array.isArray(cur.experience_json) ? cur.experience_json : []);
+    const education = body.education_json !== void 0
+      ? sanitizeProfileEntries(body.education_json, "education_json")
+      : (Array.isArray(cur.education_json) ? cur.education_json : []);
+    const certifications = body.certifications_json !== void 0
+      ? sanitizeProfileEntries(body.certifications_json, "certifications_json")
+      : (Array.isArray(cur.certifications_json) ? cur.certifications_json : []);
     const skills = body.skills !== void 0 ? sanitizeTagList(body.skills, 20, 40) : (cur.skills || []);
     const languages = body.languages !== void 0 ? sanitizeTagList(body.languages, 15, 32) : (cur.languages || []);
     const nonTech = body.non_tech_skills !== void 0 ? sanitizeTagList(body.non_tech_skills, 15, 40) : (cur.non_tech_skills || []);
@@ -2241,13 +3595,20 @@ var ROUTES = [
     await run(
       env,
       `INSERT INTO member_profiles
-        (user_id, headline, bio, skills_json, languages_json, non_tech_skills_json, featured_projects_json,
+        (user_id, headline, bio, company, title, open_to_work, experience_json, education_json, certifications_json,
+         skills_json, languages_json, non_tech_skills_json, featured_projects_json,
          availability, aither_space_handle, github_url, linkedin_url, discord_handle, x_handle, bsky_handle,
          substack_url, website_url, location, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT(user_id) DO UPDATE SET
         headline=excluded.headline,
         bio=excluded.bio,
+        company=excluded.company,
+        title=excluded.title,
+        open_to_work=excluded.open_to_work,
+        experience_json=excluded.experience_json,
+        education_json=excluded.education_json,
+        certifications_json=excluded.certifications_json,
         skills_json=excluded.skills_json,
         languages_json=excluded.languages_json,
         non_tech_skills_json=excluded.non_tech_skills_json,
@@ -2263,7 +3624,9 @@ var ROUTES = [
         website_url=excluded.website_url,
         location=excluded.location,
         updated_at=excluded.updated_at`,
-      user.id, headline, bio, JSON.stringify(skills), JSON.stringify(languages), JSON.stringify(nonTech),
+      user.id, headline, bio, company, title, openToWork,
+      JSON.stringify(experience), JSON.stringify(education), JSON.stringify(certifications),
+      JSON.stringify(skills), JSON.stringify(languages), JSON.stringify(nonTech),
       JSON.stringify(featuredProjects), availability, spaceHandle, githubUrl, linkedinUrl, discordHandle,
       xHandle, bskyHandle, substackUrl, websiteUrl, location, now
     );
@@ -2391,6 +3754,8 @@ var ROUTES = [
       const lines = [
         `# ${prof.name} (@${prof.login})`,
         prof.headline ? `> ${prof.headline}` : "",
+        prof.title || prof.company ? `- **Role:** ${[prof.title, prof.company].filter(Boolean).join(" @ ")}` : "",
+        prof.open_to_work ? `- **Open to Work:** Yes` : "",
         prof.location ? `- **Location:** ${prof.location}` : "",
         `- **Verification:** ${prof.verification_tier}`,
         prof.github_url ? `- **GitHub:** ${prof.github_url}` : "",
@@ -2403,6 +3768,9 @@ var ROUTES = [
         prof.website_url ? `- **Website:** ${prof.website_url}` : "",
         "",
         prof.bio ? `## About\n${prof.bio}\n` : "",
+        prof.experience_json && prof.experience_json.length ? `## Experience\n${prof.experience_json.map((e) => `- **${e.role || e.title || ""}** @ ${e.company || ""} (${e.years || ""})`).join("\n")}\n` : "",
+        prof.education_json && prof.education_json.length ? `## Education\n${prof.education_json.map((e) => `- **${e.school || ""}** — ${e.degree || ""}`).join("\n")}\n` : "",
+        prof.certifications_json && prof.certifications_json.length ? `## Certifications\n${prof.certifications_json.map((c) => `- **${c.name || ""}** (${c.issuer || ""})`).join("\n")}\n` : "",
         prof.skills.length ? `## Technical Skills\n${prof.skills.join(" · ")}\n` : "",
         prof.languages.length ? `## Languages\n${prof.languages.join(" · ")}\n` : "",
         prof.non_tech_skills.length ? `## Non-Technical & Domain Skills\n${prof.non_tech_skills.join(" · ")}\n` : "",
@@ -2431,11 +3799,60 @@ var ROUTES = [
     const target = await one(env, "SELECT * FROM users WHERE LOWER(login) = LOWER(?)", targetLogin);
     if (!target) fail(404, "not_found", "User not found");
     if (target.id === user.id) fail(400, "invalid", "Cannot delete your own account");
-    if (String(target.login).toLowerCase() === "openaw" || Number(target.github_id) === 0) {
+    if (String(target.login).toLowerCase() === "openaw" || (target.github_id !== null && target.github_id !== void 0 && Number(target.github_id) === 0)) {
       fail(400, "invalid", "Cannot delete system account");
     }
     const owned = await one(env, "SELECT COUNT(*) AS n FROM memberships WHERE user_id = ? AND role = 'owner'", target.id);
     if (owned && Number(owned.n) > 0) fail(409, "owns_projects", "Transfer or delete projects owned by this user first");
+    const sidecarUrl = String((env && env.AITHER_SIDECAR_URL) || "").replace(/\/$/, "");
+    const sidecarSecret = String((env && env.AITHER_SIDECAR_INTERNAL_SECRET) || "");
+    if (sidecarUrl) {
+      if (!sidecarSecret) {
+        fail(503, "auth_unavailable", "Local authentication sidecar is not configured");
+      }
+      const sidecarFetch = (env && env.__SIDECAR_FETCH) || fetch;
+      let sidecarRes;
+      try {
+        sidecarRes = await sidecarFetch(`${sidecarUrl}/internal/auth/delete-user`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json",
+            "x-aither-sidecar-secret": sidecarSecret
+          },
+          body: JSON.stringify({
+            user_id: target.aither_sub ? String(target.aither_sub) : "",
+            username: String(target.login || ""),
+            email: target.email ? String(target.email) : ""
+          }),
+          signal: AbortSignal.timeout(8e3)
+        });
+      } catch {
+        fail(503, "auth_unavailable", "Local authentication sidecar is unreachable");
+      }
+      if (!sidecarRes.ok && sidecarRes.status !== 404) {
+        const errData = await sidecarRes.json().catch(() => ({}));
+        fail(
+          sidecarRes.status >= 500 ? 502 : sidecarRes.status,
+          "sidecar_delete_failed",
+          (errData && errData.detail) || "Failed to delete user from authentication sidecar"
+        );
+      }
+    }
+    let userMediaRows = [];
+    try {
+      userMediaRows = await all(env, "SELECT storage_key FROM media_assets WHERE owner_id = ?", target.id);
+    } catch (_) {}
+    for (const row of userMediaRows) {
+      if (!row || !row.storage_key) continue;
+      try {
+        if (env.MEDIA_STORE) {
+          await env.MEDIA_STORE.delete(row.storage_key);
+        } else if (env.MEDIA_BUCKET && typeof env.MEDIA_BUCKET.delete === "function") {
+          await env.MEDIA_BUCKET.delete(row.storage_key);
+        }
+      } catch (_) {}
+    }
     const cleanupTables = [
       "DELETE FROM sessions WHERE user_id = ?",
       "DELETE FROM api_tokens WHERE user_id = ?",
@@ -2444,12 +3861,42 @@ var ROUTES = [
       "DELETE FROM memberships WHERE user_id = ?",
       "DELETE FROM reactions WHERE user_id = ?",
       "DELETE FROM votes WHERE user_id = ?",
+      "DELETE FROM thread_votes WHERE user_id = ?",
+      "DELETE FROM thread_reactions WHERE user_id = ?",
+      "DELETE FROM feed_post_reactions WHERE user_id = ?",
+      "DELETE FROM feed_post_votes WHERE user_id = ?",
+      "DELETE FROM feed_post_comments WHERE author_id = ?",
+      "DELETE FROM feed_posts WHERE author_id = ?",
+      "DELETE FROM comment_votes WHERE user_id = ?",
+      "DELETE FROM friend_requests WHERE requester_id = ? OR recipient_id = ?",
+      "DELETE FROM friendships WHERE user_a = ? OR user_b = ?",
+      "DELETE FROM connections WHERE requester_id = ? OR recipient_id = ?",
+      "DELETE FROM user_follows WHERE follower_id = ? OR following_id = ?",
+      "DELETE FROM profile_endorsements WHERE target_user_id = ? OR endorser_id = ?",
+      "DELETE FROM notifications WHERE user_id = ?",
+      "DELETE FROM user_spaces WHERE user_id = ?",
+      "DELETE FROM space_guestbook WHERE space_user_id = ? OR author_id = ?",
+      "DELETE FROM media_assets WHERE owner_id = ?",
+      "DELETE FROM opportunity_applications WHERE applicant_id = ?",
+      "DELETE FROM opportunities WHERE author_id = ?",
+      "DELETE FROM event_rsvps WHERE user_id = ?",
+      "DELETE FROM world_events WHERE author_id = ?",
       "DELETE FROM contribution_cards WHERE user_id = ?"
     ];
     for (const sql of cleanupTables) {
-      try { await run(env, sql, target.id); } catch (_) {}
+      const argCount = (sql.match(/\?/g) || []).length;
+      try {
+        await run(env, sql, ...Array(argCount).fill(target.id));
+      } catch (_) {}
     }
     await run(env, "DELETE FROM users WHERE id = ?", target.id);
+    await recordDeletionTombstone(env, target);
+    purgeBearerCacheForUser({
+      sub: target.aither_sub,
+      login: target.login,
+      syntheticId: target.github_id
+    });
+    await evictUserRooms(env, target.id);
     await audit(env, { actorId: user.id, action: "admin.user_delete", target: target.login, detail: { deleted_user_id: target.id } });
     return json({ ok: true, deleted: { id: target.id, login: target.login } });
   }],
@@ -2547,7 +3994,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
     const channels = (await channelsOf(env, project.id)).map(serializeChannel);
     return json({
       project: {
@@ -2637,7 +4084,7 @@ var ROUTES = [
     const membership = await membershipOf(env, project.id, user.id);
     if (membership && !membership.banned_at) return json({ ok: true, role: membership.role });
     if (project.visibility === "private") fail(404, "not_found", "Project not found");
-    if (!can("join", { user, membership, project })) deny("This project is invite-only");
+    if (!can("join", { user, membership, project }, env)) deny("This project is invite-only");
     const body = await readJson(req);
     if (body.coc !== true) fail(400, "coc_required", "Accept the project's Code of Conduct to join");
     await run(env, "INSERT INTO memberships (project_id, user_id, role, coc_accepted_at) VALUES (?,?,'member',?)", project.id, user.id, nowIso());
@@ -2650,13 +4097,16 @@ var ROUTES = [
     const m = await membershipOf(env, project.id, user.id);
     if (m && m.role === "owner") fail(400, "invalid", "Owners cannot leave; transfer ownership first");
     if (m && !m.banned_at) await run(env, "DELETE FROM memberships WHERE project_id = ? AND user_id = ?", project.id, user.id);
+    if (project.visibility === "private") {
+      await evictProjectRooms(env, project.id, { userIds: [user.id] });
+    }
     await audit(env, { projectId: project.id, actorId: user.id, action: "member.leave" });
     return json({ ok: true });
   }],
   ["PATCH", /^\/api\/projects\/([\w-]+)$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
     const body = await readJson(req);
     const sets = [], args = [], detail = {};
     if (body.discussion_policy !== void 0) {
@@ -2674,7 +4124,7 @@ var ROUTES = [
     let nextVisibility = project.visibility;
     const schemaInfo = await getProjectSchemaInfo(env);
     if (body.visibility !== void 0) {
-      if (!can("owner", { user, membership, project })) deny("Only the project owner can change visibility");
+      if (!can("owner", { user, membership, project }, env)) deny("Only the project owner can change visibility");
       if (project.is_hub) fail(400, "invalid", "The openAW hub must remain public");
       const v = String(body.visibility).toLowerCase();
       if (!VALID_VISIBILITIES.has(v)) fail(400, "invalid", "visibility must be private, unlisted, or public");
@@ -2684,7 +4134,7 @@ var ROUTES = [
       if (v === "private") { sets.push("join_policy = ?"); args.push(schemaInfo.invitePolicy); detail.join_policy = "invite"; }
     }
     if (body.join_policy !== void 0 && nextVisibility !== "private") {
-      if (!can("owner", { user, membership, project })) deny("Only the project owner can change join policy");
+      if (!can("owner", { user, membership, project }, env)) deny("Only the project owner can change join policy");
       if (!VALID_JOIN_POLICIES.has(body.join_policy)) fail(400, "invalid", "join_policy must be open or invite");
       sets.push("join_policy = ?"); args.push(body.join_policy === "open" ? "open" : schemaInfo.invitePolicy); detail.join_policy = body.join_policy;
     }
@@ -2701,6 +4151,32 @@ var ROUTES = [
     if (body.visibility !== void 0 && nextVisibility !== project.visibility) {
       await run(env, "UPDATE channels SET indexable = ? WHERE project_id = ? AND type = 'forum'", nextVisibility === "public" ? 1 : 0, project.id);
     }
+    if (body.visibility !== void 0 && nextVisibility === "private" && env && env.ROOMS) {
+      const activeMems = await all(
+        env,
+        `SELECT m.user_id FROM memberships m
+         JOIN users u ON u.id = m.user_id
+         WHERE m.project_id = ? AND m.banned_at IS NULL AND u.banned_at IS NULL`,
+        project.id
+      );
+      const keepIds = new Set(activeMems.map((r) => r && r.user_id).filter(Boolean));
+      const adminLogins = [...envSiteAdminLogins(env)];
+      if (adminLogins.length > 0) {
+        const placeholders = adminLogins.map(() => "?").join(",");
+        const adminRows = await all(
+          env,
+          `SELECT u.id FROM users u
+           LEFT JOIN memberships m ON m.project_id = ? AND m.user_id = u.id
+           WHERE LOWER(u.login) IN (${placeholders}) AND u.banned_at IS NULL AND m.banned_at IS NULL`,
+          project.id,
+          ...adminLogins
+        );
+        for (const r of adminRows) {
+          if (r && r.id) keepIds.add(r.id);
+        }
+      }
+      await evictProjectRooms(env, project.id, { keepUserIds: [...keepIds] });
+    }
     await audit(env, { projectId: project.id, actorId: user.id, action: "project.update", detail });
     const updated = await projectById(env, project.id);
     return json({ ok: true, project: { slug: updated.slug, name: updated.name, description: updated.description, repo: updated.repo_full_name, visibility: updated.visibility, join_policy: updated.join_policy, discussion_policy: updated.discussion_policy } });
@@ -2708,8 +4184,9 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("owner", { user, membership, project })) deny("Only the project owner can delete a project");
+    if (!can("owner", { user, membership, project }, env)) deny("Only the project owner can delete a project");
     if (project.is_hub) fail(400, "invalid", "The openAW hub cannot be deleted");
+    await evictProjectRooms(env, project.id, { all: true });
     const safeRun = async (sql, ...params) => {
       try { await run(env, sql, ...params); } catch (err) {
         if (!/no such table|no such column/i.test(String(err && err.message || err))) throw err;
@@ -2740,11 +4217,11 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/channels$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
     const channels = (await channelsOf(env, project.id)).map((c) => ({
       ...serializeChannel(c),
-      can_chat: can("chat", { user, membership, project, channel: c }),
-      can_post: can("create_thread", { user, membership, project, channel: c })
+      can_chat: can("chat", { user, membership, project, channel: c }, env),
+      can_post: can("create_thread", { user, membership, project, channel: c }, env)
     }));
     const spaceLink = await getProjectSpaceLink(env, project.id);
     const wikiLink = await getProjectWikiLink(env, project.id, false);
@@ -2758,7 +4235,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/members$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
     await ensureMemberProfilesTable(env);
     const rawMembers = await all(env, `SELECT u.login, u.name, u.avatar_url, m.role,
         mp.headline, mp.skills_json, mp.languages_json, mp.non_tech_skills_json, mp.availability, mp.aither_space_handle
@@ -2785,16 +4262,18 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/members$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
     const body = await readJson(req);
     const login = str(body.login, 80, { min: 1, name: "login" }).replace(/^@/, "");
     const targetRole = body.role === void 0 ? "contributor" : String(body.role).toLowerCase();
     if (!VALID_INVITE_ROLES.has(targetRole)) fail(400, "invalid", "role must be member, contributor, or lead");
-    if (targetRole === "lead" && !can("owner", { user, membership, project })) deny("Only the project owner can add leads");
+    if (targetRole === "lead" && !can("owner", { user, membership, project }, env)) deny("Only the project owner can add leads");
     const target = await one(env, "SELECT id, login, name, avatar_url, banned_at FROM users WHERE lower(login) = lower(?)", login);
     if (!target || target.banned_at) fail(404, "not_found", `User @${login} not found in openAW (send them an invite link instead)`);
     const existing = await membershipOf(env, project.id, target.id);
     if (existing && existing.role === "owner") fail(400, "invalid", "Cannot change the owner's role");
+    if (existing && existing.role === "lead" && !can("owner", { user, membership, project }, env)) deny("Only the project owner can modify or unban leads");
+    if (existing && existing.banned_at && !can("owner", { user, membership, project }, env)) deny("Only the project owner can unban members");
     if (existing) {
       await run(env, "UPDATE memberships SET role = ?, banned_at = NULL WHERE project_id = ? AND user_id = ?", targetRole, project.id, target.id);
     } else {
@@ -2806,7 +4285,7 @@ var ROUTES = [
   ["PATCH", /^\/api\/projects\/([\w-]+)\/members\/([\w.-]+)$/, async ({ req, env, user }, slug, login) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
     const body = await readJson(req);
     const targetRole = String(body.role || "").toLowerCase();
     if (!VALID_INVITE_ROLES.has(targetRole)) fail(400, "invalid", "role must be member, contributor, or lead");
@@ -2814,7 +4293,7 @@ var ROUTES = [
     const tm = target && await membershipOf(env, project.id, target.id);
     if (!tm || tm.banned_at) fail(404, "not_found", "Member not found");
     if (tm.role === "owner") fail(400, "invalid", "Cannot modify the project owner");
-    if ((tm.role === "lead" || targetRole === "lead") && !can("owner", { user, membership, project })) deny("Only the project owner can promote or demote leads");
+    if ((tm.role === "lead" || targetRole === "lead") && !can("owner", { user, membership, project }, env)) deny("Only the project owner can promote or demote leads");
     await run(env, "UPDATE memberships SET role = ? WHERE project_id = ? AND user_id = ?", targetRole, project.id, target.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "member.role", target: target.id, detail: { role: targetRole } });
     return json({ ok: true, login: target.login, role: targetRole });
@@ -2822,21 +4301,39 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/members\/([\w.-]+)$/, async ({ env, user }, slug, login) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
     const target = await one(env, "SELECT id, login FROM users WHERE lower(login) = lower(?)", login);
     const tm = target && await membershipOf(env, project.id, target.id);
     if (!tm) fail(404, "not_found", "Member not found");
     if (tm.role === "owner") fail(400, "invalid", "Cannot remove the project owner");
-    if (tm.role === "lead" && !can("owner", { user, membership, project })) deny("Only the project owner can remove leads");
+    if (tm.role === "lead" && !can("owner", { user, membership, project }, env)) deny("Only the project owner can remove leads");
+    if (tm.banned_at && !can("owner", { user, membership, project }, env)) deny("Only the project owner can remove banned members");
     await run(env, "DELETE FROM memberships WHERE project_id = ? AND user_id = ?", project.id, target.id);
+    await evictProjectRooms(env, project.id, { userIds: [target.id] });
     await audit(env, { projectId: project.id, actorId: user.id, action: "member.remove", target: target.id, detail: { login: target.login } });
+    return json({ ok: true });
+  }],
+  ["POST", /^\/api\/projects\/([\w-]+)\/members\/([\w.-]+)\/ban$/, async ({ env, user }, slug, login) => {
+    const project = await loadProject(env, slug);
+    const membership = await membershipOf(env, project.id, user.id);
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
+    const target = await one(env, "SELECT id, login FROM users WHERE lower(login) = lower(?)", login);
+    const tm = target && await membershipOf(env, project.id, target.id);
+    if (!tm) fail(404, "not_found", "Member not found");
+    if (tm.role === "owner") fail(400, "invalid", "Cannot ban the project owner");
+    if (tm.role === "lead" && !can("owner", { user, membership, project }, env)) deny("Only the project owner can ban leads");
+    if (!tm.banned_at) {
+      await run(env, "UPDATE memberships SET banned_at = ? WHERE project_id = ? AND user_id = ?", nowIso(), project.id, target.id);
+      await audit(env, { projectId: project.id, actorId: user.id, action: "member.ban", target: target.id, detail: { login: target.login } });
+    }
+    await evictProjectRooms(env, project.id, { userIds: [target.id] });
     return json({ ok: true });
   }],
   // ----- project invite links -----
   ["GET", /^\/api\/projects\/([\w-]+)\/invites$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
     await ensureInvitesTable(env);
     const invites = await all(
       env,
@@ -2851,12 +4348,12 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/invites$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
     await ensureInvitesTable(env);
     const body = await readJson(req);
     const targetRole = body.role === void 0 ? "contributor" : String(body.role).toLowerCase();
     if (!VALID_INVITE_ROLES.has(targetRole)) fail(400, "invalid", "role must be member, contributor, or lead");
-    if (targetRole === "lead" && !can("owner", { user, membership, project })) deny("Only the project owner can mint lead invites");
+    if (targetRole === "lead" && !can("owner", { user, membership, project }, env)) deny("Only the project owner can mint lead invites");
     const maxUses = body.max_uses === null ? null : Math.max(1, Math.min(100, Number(body.max_uses || 1) | 0));
     const days = Math.max(1, Math.min(90, Number(body.expires_in_days || 7) | 0));
     const activeCount = await one(env, "SELECT COUNT(*) AS n FROM project_invites WHERE project_id = ? AND revoked_at IS NULL", project.id);
@@ -2881,7 +4378,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/invites\/([\w-]+)$/, async ({ env, user }, slug, id) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
     await ensureInvitesTable(env);
     await run(env, "UPDATE project_invites SET revoked_at = ? WHERE id = ? AND project_id = ?", nowIso(), id, project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "invite.revoke", target: id });
@@ -2916,7 +4413,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/channels$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
     const body = await readJson(req);
     const name = slugify(str(body.name, 40, { min: 2, name: "name" }));
     if (await channelByKey(env, project.id, name)) fail(409, "exists", "A channel with that name exists");
@@ -2945,7 +4442,7 @@ var ROUTES = [
   }],
   ["POST", /^\/api\/channels\/([\w-]+)\/messages$/, async ({ req, env, ctx, user }, id) => {
     const { channel, project, membership } = await loadChannel(env, id, user);
-    if (!can("chat", { user, membership, project, channel }))
+    if (!can("chat", { user, membership, project, channel }, env))
       deny(membership ? "You can't post in this channel" : `Join ${project.name} to chat`);
     requireAccountAge(env, user);
     await slowMode(env, channel, user);
@@ -2954,25 +4451,45 @@ var ROUTES = [
     ctx.waitUntil(broadcast(env, channel.id, { type: "message.created", message: msg }));
     return json({ message: msg }, 201);
   }],
-  ["POST", /^\/api\/messages\/([\w-]+)\/react$/, async ({ env, user }, id) => {
+  ["POST", /^\/api\/messages\/([\w-]+)\/react$/, async ({ req, env, user }, id) => {
     const row = await one(env, "SELECT channel_id FROM messages WHERE id = ? AND deleted_at IS NULL", id);
     if (!row) fail(404, "not_found", "Message not found");
     const { project, membership } = await loadChannel(env, row.channel_id, user);
-    if (!can("react", { user, membership, project })) deny(`Join ${project.name} to react`);
-    const existing = await one(env, "SELECT 1 AS x FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = '+1'", id, user.id);
-    if (existing) await run(env, "DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = '+1'", id, user.id);
-    else await run(env, "INSERT INTO reactions (message_id, user_id, emoji) VALUES (?,?,'+1')", id, user.id);
+    if (!can("react", { user, membership, project }, env)) deny(`Join ${project.name} to react`);
+    let body = {};
+    const ct = (req.headers.get("content-type") || "").toLowerCase();
+    if (ct.startsWith("application/json")) {
+      body = await readJson(req);
+    }
+    let emoji = "+1";
+    if (body && body.emoji !== void 0 && body.emoji !== null) {
+      if (typeof body.emoji !== "string") fail(400, "invalid", "emoji must be a string");
+      emoji = body.emoji.trim();
+      if (!emoji || emoji.length > 32 || !VALID_REACTION_EMOJIS.has(emoji)) {
+        fail(400, "invalid", `emoji must be one of: ${[...VALID_REACTION_EMOJIS].join(", ")}`);
+      }
+    }
+    const existing = await one(env, "SELECT 1 AS x FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?", id, user.id, emoji);
+    let active = false;
+    if (existing) await run(env, "DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?", id, user.id, emoji);
+    else {
+      await run(env, "INSERT INTO reactions (message_id, user_id, emoji) VALUES (?,?,?)", id, user.id, emoji);
+      active = true;
+    }
+    await audit(env, { projectId: project.id, actorId: user.id, action: active ? "message.react_add" : "message.react_remove", target: id, detail: { emoji } });
     const msg = await getMessage(env, id, project.id, user.id);
-    return json({ reactions: msg.reactions, reacted: msg.reacted });
+    return json({ ok: true, id, emoji, active, reactions: msg.reactions, my_reactions: msg.my_reactions, reacted: msg.reacted });
   }],
   // ----- threads (updates, roadmap, RFCs, repo feed) -----
   ["GET", /^\/api\/channels\/([\w-]+)\/threads$/, async ({ env, user, url }, id) => {
     const { channel } = await loadChannel(env, id, user);
-    return json({ threads: await listThreads(env, { channel, limit: url.searchParams.get("limit"), viewerId: user && user.id }) });
+    const rawSort = String(url.searchParams.get("sort") || "").trim().toLowerCase();
+    const sort = ["hot", "new", "top", "best"].includes(rawSort) ? rawSort : "new";
+    return json({ sort, threads: await listThreads(env, { channel, limit: url.searchParams.get("limit"), viewerId: user && user.id, sort: rawSort }) });
   }],
   ["POST", /^\/api\/channels\/([\w-]+)\/threads$/, async ({ req, env, ctx, user }, id) => {
     const { channel, project, membership } = await loadChannel(env, id, user);
-    if (!can("create_thread", { user, membership, project, channel })) deny("Contributors and leads post here");
+    if (!can("create_thread", { user, membership, project, channel }, env)) deny("Contributors and leads post here");
     requireAccountAge(env, user);
     const body = await readJson(req);
     const allowed = JSON.parse(channel.tags || "[]");
@@ -3021,11 +4538,23 @@ var ROUTES = [
   ["GET", /^\/api\/threads\/([\w-]+)$/, async ({ env, user, url }, id) => {
     const { thread, channel } = await loadThread(env, id, user);
     const messages = await listMessages(env, { channel, threadId: thread.id, before: url.searchParams.get("before"), limit: url.searchParams.get("limit") || 100, viewerId: user && user.id });
-    return json({ thread: serializeThread(thread), messages });
+    const reactions = {};
+    const myReactions = [];
+    try {
+      const cRows = await all(env, "SELECT emoji, COUNT(*) AS n FROM thread_reactions WHERE thread_id = ? GROUP BY emoji", thread.id);
+      for (const cr of cRows) {
+        if (Number(cr.n || 0) > 0) reactions[cr.emoji] = Number(cr.n);
+      }
+      if (user && user.id) {
+        const mRows = await all(env, "SELECT emoji FROM thread_reactions WHERE thread_id = ? AND user_id = ?", thread.id, user.id);
+        for (const mr of mRows) myReactions.push(mr.emoji);
+      }
+    } catch {}
+    return json({ thread: serializeThread(thread, reactions, myReactions), messages });
   }],
   ["POST", /^\/api\/threads\/([\w-]+)\/messages$/, async ({ req, env, ctx, user }, id) => {
     const { thread, channel, project, membership } = await loadThread(env, id, user);
-    if (!can("reply_thread", { user, membership, project, channel, thread }))
+    if (!can("reply_thread", { user, membership, project, channel, thread }, env))
       deny(!membership ? `Join ${project.name} to join the discussion` : "Discussion here is limited to contributors");
     requireAccountAge(env, user);
     const body = await readJson(req);
@@ -3033,23 +4562,62 @@ var ROUTES = [
     ctx.waitUntil(broadcast(env, channel.id, { type: "message.created", message: msg }));
     return json({ message: msg }, 201);
   }],
-  ["POST", /^\/api\/threads\/([\w-]+)\/vote$/, async ({ env, user }, id) => {
+  ["POST", /^\/api\/threads\/([\w-]+)\/vote$/, async ({ req, env, user }, id) => {
+    await ensureThreadVotesTable(env);
     const { thread, project, membership } = await loadThread(env, id, user);
-    if (!can("vote", { user, membership, project })) deny("Contributors and leads vote");
-    const had = await one(env, "SELECT 1 AS x FROM votes WHERE thread_id = ? AND user_id = ?", thread.id, user.id);
-    await env.DB.batch(had ? [
-      env.DB.prepare("DELETE FROM votes WHERE thread_id = ? AND user_id = ?").bind(thread.id, user.id),
-      env.DB.prepare("UPDATE threads SET vote_count = vote_count - 1 WHERE id = ?").bind(thread.id)
-    ] : [
-      env.DB.prepare("INSERT INTO votes (thread_id, user_id) VALUES (?,?)").bind(thread.id, user.id),
-      env.DB.prepare("UPDATE threads SET vote_count = vote_count + 1 WHERE id = ?").bind(thread.id)
-    ]);
-    const t = await threadById(env, thread.id, user.id);
-    return json({ votes: t.vote_count, voted: !had });
+    if (!can("vote", { user, membership, project }, env)) deny("Contributors and leads vote");
+    let body = {};
+    const ct = (req.headers.get("content-type") || "").toLowerCase();
+    if (ct.startsWith("application/json")) {
+      body = await readJson(req);
+    }
+    const existingTv = await one(env, "SELECT dir FROM thread_votes WHERE thread_id = ? AND user_id = ?", thread.id, user.id);
+    const existingLegacy = existingTv ? null : await one(env, "SELECT 1 AS x FROM votes WHERE thread_id = ? AND user_id = ?", thread.id, user.id);
+    const currentDir = existingTv ? Number(existingTv.dir) : (existingLegacy ? 1 : 0);
+
+    let dir;
+    if (body && body.dir !== void 0) {
+      if (typeof body.dir !== "number" || !Number.isInteger(body.dir) || ![1, -1, 0].includes(body.dir)) {
+        fail(400, "invalid", "dir must be 1, -1, or 0");
+      }
+      dir = body.dir;
+    } else {
+      dir = currentDir === 1 ? 0 : 1;
+    }
+
+    const stmts = [];
+    if (dir === 0) {
+      stmts.push(env.DB.prepare("DELETE FROM thread_votes WHERE thread_id = ? AND user_id = ?").bind(thread.id, user.id));
+      stmts.push(env.DB.prepare("DELETE FROM votes WHERE thread_id = ? AND user_id = ?").bind(thread.id, user.id));
+    } else {
+      stmts.push(
+        env.DB.prepare(
+          `INSERT INTO thread_votes (thread_id, user_id, dir, updated_at) VALUES (?,?,?,?)
+           ON CONFLICT(thread_id, user_id) DO UPDATE SET dir = excluded.dir, updated_at = excluded.updated_at`
+        ).bind(thread.id, user.id, dir, nowIso())
+      );
+      if (dir === 1) {
+        stmts.push(env.DB.prepare("INSERT OR IGNORE INTO votes (thread_id, user_id) VALUES (?,?)").bind(thread.id, user.id));
+      } else {
+        stmts.push(env.DB.prepare("DELETE FROM votes WHERE thread_id = ? AND user_id = ?").bind(thread.id, user.id));
+      }
+    }
+    await env.DB.batch(stmts);
+
+    const sumRow = await one(env, "SELECT COALESCE(SUM(dir), 0) AS s FROM thread_votes WHERE thread_id = ?", thread.id);
+    const legacyExtra = await one(
+      env,
+      "SELECT COUNT(*) AS n FROM votes v WHERE v.thread_id = ? AND NOT EXISTS (SELECT 1 FROM thread_votes tv WHERE tv.thread_id = v.thread_id AND tv.user_id = v.user_id)",
+      thread.id
+    );
+    const voteCount = Number((sumRow && sumRow.s) || 0) + Number((legacyExtra && legacyExtra.n) || 0);
+    await run(env, "UPDATE threads SET vote_count = ? WHERE id = ?", voteCount, thread.id);
+    await audit(env, { projectId: project.id, actorId: user.id, action: "thread.vote", target: thread.id, detail: { dir, vote_count: voteCount } });
+    return json({ ok: true, id: thread.id, votes: voteCount, vote_count: voteCount, my_vote: dir, voted: dir > 0 });
   }],
   ["PATCH", /^\/api\/threads\/([\w-]+)$/, async ({ req, env, user }, id) => {
     const { thread, project, membership } = await loadThread(env, id, user);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
     const body = await readJson(req);
     const sets = [], args = [];
     if (body.status !== void 0) {
@@ -3073,7 +4641,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/cards$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("card", { user, membership, project })) deny(membership ? "You are already verified here" : `Join ${project.name} first`);
+    if (!can("card", { user, membership, project }, env)) deny(membership ? "You are already verified here" : `Join ${project.name} first`);
     const body = await readJson(req);
     const skills = str(body.skills || "", 200, { name: "skills" }), interests = str(body.interests || "", 200, { name: "interests" }), hours = str(body.hours || "", 40, { name: "hours" });
     await run(
@@ -3103,7 +4671,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/cards$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Leads only");
     const cards = await all(env, `SELECT c.id, c.skills, c.interests, c.hours, c.stage, c.created_at, u.login, mu.login AS mentor
       FROM contribution_cards c JOIN users u ON u.id = c.user_id LEFT JOIN users mu ON mu.id = c.mentor_id
       WHERE c.project_id = ? AND c.stage != 'verified' ORDER BY c.created_at`, project.id);
@@ -3113,17 +4681,17 @@ var ROUTES = [
     const card = await one(env, "SELECT * FROM contribution_cards WHERE id = ?", id);
     if (!card) fail(404, "not_found", "Card not found");
     const project = await projectById(env, card.project_id);
-    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project })) deny("Leads only");
+    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project }, env)) deny("Leads only");
     await run(env, "UPDATE contribution_cards SET mentor_id = ?, stage = 'mentored' WHERE id = ?", user.id, id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "card.claim", target: id });
     return json({ ok: true });
   }],
-  ["POST", /^\/api\/projects\/([\w-]+)\/members\/([\w-]+)\/verify$/, async ({ env, user }, slug, login) => {
+  ["POST", /^\/api\/projects\/([\w-]+)\/members\/([\w.-]+)\/verify$/, async ({ env, user }, slug, login) => {
     const project = await loadProject(env, slug);
-    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project })) deny("Leads only");
-    const target = await one(env, "SELECT id FROM users WHERE login = ?", login);
+    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project }, env)) deny("Leads only");
+    const target = await one(env, "SELECT id FROM users WHERE lower(login) = lower(?)", login);
     const tm = target && await membershipOf(env, project.id, target.id);
-    if (!tm) fail(404, "not_found", "That person has not joined this project");
+    if (!tm || tm.banned_at) fail(404, "not_found", "That person has not joined this project");
     if (tm.role === "member") await run(env, "UPDATE memberships SET role = 'contributor', verified_via = 'vouch' WHERE project_id = ? AND user_id = ?", project.id, target.id);
     await run(env, "UPDATE contribution_cards SET stage = 'verified' WHERE project_id = ? AND user_id = ?", project.id, target.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "member.verify", target: target.id, detail: { via: "vouch" } });
@@ -3134,23 +4702,45 @@ var ROUTES = [
     const body = await readJson(req);
     const reason = str(body.reason || "", 500, { min: 3, name: "reason" });
     let projectId = null;
+    let channel = null;
+    let messageId = null;
+    let threadId = null;
+    let notFoundMsg = "Message not found";
     if (body.message_id) {
-      const r = await one(env, "SELECT c.project_id FROM messages m JOIN channels c ON c.id = m.channel_id WHERE m.id = ?", body.message_id);
-      if (!r) fail(404, "not_found", "Message not found");
+      const r = await one(
+        env,
+        "SELECT m.id, m.deleted_at, c.id AS channel_id, c.project_id, c.type AS channel_type FROM messages m JOIN channels c ON c.id = m.channel_id WHERE m.id = ?",
+        body.message_id
+      );
+      if (!r || r.deleted_at) fail(404, "not_found", "Message not found");
       projectId = r.project_id;
+      channel = { id: r.channel_id, project_id: r.project_id, type: r.channel_type };
+      messageId = r.id;
     } else if (body.thread_id) {
-      const r = await one(env, "SELECT project_id FROM threads WHERE id = ?", body.thread_id);
-      if (!r) fail(404, "not_found", "Thread not found");
+      notFoundMsg = "Thread not found";
+      const r = await one(
+        env,
+        "SELECT t.id, t.deleted_at, t.project_id, c.id AS channel_id, c.type AS channel_type FROM threads t JOIN channels c ON c.id = t.channel_id WHERE t.id = ?",
+        body.thread_id
+      );
+      if (!r || r.deleted_at) fail(404, "not_found", "Thread not found");
       projectId = r.project_id;
+      channel = { id: r.channel_id, project_id: r.project_id, type: r.channel_type };
+      threadId = r.id;
     } else fail(400, "invalid", "message_id or thread_id is required");
+    const project = await projectById(env, projectId);
+    const mem = project ? await membershipOf(env, project.id, user.id) : null;
+    if (!project || !can("read", { user, membership: mem, project, channel }, env) || (mem && mem.banned_at)) {
+      fail(404, "not_found", notFoundMsg);
+    }
     await run(
       env,
       "INSERT INTO reports (id, project_id, reporter_id, message_id, thread_id, reason) VALUES (?,?,?,?,?,?)",
       newId("rep"),
       projectId,
       user.id,
-      body.message_id || null,
-      body.thread_id || null,
+      messageId,
+      threadId,
       reason
     );
     return json({ ok: true }, 201);
@@ -3203,7 +4793,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/github\/overview$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
     let feed = await channelByKey(env, project.id, "github");
     const threads = feed ? await listThreads(env, { channel: feed, limit: 60, viewerId: user && user.id }) : [];
     const counts = {
@@ -3244,13 +4834,14 @@ var ROUTES = [
   ["PUT", /^\/api\/projects\/([\w-]+)\/github\/token$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Only project leads or owners can configure private GitHub repository tokens");
+    if (!can("lead", { user, membership, project }, env)) deny("Only project leads or owners can configure private GitHub repository tokens");
     const body = await readJson(req);
     await ensureProjectIntegrationsTable(env);
     const rawTok = typeof body.github_token === "string" ? body.github_token.trim() : "";
     if (!rawTok || rawTok.length < 12 || rawTok.length > 260 || /\s/.test(rawTok)) {
       fail(400, "invalid_token", "Provide a valid GitHub Personal Access Token or fine-grained repo token (ghp_… or github_pat_…)");
     }
+    const encryptedTok = await encryptGithubToken(env, rawTok);
     const wfFile = typeof body.workflow_file === "string" && /^[a-zA-Z0-9._-]{3,80}\.ya?ml$/.test(body.workflow_file.trim())
       ? body.workflow_file.trim()
       : "openaw-awzeal.yml";
@@ -3260,7 +4851,7 @@ var ROUTES = [
        VALUES (?,?,?,?,?)
        ON CONFLICT(project_id) DO UPDATE SET github_token = excluded.github_token, workflow_file = excluded.workflow_file, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
       project.id,
-      rawTok,
+      encryptedTok,
       wfFile,
       user.id,
       nowIso()
@@ -3271,7 +4862,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/github\/token$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Only project leads or owners can remove GitHub repository tokens");
+    if (!can("lead", { user, membership, project }, env)) deny("Only project leads or owners can remove GitHub repository tokens");
     await ensureProjectIntegrationsTable(env);
     await run(env, "DELETE FROM project_integrations WHERE project_id = ?", project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "github.token_clear", target: project.slug });
@@ -3280,12 +4871,19 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/github\/sync$/, async ({ env, ctx, user }, slug) => {
     return syncProjectGithubRepo({ env, ctx, user, slug });
   }],
+  ["POST", /^\/api\/projects\/([\w-]+)\/awflow\/run$/, async ({ req, env, ctx, user }, slug) => {
+    return handleProjectAwflowRun(req, env, ctx, slug, fetch, user);
+  }],
   ["POST", /^\/api\/projects\/([\w-]+)\/github\/issues$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
     if (!membership || membership.banned_at) deny(`Join ${project.name} first to open an issue or change proposal`);
     requireAccountAge(env, user);
     const body = await readJson(req);
+    const isLead = can("lead", { user, membership, project }, env);
+    if (body.push_to_github === true && !isLead) {
+      deny("Only project leads or owners can push issues or PRs using the project GitHub token");
+    }
     const kind = body.kind === "PR" ? "PR" : "Issue";
     const title = str(body.title, MAX_TITLE, { min: 3, name: "title" });
     const textBody = typeof body.body === "string" ? str(body.body, 2e4, { name: "body" }) : "";
@@ -3318,8 +4916,8 @@ var ROUTES = [
 
     let pushedToGithub = false;
     let pushNote = null;
-    const projGhTok = repo ? await projectGithubToken(env, project.id) : null;
-    const wantPush = body.push_to_github !== false && Boolean(repo && projGhTok);
+    const projGhTok = isLead && repo ? await projectGithubToken(env, project.id) : null;
+    const wantPush = isLead && body.push_to_github !== false && Boolean(repo && projGhTok);
     if (wantPush) {
       const ghEndpoint = kind === "PR"
         ? `https://api.github.com/repos/${repo}/pulls`
@@ -3415,7 +5013,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/space$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
     const link = await getProjectSpaceLink(env, project.id);
     return json({
       project: { slug: project.slug, name: project.name },
@@ -3427,7 +5025,7 @@ var ROUTES = [
   ["PUT", /^\/api\/projects\/([\w-]+)\/space$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Space leads only");
     const body = await readJson(req);
     const handle = normalizeSpaceHandle(body.handle || body.space_handle || "");
     const out = await linkAndSyncProjectSpace({
@@ -3445,7 +5043,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/space\/sync$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    const isLeadUser = can("lead", { user, membership, project });
+    const isLeadUser = can("lead", { user, membership, project }, env);
     if (!isLeadUser && (!membership || membership.banned_at)) deny("Join this Space first to sync");
     const existing = await getProjectSpaceLink(env, project.id);
     const body = await readJson(req).catch(() => ({}));
@@ -3467,7 +5065,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/space$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Space leads only");
     await ensureSpaceLinksTable(env);
     await run(env, "DELETE FROM project_space_links WHERE project_id = ?", project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "space.unlink" });
@@ -3547,7 +5145,9 @@ var ROUTES = [
       env,
       `SELECT u.id, u.login, u.name, u.avatar_url, u.github_id,
               gl.github_login AS linked_github_login,
-              mp.headline, mp.bio, mp.skills_json, mp.languages_json, mp.non_tech_skills_json,
+              mp.headline, mp.bio, mp.company, mp.title, mp.open_to_work,
+              mp.experience_json, mp.education_json, mp.certifications_json,
+              mp.skills_json, mp.languages_json, mp.non_tech_skills_json,
               mp.featured_projects_json, mp.availability, mp.aither_space_handle, mp.github_url,
               mp.linkedin_url, mp.discord_handle, mp.x_handle, mp.bsky_handle, mp.substack_url,
               mp.website_url, mp.location, mp.verification_tier, mp.updated_at
@@ -3586,7 +5186,9 @@ var ROUTES = [
       env,
       `SELECT u.id, u.login, u.name, u.avatar_url, u.github_id,
               gl.github_login AS linked_github_login,
-              mp.headline, mp.bio, mp.skills_json, mp.languages_json, mp.non_tech_skills_json,
+              mp.headline, mp.bio, mp.company, mp.title, mp.open_to_work,
+              mp.experience_json, mp.education_json, mp.certifications_json,
+              mp.skills_json, mp.languages_json, mp.non_tech_skills_json,
               mp.featured_projects_json, mp.availability, mp.aither_space_handle, mp.github_url,
               mp.linkedin_url, mp.discord_handle, mp.x_handle, mp.bsky_handle, mp.substack_url,
               mp.website_url, mp.location, mp.verification_tier, mp.updated_at
@@ -3624,7 +5226,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/wiki$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
     const wiki = await getProjectWikiLink(env, project.id, true);
     return json({
       project: { slug: project.slug, name: project.name },
@@ -3636,7 +5238,7 @@ var ROUTES = [
   ["PUT", /^\/api\/projects\/([\w-]+)\/wiki$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Space leads only");
     const body = await readJson(req);
     const { baseUrl, apiUrl, wikiType } = normalizeWikiBaseUrl(body.base_url || body.url || "", body.api_url || "", body.wiki_type || "");
     const out = await syncProjectWiki({
@@ -3649,7 +5251,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/wiki\/sync$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    const isLeadUser = can("lead", { user, membership, project });
+    const isLeadUser = can("lead", { user, membership, project }, env);
     if (!isLeadUser && (!membership || membership.banned_at)) deny("Join this Space first to sync its Wiki");
     const existing = await getProjectWikiLink(env, project.id, false);
     if (!existing) fail(400, "not_linked", "Link a Wiki URL to this Space first");
@@ -3664,7 +5266,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/wiki$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project }, env)) deny("Space leads only");
     await ensureWikiLinksTable(env);
     await run(env, "DELETE FROM project_wiki_links WHERE project_id = ?", project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "wiki.unlink" });
@@ -3673,7 +5275,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/wiki\/search$/, async ({ env, url, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
     const existing = await getProjectWikiLink(env, project.id, false);
     if (!existing) fail(404, "not_linked", "No Wiki is linked to this Space");
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 200);
@@ -3685,9 +5287,9 @@ var ROUTES = [
       const safeQ = q.replace(/["\\]/g, " ");
       let data = null;
       try {
-        data = await fetchAerieJson(`${existing.api_url}/search?cql=${encodeURIComponent(`text ~ "${safeQ}"`)}&limit=${limit}`, fetchFn);
+        data = await fetchAerieJson(`${existing.api_url}/search?cql=${encodeURIComponent(`text ~ "${safeQ}"`)}&limit=${limit}`, fetchFn, env);
       } catch (_) {
-        data = await fetchAerieJson(`${existing.api_url}?title=${encodeURIComponent(q)}&limit=${limit}`, fetchFn);
+        data = await fetchAerieJson(`${existing.api_url}?title=${encodeURIComponent(q)}&limit=${limit}`, fetchFn, env);
       }
       const rawHits = Array.isArray(data && data.results) ? data.results : [];
       hits = rawHits.map((h) => {
@@ -3707,7 +5309,7 @@ var ROUTES = [
         list: "search",
         srsearch: q,
         srlimit: String(limit)
-      }, fetchFn);
+      }, fetchFn, env);
       const rawHits = Array.isArray(data.query && data.query.search) ? data.query.search : [];
       hits = rawHits.map((h) => ({
         pageid: Number(h.pageid || 0),
@@ -3723,7 +5325,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/wiki\/page$/, async ({ env, url, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
     const existing = await getProjectWikiLink(env, project.id, false);
     if (!existing) fail(404, "not_linked", "No Wiki is linked to this Space");
     const title = String(url.searchParams.get("title") || existing.main_page || "Main Page").trim().slice(0, 200);
@@ -3732,9 +5334,9 @@ var ROUTES = [
     if (existing.wiki_type === "aerie") {
       let item = null;
       if (pageId) {
-        item = await fetchAerieJson(`${existing.api_url}/${encodeURIComponent(pageId)}?expand=body.storage,version`, fetchFn);
+        item = await fetchAerieJson(`${existing.api_url}/${encodeURIComponent(pageId)}?expand=body.storage,version`, fetchFn, env);
       } else {
-        const data = await fetchAerieJson(`${existing.api_url}?title=${encodeURIComponent(title)}&expand=body.storage,version&limit=1`, fetchFn);
+        const data = await fetchAerieJson(`${existing.api_url}?title=${encodeURIComponent(title)}&expand=body.storage,version&limit=1`, fetchFn, env);
         item = Array.isArray(data.results) && data.results[0];
       }
       if (!item || !item.title) fail(404, "not_found", `KB page "${title}" not found`);
@@ -3760,23 +5362,328 @@ var ROUTES = [
       rvslots: "main",
       inprop: "url",
       redirects: "1"
-    }, fetchFn);
+    }, fetchFn, env);
     const pagesObj = (data.query && data.query.pages) || {};
     const page = Object.values(pagesObj)[0];
     if (!page || page.missing !== void 0) fail(404, "not_found", `Wiki page "${title}" not found`);
     const rev = Array.isArray(page.revisions) && page.revisions[0];
     const rawWikitext = (rev && rev.slots && rev.slots.main && (rev.slots.main["*"] || rev.slots.main.content)) || (rev && rev["*"]) || "";
     const text = String(page.extract || "").trim() || String(rawWikitext || "").slice(0, 12000);
+    const safeFullUrl = safeHttpUrl(page.fullurl) || wikiPageUrl(existing.base_url, page.title || title, "mediawiki");
     return json({
       page: {
         pageid: Number(page.pageid || 0),
         title: String(page.title || title),
-        url: page.fullurl || wikiPageUrl(existing.base_url, page.title || title, "mediawiki"),
+        url: safeFullUrl,
         text: text.slice(0, 16000),
         updated_at: (rev && rev.timestamp) || null
       },
       wiki: existing
     });
+  }],
+  // ----- Self-Hosted Media Engine (/api/media/*) -----
+  ["POST", /^\/api\/media\/upload$/, async ({ req, env, user }) => {
+    await ensureSocialTables(env);
+    const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
+    const ct = String(req.headers.get("content-type") || "").toLowerCase();
+    if (!ct.startsWith("multipart/form-data")) {
+      fail(415, "unsupported_media_type", "Send multipart/form-data with a file field");
+    }
+    const contentLen = Number(req.headers.get("content-length") || 0);
+    if (Number.isFinite(contentLen) && contentLen > MAX_MEDIA_BYTES + 512 * 1024) {
+      fail(413, "too_large", "Media upload exceeds 10 MB limit");
+    }
+    let form;
+    try {
+      form = await req.formData();
+    } catch {
+      fail(400, "bad_request", "Malformed multipart/form-data payload");
+    }
+    const file = form.get("file");
+    if (!file || typeof file !== "object" || typeof file.arrayBuffer !== "function") {
+      fail(400, "invalid", "Multipart form must include a file field");
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.byteLength === 0) {
+      fail(400, "empty_file", "Uploaded file is empty");
+    }
+    if (bytes.byteLength > MAX_MEDIA_BYTES) {
+      fail(413, "too_large", "Media upload exceeds 10 MB limit");
+    }
+
+    const rawName = typeof file.name === "string" ? file.name : "upload";
+    const baseName = rawName.replace(/\0/g, "").split(/[/\\]/).pop() || "upload";
+    const safeName = baseName
+      .replace(/\.\.+/g, ".")
+      .replace(/[^A-Za-z0-9._-]/g, "_")
+      .replace(/^[._-]+/, "")
+      .slice(0, 160) || "upload";
+
+    const visibility = String(form.get("visibility") || "public").trim().toLowerCase();
+    if (!["public", "friends", "project", "private"].includes(visibility)) {
+      fail(400, "invalid", "visibility must be public, friends, project, or private");
+    }
+
+    let projectId = null;
+    if (visibility === "project") {
+      const slug = String(form.get("project_slug") || "").trim().toLowerCase();
+      if (!slug) fail(400, "invalid", "project_slug is required when visibility is 'project'");
+      const project = await loadProject(env, slug);
+      const mem = await membershipOf(env, project.id, user.id);
+      if (!mem || mem.banned_at) {
+        fail(403, "forbidden", "Active project membership required for project-scoped media");
+      }
+      projectId = project.id;
+    }
+
+    const sidecarUrl = String(env.AITHER_SIDECAR_URL || "").replace(/\/+$/, "");
+    const sidecarSecret = String(env.AITHER_SIDECAR_INTERNAL_SECRET || "");
+    if (!sidecarUrl || !sidecarSecret) {
+      fail(503, "media_validator_unavailable", "Media validation service is not configured");
+    }
+
+    const fd = new FormData();
+    fd.append("file", new Blob([bytes], { type: file.type || "application/octet-stream" }), safeName);
+    const fetchFn = env.__MEDIA_SIDECAR_FETCH || fetch;
+    let vRes;
+    try {
+      vRes = await fetchFn(`${sidecarUrl}/internal/security/validate-upload`, {
+        method: "POST",
+        headers: { "x-aither-sidecar-secret": sidecarSecret },
+        body: fd,
+        signal: AbortSignal.timeout(10000)
+      });
+    } catch {
+      fail(503, "media_validator_unavailable", "Media validation service is unavailable");
+    }
+
+    if (!vRes.ok) {
+      let detail = "Unsupported or invalid media file";
+      try {
+        const errBody = await vRes.json();
+        if (errBody && typeof errBody.detail === "string") detail = errBody.detail;
+      } catch {}
+      if (vRes.status >= 500) {
+        fail(503, "media_validator_unavailable", "Media validation service error");
+      }
+      fail(
+        vRes.status,
+        vRes.status === 413 ? "too_large" : vRes.status === 415 ? "unsupported_media_type" : "invalid_media",
+        detail
+      );
+    }
+
+    const verdict = await vRes.json();
+    if (!verdict || verdict.valid !== true || !verdict.ext || !verdict.mime_type) {
+      fail(415, "unsupported_media_type", "Media file failed validation");
+    }
+
+    const store = env.MEDIA_STORE || env.MEDIA_BUCKET;
+    if (!store) {
+      fail(503, "media_store_unavailable", "Media storage is not configured");
+    }
+
+    const digestHex = hex(await sha256(bytes));
+    const id = newId("med");
+    const safeExt = String(verdict.ext).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "bin";
+    const storageKey = `${digestHex.slice(0, 2)}/${id}.${safeExt}`;
+
+    if (env.MEDIA_STORE) {
+      await env.MEDIA_STORE.put(storageKey, bytes);
+    } else {
+      await env.MEDIA_BUCKET.put(storageKey, bytes, { httpMetadata: { contentType: verdict.mime_type } });
+    }
+
+    const now = nowIso();
+    await run(
+      env,
+      `INSERT INTO media_assets
+         (id, owner_id, project_id, filename, mime_type, size_bytes, sha256, storage_key, visibility, width, height, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      id,
+      user.id,
+      projectId,
+      safeName,
+      verdict.mime_type,
+      bytes.byteLength,
+      digestHex,
+      storageKey,
+      visibility,
+      verdict.width ?? null,
+      verdict.height ?? null,
+      now
+    );
+
+    await audit(env, {
+      actorId: user.id,
+      projectId,
+      action: "media.upload",
+      target: id,
+      detail: { filename: safeName, mime_type: verdict.mime_type, size_bytes: bytes.byteLength, visibility }
+    });
+
+    return json({
+      id,
+      url: `/api/media/${id}`,
+      filename: safeName,
+      mime_type: verdict.mime_type,
+      ext: safeExt,
+      size_bytes: bytes.byteLength,
+      sha256: digestHex,
+      visibility,
+      width: verdict.width ?? null,
+      height: verdict.height ?? null,
+      created_at: now
+    }, 201);
+  }],
+  ["GET", /^\/api\/media\/([A-Za-z0-9_-]{4,80})$/, async ({ req, env, user }, id) => {
+    await ensureSocialTables(env);
+    const asset = await one(
+      env,
+      `SELECT m.*
+         FROM media_assets m
+         JOIN users u ON u.id = m.owner_id
+        WHERE m.id = ? AND m.deleted_at IS NULL AND u.banned_at IS NULL`,
+      id
+    );
+    if (!asset) fail(404, "not_found", "Media asset not found");
+
+    const viewerId = user && !user.banned_at ? user.id : null;
+    if (asset.visibility === "private") {
+      if (!viewerId || viewerId !== asset.owner_id) fail(404, "not_found", "Media asset not found");
+    } else if (asset.visibility === "friends") {
+      if (!viewerId) fail(404, "not_found", "Media asset not found");
+      if (viewerId !== asset.owner_id) {
+        const [uA, uB] = [viewerId, asset.owner_id].sort();
+        const fr = await one(env, "SELECT 1 AS x FROM friendships WHERE user_a = ? AND user_b = ?", uA, uB);
+        if (!fr) fail(404, "not_found", "Media asset not found");
+      }
+    } else if (asset.visibility === "project") {
+      if (!viewerId || !asset.project_id) fail(404, "not_found", "Media asset not found");
+      if (viewerId !== asset.owner_id) {
+        const mem = await membershipOf(env, asset.project_id, viewerId);
+        if (!mem || mem.banned_at) fail(404, "not_found", "Media asset not found");
+      }
+    } else if (asset.visibility !== "public") {
+      fail(404, "not_found", "Media asset not found");
+    }
+
+    const baseHeaders = {
+      "content-type": asset.mime_type || "application/octet-stream",
+      "accept-ranges": "bytes",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'",
+      "cross-origin-resource-policy": "same-origin",
+      "cache-control": asset.visibility === "public" ? "public, max-age=300" : "private, no-store"
+    };
+
+    const rangeHeader = req.headers.get("range");
+    if (env.MEDIA_STORE) {
+      const st = await env.MEDIA_STORE.stat(asset.storage_key);
+      if (!st) fail(404, "not_found", "Media blob not found");
+      const totalSize = st.size;
+
+      if (rangeHeader) {
+        const m = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+        let start = 0;
+        let end = -1;
+        let validRange = false;
+        if (m && (m[1] !== "" || m[2] !== "")) {
+          if (m[1] === "") {
+            const suffix = Number(m[2]);
+            if (Number.isInteger(suffix) && suffix > 0 && totalSize > 0) {
+              start = Math.max(0, totalSize - suffix);
+              end = totalSize - 1;
+              validRange = true;
+            }
+          } else if (m[2] === "") {
+            start = Number(m[1]);
+            if (Number.isInteger(start) && start >= 0 && start < totalSize) {
+              end = totalSize - 1;
+              validRange = true;
+            }
+          } else {
+            start = Number(m[1]);
+            const reqEnd = Number(m[2]);
+            if (Number.isInteger(start) && Number.isInteger(reqEnd) && start >= 0 && start <= reqEnd && start < totalSize) {
+              end = Math.min(reqEnd, totalSize - 1);
+              validRange = true;
+            }
+          }
+        }
+        if (!validRange) {
+          return new Response(null, {
+            status: 416,
+            headers: {
+              ...baseHeaders,
+              "content-range": `bytes */${totalSize}`,
+              "cache-control": "no-store"
+            }
+          });
+        }
+        const slice = await env.MEDIA_STORE.get(asset.storage_key, { start, end });
+        if (!slice) fail(404, "not_found", "Media blob not found");
+        return new Response(slice.bytes, {
+          status: 206,
+          headers: {
+            ...baseHeaders,
+            "content-length": String(slice.bytes.byteLength),
+            "content-range": `bytes ${start}-${end}/${totalSize}`
+          }
+        });
+      }
+
+      const full = await env.MEDIA_STORE.get(asset.storage_key);
+      if (!full) fail(404, "not_found", "Media blob not found");
+      return new Response(full.bytes, {
+        status: 200,
+        headers: {
+          ...baseHeaders,
+          "content-length": String(full.bytes.byteLength)
+        }
+      });
+    }
+
+    if (env.MEDIA_BUCKET) {
+      const obj = await env.MEDIA_BUCKET.get(asset.storage_key);
+      if (!obj) fail(404, "not_found", "Media blob not found");
+      const buf = new Uint8Array(await obj.arrayBuffer());
+      return new Response(buf, {
+        status: 200,
+        headers: {
+          ...baseHeaders,
+          "content-length": String(buf.byteLength)
+        }
+      });
+    }
+
+    fail(503, "media_store_unavailable", "Media storage is not configured");
+  }],
+  ["DELETE", /^\/api\/media\/([A-Za-z0-9_-]{4,80})$/, async ({ env, user }, id) => {
+    await ensureSocialTables(env);
+    const asset = await one(env, "SELECT * FROM media_assets WHERE id = ? AND deleted_at IS NULL", id);
+    if (!asset) fail(404, "not_found", "Media asset not found");
+    if (asset.owner_id !== user.id && !isSiteAdmin(user, env)) {
+      fail(403, "forbidden", "Only the media owner can delete this asset");
+    }
+    const now = nowIso();
+    await run(env, "UPDATE media_assets SET deleted_at = ? WHERE id = ?", now, asset.id);
+    try {
+      await run(env, "UPDATE user_spaces SET featured_media_id = NULL WHERE featured_media_id = ?", asset.id);
+      await run(env, "UPDATE user_spaces SET profile_song_media_id = NULL WHERE profile_song_media_id = ?", asset.id);
+    } catch {}
+    if (env.MEDIA_STORE) {
+      await env.MEDIA_STORE.delete(asset.storage_key);
+    } else if (env.MEDIA_BUCKET && typeof env.MEDIA_BUCKET.delete === "function") {
+      await env.MEDIA_BUCKET.delete(asset.storage_key);
+    }
+    await audit(env, {
+      actorId: user.id,
+      projectId: asset.project_id || null,
+      action: "media.delete",
+      target: asset.id
+    });
+    return json({ ok: true, id: asset.id });
   }]
 ];
 var socialDeps = {
@@ -4118,19 +6025,29 @@ var TOOLS = [
 ];
 var rpcError = /* @__PURE__ */ __name((id, code, message, data, status = 200) => json({ jsonrpc: "2.0", id: id ?? null, error: { code, message, ...data ? { data } : {} } }, status), "rpcError");
 var rpcResult = /* @__PURE__ */ __name((id, result) => json({ jsonrpc: "2.0", id, result }), "rpcResult");
+var MAX_MCP_BODY = 256 * 1024;
 async function handleMcp(req, env, ctx) {
   const origin = req.headers.get("origin");
   if (origin && origin !== appOrigin(env)) return errorResponse(403, "bad_origin", "Origin not allowed");
   if (req.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
-  const user = await tokenUser(req, env);
+  const user = await tokenUser(req, env, { allowBanned: true });
+  if (user && user.banned_at) return errorResponse(403, "banned", "This account is suspended");
   if (!user) return new Response(JSON.stringify({ error: "invalid_token", error_description: "Create a token in openAW (Settings \u2192 API tokens) and send it as a Bearer token." }), {
     status: 401,
     headers: { "content-type": "application/json", "www-authenticate": 'Bearer realm="openaw", error="invalid_token"', "cache-control": "no-store" }
   });
   await rateLimit(env.RL_MCP, `mcp:${user.token_id}`);
+  const declLen = req.headers.get("content-length");
+  if (declLen !== null && (!Number.isFinite(Number(declLen)) || Number(declLen) > MAX_MCP_BODY)) {
+    return errorResponse(413, "too_large", `MCP body too large (max ${MAX_MCP_BODY} bytes)`);
+  }
+  const rawBody = await req.text();
+  if (new TextEncoder().encode(rawBody).length > MAX_MCP_BODY) {
+    return errorResponse(413, "too_large", `MCP body too large (max ${MAX_MCP_BODY} bytes)`);
+  }
   let msg;
   try {
-    msg = JSON.parse(await req.text());
+    msg = JSON.parse(rawBody);
   } catch {
     return rpcError(null, -32700, "Parse error", null, 400);
   }
@@ -4195,13 +6112,13 @@ async function projectCtx(env, user, slug) {
   const project = await projectBySlug(env, need(slug, "project"));
   if (!project) throw new ToolError("Project not found");
   const membership = await membershipOf(env, project.id, user.id);
-  if (!can("read", { user, membership, project })) throw new ToolError("Project not found");
+  if (!can("read", { user, membership, project }, env)) throw new ToolError("Project not found");
   return { project, membership };
 }
 __name(projectCtx, "projectCtx");
 async function callTool(name, args, { env, ctx, user }) {
   if (name === "whoami") {
-    const pub = publicUser(user);
+    const pub = publicUser(user, env);
     return { user: pub, scopes: user.scopes || ["read"], github: await githubLinkForUser(env, user) };
   }
   if (name === "list_projects") return { projects: await listProjects(env, user) };
@@ -4227,9 +6144,10 @@ async function callTool(name, args, { env, ctx, user }) {
     const t = await threadById(env, need(args.thread_id, "thread_id"), user.id);
     if (!t) throw new ToolError("Thread not found");
     const channel = await one(env, "SELECT * FROM channels WHERE id = ?", t.channel_id);
-    const project = await one(env, "SELECT * FROM projects WHERE id = ?", t.project_id);
+    const project = await projectById(env, t.project_id);
+    if (!channel || !project) throw new ToolError("Thread not found");
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("read", { user, membership, project })) throw new ToolError("Thread not found");
+    if (!can("read", { user, membership, project }, env)) throw new ToolError("Thread not found");
     return { thread: serializeThread(t), messages: await listMessages(env, { channel, threadId: t.id, limit: 100, viewerId: user.id }) };
   }
   if (name === "search") {
@@ -4345,10 +6263,10 @@ async function callTool(name, args, { env, ctx, user }) {
     if (args.thread_id) {
       const thread = await threadById(env, String(args.thread_id), user.id);
       if (!thread || thread.channel_id !== channel.id) throw new ToolError("Thread not found in that channel");
-      if (!can("reply_thread", { user, membership, project, channel, thread })) throw new ToolError("You can't reply in this thread");
+      if (!can("reply_thread", { user, membership, project, channel, thread }, env)) throw new ToolError("You can't reply in this thread");
       message = await insertMessage(env, { channel, threadId: thread.id, userId: user.id, body });
     } else {
-      if (!can("chat", { user, membership, project, channel })) throw new ToolError(membership ? "You can't post in this channel" : `Join ${project.name} in openAW first`);
+      if (!can("chat", { user, membership, project, channel }, env)) throw new ToolError(membership ? "You can't post in this channel" : `Join ${project.name} in openAW first`);
       message = await insertMessage(env, { channel, userId: user.id, body });
     }
     ctx.waitUntil(broadcast(env, channel.id, { type: "message.created", message }));
@@ -4463,25 +6381,32 @@ async function callTool(name, args, { env, ctx, user }) {
     });
   }
   if (name === "awflow_execute") {
+    if (!user || user.banned_at) throw new ToolError("This account is suspended");
+    if (!(user.scopes || []).includes("write")) {
+      throw new ToolError("This token is read-only. Create a token with the write scope to execute awflow pipelines.");
+    }
+    await rateLimit(env.RL_WRITE, `awf:${user.id}`);
     const slug = need(args.project, "project");
     const { project } = await projectCtx(env, user, slug);
-    const needWrite = args.post_to_channel === true || args.dispatch_github_action === true;
-    if (needWrite && !(user.scopes || []).includes("write")) {
-      throw new ToolError("This token is read-only. Create a token with the write scope to post results or trigger GitHub Actions.");
+    try {
+      return await executeAwflowOnEdge({
+        env,
+        ctx,
+        user,
+        project,
+        body: {
+          workflow: typeof args.workflow === "string" ? args.workflow : "review_pr",
+          target_number: Number(args.target_number || 0) || void 0,
+          budget_tokens: Number(args.budget_tokens || 120000),
+          post_to_channel: args.post_to_channel === true,
+          dispatch_github_action: args.dispatch_github_action === true,
+          thread_id: typeof args.thread_id === "string" ? args.thread_id : void 0
+        }
+      });
+    } catch (err) {
+      if (err instanceof HttpError) throw new ToolError(err.message);
+      throw err;
     }
-    return await executeAwflowOnEdge({
-      env,
-      ctx,
-      user,
-      project,
-      body: {
-        workflow: typeof args.workflow === "string" ? args.workflow : "review_pr",
-        target_number: Number(args.target_number || 0) || void 0,
-        budget_tokens: Number(args.budget_tokens || 120000),
-        post_to_channel: args.post_to_channel === true,
-        dispatch_github_action: args.dispatch_github_action === true
-      }
-    });
   }
   if (name === "get_smb_field_kit") {
     const manifest = buildPartnersKitManifest(appOrigin(env) || "https://www.openaw.org");
@@ -4515,7 +6440,7 @@ async function callTool(name, args, { env, ctx, user }) {
   if (rtMcpOut !== null) return rtMcpOut;
   const gdMcpOut = await handleGrantLawMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need, ToolError });
   if (gdMcpOut !== null) return gdMcpOut;
-  const oneMcpOut = await handleAitherOneMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need, ToolError, isSiteAdmin });
+  const oneMcpOut = await handleAitherOneMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need, ToolError, isSiteAdmin, effectiveProject, projectBySlug });
   if (oneMcpOut !== null) return oneMcpOut;
   throw new ToolError("Unknown tool");
 }
@@ -4711,7 +6636,8 @@ async function projectGithubToken(env, projectId) {
   try {
     await ensureProjectIntegrationsTable(env);
     const row = await one(env, "SELECT github_token FROM project_integrations WHERE project_id = ?", projectId);
-    return row && row.github_token ? String(row.github_token) : null;
+    if (!row || !row.github_token) return null;
+    return await decryptGithubToken(env, String(row.github_token));
   } catch {
     return null;
   }
@@ -4723,10 +6649,11 @@ async function githubIntegrationStatus(env, projectId) {
   try {
     await ensureProjectIntegrationsTable(env);
     const row = await one(env, "SELECT github_token, workflow_file, updated_at FROM project_integrations WHERE project_id = ?", projectId);
-    const tok = row && row.github_token ? String(row.github_token) : "";
+    const stored = row && row.github_token ? String(row.github_token) : "";
+    const tok = stored ? (await decryptGithubToken(env, stored)) || "" : "";
     return {
-      has_github_token: Boolean(tok),
-      token_hint: tok.length >= 10 ? `${tok.slice(0, 4)}…${tok.slice(-4)}` : (tok ? "configured" : null),
+      has_github_token: Boolean(stored),
+      token_hint: tok.length >= 10 ? `${tok.slice(0, 4)}…${tok.slice(-4)}` : (stored ? "encrypted" : null),
       workflow_file: (row && row.workflow_file) || "openaw-awzeal.yml",
       updated_at: (row && row.updated_at) || null
     };
@@ -4739,7 +6666,11 @@ __name(githubIntegrationStatus, "githubIntegrationStatus");
 async function syncProjectGithubRepo({ env, ctx, user, slug, fetchImpl = fetch }) {
   const project = await loadProject(env, slug);
   const membership = await membershipOf(env, project.id, user && user.id);
-  if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+  if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
+  const isLead = Boolean(user && !user.banned_at && can("lead", { user, membership, project }, env));
+  if (!isLead) {
+    deny("Only project leads or owners can sync repository state with the project GitHub token");
+  }
   const repo = project.repo_full_name;
   if (!repo) {
     fail(400, "no_repo_linked", `No GitHub repository is linked to ${project.name} yet. Open Invite & Project Settings to link owner/repo (e.g. aitherium/awdk).`);
@@ -4760,7 +6691,7 @@ async function syncProjectGithubRepo({ env, ctx, user, slug, fetchImpl = fetch }
     feed = await channelById(env, chId);
   }
   const ghHeaders = { accept: "application/vnd.github+json", "user-agent": "openAW-GitStudio/1.0" };
-  const projTok = await projectGithubToken(env, project.id);
+  const projTok = isLead ? await projectGithubToken(env, project.id) : null;
   const bearerTok = projTok || env.GITHUB_PUBLIC_READ_TOKEN || "";
   if (bearerTok) ghHeaders.authorization = `Bearer ${bearerTok}`;
   const [issuesRes, relRes] = await Promise.allSettled([
@@ -4848,8 +6779,29 @@ async function syncProjectGithubRepo({ env, ctx, user, slug, fetchImpl = fetch }
 __name(syncProjectGithubRepo, "syncProjectGithubRepo");
 
 async function executeAwflowOnEdge({ env, ctx, user, project, body, fetchImpl = fetch }) {
+  if (!user) fail(401, "sign_in_required", "Sign in to execute awflow pipelines");
+  if (user.banned_at) fail(403, "banned", "This account is suspended");
+  const membership = await membershipOf(env, project.id, user.id);
+  const isSiteAdm = isSiteAdmin(user, env);
+  const isLead = can("lead", { user, membership, project }, env);
+  const isActiveMember = Boolean((membership && !membership.banned_at && RANK[membership.role] >= 1) || isSiteAdm);
+  if (body.dispatch_github_action === true && !isLead) {
+    fail(403, "forbidden", "Only project leads or owners can dispatch GitHub Actions");
+  }
+  if (body.post_to_channel === true && !isActiveMember) {
+    fail(403, "forbidden", "Active project membership is required to post awflow results");
+  }
   const feed = await channelByKey(env, project.id, "github");
-  const threads = feed ? await listThreads(env, { channel: feed, limit: 30, viewerId: user && user.id }) : [];
+  if (typeof body.thread_id === "string" && body.thread_id.trim()) {
+    const reqTid = body.thread_id.trim();
+    const scopedThread = feed
+      ? await one(env, "SELECT id FROM threads WHERE id = ? AND project_id = ? AND channel_id = ? AND deleted_at IS NULL", reqTid, project.id, feed.id)
+      : null;
+    if (!scopedThread) {
+      fail(404, "not_found", "Thread not found in this project");
+    }
+  }
+  const threads = feed ? await listThreads(env, { channel: feed, limit: 30, viewerId: user.id }) : [];
   const repo = project.repo_full_name || `${project.slug === "openaw" ? "aitherium/awpack" : `aitherium/${project.slug}`}`;
   const workflow = typeof body.workflow === "string" ? body.workflow : "triage_issues";
   const targetNum = Number(body.target_number || 0) || void 0;
@@ -4946,19 +6898,17 @@ async function executeAwflowOnEdge({ env, ctx, user, project, body, fetchImpl = 
     seats.map((s) => `**${s.seat}** *(${s.engine}, ${s.duration_ms}ms, ${s.tokens_used} tok)*\n${s.output}`).join("\n\n");
 
   let postedMessage = null;
-  if (body.post_to_channel === true && user && feed) {
-    const membership = await membershipOf(env, project.id, user.id);
-    if (membership && !membership.banned_at) {
-      const tid = (typeof body.thread_id === "string" && body.thread_id) || (targetThread && targetThread.id) || null;
-      if (tid) {
-        postedMessage = await insertMessage(env, { channel: feed, threadId: tid, userId: user.id, body: summaryMarkdown.slice(0, 3900) });
-      }
+  if (body.post_to_channel === true && user && feed && isActiveMember) {
+    const explicitTid = typeof body.thread_id === "string" && body.thread_id.trim() ? body.thread_id.trim() : null;
+    const tid = explicitTid || (targetThread && targetThread.id) || null;
+    if (tid) {
+      postedMessage = await insertMessage(env, { channel: feed, threadId: tid, userId: user.id, body: summaryMarkdown.slice(0, 3900) });
     }
   }
 
   let ghActionDispatched = false;
   let ghActionNote = null;
-  if (body.dispatch_github_action === true && project.repo_full_name) {
+  if (body.dispatch_github_action === true && isLead && project.repo_full_name) {
     const projTok = await projectGithubToken(env, project.id);
     const status = await githubIntegrationStatus(env, project.id);
     if (projTok) {
@@ -5013,14 +6963,23 @@ async function executeAwflowOnEdge({ env, ctx, user, project, body, fetchImpl = 
 __name(executeAwflowOnEdge, "executeAwflowOnEdge");
 
 async function handleProjectAwflow(req, env, slug) {
-  let user = await sessionUser(req, env);
-  if (!user) {
-    const tok = await tokenUser(req, env);
-    if (tok) user = tok;
+  const origin = req.headers.get("origin");
+  const secFetchSite = req.headers.get("sec-fetch-site");
+  const authHdr = req.headers.get("authorization") || "";
+  const hasBearer = /^Bearer\s+/i.test(authHdr);
+  const cookieUser = await sessionUser(req, env, { allowBanned: true });
+  const bearerUser = hasBearer ? await tokenUser(req, env, { allowBanned: true }) : null;
+  if ((cookieUser && cookieUser.banned_at) || (bearerUser && bearerUser.banned_at)) {
+    fail(403, "banned", "This account is suspended");
   }
+  const viaToken = !cookieUser && Boolean(bearerUser);
+  if (!viaToken && (origin || secFetchSite)) {
+    assertSameOrigin(req, env, { requireHeader: false });
+  }
+  const user = hasBearer ? bearerUser : cookieUser;
   const project = await loadProject(env, slug);
   const membership = await membershipOf(env, project.id, user && user.id);
-  if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+  if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
   const body = await readJson(req);
   const feed = await channelByKey(env, project.id, "github");
   const threads = feed ? await listThreads(env, { channel: feed, limit: 30, viewerId: user && user.id }) : [];
@@ -5041,28 +7000,42 @@ async function handleProjectAwflow(req, env, slug) {
 }
 __name(handleProjectAwflow, "handleProjectAwflow");
 
-async function handleProjectAwflowRun(req, env, ctx, slug, fetchImpl = fetch) {
-  let user = await sessionUser(req, env);
-  let viaBearer = false;
-  if (user) {
-    assertSameOrigin(req, env, { requireHeader: false });
-  } else {
-    const tok = await tokenUser(req, env);
-    if (tok) {
-      user = tok;
-      viaBearer = true;
+async function handleProjectAwflowRun(req, env, ctx, slug, fetchImpl = fetch, userOverride = void 0) {
+  let user = userOverride;
+  let viaBearer = Boolean(userOverride && userOverride.token_id);
+  if (user === void 0) {
+    user = await sessionUser(req, env, { allowBanned: true });
+    if (user) {
+      assertSameOrigin(req, env, { requireHeader: true });
+    } else {
+      const tok = await tokenUser(req, env, { allowBanned: true });
+      if (tok) {
+        user = tok;
+        viaBearer = true;
+      } else {
+        assertSameOrigin(req, env, { requireHeader: true });
+      }
     }
+    if (user && user.banned_at) fail(403, "banned", "This account is suspended");
+    if (!user) fail(401, "sign_in_required", "Sign in to execute awflow pipelines");
+    if (viaBearer && !(user.scopes || []).includes("write")) {
+      fail(403, "insufficient_scope", "Token requires write scope to execute awflow pipelines");
+    }
+    await rateLimit(env.RL_WRITE, `awf:${user.id}`);
+  } else {
+    if (user && user.banned_at) fail(403, "banned", "This account is suspended");
+    if (!user) fail(401, "sign_in_required", "Sign in to execute awflow pipelines");
+    await rateLimit(env.RL_WRITE, `awf:${user.id}`);
   }
   const project = await loadProject(env, slug);
-  const membership = await membershipOf(env, project.id, user && user.id);
-  if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
-  await rateLimit(env.RL_WRITE, `awf:${user ? user.id : clientIp(req)}`);
+  const membership = await membershipOf(env, project.id, user.id);
+  if (!can("read", { user, membership, project }, env)) fail(404, "not_found", "Project not found");
   const body = await readJson(req);
-  if ((body.post_to_channel === true || body.dispatch_github_action === true) && !user) {
-    fail(401, "sign_in_required", "Sign in to post run results to threads or trigger GitHub Actions");
+  if (body.dispatch_github_action === true && !can("lead", { user, membership, project }, env)) {
+    fail(403, "forbidden", "Only project leads or owners can dispatch GitHub Actions");
   }
-  if (viaBearer && (body.post_to_channel === true || body.dispatch_github_action === true) && !(user.scopes || []).includes("write")) {
-    fail(403, "insufficient_scope", "Token requires write scope to post results or trigger GitHub Actions");
+  if (body.post_to_channel === true && (!membership || membership.banned_at) && !isSiteAdmin(user, env)) {
+    fail(403, "forbidden", "Active project membership is required to post awflow results");
   }
   const result = await executeAwflowOnEdge({ env, ctx, user, project, body, fetchImpl });
   return json(result, 200);
@@ -5239,23 +7212,50 @@ function decodeMdEntities(str) {
   return out;
 }
 __name(decodeMdEntities, "decodeMdEntities");
+var MD_SAFE_MEDIA_PATH_RE = /^\/api\/media\/[A-Za-z0-9_-]{4,80}$/;
+var MD_FORBIDDEN_SCHEME_RE = /^(?:javascript|vbscript|data|file|blob):/i;
+var MD_NUL_OBFUSCATION_RE = /%00|&#0+(?![0-9])|&#x0+(?![0-9a-f])/i;
 function sanitizeMdUrl(rawUrl, kind) {
   if (rawUrl == null) return null;
-  const decoded = decodeMdEntities(String(rawUrl));
+  const rawTrimmed = String(rawUrl).trim();
+  if (!rawTrimmed || /\s|["']/.test(rawTrimmed) || MD_NUL_OBFUSCATION_RE.test(rawTrimmed)) return null;
+  const decoded = decodeMdEntities(rawTrimmed);
+  if (MD_NUL_OBFUSCATION_RE.test(decoded)) return null;
   const stripped = decoded.replace(/[\u0000-\u0020\u007f]+/g, "");
   if (!stripped) return null;
   const trimmed = decoded.replace(/[\u0000-\u001f\u007f]+/g, "").trim();
-  if (!trimmed || /\s/.test(trimmed)) return null;
+  if (!trimmed || /\s|["']/.test(trimmed)) return null;
   const lower = stripped.toLowerCase();
+  if (MD_FORBIDDEN_SCHEME_RE.test(lower)) return null;
   if (kind === "src") {
+    if (MD_SAFE_MEDIA_PATH_RE.test(trimmed)) return trimmed;
     if (!lower.startsWith("https://")) return null;
-    return /^https:\/\/[^\s/?#]+/i.test(trimmed) ? trimmed : null;
+    if (!/^https:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(trimmed)) return null;
+    try {
+      const u = new URL(trimmed);
+      return u.protocol === "https:" && !u.username && !u.password ? trimmed : null;
+    } catch {
+      return null;
+    }
   }
   if (lower.startsWith("https://") || lower.startsWith("http://")) {
-    return /^https?:\/\/[^\s/?#]+/i.test(trimmed) ? trimmed : null;
+    if (!/^https?:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(trimmed)) return null;
+    try {
+      const u = new URL(trimmed);
+      return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? trimmed : null;
+    } catch {
+      return null;
+    }
   }
   if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
-    return trimmed;
+    const beforeQuery = trimmed.split(/[?#]/)[0];
+    if (beforeQuery.includes(":")) return null;
+    try {
+      const u = new URL(trimmed, "https://openaw.invalid");
+      return u.origin === "https://openaw.invalid" ? trimmed : null;
+    } catch {
+      return null;
+    }
   }
   return null;
 }
@@ -6341,6 +8341,29 @@ var ChannelRoom = class {
   }
   constructor(state) {
     this.state = state;
+    this._meta = /* @__PURE__ */ new WeakMap();
+  }
+  _setUserId(ws, userId) {
+    const uid = userId ? String(userId) : "";
+    if (typeof ws.serializeAttachment === "function") {
+      try {
+        ws.serializeAttachment({ userId: uid });
+      } catch {
+      }
+    }
+    this._meta.set(ws, uid);
+  }
+  _getUserId(ws) {
+    if (typeof ws.deserializeAttachment === "function") {
+      try {
+        const att = ws.deserializeAttachment();
+        if (att && typeof att === "object" && "userId" in att) {
+          return att.userId ? String(att.userId) : "";
+        }
+      } catch {
+      }
+    }
+    return this._meta.get(ws) || "";
   }
   async fetch(req) {
     const url = new URL(req.url);
@@ -6348,7 +8371,9 @@ var ChannelRoom = class {
       if (this.state.getWebSockets().length >= MAX_SOCKETS) return new Response("room full", { status: 503 });
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
+      const userId = (req.headers.get("x-openaw-user-id") || "").trim();
       this.state.acceptWebSocket(server);
+      this._setUserId(server, userId);
       return new Response(null, { status: 101, webSocket: client });
     }
     if (url.pathname === "/broadcast" && req.method === "POST") {
@@ -6360,6 +8385,45 @@ var ChannelRoom = class {
         }
       }
       return new Response(null, { status: 204 });
+    }
+    if ((url.pathname === "/evict" || url.pathname === "/disconnect") && req.method === "POST") {
+      let body = {};
+      try {
+        body = await req.json();
+      } catch {
+        body = {};
+      }
+      const evictAll = Boolean(body && body.all);
+      const evictSet = new Set(Array.isArray(body && body.userIds) ? body.userIds.map((x) => String(x || "")) : []);
+      const hasKeep = Array.isArray(body && body.keepUserIds);
+      const keepSet = hasKeep ? new Set(body.keepUserIds.map((x) => String(x || "")).filter(Boolean)) : null;
+      let closed = 0;
+      for (const ws of [...this.state.getWebSockets()]) {
+        const uid = this._getUserId(ws);
+        let shouldClose = false;
+        if (evictAll) {
+          shouldClose = true;
+        } else if (keepSet) {
+          shouldClose = !uid || !keepSet.has(uid);
+        } else if (evictSet.size > 0) {
+          shouldClose = Boolean(uid && evictSet.has(uid));
+        }
+        if (shouldClose) {
+          try {
+            ws.close(4003, "access_revoked");
+          } catch {
+            try {
+              ws.close(1000, "access_revoked");
+            } catch {
+            }
+          }
+          closed++;
+        }
+      }
+      return new Response(JSON.stringify({ ok: true, closed }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
     }
     return new Response("not found", { status: 404 });
   }
@@ -6793,8 +8857,9 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
     parsedReq = JSON.parse(bodyText);
   } catch {
   }
+  const hasCallerCreds = req.headers.has("cookie") || req.headers.has("authorization");
   const rawQuery = parsedReq && typeof parsedReq.query === "string" ? parsedReq.query.trim() : "";
-  const cacheSig = parsedReq && rawQuery
+  const cacheSig = !hasCallerCreds && parsedReq && rawQuery
     ? `${label}:${rawQuery.toLowerCase()}:${parsedReq.mode || ""}:${parsedReq.depth || ""}:${parsedReq.synthesize ? 1 : 0}`
     : "";
   const cacheKey = cacheSig && env && env.DB ? await sha256hex(cacheSig) : "";
@@ -6805,13 +8870,19 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
     }
   }
   await rateLimit(env.RL_WRITE, `${rlPrefix}:${clientIp(req)}`);
+  if (env && env.SELF_HOSTED_OFFLINE === "1") {
+    return errorResponse(503, "offline_mode", `External ${label} upstream is disabled in SELF_HOSTED_OFFLINE mode; local openAW search remains available.`);
+  }
   const apiOrigin = (env.API_ORIGIN || "https://api.aitherium.com").replace(/\/$/, "");
   const target = `${apiOrigin}${upstreamPath}`;
+  const fwdHeaders = forwardSearchHeaders(req.headers);
+  fwdHeaders.delete("cookie");
+  fwdHeaders.delete("authorization");
   let upstream;
   try {
     upstream = await fetchImpl(target, {
       method: "POST",
-      headers: forwardSearchHeaders(req.headers),
+      headers: fwdHeaders,
       body: bodyText,
       redirect: "manual"
     });
@@ -6924,6 +8995,7 @@ async function handleRecall(req, env, url, fetchImpl = fetch) {
   }
   const apiOrigin = (env && env.API_ORIGIN ? env.API_ORIGIN : "https://api.aitherium.com").replace(/\/$/, "");
   let worldModelRecall = null;
+  if (!(env && env.SELF_HOSTED_OFFLINE === "1" && !isLoopbackUrlOrigin(apiOrigin))) {
   try {
     const authHdr = req && req.headers ? req.headers.get("authorization") : null;
     let handled = false;
@@ -6959,6 +9031,7 @@ async function handleRecall(req, env, url, fetchImpl = fetch) {
       }
     }
   } catch {
+  }
   }
   const edgeWmHits = await queryEdgeWorldModel(env, q, limit);
   let grantLawKbHits = [];
@@ -7997,21 +10070,59 @@ async function handleTaxdeskProxy(req, env, url, fetchImpl = fetch) {
   } else if (!site) {
     return errorResponse(403, "bad_origin", "Missing Origin header");
   }
-  const suffix = url.pathname.replace(/^\/api\/taxdesk\/?/, "");
-  if (suffix.includes("..") || suffix.includes("\\")) {
+  const rawSuffix = url.pathname.replace(/^\/api\/taxdesk\/?/, "");
+  if (/[\x00\\]|%2f|%5c/i.test(rawSuffix)) {
     return errorResponse(400, "bad_path", "Invalid TaxDesk path");
   }
-  await rateLimit(env.RL_WRITE, `tx:${clientIp(req)}`);
+  let decoded = rawSuffix;
+  for (let i = 0; i < 3; i++) {
+    let next;
+    try {
+      next = decodeURIComponent(decoded);
+    } catch {
+      return errorResponse(400, "bad_path", "Malformed TaxDesk path encoding");
+    }
+    if (/[\x00\\]|%2f|%5c/i.test(next)) {
+      return errorResponse(400, "bad_path", "Invalid TaxDesk path");
+    }
+    if (next === decoded) break;
+    decoded = next;
+  }
+  const segments = decoded.split("/").filter(Boolean);
+  if (segments.some((seg) => seg === "." || seg === ".." || seg.includes("\\"))) {
+    return errorResponse(400, "bad_path", "Invalid TaxDesk path");
+  }
   const apiOrigin = (env.API_ORIGIN || "https://api.aitherium.com").replace(/\/$/, "");
-  const target = `${apiOrigin}/taxdesk/${suffix}${url.search}`;
+  let targetUrl;
+  try {
+    const base = new URL(apiOrigin);
+    if (base.protocol !== "https:" && base.protocol !== "http:") {
+      return errorResponse(500, "bad_origin", "Invalid API_ORIGIN");
+    }
+    const cleanSuffix = segments.map((s) => encodeURIComponent(s)).join("/");
+    targetUrl = new URL(`/taxdesk/${cleanSuffix}${url.search}`, base);
+    if (targetUrl.origin !== base.origin || !targetUrl.pathname.startsWith("/taxdesk/")) {
+      return errorResponse(400, "bad_path", "Invalid TaxDesk target path");
+    }
+    if (env && env.SELF_HOSTED_OFFLINE === "1") {
+      const host = targetUrl.hostname.toLowerCase();
+      if (host !== "127.0.0.1" && host !== "localhost" && host !== "::1" && host !== "[::1]") {
+        return errorResponse(503, "offline_mode", "External TaxDesk upstream is disabled in SELF_HOSTED_OFFLINE mode");
+      }
+    }
+  } catch {
+    return errorResponse(400, "bad_path", "Invalid TaxDesk URL");
+  }
+  await rateLimit(env.RL_WRITE, `tx:${clientIp(req)}`);
   const fwdHeaders = forwardTaxdeskHeaders(req.headers);
   let upstream;
   try {
-    upstream = await fetchImpl(target, {
+    upstream = await fetchImpl(targetUrl.toString(), {
       method: m,
       headers: fwdHeaders,
       body: m === "POST" ? req.body : void 0,
-      redirect: "manual"
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000)
     });
   } catch {
     return errorResponse(502, "upstream_unreachable", "TaxDesk backend is unreachable right now");
@@ -8054,11 +10165,11 @@ function injectOpenawSdk(html, meta) {
     name: String((meta && meta.name) || "openAW App"),
     kind: String((meta && meta.kind) || "app"),
     connectors: Array.isArray(meta && meta.connectors) ? meta.connectors : []
-  }).replace(/</g, "\\u003c");
-  const sdk = `<script data-openaw-sdk="1">(function(){var M=${safeMeta},P={},N=0;window.addEventListener("message",function(e){var d=e&&e.data;if(!d||d.__openaw_res!==1||!P[d.id])return;var p=P[d.id];delete P[d.id];d.error?p.rej(new Error(d.error)):p.res(d.result);});function call(m,a){return new Promise(function(res,rej){var id="r"+(++N);P[id]={res:res,rej:rej};try{window.parent.postMessage({__openaw_rpc:1,id:id,slug:M.slug,method:m,args:a||{}},"*");}catch(err){delete P[id];rej(err);}setTimeout(function(){if(P[id]){delete P[id];rej(new Error("rpc_timeout"));}},30000);});}function mkStore(init,persist){var S=Object.assign(Object.create(null),init||{});function sync(){if(persist){try{window.parent.postMessage({__openaw_rpc:1,id:"s"+(++N),slug:M.slug,method:"storage.sync",args:{data:S}},"*");}catch(_){}}}return{get length(){return Object.keys(S).length;},key:function(i){return Object.keys(S)[i]||null;},getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(S,k)?S[k]:null;},setItem:function(k,v){S[String(k)]=String(v);sync();},removeItem:function(k){delete S[String(k)];sync();},clear:function(){S=Object.create(null);sync();}};}try{void window.localStorage;}catch(_){try{Object.defineProperty(window,"localStorage",{configurable:true,value:mkStore(window.__OPENAW_INIT_STORE__,true)});}catch(__){}}try{void window.sessionStorage;}catch(_){try{Object.defineProperty(window,"sessionStorage",{configurable:true,value:mkStore({},false)});}catch(__){}}window.openaw={meta:M,search:function(q){return call("search",{query:String(q||"")});},research:function(q,d){return call("research",{query:String(q||""),depth:d||"quick"});},me:function(){return call("me",{});},notify:function(t,b){return call("notify",{title:String(t||M.name),body:String(b||"")});},kv:{get:function(k){return call("kv.get",{key:String(k)});},set:function(k,v){return call("kv.set",{key:String(k),value:v});},del:function(k){return call("kv.del",{key:String(k)});}}};})();</script>`;
-  if (/<head[\s>]/i.test(clean)) return clean.replace(/<head([^>]*)>/i, "<head$1>\n" + sdk);
-  if (/<\/head>/i.test(clean)) return clean.replace(/<\/head>/i, sdk + "\n</head>");
-  if (/<body[\s>]/i.test(clean)) return clean.replace(/<body/i, sdk + "\n<body");
+  }).replace(/[<>&]/g, (c) => "\\u00" + c.charCodeAt(0).toString(16).padStart(2, "0"));
+  const sdk = `<script data-openaw-sdk="1">(function(){var M=${safeMeta},P={},N=0;var PO=(function(){try{if(document.referrer){var u=new URL(document.referrer);if(u.origin&&u.origin!=="null")return u.origin;}}catch(_){}return(window.location&&window.location.origin&&window.location.origin!=="null")?window.location.origin:"";})();window.addEventListener("message",function(e){if(e.source!==window.parent)return;if(PO&&e.origin!==PO)return;var d=e&&e.data;if(!d||d.__openaw_res!==1||!P[d.id])return;var p=P[d.id];delete P[d.id];d.error?p.rej(new Error(d.error)):p.res(d.result);});function postParent(msg){if(!PO)return;window.parent.postMessage(msg,PO);}function call(m,a){return new Promise(function(res,rej){var id="r"+(++N);P[id]={res:res,rej:rej};try{postParent({__openaw_rpc:1,id:id,slug:M.slug,method:m,args:a||{}});}catch(err){delete P[id];rej(err);}setTimeout(function(){if(P[id]){delete P[id];rej(new Error("rpc_timeout"));}},30000);});}function mkStore(init,persist){var S=Object.assign(Object.create(null),init||{});function sync(){if(persist){try{postParent({__openaw_rpc:1,id:"s"+(++N),slug:M.slug,method:"storage.sync",args:{data:S}});}catch(_){}}}return{get length(){return Object.keys(S).length;},key:function(i){return Object.keys(S)[i]||null;},getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(S,k)?S[k]:null;},setItem:function(k,v){k=String(k);if(k==="__proto__"||k==="constructor"||k==="prototype")return;S[k]=String(v);sync();},removeItem:function(k){delete S[String(k)];sync();},clear:function(){S=Object.create(null);sync();}};}try{void window.localStorage;}catch(_){try{Object.defineProperty(window,"localStorage",{configurable:true,value:mkStore(window.__OPENAW_INIT_STORE__,true)});}catch(__){}}try{void window.sessionStorage;}catch(_){try{Object.defineProperty(window,"sessionStorage",{configurable:true,value:mkStore({},false)});}catch(__){}}window.openaw={meta:M,search:function(q){return call("search",{query:String(q||"")});},research:function(q,d){return call("research",{query:String(q||""),depth:d||"quick"});},me:function(){return call("me",{});},notify:function(t,b){return call("notify",{title:String(t||M.name),body:String(b||"")});},kv:{get:function(k){return call("kv.get",{key:String(k)});},set:function(k,v){return call("kv.set",{key:String(k),value:v});},del:function(k){return call("kv.del",{key:String(k)});}}};})();</script>`;
+  if (/<head[\s>]/i.test(clean)) return clean.replace(/<head([^>]*)>/i, (_, attrs) => "<head" + attrs + ">\n" + sdk);
+  if (/<\/head>/i.test(clean)) return clean.replace(/<\/head>/i, () => sdk + "\n</head>");
+  if (/<body[\s>]/i.test(clean)) return clean.replace(/<body/i, () => sdk + "\n<body");
   return sdk + "\n" + clean;
 }
 __name(injectOpenawSdk, "injectOpenawSdk");
@@ -8081,8 +10192,8 @@ var BUILTIN_APP_META = {
   aithersearch: { name: "AitherSearch", short_name: "AitherSearch", icon: "/logos/aithersearch.svg", description: "AitherSearch — Fast, private web + OSINT search and AI-synthesized answers." },
   "deep-research": { name: "Deep Research", short_name: "Deep Research", icon: "/logos/deep-research.svg", description: "Deep Research — Multi-page web sweep, extraction, and cited synthesis." },
   aithershop: { name: "AitherShop", short_name: "AitherShop", icon: "/logos/aithershop.svg", description: "AitherShop — Canonical Aitherium storefront for agents, toolpacks, bundles, and plans." },
-  "mcp-portal": { name: "MCP Portal", short_name: "MCP Portal", icon: "/logos/mcp-portal.svg", description: "MCP Portal — Unified discovery & gateway across 334 MCP modules and 2,500+ tools." },
-  bricks: { name: "Aither Bricks & Agents", short_name: "Bricks", icon: "/logos/bricks.svg", description: "Aither Bricks & Agents — 102 awkno bricks, 14 guides, 123 skills, and 63 Forge agents." },
+  "mcp-portal": { name: "MCP Portal", short_name: "MCP Portal", icon: "/logos/mcp-portal.svg", description: "MCP Portal — Unified discovery & gateway across 358 MCP modules and 2,749 tools." },
+  bricks: { name: "Aither Bricks & Agents", short_name: "Bricks", icon: "/logos/bricks.svg", description: "Aither Bricks & Agents — 97 awkno bricks, 14 guides, 126 skills, and 63 Forge agents." },
   aithercanvas: { name: "AitherCanvas", short_name: "AitherCanvas", icon: "/logos/aithercanvas.svg", description: "AitherCanvas — Spatial canvas, architecture diagrams, and collaborative visual boards." },
   "forge-ide": { name: "ForgeIDE", short_name: "ForgeIDE", icon: "/logos/forge-ide.svg", description: "ForgeIDE — Agentic coding IDE connected to MCP Portal, Bricks, and AitherOS." },
   prometheus: { name: "Prometheus World Engine", short_name: "Prometheus", icon: "/logos/prometheus.svg", description: "Prometheus World Engine — Online awpredict world modeling, dream rollouts, and counterfactual simulation." },
@@ -8118,8 +10229,13 @@ function handleAppManifest(url) {
 }
 __name(handleAppManifest, "handleAppManifest");
 
-function handleAppSandbox() {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>openAW App Sandbox</title><style>body{margin:0;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;color:#666;background:#fff}</style></head><body><div id="boot">Loading app…</div><script>(function(){var done=false;window.addEventListener("message",function(e){var d=e&&e.data;if(done||!d||d.__openaw_render!==1||typeof d.html!=="string")return;done=true;var init=d.storage&&typeof d.storage==="object"?d.storage:{};var slug=typeof d.slug==="string"?d.slug:"openaw-app";var boot="<script>(function(){window.__OPENAW_INIT_STORE__="+JSON.stringify(init).replace(/</g,"\\\\u003c")+";function mk(i,p){var S=Object.assign(Object.create(null),i||{});var n=0;function sy(){if(p){try{window.parent.postMessage({__openaw_rpc:1,id:\\"s\\"+(++n),slug:"+JSON.stringify(slug)+",method:\\"storage.sync\\",args:{data:S}},\\"*\\");}catch(_){}}}return{get length(){return Object.keys(S).length;},key:function(k){return Object.keys(S)[k]||null;},getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(S,k)?S[k]:null;},setItem:function(k,v){S[String(k)]=String(v);sy();},removeItem:function(k){delete S[String(k)];sy();},clear:function(){S=Object.create(null);sy();}};}try{void window.localStorage;}catch(_){try{Object.defineProperty(window,\\"localStorage\\",{configurable:true,value:mk(window.__OPENAW_INIT_STORE__,true)});}catch(__){}}try{void window.sessionStorage;}catch(_){try{Object.defineProperty(window,\\"sessionStorage\\",{configurable:true,value:mk({},false)});}catch(__){}}})();<\\/script>";var src=d.html;src=/<head[\\s>]/i.test(src)?src.replace(/<head([^>]*)>/i,"<head$1>"+boot):boot+src;document.open();document.write(src);document.close();});try{window.parent.postMessage({__openaw_sandbox_ready:1},"*");}catch(_){}})();</script></body></html>`;
+function handleAppSandbox(req, env, url) {
+  let reqOrigin = "";
+  try {
+    reqOrigin = url ? url.origin : (req && req.url ? new URL(req.url).origin : (env ? appOrigin(env) : ""));
+  } catch {}
+  const safeParentOrigin = JSON.stringify(reqOrigin || "").replace(/[<>&]/g, (c) => "\\u00" + c.charCodeAt(0).toString(16).padStart(2, "0"));
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>openAW App Sandbox</title><style>body{margin:0;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;color:#666;background:#fff}</style></head><body><div id="boot">Loading app…</div><script>(function(){var done=false;var PO=${safeParentOrigin};function getPO(){if(PO)return PO;try{if(document.referrer){var u=new URL(document.referrer);if(u.origin&&u.origin!=="null")return u.origin;}}catch(_){}return(window.location&&window.location.origin&&window.location.origin!=="null")?window.location.origin:"";}var parentOrigin=getPO();window.addEventListener("message",function(e){if(e.source!==window.parent||e.source===window)return;if(!parentOrigin||e.origin!==parentOrigin)return;var d=e&&e.data;if(done||!d||d.__openaw_render!==1||typeof d.html!=="string")return;done=true;var init=d.storage&&typeof d.storage==="object"?d.storage:{};var rawSlug=typeof d.slug==="string"?d.slug:"openaw-app";var slug=rawSlug.replace(/[^a-zA-Z0-9._-]/g,"").slice(0,64)||"openaw-app";var safeInit=JSON.stringify(init).replace(/[<>&]/g,function(c){return"\\\\u00"+c.charCodeAt(0).toString(16).padStart(4,"0").slice(-2);});var safeSlug=JSON.stringify(slug).replace(/[<>&]/g,function(c){return"\\\\u00"+c.charCodeAt(0).toString(16).padStart(4,"0").slice(-2);});var safePO=JSON.stringify(parentOrigin).replace(/[<>&]/g,function(c){return"\\\\u00"+c.charCodeAt(0).toString(16).padStart(4,"0").slice(-2);});var boot="<script>(function(){window.__OPENAW_INIT_STORE__="+safeInit+";var PO="+safePO+";function mk(i,p){var S=Object.assign(Object.create(null),i||{});var n=0;function sy(){if(p&&PO){try{window.parent.postMessage({__openaw_rpc:1,id:\\"s\\"+(++n),slug:"+safeSlug+",method:\\"storage.sync\\",args:{data:S}},PO);}catch(_){}}}return{get length(){return Object.keys(S).length;},key:function(k){return Object.keys(S)[k]||null;},getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(S,k)?S[k]:null;},setItem:function(k,v){k=String(k);if(k===\\"__proto__\\"||k===\\"constructor\\"||k===\\"prototype\\")return;S[k]=String(v);sy();},removeItem:function(k){delete S[String(k)];sy();},clear:function(){S=Object.create(null);sy();}};}try{void window.localStorage;}catch(_){try{Object.defineProperty(window,\\"localStorage\\",{configurable:true,value:mk(window.__OPENAW_INIT_STORE__,true)});}catch(__){}}try{void window.sessionStorage;}catch(_){try{Object.defineProperty(window,\\"sessionStorage\\",{configurable:true,value:mk({},false)});}catch(__){}}})();<\\/script>";var src=d.html;src=/<head[\\s>]/i.test(src)?src.replace(/<head([^>]*)>/i,function(_,a){return"<head"+a+">"+boot;}):boot+src;document.open();document.write(src);document.close();});try{if(parentOrigin&&window.parent!==window)window.parent.postMessage({__openaw_sandbox_ready:1},parentOrigin);}catch(_){}})();</script></body></html>`;
   return new Response(html, {
     status: 200,
     headers: {
@@ -8241,6 +10357,10 @@ async function handleAppBuild(req, env, url, fetchImpl = fetch) {
   const callModel = async (temperature, frequencyPenalty) => {
     let lastErr = null;
     for (const target of candidateUpstreams) {
+      if (env && env.SELF_HOSTED_OFFLINE === "1" && !isLoopbackUrlOrigin(target.origin)) {
+        lastErr = errorResponse(503, "offline_mode", "External App Builder upstream disabled in SELF_HOSTED_OFFLINE mode");
+        continue;
+      }
       let up;
       try {
         up = await fetchImpl(`${target.origin}/v1/chat/completions`, {
@@ -8291,7 +10411,7 @@ async function handleAppBuild(req, env, url, fetchImpl = fetch) {
     const p = esc(prompt);
     const css = "*{box-sizing:border-box}body{font-family:system-ui,sans-serif;margin:0;padding:18px;background:#f7f3ea;color:#1b1916;max-width:720px;margin-inline:auto}h1{font-size:1.25rem;margin:0 0 6px}p.sub{margin:0 0 14px;color:#5c5549;font-size:.9rem}button{cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid #c8beaa;background:#1b1916;color:#f7f3ea;font-weight:600}button.sec{background:#fff;color:#1b1916}input,textarea{width:100%;padding:8px 10px;border:1px solid #c8beaa;border-radius:8px;background:#fff}footer{margin-top:18px;font-size:.75rem;color:#6e6658}";
     if (kind === "doc") {
-      return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t}</title><style>${css}#ed{min-height:240px;padding:14px;background:#fff;border:1px solid #c8beaa;border-radius:10px;line-height:1.55}</style></head><body><h1>${t}</h1><p class="sub">${p}</p><div id="ed" contenteditable="true">${t}\n\nStart writing here...</div><div style="display:flex;gap:8px;margin-top:10px;align-items:center"><span id="wc">0 words</span><button onclick="window.print()">Print / PDF</button><button class="sec" id="dl">Download .md</button></div><footer>Built with openAW · Powered by Aitherium</footer><script>const e=document.getElementById('ed'),w=document.getElementById('wc');function u(){const s=e.innerText.trim();w.textContent=(s?s.split(/\\s+/).length:0)+' words';localStorage.setItem('doc',e.innerHTML)}e.innerHTML=localStorage.getItem('doc')||e.innerHTML;e.oninput=u;u();document.getElementById('dl').onclick=()=>{const a=document.createElement('a');a.href='data:text/markdown;charset=utf-8,'+encodeURIComponent(e.innerText);a.download='document.md';a.click()};</script></body></html>`;
+      return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t}</title><style>${css}#ed{min-height:240px;padding:14px;background:#fff;border:1px solid #c8beaa;border-radius:10px;line-height:1.55}</style></head><body><h1>${t}</h1><p class="sub">${p}</p><div id="ed" contenteditable="true">${t}\n\nStart writing here...</div><div style="display:flex;gap:8px;margin-top:10px;align-items:center"><span id="wc">0 words</span><button id="pr">Print / PDF</button><button class="sec" id="dl">Download .md</button></div><footer>Built with openAW · Powered by Aitherium</footer><script>const e=document.getElementById('ed'),w=document.getElementById('wc');function u(){const s=e.innerText.trim();w.textContent=(s?s.split(/\\s+/).length:0)+' words';localStorage.setItem('doc',e.innerHTML)}e.innerHTML=localStorage.getItem('doc')||e.innerHTML;e.oninput=u;u();document.getElementById('pr').addEventListener('click',()=>window.print());document.getElementById('dl').onclick=()=>{const a=document.createElement('a');a.href='data:text/markdown;charset=utf-8,'+encodeURIComponent(e.innerText);a.download='document.md';a.click()};</script></body></html>`;
     }
     if (kind === "sheet") {
       return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t}</title><style>${css}table{width:100%;border-collapse:collapse;background:#fff}th,td{border:1px solid #d5ccb8;padding:8px;text-align:left}</style></head><body><h1>${t}</h1><p class="sub">${p}</p><table id="tb"><thead><tr><th>Item</th><th>Value</th></tr></thead><tbody><tr><td contenteditable>Row 1</td><td contenteditable>100</td></tr><tr><td contenteditable>Row 2</td><td contenteditable>250</td></tr></tbody><tfoot><tr><th>Total</th><th id="tot">350</th></tr></tfoot></table><div style="display:flex;gap:8px;margin-top:10px"><button id="add">+ Row</button><button class="sec" id="csv">Export .csv</button></div><footer>Built with openAW · Powered by Aitherium</footer><script>const tb=document.querySelector('#tb tbody'),tot=document.getElementById('tot');function c(){let s=0;tb.querySelectorAll('tr').forEach(r=>{const v=parseFloat(r.cells[1].innerText);if(!isNaN(v))s+=v});tot.textContent=s.toFixed(2)}tb.oninput=c;document.getElementById('add').onclick=()=>{const r=tb.insertRow();r.innerHTML='<td contenteditable>Item</td><td contenteditable>0</td>';c()};document.getElementById('csv').onclick=()=>{const rows=[...document.querySelectorAll('#tb tr')].map(r=>[...r.cells].map(d=>'"'+d.innerText.replace(/"/g,'""')+'"').join(',')).join('\\n');const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(rows);a.download='sheet.csv';a.click()};c();</script></body></html>`;
@@ -8302,7 +10422,7 @@ async function handleAppBuild(req, env, url, fetchImpl = fetch) {
     if (/timer|pomodoro|stopwatch|countdown/i.test(prompt)) {
       return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t}</title><style>${css}#tm{font-size:3rem;font-weight:700;font-variant-numeric:tabular-nums;margin:18px 0;text-align:center;background:#fff;padding:20px;border-radius:12px;border:1px solid #c8beaa}</style></head><body><h1>${t}</h1><p class="sub">${p}</p><div id="tm">25:00</div><div style="display:flex;gap:10px;justify-content:center"><button id="st">Start</button><button class="sec" id="rs">Reset</button></div><footer>Built with openAW · Powered by Aitherium</footer><script>let rem=1500,iv=null;const d=document.getElementById('tm'),st=document.getElementById('st');function f(){d.textContent=String(Math.floor(rem/60)).padStart(2,'0')+':'+String(rem%60).padStart(2,'0')}st.onclick=()=>{if(iv){clearInterval(iv);iv=null;st.textContent='Start'}else{st.textContent='Pause';iv=setInterval(()=>{if(rem>0){rem--;f()}else{clearInterval(iv);iv=null;st.textContent='Start'}},1000)}};document.getElementById('rs').onclick=()=>{if(iv){clearInterval(iv);iv=null}rem=1500;st.textContent='Start';f()};f();</script></body></html>`;
     }
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t}</title><style>${css}li{display:flex;justify-content:space-between;padding:8px 10px;background:#fff;border:1px solid #d5ccb8;border-radius:8px;margin-top:6px}</style></head><body><h1>${t}</h1><p class="sub">${p}</p><div style="display:flex;gap:8px"><input id="in" placeholder="Add item..."><button id="ad">Add</button></div><ul id="ls" style="list-style:none;padding:0"></ul><footer>Built with openAW · Powered by Aitherium</footer><script>let items=JSON.parse(localStorage.getItem('items')||'[]');const ls=document.getElementById('ls'),inp=document.getElementById('in');function r(){localStorage.setItem('items',JSON.stringify(items));ls.innerHTML=items.map((x,i)=>'<li><span>'+x.replace(/</g,'&lt;')+'</span><button class="sec" onclick="rm('+i+')">×</button></li>').join('')}window.rm=i=>{items.splice(i,1);r()};document.getElementById('ad').onclick=()=>{if(inp.value.trim()){items.push(inp.value.trim());inp.value='';r()}};r();</script></body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t}</title><style>${css}li{display:flex;justify-content:space-between;padding:8px 10px;background:#fff;border:1px solid #d5ccb8;border-radius:8px;margin-top:6px}</style></head><body><h1>${t}</h1><p class="sub">${p}</p><div style="display:flex;gap:8px"><input id="in" placeholder="Add item..."><button id="ad">Add</button></div><ul id="ls" style="list-style:none;padding:0"></ul><footer>Built with openAW · Powered by Aitherium</footer><script>let items=JSON.parse(localStorage.getItem('items')||'[]');const ls=document.getElementById('ls'),inp=document.getElementById('in');function r(){localStorage.setItem('items',JSON.stringify(items));ls.innerHTML=items.map((x,i)=>'<li><span>'+x.replace(/</g,'&lt;')+'</span><button class="sec" data-rm="'+i+'">×</button></li>').join('')}ls.addEventListener('click',ev=>{const b=ev.target.closest('[data-rm]');if(b){items.splice(+b.getAttribute('data-rm'),1);r()}});document.getElementById('ad').onclick=()=>{if(inp.value.trim()){items.push(inp.value.trim());inp.value='';r()}};r();</script></body></html>`;
   };
 
   let attempt = await callModel(0.25, 0.35);
@@ -8438,13 +10558,16 @@ function parsePartnerWebsite(raw) {
   const s = stripPartnerControl(raw).trim();
   if (!s) return "";
   if (s.length > 240) fail(400, "invalid", "website is too long (max 240)");
+  if (/\s|["']|%00/.test(s) || !/^https?:\/\/[^\s/?#\\@]+(?=[/?#]|$)/i.test(s)) {
+    fail(400, "invalid", "website must be a valid http:// or https:// URL");
+  }
   let parsed;
   try {
     parsed = new URL(s);
   } catch {
     fail(400, "invalid", "website must be a valid http:// or https:// URL");
   }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+  if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || parsed.username || parsed.password) {
     fail(400, "invalid", "website must use http:// or https://");
   }
   return parsed.toString();
@@ -8749,8 +10872,8 @@ async function handlePartnerApply(req, env, url) {
 __name(handlePartnerApply, "handlePartnerApply");
 
 async function handlePartnerApplicationsList(req, env, url) {
-  let user = await sessionUser(req, env);
-  if (!user) user = await tokenUser(req, env);
+  let user = await sessionUser(req, env, { allowBanned: true });
+  if (!user) user = await tokenUser(req, env, { allowBanned: true });
   if (!user) return errorResponse(401, "auth_required", "Site administrator authentication required");
   if (user.banned_at) return errorResponse(403, "banned", "This account is suspended");
   let isHubOwner = false;
@@ -8910,6 +11033,11 @@ async function ensureDiscordTables(env) {
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )`
   );
+  try {
+    await run(env, "CREATE UNIQUE INDEX IF NOT EXISTS idx_discord_guilds_gid ON discord_guilds (guild_id)");
+  } catch (e) {
+    if (!/already exists/i.test(String(e && e.message || e))) throw e;
+  }
   discordTablesReady.add(env.DB);
 }
 __name(ensureDiscordTables, "ensureDiscordTables");
@@ -9471,9 +11599,31 @@ function formatDiscordGuildRow(r) {
 }
 __name(formatDiscordGuildRow, "formatDiscordGuildRow");
 
+async function resolveDiscordAuth(req, env) {
+  const sessionUsr = await sessionUser(req, env, { allowBanned: true });
+  if (sessionUsr) return { user: sessionUsr, viaToken: false };
+  const tokUsr = await tokenUser(req, env, { allowBanned: true });
+  if (tokUsr) return { user: tokUsr, viaToken: true };
+  return { user: null, viaToken: false };
+}
+__name(resolveDiscordAuth, "resolveDiscordAuth");
+
+function enforceDiscordPostCsrf(req, env, { user, viaToken }) {
+  if (viaToken && !req.headers.has("cookie")) return;
+  if (user || req.headers.has("cookie")) {
+    assertSameOrigin(req, env, { requireHeader: true });
+    return;
+  }
+  const origin = req.headers.get("origin");
+  const site = req.headers.get("sec-fetch-site");
+  if ((origin && appOrigin(env) && origin !== appOrigin(env)) || (site && site !== "same-origin")) {
+    fail(403, "bad_origin", "Cross-site request blocked");
+  }
+}
+__name(enforceDiscordPostCsrf, "enforceDiscordPostCsrf");
+
 async function resolveDiscordUser(req, env) {
-  let user = await sessionUser(req, env);
-  if (!user) user = await tokenUser(req, env);
+  const { user } = await resolveDiscordAuth(req, env);
   return user;
 }
 __name(resolveDiscordUser, "resolveDiscordUser");
@@ -9493,13 +11643,14 @@ async function isDiscordApprover(user, env) {
 __name(isDiscordApprover, "isDiscordApprover");
 
 async function handleDiscordServerValidate(req, env, url) {
-  const origin = req.headers.get("origin");
-  if (origin && appOrigin(env) && origin !== appOrigin(env)) {
-    fail(403, "bad_origin", "Cross-site request blocked");
-  }
-  const user = await resolveDiscordUser(req, env);
+  const auth = await resolveDiscordAuth(req, env);
+  enforceDiscordPostCsrf(req, env, auth);
+  const { user, viaToken } = auth;
   if (!user) return json(DISCORD_AUTH_REQUIRED_PAYLOAD, 401, { "cache-control": "no-store" });
   if (user.banned_at) return errorResponse(403, "banned", "This account is suspended");
+  if (viaToken && (!Array.isArray(user.scopes) || !user.scopes.includes("write"))) {
+    fail(403, "insufficient_scope", "This token is read-only. Create a token with the write scope.");
+  }
 
   await rateLimit(env.RL_WRITE, `discord_validate:${clientIp(req)}`);
   const body = await readJson(req);
@@ -9524,14 +11675,13 @@ async function handleDiscordServerValidate(req, env, url) {
   if (!env || !env.DB) fail(503, "unavailable", "Database is not configured");
   await ensureDiscordTables(env);
 
-  const canApprove = await isDiscordApprover(user, env);
   const existing = await one(
     env,
     "SELECT * FROM discord_guilds WHERE guild_id = ? ORDER BY created_at DESC LIMIT 1",
     guildId
   );
-  if (existing && existing.owner_user_id && existing.owner_user_id !== user.id && existing.approval_status === "approved" && !canApprove) {
-    return errorResponse(409, "already_registered", "This Discord server is already registered and approved under another openAW account");
+  if (existing && (!existing.owner_user_id || existing.owner_user_id !== user.id)) {
+    return errorResponse(409, "already_registered", "This Discord server is already registered under another openAW account");
   }
 
   const createdAt = nowIso();
@@ -9617,13 +11767,14 @@ async function handleDiscordServerValidate(req, env, url) {
 __name(handleDiscordServerValidate, "handleDiscordServerValidate");
 
 async function handleDiscordServerInstall(req, env, url, guildIdRaw) {
-  const origin = req.headers.get("origin");
-  if (origin && appOrigin(env) && origin !== appOrigin(env)) {
-    fail(403, "bad_origin", "Cross-site request blocked");
-  }
-  const user = await resolveDiscordUser(req, env);
+  const auth = await resolveDiscordAuth(req, env);
+  enforceDiscordPostCsrf(req, env, auth);
+  const { user, viaToken } = auth;
   if (!user) return json(DISCORD_AUTH_REQUIRED_PAYLOAD, 401, { "cache-control": "no-store" });
   if (user.banned_at) return errorResponse(403, "banned", "This account is suspended");
+  if (viaToken && (!Array.isArray(user.scopes) || !user.scopes.includes("write"))) {
+    fail(403, "insufficient_scope", "This token is read-only. Create a token with the write scope.");
+  }
 
   await rateLimit(env.RL_WRITE, `discord_install:${clientIp(req)}`);
 
@@ -9861,24 +12012,28 @@ async function handleDiscordServersMine(req, env, url) {
 }
 __name(handleDiscordServersMine, "handleDiscordServersMine");
 
-async function handleDiscordServerApproval(req, env, url, guildIdRaw, action) {
-  const origin = req.headers.get("origin");
-  if (origin && appOrigin(env) && origin !== appOrigin(env)) {
-    fail(403, "bad_origin", "Cross-site request blocked");
-  }
-  const user = await resolveDiscordUser(req, env);
+async function handleDiscordServerApproval(req, env, url, idOrGuildRaw, action) {
+  const auth = await resolveDiscordAuth(req, env);
+  enforceDiscordPostCsrf(req, env, auth);
+  const { user, viaToken } = auth;
   if (!user) return errorResponse(401, "auth_required", "Site administrator authentication required");
   if (user.banned_at) return errorResponse(403, "banned", "This account is suspended");
+  if (viaToken && (!Array.isArray(user.scopes) || !user.scopes.includes("write"))) {
+    fail(403, "insufficient_scope", "This token is read-only. Create a token with the write scope.");
+  }
   if (!(await isDiscordApprover(user, env))) {
     return errorResponse(403, "forbidden", "Site administrators only");
   }
 
-  const guildId = stripPartnerControl(guildIdRaw).trim();
-  if (!DISCORD_SNOWFLAKE_RE.test(guildId)) {
-    fail(400, "invalid", "guildId path parameter must be a 17-20 digit Discord snowflake");
+  const targetId = stripPartnerControl(idOrGuildRaw).trim();
+  const isSnowflake = DISCORD_SNOWFLAKE_RE.test(targetId);
+  const isRecordId = /^dg_[a-z0-9_-]{4,64}$/i.test(targetId);
+  if (!isSnowflake && !isRecordId) {
+    fail(400, "invalid", "Server path parameter must be a guild snowflake or registration id");
   }
 
   let notes = "";
+  let verificationCode = "";
   const ct = String(req.headers.get("content-type") || "").toLowerCase();
   if (ct.includes("application/json")) {
     const rawText = await req.text();
@@ -9892,6 +12047,9 @@ async function handleDiscordServerApproval(req, env, url, guildIdRaw, action) {
       if (parsed && typeof parsed === "object") {
         const rawNotes = parsed.notes !== void 0 ? parsed.notes : parsed.approval_notes;
         notes = cleanPartnerField(rawNotes, 500, { min: 0, name: "notes" });
+        if (parsed.verification_code !== void 0 && parsed.verification_code !== null) {
+          verificationCode = cleanPartnerField(parsed.verification_code, 80, { min: 1, name: "verification_code" });
+        }
       }
     }
   }
@@ -9901,11 +12059,21 @@ async function handleDiscordServerApproval(req, env, url, guildIdRaw, action) {
 
   const existing = await one(
     env,
-    "SELECT * FROM discord_guilds WHERE guild_id = ? ORDER BY created_at DESC LIMIT 1",
-    guildId
+    isSnowflake ? "SELECT * FROM discord_guilds WHERE guild_id = ? LIMIT 1" : "SELECT * FROM discord_guilds WHERE id = ? LIMIT 1",
+    targetId
   );
   if (!existing) {
     return errorResponse(404, "not_found", "Discord server registration not found");
+  }
+  if (!existing.owner_user_id) {
+    return errorResponse(400, "invalid_owner", "Discord server registration has no verified owner");
+  }
+  const owner = await one(env, "SELECT id, banned_at FROM users WHERE id = ?", existing.owner_user_id);
+  if (!owner || owner.banned_at) {
+    return errorResponse(403, "owner_banned", "Discord server owner account is unavailable or suspended");
+  }
+  if (verificationCode && !safeEqual(String(existing.verification_code || ""), verificationCode)) {
+    return errorResponse(403, "verification_mismatch", "Verification code does not match registration");
   }
 
   const nextApprovalStatus = action === "approve" ? "approved" : "rejected";
@@ -9914,12 +12082,12 @@ async function handleDiscordServerApproval(req, env, url, guildIdRaw, action) {
     env,
     `UPDATE discord_guilds
         SET approval_status = ?, approved_by = ?, approved_at = ?, approval_notes = ?
-      WHERE guild_id = ?`,
+      WHERE id = ?`,
     nextApprovalStatus,
     user.login,
     approvedAt,
     notes,
-    guildId
+    existing.id
   );
 
   const updated = await one(
@@ -9938,6 +12106,15 @@ async function handleDiscordServerApproval(req, env, url, guildIdRaw, action) {
 __name(handleDiscordServerApproval, "handleDiscordServerApproval");
 
 async function handleDiscordFeedback(req, env, url) {
+  const authHeader = req.headers.get("authorization") || "";
+  if (/^Bearer\s+/i.test(authHeader)) {
+    const tokUsr = await tokenUser(req, env, { allowBanned: true });
+    if (!tokUsr) return errorResponse(401, "invalid_token", "Invalid Bearer token");
+    if (tokUsr.banned_at) return errorResponse(403, "banned", "This account is suspended");
+    if (!Array.isArray(tokUsr.scopes) || !tokUsr.scopes.includes("write")) {
+      fail(403, "insufficient_scope", "This token is read-only. Create a token with the write scope.");
+    }
+  }
   const origin = req.headers.get("origin");
   if (origin && appOrigin(env) && origin !== appOrigin(env)) {
     fail(403, "bad_origin", "Cross-site request blocked");
@@ -10293,6 +12470,18 @@ async function route(req, env, ctx) {
     const fallbackInvite = guildId === "1561399233846972457"
       ? "https://discord.gg/jZYA3r27tG"
       : "https://aitherium.com/discord/";
+    if (env && env.SELF_HOSTED_OFFLINE === "1") {
+      return json({
+        ok: false,
+        offline: true,
+        id: guildId,
+        name: guildId === "1561399233846972457" ? "Occupy SaaS Discord" : "Aitherium Collective",
+        instant_invite: fallbackInvite,
+        presence_count: null,
+        channels: [],
+        members: []
+      }, 200, { "cache-control": "public, max-age=30" });
+    }
     try {
       const upstream = await fetch(`https://discord.com/api/guilds/${guildId}/widget.json`, {
         headers: { accept: "application/json", "user-agent": "openaw-worker/1.0" },
@@ -10353,15 +12542,19 @@ async function route(req, env, ctx) {
     200,
     { "cache-control": "public, max-age=3600" }
   );
-  if (p === "/.well-known/security.txt") return new Response(
-    `Contact: mailto:security@openaw.org
+  if (p === "/.well-known/security.txt") {
+    const secBase = origin || url.origin || "https://www.openaw.org";
+    return new Response(
+      `Contact: mailto:security@openaw.org
+Contact: https://github.com/Aitherium/openaw/security/advisories
 Expires: 2027-11-16T00:00:00.000Z
 Preferred-Languages: en
-Canonical: ${origin}/.well-known/security.txt
-Policy: ${origin}/terms.html
+Canonical: ${secBase}/.well-known/security.txt
+Policy: ${secBase}/privacy.html
 `,
-    { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=86400" } }
-  );
+      { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=86400" } }
+    );
+  }
   if (p === "/constellation-bar.js") {
     const corsHeaders = {
       "access-control-allow-origin": "*",
@@ -10390,7 +12583,7 @@ Policy: ${origin}/terms.html
     return handleDiscordPage(req, env, url);
   }
   if (p === "/app-sandbox.html" && (m === "GET" || m === "HEAD")) {
-    return handleAppSandbox();
+    return handleAppSandbox(req, env, url);
   }
   if (p.startsWith("/apps/") && p.endsWith("/manifest.webmanifest") && (m === "GET" || m === "HEAD")) {
     return handleAppManifest(url);
@@ -10406,7 +12599,9 @@ Policy: ${origin}/terms.html
   if (p === "/auth/github/start" && m === "POST") return githubStart(req, env);
   if (p === "/auth/github/link/start" && m === "POST") return githubLinkStart(req, env);
   if (p === "/auth/github/callback" && m === "GET") return githubCallback(req, env, url);
-  if (p === "/auth/aitherium/start" && (m === "POST" || m === "GET")) return aitheriumStart(req, env);
+  if (p === "/auth/local/register" && m === "POST") return localRegister(req, env);
+  if (p === "/auth/local/login" && m === "POST") return localLogin(req, env);
+  if (p === "/auth/aitherium/start") return aitheriumStart(req, env);
   if (p === "/auth/aitherium/callback" && m === "GET") return aitheriumCallback(req, env, url);
   if (p === "/auth/logout" && m === "POST") return logout(req, env);
   if (p === "/webhooks/github" && m === "POST") return githubWebhook(req, env, ctx);
@@ -10430,13 +12625,24 @@ Policy: ${origin}/terms.html
     if (authErr) return authErr;
     return handleAppBuild(req, env, url);
   }
-  const awflowRunMatch = m === "POST" && /^\/api\/projects\/([\w-]+)\/awflow\/run$/.exec(p.replace(/\/+$/, ""));
-  if (awflowRunMatch) return handleProjectAwflowRun(req, env, ctx, decodeURIComponent(awflowRunMatch[1]));
   const awflowMatch = m === "POST" && /^\/api\/projects\/([\w-]+)\/awflow$/.exec(p.replace(/\/+$/, ""));
   if (awflowMatch) return handleProjectAwflow(req, env, decodeURIComponent(awflowMatch[1]));
 async function handleUniverseHealth(env) {
   const origin = "https://arc.aitherium.com/";
   const t0 = Date.now();
+  if (env && env.SELF_HOSTED_OFFLINE === "1") {
+    return new Response(JSON.stringify({
+      ok: false,
+      status: 200,
+      latency_ms: 0,
+      reason: "offline_self_hosted",
+      origin,
+      checked_at: (new Date()).toISOString()
+    }), {
+      status: 200,
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
+    });
+  }
   try {
     const res = await fetch(origin, {
       method: "GET",
@@ -10532,21 +12738,11 @@ async function handleUniverseHealth(env) {
       rateLimit,
       clientIp,
       handleApi,
+      assertSameOrigin,
       appOrigin,
       isSiteAdmin
     });
     if (gdRes) return gdRes;
-  }
-  if (p.startsWith("/api/one/")) {
-    const oneRes = await handleAitherOneRoute(req, env, ctx, url, {
-      json,
-      errorResponse,
-      readJson,
-      sessionUser,
-      tokenUser,
-      isSiteAdmin
-    });
-    if (oneRes) return oneRes;
   }
   if (p === "/api/taxdesk" || p.startsWith("/api/taxdesk/")) return handleTaxdeskProxy(req, env, url);
   if (p.startsWith("/api/")) return handleApi(req, env, ctx, url);
@@ -10606,5 +12802,8 @@ export {
   handleTaxdeskProxy,
   injectOpenawSdk,
   makeAppPackYaml,
+  upsertAitheriumUser,
+  aitheriumLoginHandle,
+  envSiteAdminLogins,
   worker_default as default
 };

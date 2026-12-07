@@ -195,6 +195,7 @@ const BASE_ENV = {
   APP_ORIGIN: ORIGIN,
   API_ORIGIN: 'https://api.aitherium.com',
   MIN_GITHUB_ACCOUNT_DAYS: '7',
+  SITE_ADMIN_LOGINS: 'david',
   DB: db,
   RL_WRITE: { async limit() { return { success: true } } },
   RL_AUTH: { async limit() { return { success: true } } },
@@ -232,16 +233,24 @@ async function seedFixture() {
     db.prepare('INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, expires_at) VALUES (?,?,?,?,?,?)')
       .bind('tok_david', 'u_david', 'Admin CLI', sha256('oaw_pat_david_discord_admin_00001'), 'read write', future),
     db.prepare('INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, expires_at) VALUES (?,?,?,?,?,?)')
+      .bind('tok_david_ro', 'u_david', 'Admin RO CLI', sha256('oaw_pat_david_discord_admin_ro_005'), 'read', future),
+    db.prepare('INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, expires_at) VALUES (?,?,?,?,?,?)')
       .bind('tok_alice', 'u_alice', 'Alice CLI', sha256('oaw_pat_alice_discord_owner_00003'), 'read write', future),
     db.prepare('INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, expires_at) VALUES (?,?,?,?,?,?)')
       .bind('tok_stranger', 'u_stranger', 'Regular CLI', sha256('oaw_pat_stranger_discord_user_002'), 'read', future),
+    db.prepare('INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, expires_at) VALUES (?,?,?,?,?,?)')
+      .bind('tok_stranger_rw', 'u_stranger', 'Regular RW CLI', sha256('oaw_pat_stranger_discord_user_rw_004'), 'read write', future),
     db.prepare("INSERT INTO projects (id, slug, name, description, is_hub, visibility, join_policy, position) VALUES ('prj_hub','openaw','openAW','Hub',1,'public','open',0)"),
   ])
 }
 
-function sendReq(method, path, { env = BASE_ENV, cookie, bearer, origin, body, contentType, ip } = {}) {
+function sendReq(method, path, { env = BASE_ENV, cookie, bearer, origin, csrf, secFetchSite, body, contentType, ip } = {}) {
   const headers = {}
-  if (origin !== undefined) headers.origin = origin
+  const resolvedOrigin = origin !== undefined ? origin : (cookie && method !== 'GET' && method !== 'HEAD' ? ORIGIN : undefined)
+  const resolvedCsrf = csrf !== undefined ? csrf : (cookie && method !== 'GET' && method !== 'HEAD')
+  if (resolvedOrigin) headers.origin = resolvedOrigin
+  if (resolvedCsrf) headers['x-openaw-csrf'] = resolvedCsrf === true ? '1' : String(resolvedCsrf)
+  if (secFetchSite) headers['sec-fetch-site'] = secFetchSite
   if (cookie) headers.cookie = `__Host-oaw_s=${cookie}`
   if (bearer) headers.authorization = `Bearer ${bearer}`
   if (ip) headers['cf-connecting-ip'] = ip
@@ -422,13 +431,35 @@ test('Aionyn/openAW auth gate (401), server validation -> pending_approval, /min
   assert.equal(unauthMine.status, 401)
   assert.equal((await unauthMine.json()).login_url, '/auth/aitherium/start?next=/discord')
 
-  // 2. Cross-origin blocked (403) & non-JSON rejected (415)
+  // 2. Cross-origin & missing CSRF blocked (403) & non-JSON rejected (415)
   const cross = await sendReq('POST', '/api/discord/servers/validate', {
     cookie: 'sess_alice',
     origin: 'https://evil.example',
     body: { guild_id: '1470279244113510466', server_name: 'Evil Guild' },
   })
   assert.equal(cross.status, 403)
+
+  assert.equal((await sendReq('POST', '/api/discord/servers/validate', {
+    cookie: 'sess_alice',
+    origin: null,
+    csrf: false,
+    body: { guild_id: '1470279244113510466', server_name: 'No Origin No CSRF' },
+  })).status, 403)
+
+  assert.equal((await sendReq('POST', '/api/discord/servers/validate', {
+    cookie: 'sess_alice',
+    origin: ORIGIN,
+    csrf: false,
+    body: { guild_id: '1470279244113510466', server_name: 'No CSRF Header' },
+  })).status, 403)
+
+  assert.equal((await sendReq('POST', '/api/discord/servers/validate', {
+    cookie: 'sess_alice',
+    origin: null,
+    secFetchSite: 'cross-site',
+    csrf: true,
+    body: { guild_id: '1470279244113510466', server_name: 'Cross-Site Fetch' },
+  })).status, 403)
 
   const nonJson = await sendReq('POST', '/api/discord/servers/validate', {
     cookie: 'sess_alice',
@@ -505,9 +536,20 @@ test('Aionyn/openAW auth gate (401), server validation -> pending_approval, /min
   assert.match(d1.verification_code, /^oaw-verify-[0-9a-f]{12}$/)
   assert.equal(d1.feedback_consent, true)
 
-  // 6. Second guild registered by Stranger (via Bearer token)
-  const ok2 = await sendReq('POST', '/api/discord/servers/validate', {
+  // 6. Read-only PAT is blocked (403 insufficient_scope); read-write PAT registers second guild
+  const roBlocked = await sendReq('POST', '/api/discord/servers/validate', {
     bearer: 'oaw_pat_stranger_discord_user_002',
+    body: {
+      guild_id: '1561399233846972457',
+      server_name: 'Stranger Self-Host Lab',
+      invite_url: 'https://discord.gg/xMv9hHKkkh',
+    },
+  })
+  assert.equal(roBlocked.status, 403)
+  assert.equal((await roBlocked.json()).error.code, 'insufficient_scope')
+
+  const ok2 = await sendReq('POST', '/api/discord/servers/validate', {
+    bearer: 'oaw_pat_stranger_discord_user_rw_004',
     body: {
       guild_id: '1561399233846972457',
       server_name: 'Stranger Self-Host Lab',
@@ -751,10 +793,35 @@ test('Owner approval lifecycle (approve -> aither_free_unlocked, reject -> block
   assert.equal(installRow.activation_status, 'ready')
   assert.equal(installRow.total_monthly_usd, 277)
 
-  // Method checks
+  // Method checks & CSRF checks on install/approve/reject
   assert.equal((await sendReq('GET', `/api/discord/servers/${aliceGuild}/install`)).status, 405)
   assert.equal((await sendReq('GET', `/api/discord/servers/${aliceGuild}/approve`)).status, 405)
   assert.equal((await sendReq('GET', `/api/discord/servers/${aliceGuild}/reject`)).status, 405)
+  assert.equal((await sendReq('POST', `/api/discord/servers/${aliceGuild}/install`, {
+    cookie: 'sess_alice',
+    origin: null,
+    csrf: false,
+    body: { agents: ['aither'], inference_mode: 'hosted_free' },
+  })).status, 403)
+  assert.equal((await sendReq('POST', `/api/discord/servers/${aliceGuild}/approve`, {
+    cookie: 'sess_david',
+    origin: null,
+    csrf: false,
+    body: {},
+  })).status, 403)
+  assert.equal((await sendReq('POST', `/api/discord/servers/${aliceGuild}/reject`, {
+    cookie: 'sess_david',
+    origin: ORIGIN,
+    csrf: false,
+    body: {},
+  })).status, 403)
+  assert.equal((await sendReq('POST', `/api/discord/servers/${aliceGuild}/approve`, {
+    cookie: 'sess_david',
+    origin: null,
+    secFetchSite: 'cross-site',
+    csrf: true,
+    body: {},
+  })).status, 403)
 })
 
 test('ensureDiscordTables safely migrates legacy discord_guilds table via idempotent ALTER TABLE', async () => {
@@ -941,4 +1008,44 @@ test('OpenAPI, .well-known/mcp.json, and /mcp list_discord_agent_roster tool ret
     body: { jsonrpc: '2.0', id: 24, method: 'tools/call', params: { name: 'list_discord_agent_roster', arguments: { family: 'unknown_family' } } },
   })
   assert.equal((await badCall.json()).result.isError, true)
+})
+
+test('R2-GAP-02: Read-only PATs (normal user & site admin) are rejected 403 on all Discord mutation endpoints', async () => {
+  const strangerGuild = '1561399233846972457'
+  for (const tok of ['oaw_pat_stranger_discord_user_002', 'oaw_pat_david_discord_admin_ro_005']) {
+    const vRes = await sendReq('POST', '/api/discord/servers/validate', {
+      bearer: tok,
+      body: { guild_id: '1671399233846972499', server_name: 'ReadOnly Blocked Guild' },
+    })
+    assert.equal(vRes.status, 403)
+    assert.equal((await vRes.json()).error.code, 'insufficient_scope')
+
+    const iRes = await sendReq('POST', `/api/discord/servers/${strangerGuild}/install`, {
+      bearer: tok,
+      body: { agents: ['aither'], inference_mode: 'hosted_free' },
+    })
+    assert.equal(iRes.status, 403)
+    assert.equal((await iRes.json()).error.code, 'insufficient_scope')
+
+    const aRes = await sendReq('POST', `/api/discord/servers/${strangerGuild}/approve`, {
+      bearer: tok,
+      body: { notes: 'Should not approve with read-only PAT' },
+    })
+    assert.equal(aRes.status, 403)
+    assert.equal((await aRes.json()).error.code, 'insufficient_scope')
+
+    const rRes = await sendReq('POST', `/api/discord/servers/${strangerGuild}/reject`, {
+      bearer: tok,
+      body: { notes: 'Should not reject with read-only PAT' },
+    })
+    assert.equal(rRes.status, 403)
+    assert.equal((await rRes.json()).error.code, 'insufficient_scope')
+
+    const fRes = await sendReq('POST', '/api/discord/feedback', {
+      bearer: tok,
+      body: { agent_id: 'aither', rating: 'up' },
+    })
+    assert.equal(fRes.status, 403)
+    assert.equal((await fRes.json()).error.code, 'insufficient_scope')
+  }
 })
