@@ -15,6 +15,14 @@ export const VALID_BLOG_STATUSES = new Set(["draft", "scheduled", "published", "
 export const VALID_SUBSTACK_MODES = new Set(["auto", "skip", "synced"]);
 export const VALID_HOSTING_MODES = new Set(["openaw_hosted", "external_website", "hybrid"]);
 export const VALID_SUBSTACK_TRACKS = new Set(["journal", "engineering", "both", "none"]);
+export const ALLOWED_MEDIA_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+export const MAX_MEDIA_BYTES = 750 * 1024;
+const MEDIA_EXT_BY_TYPE = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif"
+};
 
 const DEFAULT_SITE_SLUG = "aitherium";
 const RESERVED_SITE_SLUGS = new Set([
@@ -232,6 +240,107 @@ function sanitizeHttpsUrl(raw) {
   return isSafePublicHttpsUrl(raw);
 }
 
+function randomHex(byteLen = 16) {
+  const arr = new Uint8Array(byteLen);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function generateWebhookSecret() {
+  return `whsec_${randomHex(24)}`;
+}
+
+export async function computeHmacSha256Hex(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(String(secret || "")),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(String(message || "")));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function bytesToBase64(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const chunkSize = 0x8000;
+  let binary = "";
+  for (let i = 0; i < u8.length; i += chunkSize) {
+    const sub = u8.subarray(i, Math.min(i + chunkSize, u8.length));
+    binary += String.fromCharCode.apply(null, sub);
+  }
+  return btoa(binary);
+}
+
+function utf8ToBase64(str) {
+  return bytesToBase64(new TextEncoder().encode(String(str || "")));
+}
+
+function base64ToBytes(rawB64) {
+  let clean = String(rawB64 || "").trim();
+  const dataUriMatch = /^data:[^;]+;base64,(.+)$/i.exec(clean);
+  if (dataUriMatch) clean = dataUriMatch[1];
+  clean = clean.replace(/\s+/g, "");
+  if (!clean || !/^[A-Za-z0-9+/]+={0,2}$/.test(clean) || clean.length % 4 === 1) {
+    throw new Error("invalid_base64");
+  }
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return { bytes, cleanB64: clean };
+}
+
+export function sanitizeCustomDomain(raw) {
+  const s = String(raw || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  if (!s) return "";
+  if (s.length > 120 || s.includes(":") || s.includes("@")) return "";
+  if (s === "localhost" || s.endsWith(".local") || s.endsWith(".internal") || s.endsWith(".localhost")) return "";
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(s)) return "";
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(s)) return "";
+  return s;
+}
+
+export function sanitizeEmail(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  if (!s || s.length > 254 || s.includes("..")) return "";
+  const at = s.indexOf("@");
+  if (at < 1 || at > 64 || at !== s.lastIndexOf("@")) return "";
+  if (!/^[a-z0-9._%+-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i.test(s)) {
+    return "";
+  }
+  return s;
+}
+
+function sanitizeCoverImage(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^\/api\/blogs\/sites\/[a-z0-9-]+\/media\/[a-z0-9_-]+$/.test(s)) return s.slice(0, 300);
+  return isSafePublicHttpsUrl(s);
+}
+
+function sanitizeMediaFilename(raw, contentType) {
+  const ext = MEDIA_EXT_BY_TYPE[contentType] || "bin";
+  const base = String(raw || "")
+    .replace(/\\/g, "/")
+    .split("/")
+    .pop()
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 100);
+  if (!base) return `upload.${ext}`;
+  return base.includes(".") ? base : `${base}.${ext}`;
+}
+
+function csvCell(val) {
+  let s = String(val ?? "");
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
 function substackArchiveFromUrl(substackUrl) {
   const clean = sanitizeHttpsUrl(substackUrl);
   if (!clean) return "";
@@ -347,6 +456,9 @@ export async function ensureBlogsTables(env) {
       journal_label TEXT NOT NULL DEFAULT 'Journal',
       publish_webhook_url TEXT NOT NULL DEFAULT '',
       github_repo TEXT NOT NULL DEFAULT '',
+      webhook_secret TEXT NOT NULL DEFAULT '',
+      custom_domain TEXT NOT NULL DEFAULT '',
+      social_webhook_url TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
@@ -366,6 +478,7 @@ export async function ensureBlogsTables(env) {
       canonical_url TEXT NOT NULL DEFAULT '',
       substack_sync TEXT NOT NULL DEFAULT 'skip',
       substack_url TEXT NOT NULL DEFAULT '',
+      cover_image TEXT NOT NULL DEFAULT '',
       source TEXT NOT NULL DEFAULT 'openaw',
       created_by TEXT NOT NULL DEFAULT 'system',
       updated_by TEXT NOT NULL DEFAULT 'system',
@@ -383,6 +496,38 @@ export async function ensureBlogsTables(env) {
       journal_count INTEGER NOT NULL DEFAULT 0,
       substack_matched INTEGER NOT NULL DEFAULT 0,
       notes TEXT NOT NULL DEFAULT ''
+    )`,
+    `CREATE TABLE IF NOT EXISTS blog_webhook_deliveries (
+      id TEXT PRIMARY KEY,
+      site_slug TEXT NOT NULL,
+      post_slug TEXT NOT NULL DEFAULT '',
+      event TEXT NOT NULL DEFAULT 'post.published',
+      target_url TEXT NOT NULL,
+      status_code INTEGER NOT NULL DEFAULT 0,
+      ok INTEGER NOT NULL DEFAULT 0,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      response_snippet TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS blog_subscribers (
+      id TEXT PRIMARY KEY,
+      site_slug TEXT NOT NULL,
+      email TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      unsubscribe_token TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'web',
+      created_at TEXT NOT NULL,
+      UNIQUE(site_slug, email)
+    )`,
+    `CREATE TABLE IF NOT EXISTS blog_media (
+      id TEXT PRIMARY KEY,
+      site_slug TEXT NOT NULL,
+      filename TEXT NOT NULL,
+      content_type TEXT NOT NULL,
+      byte_size INTEGER NOT NULL,
+      data_b64 TEXT NOT NULL,
+      uploaded_by TEXT NOT NULL DEFAULT 'member',
+      created_at TEXT NOT NULL
     )`
   ];
   for (const sql of stmts) {
@@ -392,7 +537,11 @@ export async function ensureBlogsTables(env) {
   for (const alterSql of [
     `ALTER TABLE blog_posts ADD COLUMN site_slug TEXT NOT NULL DEFAULT 'aitherium'`,
     `ALTER TABLE blog_posts ADD COLUMN post_slug TEXT NOT NULL DEFAULT ''`,
-    `ALTER TABLE blog_sync_runs ADD COLUMN site_slug TEXT NOT NULL DEFAULT 'aitherium'`
+    `ALTER TABLE blog_posts ADD COLUMN cover_image TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE blog_sync_runs ADD COLUMN site_slug TEXT NOT NULL DEFAULT 'aitherium'`,
+    `ALTER TABLE blog_sites ADD COLUMN webhook_secret TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE blog_sites ADD COLUMN custom_domain TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE blog_sites ADD COLUMN social_webhook_url TEXT NOT NULL DEFAULT ''`
   ]) {
     try {
       await env.DB.prepare(alterSql).run();
@@ -400,26 +549,53 @@ export async function ensureBlogsTables(env) {
       // Column already exists
     }
   }
-  try {
-    await env.DB.prepare(
-      `CREATE INDEX IF NOT EXISTS idx_blog_posts_site_track ON blog_posts(site_slug, track, status, published_at DESC)`
-    ).run();
-  } catch {
-    // Index already exists
+  for (const idxSql of [
+    `CREATE INDEX IF NOT EXISTS idx_blog_posts_site_track ON blog_posts(site_slug, track, status, published_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_blog_webhook_deliveries_site ON blog_webhook_deliveries(site_slug, created_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_blog_subscribers_site_status ON blog_subscribers(site_slug, status, created_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_blog_subscribers_token ON blog_subscribers(unsubscribe_token)`,
+    `CREATE INDEX IF NOT EXISTS idx_blog_media_site ON blog_media(site_slug, created_at DESC)`
+  ]) {
+    try {
+      await env.DB.prepare(idxSql).run();
+    } catch {
+      // Index already exists
+    }
   }
 
   // Seed default Aitherium publication idempotently
   const now = new Date().toISOString();
+  const seedSecret = generateWebhookSecret();
   await env.DB.prepare(
     `INSERT OR IGNORE INTO blog_sites
      (slug, owner_id, owner_login, project_slug, name, description, hosting_mode, website_url, import_rss_url,
-      substack_url, substack_track, eng_label, journal_label, publish_webhook_url, github_repo, created_at, updated_at)
+      substack_url, substack_track, eng_label, journal_label, publish_webhook_url, github_repo, webhook_secret, custom_domain, social_webhook_url, created_at, updated_at)
      VALUES ('aitherium', 'system', 'david', 'aitherium', 'Aitherium',
              'Aitherium Engineering logs (blog.aitherium.com) and Journal founder/ecosystem essays (blog + Substack).',
-             'hybrid', ?, ?, ?, 'journal', 'Engineering', 'Journal', '', 'Aitherium/AitherOS', ?, ?)`
-  ).bind(DEFAULT_BLOG_ORIGIN, DEFAULT_VEIL_FEED, DEFAULT_SUBSTACK_URL, now, now).run();
+             'hybrid', ?, ?, ?, 'journal', 'Engineering', 'Journal', '', 'Aitherium/AitherOS', ?, 'blog.aitherium.com', '', ?, ?)`
+  ).bind(DEFAULT_BLOG_ORIGIN, DEFAULT_VEIL_FEED, DEFAULT_SUBSTACK_URL, seedSecret, now, now).run();
+
+  try {
+    await env.DB.prepare(
+      `UPDATE blog_sites SET webhook_secret = ? WHERE slug = 'aitherium' AND (webhook_secret IS NULL OR webhook_secret = '')`
+    ).bind(seedSecret).run();
+  } catch {
+    // Ignore if read-only
+  }
 
   blogsTablesReady.add(env.DB);
+}
+
+async function ensureSiteWebhookSecret(env, site) {
+  if (!site) return site;
+  if (site.webhook_secret) return site;
+  const secret = generateWebhookSecret();
+  try {
+    await env.DB.prepare("UPDATE blog_sites SET webhook_secret = ? WHERE slug = ?").bind(secret, site.slug).run();
+  } catch {
+    // Fallback to in-memory secret
+  }
+  return { ...site, webhook_secret: secret };
 }
 
 export async function getBlogSite(env, rawSiteSlug) {
@@ -445,7 +621,7 @@ export function formatSiteRow(row, origin = "https://www.openaw.org", canManage 
         ? ""
         : jrnRss;
 
-  return {
+  const out = {
     slug: s,
     owner_id: row.owner_id,
     owner_login: row.owner_login,
@@ -454,12 +630,15 @@ export function formatSiteRow(row, origin = "https://www.openaw.org", canManage 
     description: row.description || "",
     hosting_mode: row.hosting_mode || "openaw_hosted",
     website_url: row.website_url || "",
+    custom_domain: row.custom_domain || "",
     import_rss_url: row.import_rss_url || "",
     substack_url: row.substack_url || "",
     substack_track: row.substack_track || "journal",
     eng_label: row.eng_label || "Engineering",
     journal_label: row.journal_label || "Journal",
     publish_webhook_url: row.publish_webhook_url || "",
+    social_webhook_url: row.social_webhook_url || "",
+    webhook_secret_configured: Boolean(row.webhook_secret),
     github_repo: row.github_repo || "",
     can_manage: Boolean(canManage),
     urls: {
@@ -469,11 +648,18 @@ export function formatSiteRow(row, origin = "https://www.openaw.org", canManage 
       rss_engineering: engRss,
       rss_journal: jrnRss,
       substack_import_rss: substackImportFeed,
-      json_feed: jsonFeed
+      json_feed: jsonFeed,
+      subscribe: `${base}/api/blogs/sites/${encodeURIComponent(s)}/subscribe`,
+      media_upload: `${base}/api/blogs/sites/${encodeURIComponent(s)}/media`,
+      webhook_deliveries: `${base}/api/blogs/sites/${encodeURIComponent(s)}/webhooks/deliveries`
     },
     created_at: row.created_at,
     updated_at: row.updated_at
   };
+  if (canManage) {
+    out.webhook_secret = row.webhook_secret || "";
+  }
+  return out;
 }
 
 function formatBlogRow(row, includeBody = false, site = null, origin = "https://www.openaw.org") {
@@ -503,6 +689,7 @@ function formatBlogRow(row, includeBody = false, site = null, origin = "https://
     markdown_url: `${baseOrigin}/api/blogs/sites/${encodeURIComponent(siteSlug)}/posts/${encodeURIComponent(pSlug)}.md`,
     substack_sync: row.substack_sync || defaultSubstackSyncFor(track, site),
     substack_url: row.substack_url || "",
+    cover_image: row.cover_image || "",
     source: row.source || "openaw",
     created_by: row.created_by || "system",
     updated_by: row.updated_by || "system",
@@ -581,6 +768,7 @@ function buildJsonFeed(posts, site, origin) {
       id: p.hosted_url,
       url: p.canonical_url || p.hosted_url,
       external_url: p.substack_url || undefined,
+      image: p.cover_image ? (p.cover_image.startsWith("/") ? `${base}${p.cover_image}` : p.cover_image) : undefined,
       title: p.title,
       summary: p.excerpt || "",
       content_text: p.content_md || p.excerpt || "",
@@ -593,6 +781,7 @@ function buildJsonFeed(posts, site, origin) {
         track: p.track,
         hosted_url: p.hosted_url,
         markdown_url: p.markdown_url,
+        cover_image: p.cover_image || "",
         substack_sync: p.substack_sync
       }
     }))
@@ -607,6 +796,7 @@ function markdownToReaderHtml(md) {
   let codeBuf = [];
   const fmt = (s) =>
     htmlEscape(s)
+      .replace(/!\[([^\]]*)\]\(((?:https:\/\/|\/api\/blogs\/sites\/[a-z0-9-]+\/media\/)[^)\s]+)\)/g, '<img class="art-img" src="$2" alt="$1" loading="lazy">')
       .replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
       .replace(/\*(.+?)\*/g, "<em>$1</em>")
@@ -657,6 +847,7 @@ function renderMarkdownDownload(post, site) {
     post.published_at ? `publishedAt: "${post.published_at}"` : null,
     post.excerpt ? `excerpt: "${String(post.excerpt).replace(/"/g, '\\"')}"` : null,
     post.tags && post.tags.length ? `tags: [${post.tags.map((t) => `"${t}"`).join(", ")}]` : null,
+    post.cover_image ? `cover_image: "${String(post.cover_image).replace(/"/g, '\\"')}"` : null,
     `canonical_url: "${post.canonical_url}"`,
     "---"
   ].filter(Boolean).join("\n");
@@ -710,24 +901,212 @@ async function canManageSite(env, actor, site, isSiteAdmin) {
   return false;
 }
 
-async function firePublishWebhook(ctx, site, post, origin) {
-  const hookUrl = isSafePublicHttpsUrl(site && site.publish_webhook_url);
-  if (!hookUrl || !post || post.status !== "published") return;
-  const payload = JSON.stringify({
-    event: "blog.published",
-    emitted_at: new Date().toISOString(),
+async function recordWebhookDelivery(env, row) {
+  try {
+    await env.DB.prepare(
+      `INSERT INTO blog_webhook_deliveries
+       (id, site_slug, post_slug, event, target_url, status_code, ok, duration_ms, response_snippet, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      row.id,
+      row.site_slug,
+      row.post_slug || "",
+      row.event || "post.published",
+      row.target_url || "",
+      Number(row.status_code || 0),
+      row.ok ? 1 : 0,
+      Number(row.duration_ms || 0),
+      String(row.response_snippet || "").slice(0, 500),
+      row.created_at || new Date().toISOString()
+    ).run();
+  } catch {
+    // Non-fatal logging error
+  }
+}
+
+export async function deliverSignedWebhook(env, siteRow, post, origin, opts = {}) {
+  const targetUrl = isSafePublicHttpsUrl(opts.targetUrl);
+  if (!targetUrl || !siteRow || !post) return null;
+  const site = await ensureSiteWebhookSecret(env, siteRow);
+  const event = String(opts.event || "post.published");
+  const deliveryId = `whd_${Date.now().toString(36)}_${randomHex(4)}`;
+  const emittedAt = new Date().toISOString();
+  const markdownFull = renderMarkdownDownload(post, site);
+  const payloadObj = {
+    event,
+    delivery_id: deliveryId,
+    emitted_at: emittedAt,
+    test: Boolean(opts.test),
+    site_slug: site.slug,
+    post_slug: post.slug,
+    track: post.track,
+    canonical_url: post.canonical_url,
+    substack_sync: post.substack_sync,
+    github_repo: site.github_repo || "",
+    markdown_full: markdownFull,
     site: formatSiteRow(site, origin, false),
-    post
-  });
-  const send = () =>
-    fetch(hookUrl, {
+    post: { ...post, markdown_full: markdownFull }
+  };
+  const rawBody = JSON.stringify(payloadObj);
+  const sigHex = await computeHmacSha256Hex(site.webhook_secret, rawBody);
+  const signatureHeader = `sha256=${sigHex}`;
+  const doFetch = opts.fetcher || globalThis.fetch;
+
+  const started = Date.now();
+  let statusCode = 0;
+  let ok = false;
+  let responseSnippet = "";
+  try {
+    const res = await doFetch(targetUrl, {
       method: "POST",
-      headers: { "content-type": "application/json", "user-agent": "openaw-blogs-webhook/1.0" },
-      body: payload,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "user-agent": "openaw-blogs-webhook/1.1",
+        "x-openaw-event": event,
+        "x-openaw-delivery": deliveryId,
+        "x-openaw-timestamp": emittedAt,
+        "x-openaw-site": site.slug,
+        "x-openaw-signature": signatureHeader
+      },
+      body: rawBody,
       signal: AbortSignal.timeout(8000)
-    }).catch(() => null);
-  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(send());
-  else await send();
+    });
+    statusCode = res ? Number(res.status || 0) : 0;
+    ok = Boolean(res && res.ok);
+    if (res) {
+      responseSnippet = String(await res.text().catch(() => "")).slice(0, 500);
+    }
+  } catch (err) {
+    statusCode = 0;
+    ok = false;
+    responseSnippet = `error: ${String(err && err.message ? err.message : err).slice(0, 480)}`;
+  }
+  const durationMs = Math.max(0, Date.now() - started);
+  const record = {
+    id: deliveryId,
+    site_slug: site.slug,
+    post_slug: post.slug || "",
+    event,
+    target_url: targetUrl,
+    status_code: statusCode,
+    ok,
+    duration_ms: durationMs,
+    response_snippet: responseSnippet,
+    created_at: emittedAt
+  };
+  await recordWebhookDelivery(env, record);
+  return {
+    ...record,
+    signature_header: signatureHeader
+  };
+}
+
+async function writebackPostToGithub(env, site, post, fetcher = globalThis.fetch) {
+  const token = env && env.GITHUB_BLOG_WRITEBACK_TOKEN ? String(env.GITHUB_BLOG_WRITEBACK_TOKEN).trim() : "";
+  const repoRaw = site && site.github_repo ? String(site.github_repo).trim() : "";
+  if (!token || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repoRaw) || !post || !post.slug) return null;
+  const safeSlug = slugifyBlog(post.slug);
+  const defaultPrefix = site.slug === DEFAULT_SITE_SLUG ? "AitherOS/apps/AitherVeil/content/blog" : "content/blog";
+  const prefix = String((env && env.GITHUB_BLOG_WRITEBACK_PATH) || defaultPrefix)
+    .replace(/\.\./g, "")
+    .replace(/^\/+|\/+$/g, "");
+  const filePath = prefix ? `${prefix}/${safeSlug}.md` : `${safeSlug}.md`;
+  const branch = env && env.GITHUB_BLOG_WRITEBACK_BRANCH ? String(env.GITHUB_BLOG_WRITEBACK_BRANCH).trim() : "";
+  const apiUrl = `https://api.github.com/repos/${repoRaw}/contents/${filePath}`;
+  const ghHeaders = {
+    authorization: `Bearer ${token}`,
+    accept: "application/vnd.github+json",
+    "content-type": "application/json",
+    "user-agent": "openaw-blogs-writeback/1.0"
+  };
+
+  const started = Date.now();
+  const deliveryId = `ghw_${Date.now().toString(36)}_${randomHex(4)}`;
+  const createdAt = new Date().toISOString();
+  let statusCode = 0;
+  let ok = false;
+  let responseSnippet = "";
+  try {
+    let existingSha = "";
+    const getUrl = branch ? `${apiUrl}?ref=${encodeURIComponent(branch)}` : apiUrl;
+    const checkRes = await fetcher(getUrl, { method: "GET", headers: ghHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null);
+    if (checkRes && checkRes.ok) {
+      const meta = await checkRes.json().catch(() => null);
+      if (meta && typeof meta.sha === "string") existingSha = meta.sha;
+    }
+    const markdownFull = renderMarkdownDownload(post, site);
+    const putBody = {
+      message: `blog(${site.slug}): publish ${safeSlug}`,
+      content: utf8ToBase64(markdownFull)
+    };
+    if (existingSha) putBody.sha = existingSha;
+    if (branch) putBody.branch = branch;
+
+    const putRes = await fetcher(apiUrl, {
+      method: "PUT",
+      headers: ghHeaders,
+      body: JSON.stringify(putBody),
+      signal: AbortSignal.timeout(8000)
+    });
+    statusCode = putRes ? Number(putRes.status || 0) : 0;
+    ok = Boolean(putRes && putRes.ok);
+    if (putRes) responseSnippet = String(await putRes.text().catch(() => "")).slice(0, 500);
+  } catch (err) {
+    statusCode = 0;
+    ok = false;
+    responseSnippet = `error: ${String(err && err.message ? err.message : err).slice(0, 480)}`;
+  }
+  const durationMs = Math.max(0, Date.now() - started);
+  const record = {
+    id: deliveryId,
+    site_slug: site.slug,
+    post_slug: safeSlug,
+    event: "github.writeback",
+    target_url: apiUrl,
+    status_code: statusCode,
+    ok,
+    duration_ms: durationMs,
+    response_snippet: responseSnippet,
+    created_at: createdAt
+  };
+  await recordWebhookDelivery(env, record);
+  return record;
+}
+
+async function firePublishWebhook(env, ctx, site, post, origin) {
+  if (!site || !post || post.status !== "published") return [];
+  const targets = [];
+  const pubUrl = isSafePublicHttpsUrl(site.publish_webhook_url);
+  if (pubUrl) targets.push(pubUrl);
+  const socUrl = isSafePublicHttpsUrl(site.social_webhook_url);
+  if (socUrl && socUrl !== pubUrl) targets.push(socUrl);
+
+  const hasGhWriteback = Boolean(
+    env && env.GITHUB_BLOG_WRITEBACK_TOKEN && site.github_repo && /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(String(site.github_repo).trim())
+  );
+  if (!targets.length && !hasGhWriteback) return [];
+
+  const deliveries = [];
+  for (const targetUrl of targets) {
+    const rec = await deliverSignedWebhook(env, site, post, origin, { targetUrl, event: "post.published", test: false });
+    if (rec) deliveries.push(rec);
+  }
+  if (hasGhWriteback) {
+    const ghRec = await writebackPostToGithub(env, site, post);
+    if (ghRec) deliveries.push(ghRec);
+  }
+  return deliveries;
+}
+
+async function countActiveSubscribers(env, siteSlug) {
+  try {
+    const row = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM blog_subscribers WHERE site_slug = ? AND status = 'active'"
+    ).bind(siteSlug).first();
+    return Number((row && row.n) || 0);
+  } catch {
+    return 0;
+  }
 }
 
 async function computeCounts(env, siteSlug, includeDrafts) {
@@ -756,6 +1135,7 @@ async function computeCounts(env, siteSlug, includeDrafts) {
       else if (r.substack_sync === "auto") counts.substack_pending += n;
     }
   }
+  counts.subscribers = await countActiveSubscribers(env, siteSlug);
   return counts;
 }
 
@@ -923,7 +1303,60 @@ a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
 article h1,article h2,article h3{margin-top:28px;line-height:1.25}article pre{background:var(--surface);border:1px solid var(--border);padding:14px;border-radius:6px;overflow-x:auto;font-family:var(--mono);font-size:12.5px}
 article code{font-family:var(--mono);font-size:13px;background:var(--surface2);padding:2px 5px;border-radius:4px}
 article blockquote{margin:16px 0;padding:8px 16px;border-left:3px solid var(--cyan);background:var(--surface);color:var(--muted)}
+article img.art-img,.cover-img{display:block;max-width:100%;height:auto;border-radius:8px;border:1px solid var(--border);margin:16px 0}
+.card-cover{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:6px;border:1px solid var(--border);margin-bottom:12px}
+.sub-card{margin-top:40px;padding:22px 24px;background:var(--surface);border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column;gap:14px}
+.sub-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--emerald)}
+.sub-card h3{margin:2px 0 4px;font-size:20px;letter-spacing:-.01em}
+.sub-card p{margin:0;color:var(--muted);font-size:14px}
+.sub-form{display:flex;flex-wrap:wrap;gap:10px}
+.sub-form input[type="email"]{flex:1 1 240px;min-width:0;padding:10px 12px;border-radius:6px;border:1px solid rgba(255,255,255,.16);background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px}
+.sub-form input[type="email"]:focus{outline:none;border-color:var(--cyan)}
+.sub-form button{padding:10px 18px;border-radius:6px;border:1px solid rgba(95,168,255,.5);background:rgba(95,168,255,.14);color:#EAF4FF;font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer}
+.sub-form button:hover{background:rgba(95,168,255,.24)}
+.sub-alt{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
 `;
+
+function renderSubscribeCard(site, sourceTag, returnPath) {
+  return `<section class="sub-card" aria-label="Subscribe to ${htmlEscape(site.name)}">
+      <div>
+        <div class="sub-eyebrow">Newsletter · Direct Dispatches</div>
+        <h3>Subscribe to ${htmlEscape(site.name)}</h3>
+        <p>Get new posts from ${htmlEscape(site.name)} directly in your inbox — sovereign list, 1-click unsubscribe anytime.</p>
+      </div>
+      <form class="sub-form" method="post" action="/api/blogs/sites/${encodeURIComponent(site.slug)}/subscribe">
+        <input type="hidden" name="source" value="${htmlEscape(sourceTag)}">
+        <input type="hidden" name="return_to" value="${htmlEscape(returnPath)}">
+        <input type="email" name="email" required maxlength="254" placeholder="you@domain.com" aria-label="Email address" autocomplete="email">
+        <button type="submit">Subscribe</button>
+      </form>
+      <div class="sub-alt">${site.substack_url ? `Also on <a href="${htmlEscape(site.substack_url)}" target="_blank" rel="noopener">Substack ↗</a> · ` : ""}Prefer RSS? <a href="${htmlEscape(site.urls.rss_all)}">RSS 2.0</a> · <a href="${htmlEscape(site.urls.json_feed)}">JSON Feed</a></div>
+    </section>`;
+}
+
+function renderReaderNoticePage({ title, heading, message, backHref = "/b", backLabel = "← Back to Publications", extraHtml = "", status = 200 }) {
+  const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${htmlEscape(title)} · openAW</title><style>${READER_CSS}</style></head>
+<body>
+  <header class="top">
+    <div class="brand"><a href="/b">← openAW Publications</a></div>
+    <div class="links"><a class="pill" href="${htmlEscape(backHref)}">${htmlEscape(backLabel)}</a></div>
+  </header>
+  <main class="wrap">
+    <div class="sub-card">
+      <div class="sub-eyebrow">Newsletter Subscription</div>
+      <h1 style="margin:0;font-size:26px">${htmlEscape(heading)}</h1>
+      <p>${htmlEscape(message)}</p>
+      ${extraHtml}
+      <div class="sub-alt"><a href="${htmlEscape(backHref)}">${htmlEscape(backLabel)}</a></div>
+    </div>
+  </main>
+</body></html>`;
+  return new Response(doc, {
+    status,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }
+  });
+}
 
 export async function handlePublicBlogPage(req, env, url, appOrigin) {
   await ensureBlogsTables(env);
@@ -999,6 +1432,7 @@ export async function handlePublicBlogPage(req, env, url, appOrigin) {
       const pillCls = post.track === "journal" ? "pill-jrn" : "pill-eng";
       const dateStr = (post.published_at || post.updated_at || "").slice(0, 10);
       return `<a class="card" href="/b/${encodeURIComponent(site.slug)}/${encodeURIComponent(post.slug)}">
+        ${post.cover_image ? `<img class="card-cover" src="${htmlEscape(post.cover_image)}" alt="${htmlEscape(post.title)}" loading="lazy">` : ""}
         <div class="meta">
           <span class="pill ${pillCls}">${htmlEscape(label)}</span>
           <span>${htmlEscape(dateStr)}</span>
@@ -1010,6 +1444,7 @@ export async function handlePublicBlogPage(req, env, url, appOrigin) {
       </a>`;
     }).join("\n");
 
+    const currentPath = `/b/${encodeURIComponent(site.slug)}${trackFilter ? `/${trackFilter}` : ""}`;
     const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${htmlEscape(site.name)} — ${trackFilter ? htmlEscape(trackFilter === "journal" ? site.journal_label : site.eng_label) : "Blog"} · openAW</title>
 <meta name="description" content="${htmlEscape(site.description || site.name)}">
@@ -1040,6 +1475,7 @@ export async function handlePublicBlogPage(req, env, url, appOrigin) {
       </div>
     </div>
     <div class="cards">${cards || `<div class="card"><p>No published posts in this track yet. Publish from <a href="${htmlEscape(site.urls.studio)}">Blog Studio</a> or <a href="/one?project=${encodeURIComponent(site.project_slug || site.slug)}">AitherOne Docs</a>.</p></div>`}</div>
+    ${renderSubscribeCard(site, "site_index", currentPath)}
   </main>
 </body></html>`;
     return new Response(req.method === "HEAD" ? null : doc, { status: 200, headers });
@@ -1064,6 +1500,11 @@ export async function handlePublicBlogPage(req, env, url, appOrigin) {
   const label = post.track === "journal" ? site.journal_label : site.eng_label;
   const pillCls = post.track === "journal" ? "pill-jrn" : "pill-eng";
 
+  const ogImage = post.cover_image
+    ? (post.cover_image.startsWith("/") ? `${origin.replace(/\/+$/, "")}${post.cover_image}` : post.cover_image)
+    : "";
+  const articlePath = `/b/${encodeURIComponent(site.slug)}/${encodeURIComponent(post.slug)}`;
+
   const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${htmlEscape(post.title)} — ${htmlEscape(site.name)}</title>
 <meta name="description" content="${htmlEscape(post.excerpt || post.title)}">
@@ -1072,6 +1513,7 @@ export async function handlePublicBlogPage(req, env, url, appOrigin) {
 <meta property="og:title" content="${htmlEscape(post.title)}">
 <meta property="og:description" content="${htmlEscape(post.excerpt || post.title)}">
 <meta property="og:url" content="${htmlEscape(post.hosted_url)}">
+${ogImage ? `<meta property="og:image" content="${htmlEscape(ogImage)}">` : ""}
 <style>${READER_CSS}</style></head>
 <body>
   <header class="top">
@@ -1092,8 +1534,10 @@ export async function handlePublicBlogPage(req, env, url, appOrigin) {
       </div>
       <h1>${htmlEscape(post.title)}</h1>
       ${post.excerpt ? `<p>${htmlEscape(post.excerpt)}</p>` : ""}
+      ${post.cover_image ? `<img class="cover-img" src="${htmlEscape(post.cover_image)}" alt="${htmlEscape(post.title)}">` : ""}
     </div>
     <article>${bodyHtml}</article>
+    ${renderSubscribeCard(site, `post:${post.slug}`, articlePath)}
   </main>
 </body></html>`;
   return new Response(req.method === "HEAD" ? null : doc, { status: 200, headers });
@@ -1231,7 +1675,451 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
     });
   }
 
+  // Public immutable media serve: GET /api/blogs/sites/:site/media/:id
+  const mediaGetMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/media\/([a-z0-9_-]+)$/.exec(p);
+  if (mediaGetMatch && (m === "GET" || m === "HEAD")) {
+    const siteSlugParam = normalizeSiteSlug(mediaGetMatch[1]);
+    const mediaId = mediaGetMatch[2];
+    const row = await env.DB.prepare(
+      "SELECT id, site_slug, filename, content_type, byte_size, data_b64 FROM blog_media WHERE id = ? AND site_slug = ? LIMIT 1"
+    ).bind(mediaId, siteSlugParam).first();
+    if (!row || !ALLOWED_MEDIA_TYPES.has(row.content_type)) {
+      return errorResponse(404, "not_found", "Media asset not found");
+    }
+    let bytes;
+    try {
+      bytes = base64ToBytes(row.data_b64).bytes;
+    } catch {
+      return errorResponse(500, "corrupt_media", "Stored media could not be decoded");
+    }
+    return new Response(m === "HEAD" ? null : bytes, {
+      status: 200,
+      headers: {
+        "content-type": row.content_type,
+        "content-length": String(bytes.byteLength),
+        "cache-control": "public, max-age=31536000, immutable",
+        "x-content-type-options": "nosniff",
+        "cross-origin-resource-policy": "cross-origin",
+        "content-security-policy": "default-src 'none'; sandbox"
+      }
+    });
+  }
+
+  // Public newsletter subscribe: POST /api/blogs/sites/:site/subscribe
+  const subPostMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/subscribe$/.exec(p);
+  if (subPostMatch && m === "POST") {
+    const site = await getBlogSite(env, subPostMatch[1]);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    // Rate-limit friendly check when RL_WRITE binding is available
+    if (env && env.RL_WRITE && typeof env.RL_WRITE.limit === "function") {
+      try {
+        const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "anon").split(",")[0].trim();
+        const rl = await env.RL_WRITE.limit({ key: `blog_sub:${site.slug}:${ip}` });
+        if (rl && rl.success === false) {
+          return errorResponse(429, "rate_limited", "Too many subscription attempts. Please try again shortly.");
+        }
+      } catch {
+        // Non-fatal in test/dev environments
+      }
+    }
+    const ct = (req.headers.get("content-type") || "").toLowerCase();
+    const wantsHtml = !ct.includes("application/json") && (req.headers.get("accept") || "").toLowerCase().includes("text/html");
+    let rawEmail = "";
+    let source = "web";
+    let returnTo = `/b/${encodeURIComponent(site.slug)}`;
+    if (ct.includes("application/json")) {
+      const body = await readJson(req);
+      rawEmail = body && body.email;
+      source = String((body && body.source) || "api").trim().slice(0, 64) || "api";
+    } else if (ct.includes("application/x-www-form-urlencoded")) {
+      const rawText = await req.text();
+      if (rawText.length > 8192) return errorResponse(413, "too_large", "Form body too large");
+      const params = new URLSearchParams(rawText);
+      rawEmail = params.get("email") || "";
+      source = String(params.get("source") || "web").trim().slice(0, 64) || "web";
+      const rt = String(params.get("return_to") || "").trim();
+      if (rt.startsWith("/b/") && !rt.includes("//") && !rt.includes("\n")) returnTo = rt;
+    } else {
+      return errorResponse(415, "unsupported_media_type", "Send JSON or form-encoded email");
+    }
+
+    const email = sanitizeEmail(rawEmail);
+    if (!email) {
+      if (wantsHtml) {
+        return renderReaderNoticePage({
+          title: `Invalid Email — ${site.name}`,
+          heading: "Please enter a valid email address",
+          message: "We could not validate that email address. Go back and try again.",
+          backHref: returnTo,
+          backLabel: `← Back to ${site.name}`,
+          status: 400
+        });
+      }
+      return errorResponse(400, "invalid_email", "Please provide a valid email address.");
+    }
+
+    const now = new Date().toISOString();
+    const existing = await env.DB.prepare(
+      "SELECT id, status, unsubscribe_token FROM blog_subscribers WHERE site_slug = ? AND email = ? LIMIT 1"
+    ).bind(site.slug, email).first();
+
+    let alreadySubscribed = false;
+    let resubscribed = false;
+    let subId = "";
+    if (existing) {
+      subId = existing.id;
+      if (existing.status === "active") {
+        alreadySubscribed = true;
+      } else {
+        resubscribed = true;
+        const newToken = randomHex(24);
+        await env.DB.prepare(
+          "UPDATE blog_subscribers SET status = 'active', source = ?, unsubscribe_token = ? WHERE id = ?"
+        ).bind(source, newToken, existing.id).run();
+      }
+    } else {
+      subId = `sub_${Date.now().toString(36)}_${randomHex(4)}`;
+      const unsubToken = randomHex(24);
+      await env.DB.prepare(
+        `INSERT INTO blog_subscribers (id, site_slug, email, status, unsubscribe_token, source, created_at)
+         VALUES (?, ?, ?, 'active', ?, ?, ?)`
+      ).bind(subId, site.slug, email, unsubToken, source, now).run();
+    }
+
+    if (wantsHtml) {
+      return renderReaderNoticePage({
+        title: `Subscribed — ${site.name}`,
+        heading: alreadySubscribed ? `You're already subscribed to ${site.name}` : `Subscribed to ${site.name}`,
+        message: alreadySubscribed
+          ? `${email} is already on the ${site.name} newsletter list.`
+          : `${email} has been added to ${site.name}. You can unsubscribe in one click at any time.`,
+        backHref: returnTo,
+        backLabel: `← Back to ${site.name}`,
+        status: 200
+      });
+    }
+
+    return json({
+      ok: true,
+      subscribed: true,
+      already_subscribed: alreadySubscribed,
+      resubscribed,
+      site: site.slug,
+      subscriber: { id: subId, email, status: "active", source }
+    }, existing ? 200 : 201);
+  }
+
+  // Public newsletter unsubscribe: GET /api/blogs/sites/:site/unsubscribe?token=...
+  const unsubMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/unsubscribe$/.exec(p);
+  if (unsubMatch && (m === "GET" || m === "HEAD")) {
+    const site = await getBlogSite(env, unsubMatch[1]);
+    if (!site) {
+      return renderReaderNoticePage({
+        title: "Publication not found",
+        heading: "Publication not found",
+        message: "This publication does not exist.",
+        status: 404
+      });
+    }
+    const token = String(url.searchParams.get("token") || "").trim();
+    if (!token) {
+      return renderReaderNoticePage({
+        title: `Unsubscribe — ${site.name}`,
+        heading: "Missing unsubscribe token",
+        message: "Use the complete unsubscribe link from your email to opt out.",
+        backHref: `/b/${encodeURIComponent(site.slug)}`,
+        backLabel: `← Back to ${site.name}`,
+        status: 400
+      });
+    }
+    const row = await env.DB.prepare(
+      "SELECT id, email, status FROM blog_subscribers WHERE site_slug = ? AND unsubscribe_token = ? LIMIT 1"
+    ).bind(site.slug, token).first();
+    if (!row) {
+      return renderReaderNoticePage({
+        title: `Invalid Link — ${site.name}`,
+        heading: "Unsubscribe link not found",
+        message: "This unsubscribe link is invalid or has already been replaced.",
+        backHref: `/b/${encodeURIComponent(site.slug)}`,
+        backLabel: `← Back to ${site.name}`,
+        status: 404
+      });
+    }
+    if (m === "GET" && row.status !== "unsubscribed") {
+      await env.DB.prepare("UPDATE blog_subscribers SET status = 'unsubscribed' WHERE id = ?").bind(row.id).run();
+    }
+    const res = renderReaderNoticePage({
+      title: `Unsubscribed — ${site.name}`,
+      heading: `Unsubscribed from ${site.name}`,
+      message: `${row.email} has been unsubscribed from ${site.name}. You will not receive further dispatches unless you subscribe again.`,
+      backHref: `/b/${encodeURIComponent(site.slug)}`,
+      backLabel: `← Return to ${site.name}`,
+      status: 200
+    });
+    return m === "HEAD" ? new Response(null, { status: res.status, headers: res.headers }) : res;
+  }
+
   const actor = await resolveBlogActor(req, env, deps);
+
+  // ── Owner Webhook Deliveries & Test: /api/blogs/sites/:site/webhooks/* ──────
+  const whDelivMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/webhooks\/deliveries$/.exec(p);
+  if (whDelivMatch) {
+    if (m !== "GET") return errorResponse(405, "method_not_allowed", "Use GET");
+    const site = await getBlogSite(env, whDelivMatch[1]);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    if (!actor) return errorResponse(401, "auth_required", "Sign in to view webhook deliveries.");
+    if (!(await canManageSite(env, actor, site, isSiteAdmin))) {
+      return errorResponse(403, "forbidden", "Publication owner permission required.");
+    }
+    const limit = Math.max(1, Math.min(100, Number(url.searchParams.get("limit") || 30) || 30));
+    const rows = (await env.DB.prepare(
+      `SELECT id, site_slug, post_slug, event, target_url, status_code, ok, duration_ms, response_snippet, created_at
+       FROM blog_webhook_deliveries WHERE site_slug = ? ORDER BY created_at DESC LIMIT ?`
+    ).bind(site.slug, limit).all()).results || [];
+    return json({
+      ok: true,
+      site: site.slug,
+      deliveries: rows.map((r) => ({ ...r, ok: Boolean(r.ok) }))
+    });
+  }
+
+  const whTestMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/webhooks\/test$/.exec(p);
+  if (whTestMatch) {
+    if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
+    let site = await getBlogSite(env, whTestMatch[1]);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    if (!actor) return errorResponse(401, "auth_required", "Sign in to test webhooks.");
+    if (!(await canManageSite(env, actor, site, isSiteAdmin))) {
+      return errorResponse(403, "forbidden", "Publication owner permission required.");
+    }
+    const body = await readJson(req).catch(() => ({}));
+    site = await ensureSiteWebhookSecret(env, site);
+    const targets = [];
+    if (body && body.target_url) {
+      const safe = isSafePublicHttpsUrl(body.target_url);
+      if (!safe) return errorResponse(400, "invalid_url", "target_url must be a public https:// URL.");
+      targets.push(safe);
+    } else {
+      const targetMode = String((body && body.target) || "all").trim().toLowerCase();
+      const pubUrl = isSafePublicHttpsUrl(site.publish_webhook_url);
+      const socUrl = isSafePublicHttpsUrl(site.social_webhook_url);
+      if ((targetMode === "publish" || targetMode === "all") && pubUrl) targets.push(pubUrl);
+      if ((targetMode === "social" || targetMode === "all") && socUrl && !targets.includes(socUrl)) targets.push(socUrl);
+    }
+    if (!targets.length) {
+      return errorResponse(400, "no_webhook_configured", "Configure a publish_webhook_url or social_webhook_url first (or pass target_url).");
+    }
+    const now = new Date().toISOString();
+    const samplePost = formatBlogRow({
+      slug: storageSlug(site.slug, "webhook-test-ping"),
+      site_slug: site.slug,
+      post_slug: "webhook-test-ping",
+      title: `Webhook Test — ${site.name}`,
+      excerpt: "Signed test delivery from openAW Dual-Blog Studio.",
+      content_md: `# Webhook Test\n\nVerifying HMAC-SHA256 delivery for **${site.name}**.`,
+      track: "engineering",
+      track_pinned: 1,
+      status: "published",
+      published_at: now,
+      tags_json: JSON.stringify(["webhook-test"]),
+      author: actor.user.name || actor.user.login || "Owner",
+      canonical_url: buildCanonicalPostUrl(site, "webhook-test-ping", origin),
+      substack_sync: "skip",
+      substack_url: "",
+      cover_image: "",
+      source: "webhook_test",
+      created_by: actor.user.login || "owner",
+      updated_by: actor.user.login || "owner",
+      created_at: now,
+      updated_at: now
+    }, true, site, origin);
+
+    const deliveries = [];
+    for (const targetUrl of targets) {
+      const rec = await deliverSignedWebhook(env, site, samplePost, origin, {
+        targetUrl,
+        event: "post.published",
+        test: true
+      });
+      if (rec) deliveries.push(rec);
+    }
+    const allOk = deliveries.length > 0 && deliveries.every((d) => d.ok);
+    return json({
+      ok: allOk,
+      site: site.slug,
+      deliveries
+    }, 200);
+  }
+
+  // ── Owner Subscribers API: /api/blogs/sites/:site/subscribers[/:id] ─────────
+  const subListMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/subscribers$/.exec(p);
+  if (subListMatch) {
+    if (m !== "GET") return errorResponse(405, "method_not_allowed", "Use GET");
+    const site = await getBlogSite(env, subListMatch[1]);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    if (!actor) return errorResponse(401, "auth_required", "Sign in to view subscribers.");
+    if (!(await canManageSite(env, actor, site, isSiteAdmin))) {
+      return errorResponse(403, "forbidden", "Publication owner permission required.");
+    }
+    const format = String(url.searchParams.get("format") || "json").trim().toLowerCase();
+    const statusParam = String(url.searchParams.get("status") || (format === "csv" ? "active" : "all")).trim().toLowerCase();
+    const binds = [site.slug];
+    let sql = "SELECT id, site_slug, email, status, unsubscribe_token, source, created_at FROM blog_subscribers WHERE site_slug = ?";
+    if (statusParam === "active" || statusParam === "unsubscribed") {
+      sql += " AND status = ?";
+      binds.push(statusParam);
+    }
+    sql += " ORDER BY created_at DESC LIMIT 5000";
+    const rows = (await env.DB.prepare(sql).bind(...binds).all()).results || [];
+
+    if (format === "csv") {
+      const lines = ["email,status,source,created_at"];
+      for (const r of rows) {
+        lines.push([csvCell(r.email), csvCell(r.status), csvCell(r.source), csvCell(r.created_at)].join(","));
+      }
+      return new Response(lines.join("\n") + "\n", {
+        status: 200,
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="${site.slug}-subscribers.csv"`,
+          "cache-control": "no-store"
+        }
+      });
+    }
+
+    const activeCount = await countActiveSubscribers(env, site.slug);
+    const base = origin.replace(/\/+$/, "");
+    return json({
+      ok: true,
+      site: site.slug,
+      active_count: activeCount,
+      total: rows.length,
+      subscribers: rows.map((r) => ({
+        id: r.id,
+        email: r.email,
+        status: r.status,
+        source: r.source,
+        created_at: r.created_at,
+        unsubscribe_token: r.unsubscribe_token,
+        unsubscribe_url: `${base}/api/blogs/sites/${encodeURIComponent(site.slug)}/unsubscribe?token=${encodeURIComponent(r.unsubscribe_token)}`
+      }))
+    });
+  }
+
+  const subDelMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/subscribers\/([a-z0-9_-]+)$/.exec(p);
+  if (subDelMatch) {
+    if (m !== "DELETE") return errorResponse(405, "method_not_allowed", "Use DELETE");
+    const site = await getBlogSite(env, subDelMatch[1]);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    if (!actor) return errorResponse(401, "auth_required", "Sign in to manage subscribers.");
+    if (!(await canManageSite(env, actor, site, isSiteAdmin))) {
+      return errorResponse(403, "forbidden", "Publication owner permission required.");
+    }
+    const subId = subDelMatch[2];
+    const existing = await env.DB.prepare(
+      "SELECT id FROM blog_subscribers WHERE id = ? AND site_slug = ? LIMIT 1"
+    ).bind(subId, site.slug).first();
+    if (!existing) return errorResponse(404, "not_found", "Subscriber not found");
+    await env.DB.prepare("DELETE FROM blog_subscribers WHERE id = ? AND site_slug = ?").bind(subId, site.slug).run();
+    return json({ ok: true, deleted: subId, site: site.slug });
+  }
+
+  // ── Owner Media Upload & List: /api/blogs/sites/:site/media ─────────────────
+  const mediaListMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)\/media$/.exec(p);
+  if (mediaListMatch) {
+    const site = await getBlogSite(env, mediaListMatch[1]);
+    if (!site) return errorResponse(404, "not_found", "Publication not found");
+    if (!actor) return errorResponse(401, "auth_required", "Sign in to manage publication media.");
+    if (!(await canManageSite(env, actor, site, isSiteAdmin))) {
+      return errorResponse(403, "forbidden", "Publication owner permission required.");
+    }
+    if (m === "GET") {
+      const rows = (await env.DB.prepare(
+        "SELECT id, site_slug, filename, content_type, byte_size, uploaded_by, created_at FROM blog_media WHERE site_slug = ? ORDER BY created_at DESC LIMIT 100"
+      ).bind(site.slug).all()).results || [];
+      return json({
+        ok: true,
+        site: site.slug,
+        media: rows.map((r) => ({
+          ...r,
+          url: `/api/blogs/sites/${encodeURIComponent(site.slug)}/media/${encodeURIComponent(r.id)}`
+        }))
+      });
+    }
+    if (m === "POST") {
+      const ctRaw = String(req.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      let filename = "";
+      let contentType = "";
+      let cleanB64 = "";
+      let byteSize = 0;
+
+      if (ctRaw === "application/json") {
+        // Read directly (do NOT use worker.js readJson which caps at 64 KB!)
+        const rawText = await req.text();
+        if (rawText.length > 1_200_000) {
+          return errorResponse(413, "too_large", "Image payload exceeds 750 KB limit.");
+        }
+        let body;
+        try {
+          body = JSON.parse(rawText || "{}");
+          if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not_obj");
+        } catch {
+          return errorResponse(400, "bad_json", "Body must be a JSON object with filename, content_type, data_b64.");
+        }
+        contentType = String(body.content_type || "").split(";")[0].trim().toLowerCase();
+        if (!ALLOWED_MEDIA_TYPES.has(contentType)) {
+          return errorResponse(400, "invalid_media_type", "Only image/png, image/jpeg, image/webp, and image/gif are allowed.");
+        }
+        let decoded;
+        try {
+          decoded = base64ToBytes(body.data_b64);
+        } catch {
+          return errorResponse(400, "invalid_base64", "data_b64 must be valid base64 image data.");
+        }
+        byteSize = decoded.bytes.byteLength;
+        if (byteSize === 0) return errorResponse(400, "empty_media", "Image data cannot be empty.");
+        if (byteSize > MAX_MEDIA_BYTES) {
+          return errorResponse(413, "too_large", `Image is ${byteSize} bytes; maximum allowed size is ${MAX_MEDIA_BYTES} bytes (750 KB).`);
+        }
+        cleanB64 = decoded.cleanB64;
+        filename = sanitizeMediaFilename(body.filename, contentType);
+      } else if (ALLOWED_MEDIA_TYPES.has(ctRaw)) {
+        contentType = ctRaw;
+        const buf = new Uint8Array(await req.arrayBuffer());
+        byteSize = buf.byteLength;
+        if (byteSize === 0) return errorResponse(400, "empty_media", "Image body cannot be empty.");
+        if (byteSize > MAX_MEDIA_BYTES) {
+          return errorResponse(413, "too_large", `Image is ${byteSize} bytes; maximum allowed size is ${MAX_MEDIA_BYTES} bytes (750 KB).`);
+        }
+        cleanB64 = bytesToBase64(buf);
+        filename = sanitizeMediaFilename(url.searchParams.get("filename") || req.headers.get("x-filename"), contentType);
+      } else {
+        return errorResponse(400, "invalid_media_type", "Only image/png, image/jpeg, image/webp, and image/gif are allowed (JSON or raw image body).");
+      }
+
+      const mediaId = `med_${Date.now().toString(36)}_${randomHex(6)}`;
+      const now = new Date().toISOString();
+      const uploadedBy = actor.user.login || "member";
+      await env.DB.prepare(
+        `INSERT INTO blog_media (id, site_slug, filename, content_type, byte_size, data_b64, uploaded_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(mediaId, site.slug, filename, contentType, byteSize, cleanB64, uploadedBy, now).run();
+
+      const relUrl = `/api/blogs/sites/${encodeURIComponent(site.slug)}/media/${encodeURIComponent(mediaId)}`;
+      const base = origin.replace(/\/+$/, "");
+      return json({
+        ok: true,
+        id: mediaId,
+        site_slug: site.slug,
+        filename,
+        content_type: contentType,
+        byte_size: byteSize,
+        url: relUrl,
+        absolute_url: `${base}${relUrl}`
+      }, 201);
+    }
+    return errorResponse(405, "method_not_allowed", "Use GET or POST");
+  }
 
   // ── Publication Management: /api/blogs/sites ────────────────────────────────
 
@@ -1283,6 +2171,22 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
     if (body && body.publish_webhook_url && !webhookUrl) {
       return errorResponse(400, "invalid_url", "publish_webhook_url must be a public https:// URL (private/loopback targets rejected).");
     }
+    const socialWebhookUrl = body && body.social_webhook_url ? isSafePublicHttpsUrl(body.social_webhook_url) : "";
+    if (body && body.social_webhook_url && !socialWebhookUrl) {
+      return errorResponse(400, "invalid_url", "social_webhook_url must be a public https:// URL (private/loopback targets rejected).");
+    }
+    const customDomain = body && body.custom_domain ? sanitizeCustomDomain(body.custom_domain) : "";
+    if (body && body.custom_domain && !customDomain) {
+      return errorResponse(400, "invalid_domain", "custom_domain must be a valid public hostname (e.g. blog.yourdomain.com).");
+    }
+    let webhookSecret = generateWebhookSecret();
+    if (body && body.webhook_secret) {
+      const ws = String(body.webhook_secret).trim();
+      if (ws.length < 16 || ws.length > 128) {
+        return errorResponse(400, "invalid_secret", "webhook_secret must be 16–128 characters.");
+      }
+      webhookSecret = ws;
+    }
     const subTrackRaw = String((body && body.substack_track) || "journal").trim().toLowerCase();
     const substackTrack = VALID_SUBSTACK_TRACKS.has(subTrackRaw) ? subTrackRaw : "journal";
     const description = String((body && body.description) || "").trim().slice(0, 400);
@@ -1295,11 +2199,11 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
     await env.DB.prepare(
       `INSERT INTO blog_sites
        (slug, owner_id, owner_login, project_slug, name, description, hosting_mode, website_url, import_rss_url,
-        substack_url, substack_track, eng_label, journal_label, publish_webhook_url, github_repo, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        substack_url, substack_track, eng_label, journal_label, publish_webhook_url, github_repo, webhook_secret, custom_domain, social_webhook_url, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       slug, actor.user.id, actor.user.login || "member", projectSlug, name, description, hostingMode,
-      websiteUrl, importRssUrl, substackUrl, substackTrack, engLabel, journalLabel, webhookUrl, githubRepo, now, now
+      websiteUrl, importRssUrl, substackUrl, substackTrack, engLabel, journalLabel, webhookUrl, githubRepo, webhookSecret, customDomain, socialWebhookUrl, now, now
     ).run();
 
     const created = await getBlogSite(env, slug);
@@ -1308,11 +2212,17 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
 
   const siteItemMatch = /^\/api\/blogs\/sites\/([a-z0-9-]+)$/.exec(p);
   if (siteItemMatch) {
-    const site = await getBlogSite(env, siteItemMatch[1]);
+    let site = await getBlogSite(env, siteItemMatch[1]);
     if (!site) return errorResponse(404, "not_found", "Publication not found");
     const canManage = await canManageSite(env, actor, site, isSiteAdmin);
     if (m === "GET") {
-      return json({ ok: true, site: formatSiteRow(site, origin, canManage) });
+      if (canManage) site = await ensureSiteWebhookSecret(env, site);
+      const subscriberCount = canManage ? await countActiveSubscribers(env, site.slug) : undefined;
+      return json({
+        ok: true,
+        site: formatSiteRow(site, origin, canManage),
+        ...(canManage ? { subscriber_count: subscriberCount } : {})
+      });
     }
     if (m === "PATCH") {
       if (!actor) return errorResponse(401, "auth_required", "Sign in to configure this publication.");
@@ -1346,6 +2256,24 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
         webhookUrl = body.publish_webhook_url ? isSafePublicHttpsUrl(body.publish_webhook_url) : "";
         if (body.publish_webhook_url && !webhookUrl) return errorResponse(400, "invalid_url", "publish_webhook_url must be a public https:// URL.");
       }
+      let socialWebhookUrl = site.social_webhook_url || "";
+      if (body && body.social_webhook_url !== undefined) {
+        socialWebhookUrl = body.social_webhook_url ? isSafePublicHttpsUrl(body.social_webhook_url) : "";
+        if (body.social_webhook_url && !socialWebhookUrl) return errorResponse(400, "invalid_url", "social_webhook_url must be a public https:// URL.");
+      }
+      let customDomain = site.custom_domain || "";
+      if (body && body.custom_domain !== undefined) {
+        customDomain = body.custom_domain ? sanitizeCustomDomain(body.custom_domain) : "";
+        if (body.custom_domain && !customDomain) return errorResponse(400, "invalid_domain", "custom_domain must be a valid public hostname.");
+      }
+      let webhookSecret = site.webhook_secret || generateWebhookSecret();
+      if (body && body.rotate_webhook_secret) {
+        webhookSecret = generateWebhookSecret();
+      } else if (body && body.webhook_secret !== undefined && String(body.webhook_secret).trim() !== "") {
+        const ws = String(body.webhook_secret).trim();
+        if (ws.length < 16 || ws.length > 128) return errorResponse(400, "invalid_secret", "webhook_secret must be 16–128 characters.");
+        webhookSecret = ws;
+      }
       let substackTrack = site.substack_track;
       if (body && body.substack_track !== undefined) {
         const st = String(body.substack_track).trim().toLowerCase();
@@ -1361,9 +2289,12 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
         `UPDATE blog_sites
          SET name = ?, description = ?, hosting_mode = ?, website_url = ?, import_rss_url = ?,
              substack_url = ?, substack_track = ?, eng_label = ?, journal_label = ?,
-             publish_webhook_url = ?, github_repo = ?, updated_at = ?
+             publish_webhook_url = ?, github_repo = ?, webhook_secret = ?, custom_domain = ?, social_webhook_url = ?, updated_at = ?
          WHERE slug = ?`
-      ).bind(name, description, hostingMode, websiteUrl, importRssUrl, substackUrl, substackTrack, engLabel, journalLabel, webhookUrl, githubRepo, now, site.slug).run();
+      ).bind(
+        name, description, hostingMode, websiteUrl, importRssUrl, substackUrl, substackTrack,
+        engLabel, journalLabel, webhookUrl, githubRepo, webhookSecret, customDomain, socialWebhookUrl, now, site.slug
+      ).run();
       const updated = await getBlogSite(env, site.slug);
       return json({ ok: true, site: formatSiteRow(updated, origin, true) });
     }
@@ -1372,6 +2303,9 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
       if (site.slug === DEFAULT_SITE_SLUG) return errorResponse(403, "forbidden", "Cannot delete default platform publication.");
       if (!canManage) return errorResponse(403, "forbidden", "Owner permission required.");
       await env.DB.prepare("DELETE FROM blog_posts WHERE site_slug = ?").bind(site.slug).run();
+      await env.DB.prepare("DELETE FROM blog_subscribers WHERE site_slug = ?").bind(site.slug).run();
+      await env.DB.prepare("DELETE FROM blog_media WHERE site_slug = ?").bind(site.slug).run();
+      await env.DB.prepare("DELETE FROM blog_webhook_deliveries WHERE site_slug = ?").bind(site.slug).run();
       await env.DB.prepare("DELETE FROM blog_sites WHERE slug = ?").bind(site.slug).run();
       return json({ ok: true, deleted: site.slug });
     }
@@ -1439,7 +2373,8 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
     const lastSync = await env.DB.prepare(
       "SELECT * FROM blog_sync_runs WHERE site_slug = ? ORDER BY ran_at DESC LIMIT 1"
     ).bind(site.slug).first();
-    const formattedSite = formatSiteRow(site, origin, canManage);
+    const siteForResp = canManage ? await ensureSiteWebhookSecret(env, site) : site;
+    const formattedSite = formatSiteRow(siteForResp, origin, canManage);
 
     return json({
       ok: true,
@@ -1493,6 +2428,7 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
     const publishedAt = String((body && body.published_at) || (status === "published" ? new Date().toISOString() : "")).trim().slice(0, 40);
     const canonicalUrl = sanitizeHttpsUrl(body && body.canonical_url) || buildCanonicalPostUrl(site, pSlug, origin);
     const substackUrl = sanitizeHttpsUrl(body && body.substack_url);
+    const coverImage = body && body.cover_image ? sanitizeCoverImage(body.cover_image) : "";
     const rawSync = String((body && body.substack_sync) || "").trim().toLowerCase();
     const substackSync = substackUrl
       ? "synced"
@@ -1508,30 +2444,30 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
         `UPDATE blog_posts
          SET site_slug = ?, post_slug = ?, title = ?, excerpt = ?, content_md = ?, track = ?, track_pinned = ?, status = ?,
              published_at = ?, tags_json = ?, author = ?, canonical_url = ?,
-             substack_sync = ?, substack_url = ?, updated_by = ?, updated_at = ?
+             substack_sync = ?, substack_url = ?, cover_image = ?, updated_by = ?, updated_at = ?
          WHERE slug = ?`
       ).bind(
         site.slug, pSlug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status,
         publishedAt, JSON.stringify(tags), author, canonicalUrl,
-        substackSync, substackUrl, login, now, dbKey
+        substackSync, substackUrl, coverImage, login, now, dbKey
       ).run();
     } else {
       await env.DB.prepare(
         `INSERT INTO blog_posts
          (slug, site_slug, post_slug, title, excerpt, content_md, track, track_pinned, status, published_at, tags_json, author,
-          canonical_url, substack_sync, substack_url, source, created_by, updated_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'openaw', ?, ?, ?, ?)`
+          canonical_url, substack_sync, substack_url, cover_image, source, created_by, updated_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'openaw', ?, ?, ?, ?)`
       ).bind(
         dbKey, site.slug, pSlug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status,
         publishedAt, JSON.stringify(tags), author, canonicalUrl,
-        substackSync, substackUrl, login, login, now, now
+        substackSync, substackUrl, coverImage, login, login, now, now
       ).run();
     }
 
     const saved = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(dbKey).first();
     const formatted = formatBlogRow(saved, true, site, origin);
-    if (status === "published") await firePublishWebhook(ctx, site, formatted, origin);
-    return json({ ok: true, created: !existing, post: formatted }, existing ? 200 : 201);
+    const deliveries = status === "published" ? await firePublishWebhook(env, ctx, site, formatted, origin) : [];
+    return json({ ok: true, created: !existing, post: formatted, ...(deliveries.length ? { webhook_deliveries: deliveries } : {}) }, existing ? 200 : 201);
   }
 
   // Single post routes: /api/blogs/:slug(?site=...)
@@ -1599,6 +2535,10 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
       ? sanitizeHttpsUrl(body.substack_url)
       : existing.substack_url;
 
+    const coverImage = body && body.cover_image !== undefined
+      ? sanitizeCoverImage(body.cover_image)
+      : (existing.cover_image || "");
+
     let substackSync = existing.substack_sync;
     if (body && body.substack_sync !== undefined) {
       const sm = String(body.substack_sync).trim().toLowerCase();
@@ -1615,18 +2555,18 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
       `UPDATE blog_posts
        SET title = ?, excerpt = ?, content_md = ?, track = ?, track_pinned = ?, status = ?,
            published_at = ?, tags_json = ?, author = ?, canonical_url = ?,
-           substack_sync = ?, substack_url = ?, updated_by = ?, updated_at = ?
+           substack_sync = ?, substack_url = ?, cover_image = ?, updated_by = ?, updated_at = ?
        WHERE slug = ?`
     ).bind(
       title, excerpt, contentMd, track, trackPinned, status,
       publishedAt, JSON.stringify(tags), author, canonicalUrl,
-      substackSync, substackUrl, actor.user.login || "member", now, existing.slug
+      substackSync, substackUrl, coverImage, actor.user.login || "member", now, existing.slug
     ).run();
 
     const updated = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(existing.slug).first();
     const formatted = formatBlogRow(updated, true, site, origin);
-    if (status === "published") await firePublishWebhook(ctx, site, formatted, origin);
-    return json({ ok: true, post: formatted });
+    const deliveries = status === "published" ? await firePublishWebhook(env, ctx, site, formatted, origin) : [];
+    return json({ ok: true, post: formatted, ...(deliveries.length ? { webhook_deliveries: deliveries } : {}) });
   }
 
   if (m === "DELETE") {
@@ -1666,13 +2606,16 @@ export const BLOGS_MCP_TOOLS = [
         substack_track: { type: "string", enum: ["journal", "engineering", "both", "none"] },
         eng_label: { type: "string" },
         journal_label: { type: "string" },
-        publish_webhook_url: { type: "string", description: "Optional HTTPS deploy/rebuild webhook fired on publish." }
+        custom_domain: { type: "string", description: "Optional custom hostname (e.g. blog.yourdomain.com)." },
+        publish_webhook_url: { type: "string", description: "Optional HTTPS deploy/writeback webhook signed with HMAC-SHA256." },
+        social_webhook_url: { type: "string", description: "Optional HTTPS social fanout webhook signed with HMAC-SHA256." },
+        github_repo: { type: "string", description: "Optional GitHub repo (owner/repo) for Markdown writeback." }
       }
     }
   },
   {
     name: "blog_configure_site",
-    description: "Update hosting mode, custom website URL, Substack URL/track, RSS import URL, or publish webhook on a publication you own.",
+    description: "Update hosting mode, custom website/domain, Substack URL/track, RSS import URL, signed webhooks, or GitHub writeback repo on a publication you own.",
     inputSchema: {
       type: "object",
       required: ["site"],
@@ -1682,12 +2625,16 @@ export const BLOGS_MCP_TOOLS = [
         description: { type: "string" },
         hosting_mode: { type: "string", enum: ["openaw_hosted", "external_website", "hybrid"] },
         website_url: { type: "string" },
+        custom_domain: { type: "string" },
         import_rss_url: { type: "string" },
         substack_url: { type: "string" },
         substack_track: { type: "string", enum: ["journal", "engineering", "both", "none"] },
         eng_label: { type: "string" },
         journal_label: { type: "string" },
-        publish_webhook_url: { type: "string" }
+        publish_webhook_url: { type: "string" },
+        social_webhook_url: { type: "string" },
+        github_repo: { type: "string" },
+        rotate_webhook_secret: { type: "boolean" }
       }
     }
   },
@@ -1733,6 +2680,7 @@ export const BLOGS_MCP_TOOLS = [
         status: { type: "string", enum: ["draft", "scheduled", "published"] },
         published_at: { type: "string" },
         tags: { type: "array", items: { type: "string" } },
+        cover_image: { type: "string", description: "Optional cover image URL (/api/blogs/sites/<site>/media/<id> or https://...)." },
         substack_sync: { type: "string", enum: ["auto", "skip", "synced"] }
       }
     }
@@ -1899,6 +2847,8 @@ export async function handleBlogsMcpTool(name, args, { env, user, need, ToolErro
       "UPDATE blog_posts SET status = ?, published_at = ?, updated_by = ?, updated_at = ? WHERE slug = ?"
     ).bind(st, pub, user.login || "mcp", now, existing.slug).run();
     const updated = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(existing.slug).first();
+    const formatted = formatBlogRow(updated, true, site, origin);
+    if (st === "published") await firePublishWebhook(env, null, site, formatted, origin);
     return formatBlogRow(updated, false, site, origin);
   }
 
@@ -1913,6 +2863,7 @@ export async function handleBlogsMcpTool(name, args, { env, user, need, ToolErro
     const status = VALID_BLOG_STATUSES.has(String(a.status || "draft").toLowerCase()) ? String(a.status || "draft").toLowerCase() : "draft";
     const excerpt = String(a.excerpt || "").trim().slice(0, 600);
     const contentMd = String(a.content_md || "").slice(0, 200000);
+    const coverImage = a.cover_image ? sanitizeCoverImage(a.cover_image) : "";
     const pub = String(a.published_at || (status === "published" ? new Date().toISOString() : "")).trim();
     const syncMode = VALID_SUBSTACK_MODES.has(String(a.substack_sync || "").toLowerCase())
       ? String(a.substack_sync).toLowerCase()
@@ -1924,25 +2875,28 @@ export async function handleBlogsMcpTool(name, args, { env, user, need, ToolErro
     if (existing) {
       await env.DB.prepare(
         `UPDATE blog_posts SET site_slug = ?, post_slug = ?, title = ?, excerpt = ?, content_md = ?, track = ?, track_pinned = ?, status = ?,
-         published_at = ?, tags_json = ?, substack_sync = ?, updated_by = ?, updated_at = ? WHERE slug = ?`
-      ).bind(site.slug, pSlug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status, pub, JSON.stringify(tags), syncMode, login, now, dbKey).run();
+         published_at = ?, tags_json = ?, substack_sync = ?, cover_image = ?, updated_by = ?, updated_at = ? WHERE slug = ?`
+      ).bind(site.slug, pSlug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status, pub, JSON.stringify(tags), syncMode, coverImage, login, now, dbKey).run();
     } else {
       await env.DB.prepare(
         `INSERT INTO blog_posts
          (slug, site_slug, post_slug, title, excerpt, content_md, track, track_pinned, status, published_at, tags_json, author,
-          canonical_url, substack_sync, substack_url, source, created_by, updated_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 'openaw', ?, ?, ?, ?)`
+          canonical_url, substack_sync, substack_url, cover_image, source, created_by, updated_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 'openaw', ?, ?, ?, ?)`
       ).bind(
         dbKey, site.slug, pSlug, title, excerpt, contentMd, track, explicitTrack ? 1 : 0, status, pub, JSON.stringify(tags),
-        user.name || login, canonical, syncMode, login, login, now, now
+        user.name || login, canonical, syncMode, coverImage, login, login, now, now
       ).run();
     }
     const saved = await env.DB.prepare("SELECT * FROM blog_posts WHERE slug = ?").bind(dbKey).first();
+    const formatted = formatBlogRow(saved, true, site, origin);
+    const deliveries = status === "published" ? await firePublishWebhook(env, null, site, formatted, origin) : [];
     return {
       ok: true,
       origin,
       site: formatSiteRow(site, origin, true),
-      post: formatBlogRow(saved, true, site, origin)
+      post: formatted,
+      ...(deliveries.length ? { webhook_deliveries: deliveries } : {})
     };
   }
 
@@ -1970,6 +2924,31 @@ export const BLOGS_OPENAPI_PATHS = {
   },
   "/api/blogs/sites/{site}/posts/{slug}.md": {
     get: { summary: "Download a published post as YAML-frontmatter Markdown" }
+  },
+  "/api/blogs/sites/{site}/webhooks/deliveries": {
+    get: { summary: "List recent signed HMAC-SHA256 webhook and GitHub writeback deliveries (owner-authenticated)" }
+  },
+  "/api/blogs/sites/{site}/webhooks/test": {
+    post: { summary: "Send a signed HMAC-SHA256 test webhook payload to configured target(s) (owner-authenticated)" }
+  },
+  "/api/blogs/sites/{site}/subscribe": {
+    post: { summary: "Subscribe an email address to a publication's native newsletter (public, idempotent)" }
+  },
+  "/api/blogs/sites/{site}/unsubscribe": {
+    get: { summary: "1-click unsubscribe confirmation via ?token=... (public HTML confirmation)" }
+  },
+  "/api/blogs/sites/{site}/subscribers": {
+    get: { summary: "List publication newsletter subscribers as JSON or ?format=csv export (owner-authenticated)" }
+  },
+  "/api/blogs/sites/{site}/subscribers/{id}": {
+    delete: { summary: "Remove a newsletter subscriber from a publication (owner-authenticated)" }
+  },
+  "/api/blogs/sites/{site}/media": {
+    get: { summary: "List uploaded image media metadata for a publication (owner-authenticated)" },
+    post: { summary: "Upload a cover or inline image (PNG/JPEG/WebP/GIF, max 750 KB) via JSON base64 or raw image body" }
+  },
+  "/api/blogs/sites/{site}/media/{id}": {
+    get: { summary: "Serve uploaded publication image bytes with immutable Cache-Control" }
   },
   "/api/blogs/sync": {
     post: { summary: "Sync a publication's configured RSS feed and Substack archive into Blog Studio" }

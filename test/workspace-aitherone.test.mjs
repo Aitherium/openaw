@@ -4,10 +4,12 @@
 // comments, agent tracked-change proposals (accept -> atomic revision bump),
 // structured databases + rows, private tenant 404 isolation, /api/recall, and /mcp tools.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { deflateRawSync } from 'node:zlib'
 import test from 'node:test'
 import worker from '../src/worker.js'
+import { evaluateSheetCells, zipRead } from '../src/workspace-aitherone.js'
 
 const ORIGIN = 'https://openaw-preview.aitherium.com'
 
@@ -441,6 +443,443 @@ test('AitherOne on openAW: free status, notebooks, unified docs, proposals, data
     assert.equal(privDeck.status, 201)
     const privDeckId = (await privDeck.json()).deck.id
     assert.equal((await call('GET', `/api/one/slides/${privDeckId}`, { bearer: TOK_OUTSIDER })).status, 404)
+  } finally {
+    db.close()
+  }
+})
+
+// Helper: build a real Deflate-compressed (method=8) ZIP in Node to verify DecompressionStream('deflate-raw')
+function makeDeflatedZip(entries) {
+  const crcTbl = new Uint32Array(256)
+  for (let i = 0; i < 256; i++) {
+    let c = i
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1)
+    crcTbl[i] = c >>> 0
+  }
+  const crc32 = (u8) => {
+    let c = 0xffffffff
+    for (let i = 0; i < u8.length; i++) c = crcTbl[(c ^ u8[i]) & 0xff] ^ (c >>> 8)
+    return (c ^ 0xffffffff) >>> 0
+  }
+  const parts = []
+  const cd = []
+  let offset = 0
+  for (const { name, data } of entries) {
+    const nb = Buffer.from(name, 'utf8')
+    const raw = Buffer.isBuffer(data) ? data : Buffer.from(String(data), 'utf8')
+    const comp = deflateRawSync(raw)
+    const crc = crc32(raw)
+    const lfh = Buffer.alloc(30 + nb.length)
+    lfh.writeUInt32LE(0x04034b50, 0)
+    lfh.writeUInt16LE(20, 4)
+    lfh.writeUInt16LE(0x0800, 6)
+    lfh.writeUInt16LE(8, 8) // Deflate!
+    lfh.writeUInt32LE(crc, 14)
+    lfh.writeUInt32LE(comp.length, 18)
+    lfh.writeUInt32LE(raw.length, 22)
+    lfh.writeUInt16LE(nb.length, 26)
+    nb.copy(lfh, 30)
+    parts.push(lfh, comp)
+
+    const cdh = Buffer.alloc(46 + nb.length)
+    cdh.writeUInt32LE(0x02014b50, 0)
+    cdh.writeUInt16LE(20, 4)
+    cdh.writeUInt16LE(20, 6)
+    cdh.writeUInt16LE(0x0800, 8)
+    cdh.writeUInt16LE(8, 10)
+    cdh.writeUInt32LE(crc, 16)
+    cdh.writeUInt32LE(comp.length, 20)
+    cdh.writeUInt32LE(raw.length, 24)
+    cdh.writeUInt16LE(nb.length, 28)
+    cdh.writeUInt32LE(offset, 42)
+    nb.copy(cdh, 46)
+    cd.push(cdh)
+    offset += lfh.length + comp.length
+  }
+  const cdBuf = Buffer.concat(cd)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(cd.length, 8)
+  eocd.writeUInt16LE(cd.length, 10)
+  eocd.writeUInt32LE(cdBuf.length, 12)
+  eocd.writeUInt32LE(offset, 16)
+  return new Uint8Array(Buffer.concat([...parts, cdBuf, eocd]))
+}
+
+test('AitherOne Sheets: expanded 30-function deterministic formula engine (zero eval)', () => {
+  const evaluated = evaluateSheetCells({
+    A1: 'Item', B1: 'Category', C1: 'Cost', D1: 'Active',
+    A2: 'RTX 5090', B2: 'Hardware', C2: '3400', D2: 'TRUE',
+    A3: 'DGX Spark', B3: 'Hardware', C3: '4000', D3: 'TRUE',
+    A4: 'Cloud D1', B4: 'Cloud', C4: '300', D4: 'TRUE',
+    A5: 'Workshops', B5: 'Program', C5: '1200', D5: 'FALSE',
+    A6: 'Audit', B6: 'Compliance', C6: '2400', D6: 'TRUE',
+    // Aggregations + conditional ranges
+    E1: '=SUMIF(B2:B6,"Hardware",C2:C6)',
+    E2: '=COUNTIF(B2:B6,"Hardware")',
+    E3: '=COUNTIF(C2:C6,">=2000")',
+    E4: '=MEDIAN(C2:C6)',
+    E5: '=COUNTA(A2:A6)',
+    E6: '=PRODUCT(2,3,4)',
+    E7: '=POWER(2,8)',
+    E8: '=SQRT(144)',
+    // Lookup + Index/Match + IFERROR
+    F1: '=VLOOKUP("Cloud D1",A2:C6,3,FALSE)',
+    F2: '=IFERROR(VLOOKUP("Missing",A2:C6,3,FALSE),"Fallback")',
+    F3: '=MATCH("Workshops",A2:A6,0)',
+    F4: '=INDEX(C2:C6,MATCH("Audit",A2:A6,0))',
+    F5: '=IFERROR(10/0,"SafeDiv")',
+    F6: '=10/0',
+    // Logical + Text + Date
+    G1: '=AND(C2>3000,C3>3000)',
+    G2: '=OR(C4>500,C6>2000)',
+    G3: '=NOT(FALSE)',
+    G4: '=CONCAT(UPPER(LEFT(A2,3)),"-",LOWER(RIGHT(B2,4)),"-",LEN(TRIM("  hello   world  ")))',
+    G5: '=TODAY()',
+    G6: '=IF(AND(E1>7000,E2=2),"OK","NO")',
+  })
+
+  assert.equal(evaluated.E1, 7400)
+  assert.equal(evaluated.E2, 2)
+  assert.equal(evaluated.E3, 3)
+  assert.equal(evaluated.E4, 2400)
+  assert.equal(evaluated.E5, 5)
+  assert.equal(evaluated.E6, 24)
+  assert.equal(evaluated.E7, 256)
+  assert.equal(evaluated.E8, 12)
+  assert.equal(evaluated.F1, 300)
+  assert.equal(evaluated.F2, 'Fallback')
+  assert.equal(evaluated.F3, 4)
+  assert.equal(evaluated.F4, 2400)
+  assert.equal(evaluated.F5, 'SafeDiv')
+  assert.equal(evaluated.F6, '#DIV/0!')
+  assert.equal(evaluated.G1, true)
+  assert.equal(evaluated.G2, true)
+  assert.equal(evaluated.G3, true)
+  assert.equal(evaluated.G4, 'RTX-ware-11')
+  assert.match(String(evaluated.G5), /^\d{4}-\d{2}-\d{2}$/)
+  assert.equal(evaluated.G6, 'OK')
+})
+
+test('AitherOne Office Parity: /api/one/media, multi-tab sheets, .docx/.xlsx/.pptx export & round-trip import', async () => {
+  const db = makeSqliteD1()
+  try {
+    await seedDb(db)
+    const env = {
+      DB: db,
+      APP_ORIGIN: ORIGIN,
+      ASSETS: { fetch: async () => new Response('ok', { status: 200 }) },
+    }
+    const call = (method, path, { bearer, body, rawBody, contentType } = {}) => {
+      const headers = new Headers()
+      if (bearer) headers.set('authorization', `Bearer ${bearer}`)
+      if (contentType) headers.set('content-type', contentType)
+      else if (body !== undefined) headers.set('content-type', 'application/json')
+      const reqBody = rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined
+      return worker.fetch(new Request(ORIGIN + path, { method, headers, body: reqBody }), env, CTX)
+    }
+
+    // ── 1. /api/one/media upload, immutable fetch, private isolation, bad-MIME & oversize rejection ──
+    const png1x1 = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64'
+    )
+    const medRes = await call('POST', '/api/one/media?project=openaw&filename=pixel.png', {
+      bearer: TOK_MEMBER,
+      rawBody: png1x1,
+      contentType: 'image/png',
+    })
+    assert.equal(medRes.status, 201)
+    const medJson = await medRes.json()
+    assert.equal(medJson.ok, true)
+    assert.equal(medJson.media.content_type, 'image/png')
+    assert.equal(medJson.media.byte_size, png1x1.length)
+    assert.match(medJson.media.url, /^\/api\/one\/media\/med_/)
+
+    const medFetch = await call('GET', medJson.media.url)
+    assert.equal(medFetch.status, 200)
+    assert.equal(medFetch.headers.get('content-type'), 'image/png')
+    assert.match(medFetch.headers.get('cache-control') || '', /immutable/)
+    assert.equal(medFetch.headers.get('x-content-type-options'), 'nosniff')
+    const fetchedBytes = Buffer.from(await medFetch.arrayBuffer())
+    assert.deepEqual(fetchedBytes, png1x1)
+
+    // Private tenant media 404 isolation
+    const privMed = await call('POST', '/api/one/media?project=secret-org&filename=secret.png', {
+      bearer: TOK_MEMBER,
+      rawBody: png1x1,
+      contentType: 'image/png',
+    })
+    assert.equal(privMed.status, 201)
+    const privMedUrl = (await privMed.json()).media.url
+    assert.equal((await call('GET', privMedUrl)).status, 404)
+    assert.equal((await call('GET', privMedUrl, { bearer: TOK_OUTSIDER })).status, 404)
+    assert.equal((await call('GET', privMedUrl, { bearer: TOK_MEMBER })).status, 200)
+
+    // Bad MIME rejection (SVG / HTML) and HTML polyglot disguised as PNG
+    const badSvg = await call('POST', '/api/one/media?project=openaw', {
+      bearer: TOK_MEMBER,
+      rawBody: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+      contentType: 'image/svg+xml',
+    })
+    assert.equal(badSvg.status, 415)
+
+    const badPolyglot = await call('POST', '/api/one/media?project=openaw', {
+      bearer: TOK_MEMBER,
+      rawBody: Buffer.from('<html><script>alert(1)</script></html>'),
+      contentType: 'image/png',
+    })
+    assert.equal(badPolyglot.status, 415)
+
+    // Oversize rejection (> 750 KB)
+    const hugePng = Buffer.alloc(751 * 1024, 0x42)
+    const overRes = await call('POST', '/api/one/media?project=openaw', {
+      bearer: TOK_MEMBER,
+      rawBody: hugePng,
+      contentType: 'image/png',
+    })
+    assert.equal(overRes.status, 413)
+
+    // ── 2. Native .docx export (PK\x03\x04 + word/document.xml) & round-trip import (Stored + Deflate) ──
+    const docCreate = await call('POST', '/api/one/docs', {
+      bearer: TOK_MEMBER,
+      body: {
+        project: 'openaw',
+        title: 'Sovereign Office Spec',
+        content_md: [
+          '# Sovereign Office Spec',
+          '',
+          'This document validates **bold**, *italic*, and `inline code`.',
+          '',
+          '## Key Features',
+          '- Native OOXML Word export',
+          '- [x] Round-trip .docx import',
+          '',
+          '> Built strictly to the Aitherium Obsidian standard.',
+          '',
+          '| App | Format |',
+          '| --- | --- |',
+          '| Docs | .docx |',
+          '| Sheets | .xlsx |',
+        ].join('\n'),
+      },
+    })
+    assert.equal(docCreate.status, 201)
+    const docId = (await docCreate.json()).doc.id
+
+    // Verify revision content_md is included for side-by-side Diff Viewer
+    const docDetail = await (await call('GET', `/api/one/docs/${docId}`)).json()
+    assert.ok(docDetail.revisions.length >= 1)
+    assert.match(docDetail.revisions[0].content_md, /Sovereign Office Spec/)
+
+    const docxExp = await call('GET', `/api/one/docs/${docId}/export/docx`)
+    assert.equal(docxExp.status, 200)
+    assert.equal(
+      docxExp.headers.get('content-type'),
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    )
+    const docxBytes = new Uint8Array(await docxExp.arrayBuffer())
+    assert.equal(docxBytes[0], 0x50) // P
+    assert.equal(docxBytes[1], 0x4b) // K
+    assert.equal(docxBytes[2], 0x03)
+    assert.equal(docxBytes[3], 0x04)
+
+    const docxEntries = await zipRead(docxBytes)
+    assert.ok(docxEntries.has('[Content_Types].xml'))
+    assert.ok(docxEntries.has('_rels/.rels'))
+    assert.ok(docxEntries.has('word/document.xml'))
+    assert.ok(docxEntries.has('word/styles.xml'))
+
+    // Validate all XML entries parse cleanly with Python stdlib zipfile + ElementTree
+    const pyValidateZip = (u8) => {
+      const out = execFileSync(
+        'python3',
+        [
+          '-c',
+          'import io, sys, zipfile, xml.etree.ElementTree as ET; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); assert z.testzip() is None; [ET.fromstring(z.read(n)) for n in z.namelist() if n.endswith(".xml") or n.endswith(".rels")]; print("OK", len(z.namelist()))',
+        ],
+        { input: Buffer.from(u8) }
+      ).toString('utf8')
+      assert.match(out, /^OK \d+/)
+    }
+    pyValidateZip(docxBytes)
+
+    // Round-trip import of exported (Stored) .docx
+    const docxImp = await call('POST', '/api/one/docs/import/docx?project=openaw', {
+      bearer: TOK_MEMBER,
+      rawBody: docxBytes,
+      contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    })
+    assert.equal(docxImp.status, 201)
+    const docxImpJson = await docxImp.json()
+    assert.equal(docxImpJson.imported_from, 'docx')
+    assert.equal(docxImpJson.doc.title, 'Sovereign Office Spec')
+    assert.match(docxImpJson.doc.content_md, /# Sovereign Office Spec/)
+    assert.match(docxImpJson.doc.content_md, /## Key Features/)
+    assert.match(docxImpJson.doc.content_md, /- Native OOXML Word export/)
+    assert.match(docxImpJson.doc.content_md, /\| Docs \| \.docx \|/)
+
+    // Round-trip import of Deflate-compressed (method=8) .docx via DecompressionStream('deflate-raw')
+    const deflatedDocx = makeDeflatedZip(
+      [...docxEntries.entries()].map(([name, data]) => ({ name, data: Buffer.from(data) }))
+    )
+    const docxDefImp = await call('POST', '/api/one/docs/import/docx?project=openaw&title=Deflated%20Word%20Doc', {
+      bearer: TOK_MEMBER,
+      rawBody: deflatedDocx,
+      contentType: 'application/octet-stream',
+    })
+    assert.equal(docxDefImp.status, 201)
+    const docxDefJson = await docxDefImp.json()
+    assert.equal(docxDefJson.doc.title, 'Deflated Word Doc')
+    assert.match(docxDefJson.doc.content_md, /Aitherium Obsidian/)
+
+    // ── 3. Multi-tab Sheets + backward compatibility + .xlsx export & round-trip import ──
+    const mtRes = await call('POST', '/api/one/sheets', {
+      bearer: TOK_MEMBER,
+      body: {
+        project: 'openaw',
+        title: 'Multi-Tab Finance Workbook',
+        tabs: [
+          {
+            id: 'tab_summary',
+            name: 'Summary',
+            rows: 12,
+            cols: 6,
+            cells: {
+              A1: 'Category', B1: 'Amount',
+              A2: 'Hardware', B2: '=SUMIF(Details!B2:B4,"Hardware",Details!C2:C4)',
+              A3: 'Cloud', B3: '=SUMIF(Details!B2:B4,"Cloud",Details!C2:C4)',
+              A4: 'Total', B4: '=SUM(B2:B3)',
+              A5: 'Lookup', B5: '=VLOOKUP("Spark",Details!A2:C4,3,FALSE)',
+              A6: 'SafeErr', B6: '=IFERROR(10/0,"Protected")',
+            },
+            styles: {
+              A1: { bold: true, bg: 'muted' },
+              B4: { bold: true, fmt: 'currency', align: 'right' },
+            },
+          },
+          {
+            id: 'tab_details',
+            name: 'Details',
+            rows: 10,
+            cols: 5,
+            cells: {
+              A1: 'Item', B1: 'Group', C1: 'Cost',
+              A2: 'RTX 5090', B2: 'Hardware', C2: '3400',
+              A3: 'Spark', B3: 'Hardware', C3: '4000',
+              A4: 'D1 Edge', B4: 'Cloud', C4: '300',
+            },
+            styles: {},
+          },
+        ],
+      },
+    })
+    assert.equal(mtRes.status, 201)
+    const mtSheet = (await mtRes.json()).sheet
+    // Backward compatibility: top-level cells & evaluated mirror tab 0
+    assert.equal(mtSheet.tab_count, 2)
+    assert.equal(mtSheet.tabs.length, 2)
+    assert.equal(mtSheet.evaluated.B2, 7400)
+    assert.equal(mtSheet.evaluated.B3, 300)
+    assert.equal(mtSheet.evaluated.B4, 7700)
+    assert.equal(mtSheet.evaluated.B5, 4000)
+    assert.equal(mtSheet.evaluated.B6, 'Protected')
+    assert.equal(mtSheet.styles.B4.fmt, 'currency')
+
+    // Legacy single-tab sheet (no tabs field) still works identically & synthesizes 1 tab
+    const legacySh = await call('POST', '/api/one/sheets', {
+      bearer: TOK_MEMBER,
+      body: { project: 'openaw', title: 'Legacy Flat Sheet', cells: { A1: '10', A2: '20', A3: '=MEDIAN(A1:A2)' } },
+    })
+    assert.equal(legacySh.status, 201)
+    const legacyJson = (await legacySh.json()).sheet
+    assert.equal(legacyJson.evaluated.A3, 15)
+    assert.equal(legacyJson.tabs.length, 1)
+
+    // Export multi-tab .xlsx -> check PK\x03\x04, xl/workbook.xml, sheet1 & sheet2, sharedStrings, formulas
+    const xlsxExp = await call('GET', `/api/one/sheets/${mtSheet.id}/export/xlsx`)
+    assert.equal(xlsxExp.status, 200)
+    assert.equal(
+      xlsxExp.headers.get('content-type'),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    const xlsxBytes = new Uint8Array(await xlsxExp.arrayBuffer())
+    assert.equal(xlsxBytes[0], 0x50)
+    assert.equal(xlsxBytes[1], 0x4b)
+    assert.equal(xlsxBytes[2], 0x03)
+    assert.equal(xlsxBytes[3], 0x04)
+
+    const xlsxEntries = await zipRead(xlsxBytes)
+    assert.ok(xlsxEntries.has('xl/workbook.xml'))
+    assert.ok(xlsxEntries.has('xl/sharedStrings.xml'))
+    assert.ok(xlsxEntries.has('xl/worksheets/sheet1.xml'))
+    assert.ok(xlsxEntries.has('xl/worksheets/sheet2.xml'))
+    const sheet1Xml = new TextDecoder().decode(xlsxEntries.get('xl/worksheets/sheet1.xml'))
+    assert.match(sheet1Xml, /<f>SUM\(B2:B3\)<\/f><v>7700<\/v>/)
+    pyValidateZip(xlsxBytes)
+
+    // Round-trip import of Deflate-compressed .xlsx preserves tabs AND formulas!
+    const deflatedXlsx = makeDeflatedZip(
+      [...xlsxEntries.entries()].map(([name, data]) => ({ name, data: Buffer.from(data) }))
+    )
+    const xlsxImp = await call('POST', '/api/one/sheets/import/xlsx?project=openaw&title=Imported%20Finance', {
+      bearer: TOK_MEMBER,
+      rawBody: deflatedXlsx,
+      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    })
+    assert.equal(xlsxImp.status, 201)
+    const xlsxImpJson = await xlsxImp.json()
+    assert.equal(xlsxImpJson.imported_from, 'xlsx')
+    assert.equal(xlsxImpJson.tab_count, 2)
+    assert.equal(xlsxImpJson.sheet.tabs[0].name, 'Summary')
+    assert.equal(xlsxImpJson.sheet.tabs[1].name, 'Details')
+    assert.equal(xlsxImpJson.sheet.cells.B4, '=SUM(B2:B3)')
+    assert.equal(xlsxImpJson.sheet.evaluated.B4, 7700)
+    assert.equal(xlsxImpJson.sheet.evaluated.B5, 4000)
+
+    // ── 4. Slides 6 layouts + media embedding + Native .pptx export (PK\x03\x04 + ppt/presentation.xml + slide1.xml) ──
+    const deckRes = await call('POST', '/api/one/slides', {
+      bearer: TOK_MEMBER,
+      body: {
+        project: 'openaw',
+        title: 'AitherOne 6-Layout Deck',
+        theme: 'obsidian',
+        slides: [
+          { layout: 'title', title: 'AitherOne Suite', subtitle: 'Native Office Parity', bullets: ['Obsidian Edition'], notes: 'Welcome remarks' },
+          { layout: 'bullets', title: 'Core Pillars', bullets: ['Docs', 'Sheets', 'Slides'], notes: 'Walk through apps' },
+          { layout: 'two-column', title: 'Cloud vs Local', bullets: ['Cloudflare D1 Edge', 'Local SQLite :8224'], notes: '' },
+          { layout: 'metrics', title: 'Benchmarks', bullets: ['30 | Formulas', '0 | External Deps', '100% | Offline Ready'], notes: '' },
+          { layout: 'image-right', title: 'Media Pipeline', bullets: ['Immutable D1 Media', 'Embedded in .pptx'], image_url: medJson.media.url, notes: '' },
+          { layout: 'code', title: 'Zero-Eval Formula AST', code: 'const out = evaluateSheetCells({ A1: "=SUM(1,2,3)" });', notes: 'Show parser' },
+        ],
+      },
+    })
+    assert.equal(deckRes.status, 201)
+    const deckObj = (await deckRes.json()).deck
+    assert.equal(deckObj.slides.length, 6)
+    assert.equal(deckObj.slides[4].image_url, medJson.media.url)
+
+    const pptxExp = await call('GET', `/api/one/slides/${deckObj.id}/export/pptx`)
+    assert.equal(pptxExp.status, 200)
+    assert.equal(
+      pptxExp.headers.get('content-type'),
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    )
+    const pptxBytes = new Uint8Array(await pptxExp.arrayBuffer())
+    assert.equal(pptxBytes[0], 0x50)
+    assert.equal(pptxBytes[1], 0x4b)
+    assert.equal(pptxBytes[2], 0x03)
+    assert.equal(pptxBytes[3], 0x04)
+
+    const pptxEntries = await zipRead(pptxBytes)
+    assert.ok(pptxEntries.has('ppt/presentation.xml'))
+    assert.ok(pptxEntries.has('ppt/slides/slide1.xml'))
+    assert.ok(pptxEntries.has('ppt/slides/slide6.xml'))
+    assert.ok(pptxEntries.has('ppt/slideLayouts/slideLayout1.xml'))
+    assert.ok(pptxEntries.has('ppt/slideMasters/slideMaster1.xml'))
+    assert.ok(pptxEntries.has('ppt/notesSlides/notesSlide1.xml'))
+    assert.ok(pptxEntries.has('ppt/media/image1.png'))
+    pyValidateZip(pptxBytes)
   } finally {
     db.close()
   }

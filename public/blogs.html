@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/blogs.css?v=20261207b">
+  <link rel="stylesheet" href="/blogs.css?v=20261207c">
   <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
   <script defer src="/constellation-bar.js?v=20261207a"></script>
   <script defer src="/openaw-themes.js?v=20261207a"></script>
@@ -63,6 +63,11 @@
         <span class="bl-metric-label">Pipeline Queue</span>
         <strong id="mQueue">0</strong>
         <span id="mSyncSub" class="bl-metric-sub">Drafts &amp; scheduled</span>
+      </div>
+      <div class="bl-metric">
+        <span class="bl-metric-label">Newsletter Subscribers</span>
+        <strong id="mSubscribers" class="bl-emerald">0</strong>
+        <span class="bl-metric-sub">Native /b/ signups · CSV export</span>
       </div>
     </section>
 
@@ -176,15 +181,37 @@
             </label>
           </div>
 
+          <div class="bl-field">
+            <div class="bl-field-bar">
+              <span>Cover Image (optional)</span>
+              <div class="bl-field-bar-actions">
+                <button id="fUploadCoverBtn" type="button" class="bl-btn bl-btn-sm" hidden>Upload Cover</button>
+                <button id="fCoverClearBtn" type="button" class="bl-btn bl-btn-sm" hidden>Clear</button>
+                <input id="fCoverFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              </div>
+            </div>
+            <input id="fCoverImage" type="text" class="bl-mono" placeholder="/api/blogs/sites/aitherium/media/... or https://...">
+            <div id="fCoverPreviewWrap" class="bl-cover-preview" hidden>
+              <img id="fCoverPreview" alt="Post cover preview">
+            </div>
+          </div>
+
           <label class="bl-field">
             <span>Excerpt</span>
             <textarea id="fExcerpt" rows="2" maxlength="600" placeholder="1–2 sentence summary for index cards, RSS, and social copy"></textarea>
           </label>
 
-          <label class="bl-field bl-field-grow">
-            <span>Markdown Body</span>
+          <div class="bl-field bl-field-grow">
+            <div class="bl-field-bar">
+              <span>Markdown Body</span>
+              <div class="bl-field-bar-actions">
+                <span id="fMediaHint" class="bl-muted bl-mono" style="font-size:11px">PNG/JPG/WebP/GIF · max 750 KB</span>
+                <button id="fInsertImgBtn" type="button" class="bl-btn bl-btn-sm" hidden>Insert Image</button>
+                <input id="fInlineImgFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              </div>
+            </div>
             <textarea id="fBody" rows="12" class="bl-mono" placeholder="# Heading&#10;&#10;Write markdown content here…"></textarea>
-          </label>
+          </div>
         </form>
       </section>
     </section>
@@ -258,13 +285,37 @@
 
         <div class="bl-grid-2">
           <label class="bl-field">
-            <span>Publish Webhook URL (Vercel / CF Pages / GH Actions)</span>
-            <input id="smWebhook" type="url" placeholder="https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/...">
+            <span>Publish Webhook URL (AitherVeil / CF Pages / Vercel)</span>
+            <input id="smWebhook" type="url" placeholder="https://your-receiver.example.com/webhooks/openaw-blog">
           </label>
           <label class="bl-field">
-            <span>GitHub Repo (optional, owner/repo)</span>
+            <span>Social Fanout Webhook URL (optional, ship_share)</span>
+            <input id="smSocialWebhook" type="url" placeholder="https://your-social.example.com/webhooks/ship-share">
+          </label>
+        </div>
+
+        <div class="bl-grid-2">
+          <label class="bl-field">
+            <span>Custom Domain (optional hostname)</span>
+            <input id="smCustomDomain" type="text" class="bl-mono" maxlength="120" placeholder="blog.yoursite.com">
+          </label>
+          <label class="bl-field">
+            <span>GitHub Repo (optional, owner/repo writeback)</span>
             <input id="smRepo" type="text" class="bl-mono" placeholder="yourorg/your-website">
           </label>
+        </div>
+
+        <div id="smCnameGuide" class="bl-subpanel">
+          <div class="bl-subpanel-head">
+            <span class="bl-mono-label">Custom Domain CNAME Setup Guide</span>
+            <span class="bl-pill">DNS</span>
+          </div>
+          <div class="bl-cname-grid bl-mono">
+            <div><span class="bl-muted">Type:</span> <code>CNAME</code></div>
+            <div><span class="bl-muted">Host:</span> <code id="smCnameHost">blog.yoursite.com</code></div>
+            <div><span class="bl-muted">Target:</span> <code>www.openaw.org</code></div>
+          </div>
+          <div class="bl-muted" style="font-size:11.5px">Point your domain's CNAME to <code>www.openaw.org</code> and set your Website URL above so canonical &amp; RSS links resolve cleanly to your brand domain.</div>
         </div>
 
         <div class="bl-grid-2">
@@ -278,13 +329,57 @@
           </label>
         </div>
 
+        <div id="smSecretSection" class="bl-subpanel" hidden>
+          <div class="bl-subpanel-head">
+            <span class="bl-mono-label">Webhook HMAC-SHA256 Signing Secret</span>
+            <div class="bl-form-head-actions">
+              <button id="smCopySecretBtn" type="button" class="bl-btn bl-btn-sm">Copy Secret</button>
+              <button id="smRotateSecretBtn" type="button" class="bl-btn bl-btn-sm">Rotate</button>
+            </div>
+          </div>
+          <input id="smWebhookSecret" type="text" readonly class="bl-mono bl-secret-input" aria-label="Webhook signing secret">
+          <div class="bl-muted bl-mono" style="font-size:11px">Every webhook POST is signed with <code>X-OpenAW-Event: post.published</code>, <code>X-OpenAW-Delivery</code>, and <code>X-OpenAW-Signature: sha256=&lt;HMAC-SHA256(secret, raw_body)&gt;</code>.</div>
+        </div>
+
         <div class="bl-form-head-actions" style="justify-content:flex-end;margin-top:6px">
           <button id="smSaveBtn" type="submit" class="bl-btn bl-btn-primary">Save Publication</button>
         </div>
       </form>
+
+      <section id="smWebhooksPanel" class="bl-subpanel" style="margin-top:14px" hidden>
+        <div class="bl-subpanel-head">
+          <div>
+            <span class="bl-mono-label">Webhook Delivery History</span>
+            <span id="smDelivCount" class="bl-pill">0</span>
+          </div>
+          <div class="bl-form-head-actions">
+            <button id="smRefreshDeliveriesBtn" type="button" class="bl-btn bl-btn-sm">Refresh</button>
+            <button id="smTestWebhookBtn" type="button" class="bl-btn bl-btn-sm bl-btn-primary">Send Test Webhook</button>
+          </div>
+        </div>
+        <div id="smDeliveriesList" class="bl-mini-list">
+          <div class="bl-muted bl-mono" style="font-size:11.5px">No webhook deliveries yet.</div>
+        </div>
+      </section>
+
+      <section id="smSubscribersPanel" class="bl-subpanel" style="margin-top:14px" hidden>
+        <div class="bl-subpanel-head">
+          <div>
+            <span class="bl-mono-label">Newsletter Subscribers</span>
+            <span id="smSubCount" class="bl-pill bl-pill-jrn">0 active</span>
+          </div>
+          <div class="bl-form-head-actions">
+            <button id="smRefreshSubsBtn" type="button" class="bl-btn bl-btn-sm">Refresh</button>
+            <button id="smExportCsvBtn" type="button" class="bl-btn bl-btn-sm bl-btn-primary">Export CSV</button>
+          </div>
+        </div>
+        <div id="smSubscribersList" class="bl-mini-list">
+          <div class="bl-muted bl-mono" style="font-size:11.5px">No subscribers yet. Readers can subscribe at the bottom of /b/&lt;site&gt;.</div>
+        </div>
+      </section>
     </div>
   </div>
 
-  <script src="/blogs.js?v=20261207b"></script>
+  <script src="/blogs.js?v=20261207c"></script>
 </body>
 </html>
