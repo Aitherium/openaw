@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OpenCopilot Guard — Autonomous Local-First Security & AI Firewall (Apache-2.0)</title>
+  <meta name="description" content="Zero-SaaS autonomous PR diff, CI/CD, AST, supply-chain security scanner and local AI firewall. Apache-2.0, zero external dependencies, runs on free GitHub runners or your own GPU." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #07080B;
+      --surface: #0C0E13;
+      --surface-2: #11141B;
+      --border: rgba(255,255,255,0.09);
+      --text: #EAECEF;
+      --muted: #8E95A3;
+      --accent: #38BDF8;
+      --green: #34D399;
+      --amber: #FBBF24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 80px; }
+    nav {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 40px;
+      font-size: 13px;
+    }
+    .brand { font-family: 'JetBrains Mono', monospace; font-weight: 600; color: #fff; letter-spacing: -0.02em; }
+    .nav-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .badge {
+      display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 11px;
+      padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(52,211,153,0.35);
+      color: var(--green); background: rgba(52,211,153,0.08); margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(28px, 4.5vw, 44px); line-height: 1.12; margin: 0 0 14px; letter-spacing: -0.03em; }
+    .sub { color: var(--muted); font-size: 16px; max-width: 720px; margin: 0 0 28px; }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 40px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-2); color: #fff; cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); color: #05111A; border-color: transparent; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 36px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 15px; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+    pre {
+      background: #050608; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; overflow-x: auto; font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px; line-height: 1.55; color: #D7E3F4; margin: 10px 0 24px;
+    }
+    h2 { font-size: 20px; margin: 36px 0 12px; letter-spacing: -0.02em; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0 32px; font-size: 13.5px; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); }
+    th { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .ok { color: var(--green); font-weight: 600; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+    footer { border-top: 1px solid var(--border); padding-top: 20px; margin-top: 48px; font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="/">opencopilot.dev / guard</a>
+      <div class="nav-links">
+        <a href="/">Router</a>
+        <a href="/guard">Guard &amp; Shield</a>
+        <a href="https://github.com/Aitherium/opencopilot">GitHub (Apache-2.0)</a>
+        <a href="https://live.agentvs.ai/bench/">Live Benchmarks</a>
+        <a href="https://www.openaw.org/p/opencopilot">openAW</a>
+      </div>
+    </nav>
+
+    <div class="badge">APACHE-2.0 · ZERO SAAS TAX · ZERO EXTERNAL DEPS · v0.2.0</div>
+    <h1>Autonomous PR Security &amp; Local AI Firewall — without paying $499/mo.</h1>
+    <p class="sub">
+      Drop-in GitHub Action, Python CLI, and local runtime firewall that catches secrets, pwn-requests,
+      unpinned Actions, malicious <code>postinstall</code> hooks, Python AST sinks, Trojan Source bidi attacks,
+      and prompt injections — in milliseconds on your own hardware, with native SARIF 2.1.0 output.
+    </p>
+
+    <div class="cta-row">
+      <a class="btn primary" href="https://github.com/Aitherium/opencopilot/releases/tag/v0.2.0">Download v0.2.0 Release</a>
+      <a class="btn" href="https://github.com/Aitherium/opencopilot/blob/main/action.yml">View GitHub Action</a>
+      <a class="btn" href="https://live.agentvs.ai/bench/">Watch Live Harbor Evals</a>
+    </div>
+
+    <h2>1. Drop-In 4-Line GitHub Action (PR Diff + Native SARIF)</h2>
+    <pre><code>- uses: Aitherium/opencopilot@v0.2.0
+  with:
+    mode: diff
+    fail-on: high
+    sarif-file: opencopilot-guard.sarif</code></pre>
+
+    <h2>2. Run Locally (with Optional Local GPU Semantic Triage)</h2>
+    <pre><code>pip install "git+https://github.com/Aitherium/opencopilot.git@v0.2.0"
+
+# Deterministic full repo or PR diff scan (&lt;50ms, zero network)
+opencopilot guard . --fail-on high
+opencopilot guard --diff origin/main...HEAD --format markdown --sarif guard.sarif
+
+# Optional second-pass semantic triage on your own local GPU router (zero cloud upload)
+opencopilot guard --diff origin/main...HEAD \
+  --llm-url http://127.0.0.1:8150/v1 --llm-model aitherzeal-35b</code></pre>
+
+    <h2>3. Local Real-Time AI Firewall &amp; Redactor (<code>opencopilot.shield</code>)</h2>
+    <pre><code>from opencopilot.shield import scan_prompt, redact_secrets, guard_tool_call
+
+verdict = scan_prompt(user_input)           # blocks prompt injection, jailbreaks, bidi smuggling (&lt;2ms)
+clean   = redact_secrets(outgoing_prompt)   # strips AWS/GitHub/LLM keys, JWTs, PEMs, emails, SSNs
+gate    = guard_tool_call("bash", {"cmd": cmd})  # pre-execution policy gate for coding agents</code></pre>
+
+    <div class="grid">
+      <div class="card">
+        <h3>CI/CD &amp; Supply Chain</h3>
+        <p>Detects <code>pull_request_target</code> pwn-requests, <code>permissions: write-all</code>, untrusted event shell injection, unpinned 3rd-party Actions, and malicious npm <code>postinstall</code> hooks.</p>
+      </div>
+      <div class="card">
+        <h3>Python AST &amp; Secret Exfil</h3>
+        <p>Catches <code>eval</code>/<code>exec</code>, <code>subprocess(..., shell=True)</code>, <code>pickle.loads</code>, unsafe <code>yaml.load</code>, hardcoded keys, Trojan Source bidi characters, and <code>curl | sh</code> exfiltration.</p>
+      </div>
+      <div class="card">
+        <h3>100% Sovereign Execution</h3>
+        <p>Zero telemetry, zero code uploaded to third-party SaaS clouds. Optional LLM triage talks directly to your own local OpenAI-compatible router (AitherZeal-35B, llama.cpp, vLLM).</p>
+      </div>
+    </div>
+
+    <h2>OpenCopilot Guard vs. Cloud Security Wrappers</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Capability</th>
+          <th>OpenCopilot Guard (Apache-2.0)</th>
+          <th>Cloud AppSec / AI Safety SaaS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Private repositories &amp; unlimited seats</td>
+          <td class="ok">$0 / month forever</td>
+          <td>$499+/mo credit tiers</td>
+        </tr>
+        <tr>
+          <td>Source code &amp; prompt privacy</td>
+          <td class="ok">100% local / your own runner</td>
+          <td>Uploaded to third-party cloud</td>
+        </tr>
+        <tr>
+          <td>PR diff + CI/CD + npm lifecycle + AST + SARIF</td>
+          <td class="ok">Built-in, zero dependencies</td>
+          <td>Proprietary cloud runners</td>
+        </tr>
+        <tr>
+          <td>Prompt injection &amp; PII/secret firewall SDK</td>
+          <td class="ok">Local (&lt;2ms, offline)</td>
+          <td>Remote API hop</td>
+        </tr>
+        <tr>
+          <td>Optional LLM semantic review</td>
+          <td class="ok">Local GPU (AitherZeal-35B) or BYOK</td>
+          <td>Vendor-locked cloud models</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <footer>
+      <span class="mono">Aitherium · OpenCopilot v0.2.0 (Apache-2.0)</span>
+      <span><a href="https://github.com/Aitherium/opencopilot">github.com/Aitherium/opencopilot</a> · <a href="https://opencopilot.dev">opencopilot.dev</a></span>
+    </footer>
+  </div>
+</body>
+</html>

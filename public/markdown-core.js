@@ -915,6 +915,11 @@
       s = s.replace(/(^|[\s(])#(\d{1,5})\b/g, (_, pre, num) => {
         return pre + vault.put('<button type="button" class="ref" data-act="ref" data-n="' + num + '">#' + num + '</button>');
       });
+      // Space / project cross-link refs: s/<slug> (e.g. s/salescompel, s/aitherium)
+      s = s.replace(/(^|[\s(])s\/([a-z0-9][a-z0-9-]{1,47})\b/gi, (_, pre, slug) => {
+        const cleanSlug = String(slug).toLowerCase();
+        return pre + vault.put('<button type="button" class="ref space-ref" data-act="openspaceref" data-slug="' + escapeHtml(cleanSlug) + '">s/' + escapeHtml(cleanSlug) + '</button>');
+      });
     }
 
     // Single newlines -> <br>

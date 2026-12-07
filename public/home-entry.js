@@ -1,7 +1,0 @@
-// Bridges the pure ESM search-core and generated ecosystem/awpack catalog into openAW without inline scripts.
-import { tokens, rankDocs, cap, moreLabel } from './search-core.js'
-import { ECOSYSTEM_CATALOG } from './ecosystem-catalog.js'
-
-window.__openawSearchCore = Object.freeze({ tokens, rankDocs, cap, moreLabel })
-window.__openawEcosystem = ECOSYSTEM_CATALOG
-try { window.dispatchEvent(new CustomEvent('openaw:catalog-ready')) } catch (_) {}

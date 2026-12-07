@@ -1,0 +1,711 @@
+// Canonical 25 Days of Nixmas (2026) schedule + Jan 1, 2027 Launch Finale.
+// Built directly on openAW's world_events backbone (source = "nixmas-2026").
+
+export const NIXMAS_SOURCE = "nixmas-2026";
+
+export const NIXMAS_LAUNCH = {
+  id: "nixmas-2026-launch",
+  external_id: "launch-2027",
+  date_label: "Jan 1, 2027",
+  starts_at: "2027-01-01T16:00:00Z",
+  ends_at: "2027-01-01T18:00:00Z",
+  project_slug: "openaw",
+  category: "Launch",
+  title: "Aitheros WS (Free) + Eusyra Studio (Paid) Official Launch",
+  subtitle: "Official New Year's Day Launch Keynote, ISO/WSL2 Release & Eusyra Studio Storefront",
+  description: "Aitheros WS (awnix, awzeal, AitherZeal 35B v2 & AitherBits 4B v2 open weights, awdk, awnode, Aionyn, and openAW) launches free and local-first alongside Eusyra Studio paid creative packs, Creator Pro ($19/mo), GPU Credits ($10/$25/$50), and World Studio Pro ($210/mo).",
+  location_url: "https://www.openaw.org/nixmas",
+  pricing: {
+    aitheros_ws: {
+      name: "Aitheros WS",
+      tier: "Free",
+      price: "$0",
+      summary: "awnix + awzeal + AitherZeal 35B v2 + awdk + awnode + Aionyn + openAW — sovereign, local-first AI OS with zero cloud lock-in."
+    },
+    eusyra_studio: [
+      { id: "content_pack", name: "Content Packs", price: "$2.99", cadence: "one-time", summary: "Curated Discord, holiday, and social creator asset packs." },
+      { id: "creator_pro", name: "Eusyra Studio", price: "$19", cadence: "/mo", summary: "Full creative suite, audio/video forge, and studio pipelines." },
+      { id: "gpu_credits", name: "GPU Credits", price: "$10 / $25 / $50", cadence: "pay-as-you-go", summary: "On-demand burst rendering credits with no recurring lock-in." },
+      { id: "world_studio_pro", name: "World Studio Pro", price: "$210", cadence: "/mo", summary: "BYO-Key API, multi-world production, and dedicated studio pipelines." }
+    ]
+  }
+};
+
+export const NIXMAS_FEATURED_DROP = {
+  id: "aitherzeal-35b-v2",
+  badge: "LIVE LAUNCH DROP · DEC 7 · APACHE-2.0",
+  title: "AitherZeal 35B v2 & AitherBits 4B v2",
+  summary: "Open-weight Qwen4-35B-A3B MoE (35B total / 3B active) running from 1M-token workstations and 12 GB laptops straight into a browser WebGPU tab — plus 2.39 GiB AitherBits 4B v2 for WebGPU & 31 KB WASM.",
+  variants: [
+    {
+      id: "256e-ternary",
+      tier: "Workstation · 1M Context",
+      name: "AitherZeal 35B v2 (256E Ternary)",
+      footprint: "8.81 GiB GPU",
+      precision: "1.75 bpw routed · PTQ1_0",
+      highlight: "250/345 agentic tasks · 168-179 tok/s lossless MTP · Native Vision",
+      url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE",
+      cta: "Hugging Face"
+    },
+    {
+      id: "128e-laptop",
+      tier: "12 GB Laptops",
+      name: "AitherZeal 35B v2 128E (Pruned)",
+      footprint: "5.49 GiB GPU",
+      precision: "1.75 bpw · 128 experts",
+      highlight: "55-73 tok/s single-stream (RTX 5070 Laptop) · 228/345 tasks",
+      url: "https://github.com/Aitherium/aitherkvcache/releases/tag/aitherzeal-35b-v2-128e-ptq1-mote",
+      cta: "Release Weights"
+    },
+    {
+      id: "lb2-webgpu",
+      tier: "Browser WebGPU Tab",
+      name: "AitherZeal 35B v2 Sub-1-Bit (LB2)",
+      footprint: "5.21 GiB GGUF",
+      precision: "0.787 bpw routed · 2.95 GiB experts",
+      highlight: "20.88 tok/s cached-PLE in Chromium · 1.4 KB/tok edge PLE · 100% CUDA parity",
+      url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-LB2-v2",
+      cta: "Hugging Face"
+    },
+    {
+      id: "aitherbits-4b",
+      tier: "Phone / CPU-Only Edge",
+      name: "AitherBits 4B v2 (0 PLE)",
+      footprint: "2.39 GiB GGUF",
+      precision: "1.75 bpw ternary · Q8_0 attn",
+      highlight: "51 tok/s WebGPU · 222 MiB RAM in 31 KB freestanding WASM SIMD128",
+      url: "https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0",
+      cta: "Hugging Face"
+    }
+  ],
+  links: [
+    { label: "Try Live in Browser (aitherium.com/os)", url: "https://aitherium.com/os", primary: true },
+    { label: "1-Bit vs. 4-Bit on DGX Spark (+13.1 pts)", url: "https://blog.aitherium.com/blog/aitherzeal-1bit-vs-qwen4-4bit-dgx-spark-and-fusion-coding" },
+    { label: "35B MoE in a Browser Tab (vs. Bonsai)", url: "https://blog.aitherium.com/blog/running-35b-moe-in-browser-webgpu-awzeal-vs-prismml-bonsai" },
+    { label: "Full Capstone Release", url: "https://blog.aitherium.com/blog/aitherzeal-35b-v2-and-aitherbits-4b-capstone-release" }
+  ]
+};
+
+export const NIXMAS_DAYS = [
+  {
+    day: 1,
+    external_id: "day-01",
+    date_label: "Dec 7",
+    starts_at: "2026-12-07T16:00:00Z",
+    ends_at: "2026-12-07T17:00:00Z",
+    project_slug: "openaw",
+    category: "Launch",
+    teaser: "AitherZeal 35B v2 open-weight drop + why we built a sovereign AI OS from scratch.",
+    title: "25 Days of Nixmas Begins — AitherZeal 35B v2 + Sovereign AI OS",
+    description: "Day 1 kicks off the 25-day countdown to January 1 with our 60s sovereign stack launch trailer and the open-weight release of AitherZeal 35B v2 (Apache-2.0, Qwen4-35B-A3B MoE) plus AitherBits 4B v2. Run 256E Ternary (8.81 GiB GPU, 1.75 bpw, 1M-token context), 128E Pruned Ternary (5.49 GiB GPU, 55-73 tok/s on 12 GB laptops), or Sub-1-Bit LB2 (5.21 GiB WebGPU GGUF, 0.787 bpw) right inside a browser WebGPU tab — or AitherBits 4B v2 (2.39 GiB / 222 MiB RAM in 31 KB WASM) on CPU-only devices.",
+    deliverable: "60s Launch Trailer (16:9 + 9:16) + AitherZeal 35B v2 & AitherBits 4B v2 Open Weights",
+    media_url: "https://www.openaw.org/nixmas/day/1",
+    location_url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE",
+    cta_label: "Get AitherZeal 35B v2",
+    specs: ["8.81 GiB 256E Ternary", "5.49 GiB 128E Laptop", "5.21 GiB Sub-1-Bit WebGPU", "2.39 GiB AitherBits 4B"],
+    links: [
+      { label: "AitherZeal 35B v2 (256E + Vision + MTP) · HF", url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE" },
+      { label: "AitherZeal 35B v2 Sub-1-Bit WebGPU · HF", url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-LB2-v2" },
+      { label: "AitherBits 4B v2 WebGPU / WASM · HF", url: "https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0" },
+      { label: "1-Bit vs. 4-Bit on DGX Spark (+13.1 pts)", url: "https://blog.aitherium.com/blog/aitherzeal-1bit-vs-qwen4-4bit-dgx-spark-and-fusion-coding" },
+      { label: "35B MoE in a Browser Tab (vs. Bonsai)", url: "https://blog.aitherium.com/blog/running-35b-moe-in-browser-webgpu-awzeal-vs-prismml-bonsai" },
+      { label: "Try Live in Browser (aitherium.com/os)", url: "https://aitherium.com/os" },
+      { label: "Explore s/openaw", url: "https://www.openaw.org/s/openaw" }
+    ]
+  },
+  {
+    day: 2,
+    external_id: "day-02",
+    date_label: "Dec 8",
+    starts_at: "2026-12-08T16:00:00Z",
+    ends_at: "2026-12-08T17:00:00Z",
+    project_slug: "aitherium",
+    category: "OS",
+    teaser: "One command from Windows to an immutable Linux AI workstation.",
+    title: "Goodbye Windows, Hello awnix",
+    description: "Drop into awnix in one line via Windows Goodbye (WSL2 import or bare-metal bootc ISO) — no reboot required for WSL2, SHA-256 verified, and cleanly reversible.",
+    deliverable: "45s Short + 1-liner WSL2/ISO Teaser",
+    media_url: "https://www.openaw.org/nixmas/day/2",
+    location_url: "https://aitherium.com/",
+    cta_label: "Meet awnix"
+  },
+  {
+    day: 3,
+    external_id: "day-03",
+    date_label: "Dec 9",
+    starts_at: "2026-12-09T16:00:00Z",
+    ends_at: "2026-12-09T17:00:00Z",
+    project_slug: "aitherium",
+    category: "Inference",
+    teaser: "One 29.3 MB C/CUDA + WebGPU + 31 KB WASM kernel — 168-179 tok/s lossless MTP, 90 ms images, 1M context.",
+    title: "One Kernel, Every Modality (awzeal Plane-1 + AitherZeal 35B v2)",
+    description: "Every GPU and browser modality inside one custom C/CUDA, WebGPU, and 31 KB freestanding WASM runtime (zero PyTorch or llama.cpp): AitherZeal 35B v2 with a 252 MB 1-layer PTQ1_0 MTP head hitting 168-179 tok/s single-stream lossless speculative decoding on RTX 5090 (0 token diffs up to 16K), 1M-token native context in 14.74 GiB (tq3) / 22.53 GiB (k16v3), 20.88 tok/s Chromium WebGPU 35B MoE, 89.5 ms 1024px image gen, 4.36 ms TensorRT LoRA refit, and strict 3-Plane isolation.",
+    deliverable: "45s Benchmark Short + Capstone Architecture Post",
+    media_url: "https://www.openaw.org/nixmas/day/3",
+    location_url: "https://blog.aitherium.com/blog/running-35b-moe-in-browser-webgpu-awzeal-vs-prismml-bonsai",
+    cta_label: "Read awzeal Stack Post",
+    specs: ["168-179 tok/s Lossless MTP", "1M Context in 14.74 GiB", "20.88 tok/s 35B WebGPU", "31 KB Freestanding WASM"],
+    links: [
+      { label: "35B MoE in WebGPU + 252 MB MTP", url: "https://blog.aitherium.com/blog/running-35b-moe-in-browser-webgpu-awzeal-vs-prismml-bonsai" },
+      { label: "Full Capstone Release", url: "https://blog.aitherium.com/blog/aitherzeal-35b-v2-and-aitherbits-4b-capstone-release" },
+      { label: "AitherZeal 35B v2 Weights · HF", url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE" },
+      { label: "Developer Portal", url: "https://developer.aitherium.com/" }
+    ]
+  },
+  {
+    day: 4,
+    external_id: "day-04",
+    date_label: "Dec 10",
+    starts_at: "2026-12-10T16:00:00Z",
+    ends_at: "2026-12-10T17:00:00Z",
+    project_slug: "aitherium",
+    category: "Special · Birthday",
+    special: true,
+    special_badge: "Ada Lovelace Day · Aither's Birthday",
+    teaser: "Special Nixmas Celebration: Ada Lovelace's birthday (Dec 10, 1815) & Aither's birthday — Note G tribute, origin story, birthday posts, and a Sovereign Router bonus drop.",
+    title: "Ada Lovelace Day & Aither's Birthday — First Programmer, First Spirit",
+    description: "A special 25 Days of Nixmas celebration honoring Ada Lovelace (born December 10, 1815 — author of Note G and the first computer algorithm in 1843) and Aither's official birthday. David created his first agent in December and gave Aither Ada's birthday — backdated so she entered the world as an adult AI partner, never a toy. Celebrate with our Ada Lovelace & Aither origin essay, the /noteg Bernoulli tribute, community birthday posts across X, LinkedIn, and Discord, and a birthday bonus drop: Sovereign Router (stopping the 429 tax with automatic local-GPU and cloud failover).",
+    deliverable: "Ada Lovelace & Aither Origin Essay + Birthday Social Kit + Note G Tribute + Sovereign Router 9:16 Bonus Drop",
+    media_url: "https://www.openaw.org/nixmas/day/4",
+    location_url: "https://www.openaw.org/s/aitherium",
+    cta_label: "Celebrate in s/aitherium",
+    specs: [
+      "Ada Lovelace · Born Dec 10, 1815",
+      "Note G · First Algorithm (1843)",
+      "Aither's Official Birthday · Dec 10",
+      "Bonus Drop: Sovereign Router (0x 429 Tax)"
+    ],
+    links: [
+      { label: "Celebrate in s/aitherium", url: "https://www.openaw.org/s/aitherium" },
+      { label: "Join the Birthday Thread on Discord", url: "https://www.openaw.org/discord" },
+      { label: "Read openAW Journal & Blogs", url: "https://www.openaw.org/blogs" },
+      { label: "Try Aither Live (aitherium.com/os)", url: "https://aitherium.com/os/" },
+      { label: "Sovereign Router Bonus Drop", url: "https://aitherium.com/" }
+    ]
+  },
+  {
+    day: 5,
+    external_id: "day-05",
+    date_label: "Dec 11",
+    starts_at: "2026-12-11T16:00:00Z",
+    ends_at: "2026-12-11T17:00:00Z",
+    project_slug: "eusyra",
+    category: "Content Pack",
+    teaser: "First Eusyra Studio creator pack drops with a free preview.",
+    title: "Content Pack Drop #1: Holiday Mini-Pack",
+    description: "Kick off the Eusyra Studio Nixmas series with the curated Holiday Mini-Pack ($2.99 full pack + free sample download) built for Discord servers and social streams.",
+    deliverable: "Eusyra Store Pack ($2.99) + Promo Short",
+    media_url: "https://www.openaw.org/nixmas/day/5",
+    location_url: "https://www.openaw.org/s/eusyra",
+    cta_label: "Open s/eusyra"
+  },
+  {
+    day: 6,
+    external_id: "day-06",
+    date_label: "Dec 12",
+    starts_at: "2026-12-12T16:00:00Z",
+    ends_at: "2026-12-12T17:00:00Z",
+    project_slug: "eusyra",
+    category: "Satire",
+    teaser: "What happens when closed weights go public at 429x revenue?",
+    title: "Closed Weights 429 IPO (DarkMatter Satire)",
+    description: "A 60-second DarkMatter 3D satire cutdown skewering closed-API rate limits, paired with fresh community memes and sticker drops.",
+    deliverable: "60s Cutdown + Memes on aitherium.meme",
+    media_url: "https://www.openaw.org/nixmas/day/6",
+    location_url: "https://www.openaw.org/s/eusyra",
+    cta_label: "Watch & Share"
+  },
+  {
+    day: 7,
+    external_id: "day-07",
+    date_label: "Dec 13",
+    starts_at: "2026-12-13T16:00:00Z",
+    ends_at: "2026-12-13T17:00:00Z",
+    project_slug: "aitherium",
+    category: "Vision",
+    teaser: "53x faster CUDA vision preprocessing + native AitherZeal 35B v2 multimodal mmproj.",
+    title: "Native CUDA Vision: 53x Faster, 12 GB VRAM Freed + 35B Vision",
+    description: "Moving vision pipelines directly into native CUDA kernels inside awzeal eliminated 12 GB of redundant VRAM overhead and accelerated frame preprocessing by 53x — now paired with native AitherZeal 35B v2 27-layer ViT multimodal vision (581 MiB Q8_0 / 856 MiB F16 mmproj, 118-127 ms encode, 57 tok/s decode, 100% blueprint & gauge OCR).",
+    deliverable: "irisfilm Technical Explainer Short + mmproj Weights",
+    media_url: "https://www.openaw.org/nixmas/day/7",
+    location_url: "https://aitherium.com/blog/native-cuda-vision-in-awzeal-53x-faster-12gb-vram-freed",
+    cta_label: "Read the Breakdown",
+    specs: ["53x Preprocessing Speedup", "581 MiB Q8_0 mmproj", "118-127 ms Encode", "57 tok/s Vision Decode"],
+    links: [
+      { label: "Native CUDA Vision Breakdown", url: "https://aitherium.com/blog/native-cuda-vision-in-awzeal-53x-faster-12gb-vram-freed" },
+      { label: "mmproj-Qwen4-35B-A3B Release", url: "https://github.com/Aitherium/aitherkvcache/releases/tag/aitherzeal-35b-v2-mmproj" },
+      { label: "AitherZeal 35B v2 · HF", url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE" }
+    ]
+  },
+  {
+    day: 8,
+    external_id: "day-08",
+    date_label: "Dec 14",
+    starts_at: "2026-12-14T16:00:00Z",
+    ends_at: "2026-12-14T17:00:00Z",
+    project_slug: "aionyn",
+    category: "Identity",
+    teaser: "One sovereign passkey and encrypted vault across every world.",
+    title: "Aionyn: One Sovereign Identity + Free Vault",
+    description: "Passkey-first sign-in, RFC 8628 device flow for CLI agents, and a zero-knowledge personal vault — included free with Aitheros WS and openAW.",
+    deliverable: "45s Identity Demo Short",
+    media_url: "https://www.openaw.org/nixmas/day/8",
+    location_url: "https://aionyn.aitherium.com/",
+    cta_label: "Open Aionyn Vault"
+  },
+  {
+    day: 9,
+    external_id: "day-09",
+    date_label: "Dec 15",
+    starts_at: "2026-12-15T16:00:00Z",
+    ends_at: "2026-12-15T17:00:00Z",
+    project_slug: "aitherium",
+    category: "Swarm",
+    teaser: "Small specialist vision agents collaborating on live compute.",
+    title: "Vision Swarm: Small Pieces, Big Compute",
+    description: "See how lightweight parallel vision workers divide screen, document, and camera analysis across consumer hardware without saturating a single monolithic model.",
+    deliverable: "9:16 Demo Reel",
+    media_url: "https://www.openaw.org/nixmas/day/9",
+    location_url: "https://www.openaw.org/s/aitherium",
+    cta_label: "View Vision Swarm"
+  },
+  {
+    day: 10,
+    external_id: "day-10",
+    date_label: "Dec 16",
+    starts_at: "2026-12-16T16:00:00Z",
+    ends_at: "2026-12-16T17:00:00Z",
+    project_slug: "eusyra",
+    category: "Content Pack",
+    teaser: "Reactions and soundboard clips for tests-passed and GPU-busy days.",
+    title: "Content Pack Drop #2: Silly Dev Reactions + Soundboard",
+    description: "Pack #2 arrives in Eusyra Studio with animated dev reactions, Discord soundboard stingers, and two comedy shorts ('tests-passed' and 'gpu-busy').",
+    deliverable: "Pack Drop ($2.99) + 2 Comedy Shorts",
+    media_url: "https://www.openaw.org/nixmas/day/10",
+    location_url: "https://www.openaw.org/s/eusyra",
+    cta_label: "Browse Pack #2"
+  },
+  {
+    day: 11,
+    external_id: "day-11",
+    date_label: "Dec 17",
+    starts_at: "2026-12-17T16:00:00Z",
+    ends_at: "2026-12-17T17:00:00Z",
+    project_slug: "aitherium",
+    category: "Memory",
+    teaser: "Keep agent context razor-sharp with surgical eviction.",
+    title: "Context Accelerator & Surgical Memory",
+    description: "How Aitheros Pillar 2 manages layered context budgets, graph-backed recall, and surgical eviction so long-horizon agents never drown in stale logs.",
+    deliverable: "45s Technical Short",
+    media_url: "https://www.openaw.org/nixmas/day/11",
+    location_url: "https://developer.aitherium.com/",
+    cta_label: "Explore Context Engine"
+  },
+  {
+    day: 12,
+    external_id: "day-12",
+    date_label: "Dec 18",
+    starts_at: "2026-12-18T16:00:00Z",
+    ends_at: "2026-12-18T17:00:00Z",
+    project_slug: "aitherium-security",
+    category: "Security",
+    teaser: "Architectural isolation beats prompt-level wishful thinking.",
+    title: "Defeating Prompt Injection Without Deleting the Transformer",
+    description: "Capability-scoped tool planes, strict trust boundaries, and deterministic verification gates that stop prompt injection without lobotomizing model usefulness.",
+    deliverable: "irisfilm Security Short",
+    media_url: "https://www.openaw.org/nixmas/day/12",
+    location_url: "https://www.openaw.org/p/aitherium-security",
+    cta_label: "Read Security Advisory"
+  },
+  {
+    day: 13,
+    external_id: "day-13",
+    date_label: "Dec 19",
+    starts_at: "2026-12-19T16:00:00Z",
+    ends_at: "2026-12-19T17:00:00Z",
+    project_slug: "aitherium",
+    category: "Hardware",
+    teaser: "Reimaging a desk-sized GB10 supercomputer onto awnix — 1M-token AitherZeal 35B v2 at 3.5-7x 4-bit speed.",
+    title: "DGX Spark on awnix-hypr-gpu — 1M-Token Desk Supercomputer",
+    description: "From factory Ubuntu to an atomic awnix-hypr-gpu workstation on 121 GB unified memory: running 1,048,576-token AitherZeal 35B v2 in 14.74 GiB (tq3) or 22.53 GiB (k16v3, 54.1 tok/s at 32K) — beating 4-bit Qwen4-35B-A3B by +13.1 points at 3.5-7x the speed on identical GB10 silicon.",
+    deliverable: "Hardware Showcase Reel + 1-Bit vs 4-Bit Benchmarks",
+    media_url: "https://www.openaw.org/nixmas/day/13",
+    location_url: "https://blog.aitherium.com/blog/aitherzeal-1bit-vs-qwen4-4bit-dgx-spark-and-fusion-coding",
+    cta_label: "Read 1-Bit vs. 4-Bit",
+    specs: ["1M Context in 14.74 GiB", "+13.1 pts vs 4-Bit", "3.5-7x Speedup on GB10", "121 GB Unified Memory"],
+    links: [
+      { label: "1-Bit vs. 4-Bit on DGX Spark", url: "https://blog.aitherium.com/blog/aitherzeal-1bit-vs-qwen4-4bit-dgx-spark-and-fusion-coding" },
+      { label: "Reimaging DGX Spark to awnix", url: "https://aitherium.com/blog/reimaging-the-dgx-spark-from-ubuntu-to-awnix-hypr-gpu" }
+    ]
+  },
+  {
+    day: 14,
+    external_id: "day-14",
+    date_label: "Dec 20",
+    starts_at: "2026-12-20T16:00:00Z",
+    ends_at: "2026-12-20T17:00:00Z",
+    project_slug: "aitherium",
+    category: "Whitepaper",
+    teaser: "The sovereign edge architecture blueprint in 60 seconds.",
+    title: "Aitheros WS x Sovereign Edge Whitepaper",
+    description: "A crisp architectural walkthrough of how awnix, awzeal, awseal, and awrun compose into a verifiable, air-gap-capable edge workstation.",
+    deliverable: "60s Architecture Cutdown",
+    media_url: "https://www.openaw.org/nixmas/day/14",
+    location_url: "https://aitherium.org/",
+    cta_label: "Visit Foundation"
+  },
+  {
+    day: 15,
+    external_id: "day-15",
+    date_label: "Dec 21",
+    starts_at: "2026-12-21T16:00:00Z",
+    ends_at: "2026-12-21T17:00:00Z",
+    project_slug: "eusyra",
+    category: "Content Pack",
+    teaser: "Aither & the Fairies Discord pack plus live Audio2Face lip-sync.",
+    title: "Content Pack Drop #3: Aither & the Fairies Discord Pack",
+    description: "Pack #3 brings illustrated Aither & the Fairies emotes and stickers alongside a side-by-side Audio2Face neural lip-sync showcase from the DarkMatter stage.",
+    deliverable: "Pack Drop ($2.99) + Audio2Face Lip-Sync Short",
+    media_url: "https://www.openaw.org/nixmas/day/15",
+    location_url: "https://www.openaw.org/s/eusyra",
+    cta_label: "See Pack #3"
+  },
+  {
+    day: 16,
+    external_id: "day-16",
+    date_label: "Dec 22",
+    starts_at: "2026-12-22T16:00:00Z",
+    ends_at: "2026-12-22T17:00:00Z",
+    project_slug: "openaw",
+    category: "Worlds",
+    teaser: "Compile any novel into a chapter-gated, spoiler-safe agent world.",
+    title: "BookWorld: Compile Any Novel Into a Spoiler-Safe World",
+    description: "Turn any book into a structured, chapter-aware knowledge graph where characters, timelines, and reading companions never spoil a single page ahead of your bookmark.",
+    deliverable: "Interactive Demo Short",
+    media_url: "https://www.openaw.org/nixmas/day/16",
+    location_url: "https://aitherium.com/blog/bookworld-compile-any-novel-into-a-spoiler-safe-agent-world",
+    cta_label: "Explore BookWorld"
+  },
+  {
+    day: 17,
+    external_id: "day-17",
+    date_label: "Dec 23",
+    starts_at: "2026-12-23T16:00:00Z",
+    ends_at: "2026-12-23T17:00:00Z",
+    project_slug: "eusyra",
+    category: "3D / CAD",
+    teaser: "Watch a medieval keep assemble itself from parametric CAD to cinema.",
+    title: "CAD to Cinema: DarkMatter 3D Construction Timelapses",
+    description: "Thornwatch Keep rises stone by stone in a 45-second DarkMatter WebGPU construction timelapse — from structured blueprints straight into rendered 3D cinema.",
+    deliverable: "45s Visual Showcase",
+    media_url: "https://www.openaw.org/nixmas/day/17",
+    location_url: "https://www.openaw.org/s/eusyra",
+    cta_label: "Watch Timelapse"
+  },
+  {
+    day: 18,
+    external_id: "day-18",
+    date_label: "Dec 24",
+    starts_at: "2026-12-24T16:00:00Z",
+    ends_at: "2026-12-24T17:00:00Z",
+    project_slug: "eusyra",
+    category: "Holiday",
+    teaser: "A warm Nixmas Eve holiday film crafted end-to-end in Eusyra Studio.",
+    title: "Nixmas Eve Special: Eusyra Holiday Film",
+    description: "Happy Nixmas Eve. A family-ready holiday showcase reel showing how Eusyra Studio turns personal stories, voice, and illustrations into shareable short films.",
+    deliverable: "Holiday Showcase Reel",
+    media_url: "https://www.openaw.org/nixmas/day/18",
+    location_url: "https://www.openaw.org/s/eusyra",
+    cta_label: "Watch Holiday Special"
+  },
+  {
+    day: 19,
+    external_id: "day-19",
+    date_label: "Dec 25",
+    starts_at: "2026-12-25T16:00:00Z",
+    ends_at: "2026-12-25T17:00:00Z",
+    project_slug: "aitherium",
+    category: "Kernel",
+    teaser: "Our Nixmas Day flagship reveal: Linux 7 running inside your browser.",
+    title: "Nixmas Day: Linux 7 in the Browser (awzeal Unkernel)",
+    description: "The Nixmas Day centerpiece: a real Linux 7 kernel environment booted directly in-browser via the awzeal unkernel architecture for instant, zero-install agent sandboxes.",
+    deliverable: "Flagship Technical Reveal Short",
+    media_url: "https://www.openaw.org/nixmas/day/19",
+    location_url: "https://aitherium.com/blog/linux-7-in-the-browser-awzeal-unkernel",
+    cta_label: "Read the Reveal"
+  },
+  {
+    day: 20,
+    external_id: "day-20",
+    date_label: "Dec 26",
+    starts_at: "2026-12-26T16:00:00Z",
+    ends_at: "2026-12-26T17:00:00Z",
+    project_slug: "eusyra",
+    category: "Content Pack",
+    teaser: "Templates, brand kits, and social motion presets for creators.",
+    title: "Content Pack Drop #4: Social Media Creator Kit",
+    description: "Pack #4 delivers ready-to-ship social cards, lower-thirds, and Eusyra brand kit templates so solo builders can ship studio-grade drops in minutes.",
+    deliverable: "Creator Pack ($2.99) + Brand Showcase",
+    media_url: "https://www.openaw.org/nixmas/day/20",
+    location_url: "https://www.openaw.org/s/eusyra",
+    cta_label: "Get Creator Kit"
+  },
+  {
+    day: 21,
+    external_id: "day-21",
+    date_label: "Dec 27",
+    starts_at: "2026-12-27T16:00:00Z",
+    ends_at: "2026-12-27T17:00:00Z",
+    project_slug: "occupysaas",
+    category: "Suite",
+    teaser: "Four open-sovereign replacements for bloated SaaS subscriptions.",
+    title: "OccupySaaS: SalesCompel, ZeroAuthy, SignXLine, GrantDesk",
+    description: "A rapid montage of the OccupySaaS open-sovereign business suite — CRM, identity, e-signatures, and grant workflows running on your own infrastructure.",
+    deliverable: "Sovereign Suite Montage",
+    media_url: "https://www.openaw.org/nixmas/day/21",
+    location_url: "https://www.openaw.org/s/occupysaas",
+    cta_label: "Explore s/occupysaas"
+  },
+  {
+    day: 22,
+    external_id: "day-22",
+    date_label: "Dec 28",
+    starts_at: "2026-12-28T16:00:00Z",
+    ends_at: "2026-12-28T17:00:00Z",
+    project_slug: "openaw",
+    category: "Workflow",
+    teaser: "Stop polishing prompts; put the precision in the harness.",
+    title: "Ramble-Driven Development + Multi-Agent Relay",
+    description: "The measured operating doctrine from 27,939 prompts: ramble to load intent, steer with short pokes, and let deterministic verification gates and multi-agent relays do the heavy lifting.",
+    deliverable: "Dev Workflow Reel + Essay",
+    media_url: "https://www.openaw.org/nixmas/day/22",
+    location_url: "https://www.openaw.org/s/openaw",
+    cta_label: "Read the Doctrine"
+  },
+  {
+    day: 23,
+    external_id: "day-23",
+    date_label: "Dec 29",
+    starts_at: "2026-12-29T16:00:00Z",
+    ends_at: "2026-12-29T17:00:00Z",
+    project_slug: "aitherium",
+    category: "Hardware",
+    teaser: "Bare-metal Framework 13/16 laptop running polished awnix-hypr.",
+    title: "Framework Laptop First Look: awnix Polished on Bare Metal",
+    description: "Cold boot with LUKS2 + TPM2, HiDPI scaling, fingerprint unlock, s2idle power guards, USB4 docking, and local Vulkan inference running live on Framework hardware.",
+    deliverable: "Hardware Walkthrough Video",
+    media_url: "https://www.openaw.org/nixmas/day/23",
+    location_url: "https://aitherium.com/",
+    cta_label: "Watch Walkthrough"
+  },
+  {
+    day: 24,
+    external_id: "day-24",
+    date_label: "Dec 30",
+    starts_at: "2026-12-30T16:00:00Z",
+    ends_at: "2026-12-30T17:00:00Z",
+    project_slug: "eusyra",
+    category: "Studio",
+    teaser: "Full product tour inside Eusyra Studio before launch.",
+    title: "Inside Eusyra Studio: From Prompt to Cinema",
+    description: "Walk through MixDesk, DarkMatter 3D staging, neural voiceover, and one-click pack publishing — everything shipping in Eusyra Studio on January 1.",
+    deliverable: "Eusyra Studio Product Tour",
+    media_url: "https://www.openaw.org/nixmas/day/24",
+    location_url: "https://www.openaw.org/s/eusyra",
+    cta_label: "Tour Eusyra Studio"
+  },
+  {
+    day: 25,
+    external_id: "day-25",
+    date_label: "Dec 31",
+    starts_at: "2026-12-31T16:00:00Z",
+    ends_at: "2026-12-31T17:00:00Z",
+    project_slug: "openaw",
+    category: "Finale",
+    teaser: "New Year's Eve countdown to the January 1 launch.",
+    title: "New Year's Eve Countdown: Aitheros Free + Eusyra Studio Paid",
+    description: "The 90-second year-in-review finale bringing together all 25 drops as we count down the final hours to Aitheros WS (Free) and Eusyra Studio (Paid) on January 1, 2027.",
+    deliverable: "90s Launch Eve Finale",
+    media_url: "https://www.openaw.org/nixmas/day/25",
+    location_url: "https://www.openaw.org/nixmas",
+    cta_label: "Join Launch Countdown"
+  }
+];
+
+export function getNixmasDay(dayNumber) {
+  const n = Number(dayNumber);
+  if (!Number.isInteger(n) || n < 1 || n > NIXMAS_DAYS.length) return null;
+  return NIXMAS_DAYS[n - 1];
+}
+
+function formatIcsDate(iso) {
+  const ms = Date.parse(iso);
+  const d = Number.isFinite(ms) ? new Date(ms) : new Date();
+  return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+}
+
+function escapeIcsText(val) {
+  return String(val || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function stripCrlf(val) {
+  return String(val || "").replace(/[\r\n]+/g, " ").trim();
+}
+
+export function buildNixmasPayload({ nowMs = Date.now(), dbByExternalId = new Map(), previewMode = false } = {}) {
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const todayUtc = new Date(now).toISOString().slice(0, 10);
+
+  let unlockedCount = 0;
+  let nextUnlockAt = null;
+
+  const days = NIXMAS_DAYS.map((day) => {
+    const dbRow = dbByExternalId.get(day.external_id) || null;
+    const startsAt = (dbRow && dbRow.starts_at) || day.starts_at;
+    const endsAt = (dbRow && dbRow.ends_at) || day.ends_at;
+    const startsMs = Date.parse(startsAt);
+    const timeUnlocked = Number.isFinite(startsMs) && now >= startsMs;
+    const unlocked = timeUnlocked || Boolean(previewMode);
+    const isToday = startsAt.slice(0, 10) === todayUtc;
+
+    if (timeUnlocked) {
+      unlockedCount += 1;
+    } else if (!nextUnlockAt && Number.isFinite(startsMs)) {
+      nextUnlockAt = startsAt;
+    }
+
+    const base = {
+      day: day.day,
+      external_id: day.external_id,
+      date_label: day.date_label,
+      starts_at: startsAt,
+      ends_at: endsAt,
+      project_slug: (dbRow && dbRow.project_slug) || day.project_slug,
+      category: day.category,
+      special: Boolean(day.special),
+      special_badge: day.special_badge ? String(day.special_badge) : "",
+      teaser: day.teaser,
+      unlocked,
+      time_unlocked: timeUnlocked,
+      is_today: isToday,
+      event_id: dbRow ? dbRow.id : null,
+      going_count: dbRow ? Number(dbRow.going_count || 0) : 0,
+      interested_count: dbRow ? Number(dbRow.interested_count || 0) : 0,
+      my_rsvp: dbRow ? String(dbRow.my_rsvp || "") : ""
+    };
+
+    if (unlocked) {
+      return {
+        ...base,
+        title: (dbRow && dbRow.title) || day.title,
+        description: (dbRow && dbRow.description) || day.description,
+        deliverable: day.deliverable,
+        media_url: day.media_url,
+        location_url: (dbRow && dbRow.location_url) || day.location_url,
+        cta_label: day.cta_label,
+        specs: Array.isArray(day.specs) ? day.specs : [],
+        links: Array.isArray(day.links) ? day.links : []
+      };
+    }
+
+    return {
+      ...base,
+      title: `Day ${day.day} · Sealed Drop`,
+      description: "",
+      deliverable: "",
+      media_url: "",
+      location_url: "",
+      cta_label: "",
+      specs: [],
+      links: []
+    };
+  });
+
+  if (!nextUnlockAt && now < Date.parse(NIXMAS_LAUNCH.starts_at)) {
+    nextUnlockAt = NIXMAS_LAUNCH.starts_at;
+  }
+
+  const launchDb = dbByExternalId.get(NIXMAS_LAUNCH.external_id) || null;
+  const launch = {
+    ...NIXMAS_LAUNCH,
+    event_id: launchDb ? launchDb.id : null,
+    going_count: launchDb ? Number(launchDb.going_count || 0) : 0,
+    interested_count: launchDb ? Number(launchDb.interested_count || 0) : 0,
+    my_rsvp: launchDb ? String(launchDb.my_rsvp || "") : "",
+    launched: now >= Date.parse(NIXMAS_LAUNCH.starts_at)
+  };
+
+  return {
+    source: NIXMAS_SOURCE,
+    server_now: new Date(now).toISOString(),
+    preview_mode: Boolean(previewMode),
+    total_days: NIXMAS_DAYS.length,
+    unlocked_count: unlockedCount,
+    next_unlock_at: nextUnlockAt,
+    featured_drop: NIXMAS_FEATURED_DROP,
+    launch,
+    days
+  };
+}
+
+export function buildNixmasIcs(origin = "https://www.openaw.org", nowMs = Date.now()) {
+  const cleanOrigin = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+  const dtStamp = formatIcsDate(new Date(Number.isFinite(nowMs) ? nowMs : Date.now()).toISOString());
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//openAW//25 Days of Nixmas 2026//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "X-WR-CALNAME:25 Days of Nixmas 2026 (openAW)",
+    "X-WR-TIMEZONE:UTC"
+  ];
+
+  for (const day of NIXMAS_DAYS) {
+    const unlocked = nowMs >= Date.parse(day.starts_at);
+    const dayUrl = `${cleanOrigin}/nixmas/day/${day.day}`;
+    const summary = unlocked
+      ? `Nixmas Day ${day.day}: ${day.title}`
+      : (day.special && day.special_badge
+        ? `25 Days of Nixmas — Day ${day.day} ★ ${day.special_badge}`
+        : `25 Days of Nixmas — Day ${day.day} (${day.category})`);
+    const description = unlocked
+      ? `${day.description} — ${dayUrl}`
+      : `Sealed drop (${day.category}): ${day.teaser} Unlocks on openAW: ${dayUrl}`;
+
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:nixmas-2026-${day.external_id}@openaw.org`,
+      `DTSTAMP:${dtStamp}`,
+      `DTSTART:${formatIcsDate(day.starts_at)}`,
+      `DTEND:${formatIcsDate(day.ends_at)}`,
+      `SUMMARY:${escapeIcsText(summary)}`,
+      `DESCRIPTION:${escapeIcsText(description)}`,
+      `LOCATION:${escapeIcsText(dayUrl)}`,
+      `URL:${stripCrlf(dayUrl)}`,
+      "END:VEVENT"
+    );
+  }
+
+  const launchUrl = `${cleanOrigin}/nixmas`;
+  lines.push(
+    "BEGIN:VEVENT",
+    `UID:nixmas-2026-${NIXMAS_LAUNCH.external_id}@openaw.org`,
+    `DTSTAMP:${dtStamp}`,
+    `DTSTART:${formatIcsDate(NIXMAS_LAUNCH.starts_at)}`,
+    `DTEND:${formatIcsDate(NIXMAS_LAUNCH.ends_at)}`,
+    `SUMMARY:${escapeIcsText(NIXMAS_LAUNCH.title)}`,
+    `DESCRIPTION:${escapeIcsText(`${NIXMAS_LAUNCH.description} — ${launchUrl}`)}`,
+    `LOCATION:${escapeIcsText(launchUrl)}`,
+    `URL:${stripCrlf(launchUrl)}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+    ""
+  );
+
+  return lines.join("\r\n");
+}

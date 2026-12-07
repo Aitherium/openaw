@@ -1,9 +1,14 @@
 import { ensureSocialTables, createSocialRoutes, renderOgPermalink } from "./social/social-api.js";
+import { NIXMAS_SOURCE, getNixmasDay, buildNixmasPayload, buildNixmasIcs } from "./nixmas-data.js";
 import { ensureTasksTables, createTaskRoutes, TASK_MCP_TOOLS, handleTaskMcpTool, TASK_OPENAPI_PATHS } from "./workspace-tasks.js";
 import { ensureDocsTables, createDocRoutes, DOC_MCP_TOOLS, handleDocMcpTool, DOC_OPENAPI_PATHS } from "./workspace-docs.js";
 import { ensureRealtimeTables, emitWorkspaceEvent, createRealtimeRoutes, REALTIME_MCP_TOOLS, handleRealtimeMcpTool, REALTIME_OPENAPI_PATHS } from "./workspace-realtime.js";
 import { ensureGrantDeskTables, searchGrantKnowledgeBase, handleGrantLawRoute, GRANT_LAW_MCP_TOOLS, handleGrantLawMcpTool, GRANT_LAW_OPENAPI_PATHS } from "./workspace-grantdesk.js";
 import { ensureAitherOneTables, searchAitherOneKnowledge, handleAitherOneRoute, AITHERONE_MCP_TOOLS, handleAitherOneMcpTool, AITHERONE_OPENAPI_PATHS } from "./workspace-aitherone.js";
+import { ensureCrosslinkTables, createCrosslinkRoutes, fanOutSyncRules, CROSSLINK_OPENAPI_PATHS } from "./workspace-crosslink.js";
+import { ensureGigsTables, handleGigsPage, handleGigsRoute, GIGS_MCP_TOOLS, handleGigsMcpTool, GIGS_OPENAPI_PATHS } from "./workspace-gigs.js";
+import { isCopilotHost, handleCopilotPage, handleGuardPage, handleCopilotRoute, COPILOT_MCP_TOOLS, handleCopilotMcpTool } from "./workspace-copilot.js";
+import { ensureBlogsTables, handleBlogsPage, handleBlogsRoute, BLOGS_MCP_TOOLS, handleBlogsMcpTool, BLOGS_OPENAPI_PATHS } from "./workspace-blogs.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -316,7 +321,7 @@ async function listProjects(env, user) {
 __name(listProjects, "listProjects");
 var RESERVED_PROJECT_SLUGS = /* @__PURE__ */ new Set([
   "new", "create", "api", "auth", "mcp", "ws", "webhooks", "admin", "apps", "app",
-  "start", "core", "deck", "partners", "discord", "settings", "invite", "invites", "p", "u", "user", "users", "search",
+  "start", "core", "deck", "partners", "discord", "nixmas", "settings", "invite", "invites", "p", "u", "user", "users", "search",
   "research", "discover", "home", "terms", "privacy", "robots", "sitemap", "openaw"
 ]);
 var VALID_VISIBILITIES = /* @__PURE__ */ new Set(["public", "unlisted", "private"]);
@@ -443,13 +448,27 @@ async function getProjectSpaceLink(env, projectId) {
   return serializeSpaceLink(row);
 }
 __name(getProjectSpaceLink, "getProjectSpaceLink");
+async function fetchViaVpcOrPublic(env, bindingName, publicBase, path, init, fetchImpl = fetch) {
+  const vpc = env && env[bindingName];
+  if (vpc && typeof vpc.fetch === "function") {
+    try {
+      const res = await vpc.fetch(`http://${bindingName.toLowerCase().replace(/_/g, "-")}.internal${path}`, init);
+      if (res && res.status < 500) return res;
+    } catch {
+      // Fall back cleanly to public origin if VPC tunnel is unreachable
+    }
+  }
+  return fetchImpl(`${publicBase}${path}`, init);
+}
+__name(fetchViaVpcOrPublic, "fetchViaVpcOrPublic");
+
 async function fetchLiveAitherSpace(env, rawHandle, fetchFn = fetch) {
   const handle = normalizeSpaceHandle(rawHandle);
   const base = String((env && env.API_ORIGIN) || "https://api.aitherium.com").replace(/\/+$/, "");
   const headers = { accept: "application/json", "user-agent": "openaw-worker/1.0" };
   let canonical = handle;
   try {
-    const rRes = await fetchFn(`${base}/api/myspace/resolve/${encodeURIComponent(handle)}`, { headers, signal: AbortSignal.timeout(6e3) });
+    const rRes = await fetchViaVpcOrPublic(env, "AITHER_VEIL", base, `/api/myspace/resolve/${encodeURIComponent(handle)}`, { headers, signal: AbortSignal.timeout(6e3) }, fetchFn);
     if (rRes.ok) {
       const rj = await rRes.json().catch(() => null);
       if (rj && rj.username) canonical = String(rj.username).trim().toLowerCase();
@@ -457,14 +476,14 @@ async function fetchLiveAitherSpace(env, rawHandle, fetchFn = fetch) {
   } catch {
     // Fall back to direct handle fetch
   }
-  const spRes = await fetchFn(`${base}/api/myspace/${encodeURIComponent(canonical)}`, { headers, signal: AbortSignal.timeout(8e3) });
+  const spRes = await fetchViaVpcOrPublic(env, "AITHER_VEIL", base, `/api/myspace/${encodeURIComponent(canonical)}`, { headers, signal: AbortSignal.timeout(8e3) }, fetchFn);
   if (spRes.status === 404) fail(404, "space_not_found", `Aither Space @${handle} was not found on aitherium.com`);
   if (!spRes.ok) fail(502, "space_upstream_error", `Aither Spaces returned HTTP ${spRes.status} for @${canonical}`);
   const detail = await spRes.json().catch(() => null);
   if (!detail || typeof detail !== "object") fail(502, "space_upstream_error", "Aither Spaces returned invalid JSON");
   const [stRes, gbRes] = await Promise.all([
-    fetchFn(`${base}/api/myspace/${encodeURIComponent(canonical)}/standing`, { headers, signal: AbortSignal.timeout(5e3) }).catch(() => null),
-    fetchFn(`${base}/api/myspace/${encodeURIComponent(canonical)}/guestbook?limit=10`, { headers, signal: AbortSignal.timeout(5e3) }).catch(() => null)
+    fetchViaVpcOrPublic(env, "AITHER_VEIL", base, `/api/myspace/${encodeURIComponent(canonical)}/standing`, { headers, signal: AbortSignal.timeout(5e3) }, fetchFn).catch(() => null),
+    fetchViaVpcOrPublic(env, "AITHER_VEIL", base, `/api/myspace/${encodeURIComponent(canonical)}/guestbook?limit=10`, { headers, signal: AbortSignal.timeout(5e3) }, fetchFn).catch(() => null)
   ]);
   const standing = stRes && stRes.ok ? await stRes.json().catch(() => null) : null;
   const guestbook = gbRes && gbRes.ok ? await gbRes.json().catch(() => null) : null;
@@ -509,7 +528,7 @@ async function fetchAitherSpacesDirectory(env, { q = "", limit = 65 } = {}, fetc
   let rawSpaces = [];
   let source = "aitherium-live";
   try {
-    const res = await fetchFn(`${base}/api/myspace/browse?limit=100`, { headers, signal: AbortSignal.timeout(8e3) });
+    const res = await fetchViaVpcOrPublic(env, "AITHER_VEIL", base, `/api/myspace/browse?limit=100`, { headers, signal: AbortSignal.timeout(8e3) }, fetchFn);
     if (res.ok) {
       const data = await res.json().catch(() => null);
       if (data && Array.isArray(data.spaces)) rawSpaces = data.spaces;
@@ -2124,8 +2143,11 @@ async function handleApi(req, env, ctx, url, userOverride) {
       }
     }
   }
+  const isSignedIngest = method === "POST" && path === "/api/crosstalk/ingest";
   const write = method !== "GET" && method !== "HEAD";
-  if (write) {
+  if (isSignedIngest) {
+    await rateLimit(env.RL_WRITE, `ingest:${clientIp(req)}`);
+  } else if (write) {
     if (!userOverride && !viaToken) assertSameOrigin(req, env);
     if (!user) fail(401, "sign_in_required", "Sign in or send Authorization: Bearer oaw_pat_... to do that");
     if (user.banned_at) fail(403, "banned", "This account is suspended");
@@ -2952,6 +2974,17 @@ var ROUTES = [
     const body = await readJson(req);
     const msg = await insertMessage(env, { channel, userId: user.id, body: str(body.body, MAX_BODY2, { min: 1, name: "message" }), replyTo: body.reply_to || null });
     ctx.waitUntil(broadcast(env, channel.id, { type: "message.created", message: msg }));
+    try {
+      await fanOutSyncRules(env, ctx, crosslinkDeps, {
+        sourceProject: project,
+        sourceChannel: channel,
+        sourceKind: "message",
+        sourceId: msg.id,
+        author: user,
+        body: msg.body,
+        embed: msg.embed
+      });
+    } catch {}
     return json({ message: msg }, 201);
   }],
   ["POST", /^\/api\/messages\/([\w-]+)\/react$/, async ({ env, user }, id) => {
@@ -3016,6 +3049,18 @@ var ROUTES = [
         ctx.waitUntil(broadcast(env, general.id, { type: "message.created", message: ann }));
       }
     }
+    try {
+      await fanOutSyncRules(env, ctx, crosslinkDeps, {
+        sourceProject: project,
+        sourceChannel: channel,
+        sourceKind: "thread",
+        sourceId: tid,
+        author: user,
+        title,
+        body: text2,
+        tags: status ? [...new Set([...tags, "RFC"])] : tags
+      });
+    } catch {}
     return json({ thread }, 201);
   }],
   ["GET", /^\/api\/threads\/([\w-]+)$/, async ({ env, user, url }, id) => {
@@ -3788,6 +3833,22 @@ ROUTES.push(...createSocialRoutes(socialDeps));
 ROUTES.push(...createTaskRoutes({ ...socialDeps, projectGithubToken }));
 ROUTES.push(...createDocRoutes({ ...socialDeps, projectGithubToken }));
 ROUTES.push(...createRealtimeRoutes(socialDeps));
+var crosslinkDeps = {
+  ...socialDeps,
+  deny,
+  channelByKey,
+  insertMessage,
+  broadcast,
+  emitWorkspaceEvent,
+  slugify,
+  RESERVED_PROJECT_SLUGS,
+  getProjectSchemaInfo,
+  ensurePrivateOverridesTable,
+  seedProjectChannels,
+  VALID_VISIBILITIES,
+  requireAccountAge
+};
+ROUTES.push(...createCrosslinkRoutes(crosslinkDeps));
 
 // src/lib/mcp.js
 var MODERN = "2026-07-28";
@@ -4114,13 +4175,16 @@ var TOOLS = [
   ...DOC_MCP_TOOLS,
   ...REALTIME_MCP_TOOLS,
   ...GRANT_LAW_MCP_TOOLS,
-  ...AITHERONE_MCP_TOOLS
+  ...AITHERONE_MCP_TOOLS,
+  ...GIGS_MCP_TOOLS,
+  ...COPILOT_MCP_TOOLS,
+  ...BLOGS_MCP_TOOLS
 ];
 var rpcError = /* @__PURE__ */ __name((id, code, message, data, status = 200) => json({ jsonrpc: "2.0", id: id ?? null, error: { code, message, ...data ? { data } : {} } }, status), "rpcError");
 var rpcResult = /* @__PURE__ */ __name((id, result) => json({ jsonrpc: "2.0", id, result }), "rpcResult");
 async function handleMcp(req, env, ctx) {
   const origin = req.headers.get("origin");
-  if (origin && origin !== appOrigin(env)) return errorResponse(403, "bad_origin", "Origin not allowed");
+  if (origin && origin !== appOrigin(env) && origin !== "https://opencopilot.dev") return errorResponse(403, "bad_origin", "Origin not allowed");
   if (req.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
   const user = await tokenUser(req, env);
   if (!user) return new Response(JSON.stringify({ error: "invalid_token", error_description: "Create a token in openAW (Settings \u2192 API tokens) and send it as a Bearer token." }), {
@@ -4517,6 +4581,12 @@ async function callTool(name, args, { env, ctx, user }) {
   if (gdMcpOut !== null) return gdMcpOut;
   const oneMcpOut = await handleAitherOneMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need, ToolError, isSiteAdmin });
   if (oneMcpOut !== null) return oneMcpOut;
+  const gigsMcpOut = await handleGigsMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need, ToolError, isSiteAdmin });
+  if (gigsMcpOut !== null) return gigsMcpOut;
+  const copilotMcpOut = handleCopilotMcpTool(name, args, env);
+  if (copilotMcpOut !== null) return copilotMcpOut;
+  const blogsMcpOut = await handleBlogsMcpTool(name, args, { env, user, need, ToolError, isSiteAdmin, appOrigin });
+  if (blogsMcpOut !== null) return blogsMcpOut;
   throw new ToolError("Unknown tool");
 }
 __name(callTool, "callTool");
@@ -4903,7 +4973,7 @@ async function executeAwflowOnEdge({ env, ctx, user, project, body, fetchImpl = 
     const t0 = Date.now();
     for (const up of upstreams) {
       try {
-        const r = await fetchImpl(`${up.origin}/v1/chat/completions`, {
+        const seatReq = {
           method: "POST",
           headers: { "content-type": "application/json", accept: "application/json" },
           body: JSON.stringify({
@@ -4916,7 +4986,10 @@ async function executeAwflowOnEdge({ env, ctx, user, project, body, fetchImpl = 
             max_tokens: 320
           }),
           signal: AbortSignal.timeout(9e3)
-        });
+        };
+        const r = up.via === "aitheros-gateway"
+          ? await fetchViaVpcOrPublic(env, "AITHER_GATEWAY", up.origin, "/v1/chat/completions", seatReq, fetchImpl)
+          : await fetchImpl(`${up.origin}/v1/chat/completions`, seatReq);
         if (r.ok) {
           const d = await r.json().catch(() => null);
           const txt = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
@@ -6089,7 +6162,8 @@ async function sitemap(env) {
   const urls = [
     `<url><loc>${origin}/</loc></url>`,
     `<url><loc>${origin}/partners</loc></url>`,
-    `<url><loc>${origin}/discord</loc></url>`
+    `<url><loc>${origin}/discord</loc></url>`,
+    `<url><loc>${origin}/nixmas</loc></url>`
   ].concat(projects.map((p) => `<url><loc>${origin}/p/${esc(p.slug)}</loc></url>`)).concat(threads.map((t) => `<url><loc>${esc(origin + threadPath(t.slug, t))}</loc><lastmod>${date(t.updated_at)}</lastmod></url>`));
   return new Response(
     `<?xml version="1.0" encoding="UTF-8"?>
@@ -6216,8 +6290,11 @@ ${snippet ? `<p class="card-excerpt">${esc(snippet)}</p>` : ""}
   <a class="constellation-chip${isOccupy ? " constellation-chip--accent" : ""}" href="https://developer.aitherium.com/partners" rel="noopener noreferrer">Developer &amp; Partner Portal</a>
   <a class="constellation-chip" href="https://aionyn.aitherium.com/" rel="noopener noreferrer">Aionyn Vault &amp; SSO</a>
   <a class="constellation-chip" href="https://aitherium.org/" rel="noopener noreferrer">Aitherium Foundation</a>
+  <a class="constellation-chip" href="https://www.openaw.org/gigs">openAW Gigs (90/10)</a>
+  <a class="constellation-chip" href="https://www.openaw.org/blogs">Blog Studio (Eng + Journal)</a>
+  <a class="constellation-chip" href="https://aitherium.com/build" rel="noopener noreferrer">App Factory</a>
   <a class="constellation-chip" href="https://www.openaw.org/discord">Discord Agent Fleet</a>
-  ${isOccupy ? `<a class="constellation-chip" href="https://github.com/occupysaas/salescompel" rel="noopener noreferrer">SalesCompel CRM</a><a class="constellation-chip" href="https://github.com/occupysaas/zeroauthy" rel="noopener noreferrer">ZeroAuthy OIDC</a>` : ""}
+  ${isOccupy ? `<a class="constellation-chip" href="https://github.com/occupysaas/salescompel" rel="noopener noreferrer">SalesCompel CRM</a><a class="constellation-chip" href="https://github.com/occupysaas/zeroauthy" rel="noopener noreferrer">ZeroAuthy OIDC</a><a class="constellation-chip" href="https://github.com/occupysaas/signxline" rel="noopener noreferrer">SignXLine E-Signature</a>` : ""}
 </nav>`;
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">openAW</a><span class="crumb-sep">\u203A</span><span class="crumb-cur">${esc(project.name)}</span></nav>
 <section class="space-hero">
@@ -6686,7 +6763,7 @@ async function edgeSynthesizeAnswer(query, results, env, fetchImpl = fetch) {
   endpoints.push({ url: gw, model: "aither-small", engine: "aither-gateway" });
   for (const ep of endpoints) {
     try {
-      const res = await fetchImpl(`${ep.url}/v1/chat/completions`, {
+      const synthReq = {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({
@@ -6699,7 +6776,10 @@ async function edgeSynthesizeAnswer(query, results, env, fetchImpl = fetch) {
           max_tokens: 450
         }),
         signal: AbortSignal.timeout(8e3)
-      });
+      };
+      const res = ep.engine === "aither-gateway"
+        ? await fetchViaVpcOrPublic(env, "AITHER_GATEWAY", ep.url, "/v1/chat/completions", synthReq, fetchImpl)
+        : await fetchImpl(`${ep.url}/v1/chat/completions`, synthReq);
       if (res.ok) {
         const d = await res.json();
         const txt = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
@@ -6806,15 +6886,14 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
   }
   await rateLimit(env.RL_WRITE, `${rlPrefix}:${clientIp(req)}`);
   const apiOrigin = (env.API_ORIGIN || "https://api.aitherium.com").replace(/\/$/, "");
-  const target = `${apiOrigin}${upstreamPath}`;
   let upstream;
   try {
-    upstream = await fetchImpl(target, {
+    upstream = await fetchViaVpcOrPublic(env, "AITHER_VEIL", apiOrigin, upstreamPath, {
       method: "POST",
       headers: forwardSearchHeaders(req.headers),
       body: bodyText,
       redirect: "manual"
-    });
+    }, fetchImpl);
   } catch {
     if (rawQuery && rawQuery.length <= 512) {
       const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx);
@@ -6928,24 +7007,24 @@ async function handleRecall(req, env, url, fetchImpl = fetch) {
     const authHdr = req && req.headers ? req.headers.get("authorization") : null;
     let handled = false;
     if (authHdr) {
-      const up = await fetchImpl(`${apiOrigin}/api/search/recall`, {
+      const up = await fetchViaVpcOrPublic(env, "AITHER_VEIL", apiOrigin, "/api/search/recall", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json", authorization: authHdr },
         body: JSON.stringify({ query: q, limit }),
         signal: AbortSignal.timeout(8e3)
-      });
+      }, fetchImpl);
       if (up.ok) {
         worldModelRecall = await up.json();
         handled = true;
       }
     }
     if (!handled) {
-      const up2 = await fetchImpl(`${apiOrigin}/api/search/query`, {
+      const up2 = await fetchViaVpcOrPublic(env, "AITHER_VEIL", apiOrigin, "/api/search/query", {
         method: "POST",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: JSON.stringify({ query: `recall:${q}`, mode: "quick" }),
         signal: AbortSignal.timeout(8e3)
-      });
+      }, fetchImpl);
       if (up2.ok) {
         const d2 = await up2.json();
         worldModelRecall = {
@@ -7025,6 +7104,10 @@ function buildEdgeRuntimeManifest(env, url) {
     gateway_origin: gwOrigin,
     awzeal_edge_worker_url: awzealEdgeUrl,
     awzeal_edge_worker_bound: Boolean(awzealEdgeUrl || (env && env.AWZEAL_WORKER)),
+    vpc_services_bound: {
+      aither_veil: Boolean(env && env.AITHER_VEIL),
+      aither_gateway: Boolean(env && env.AITHER_GATEWAY)
+    },
     world_model_indexing: {
       enabled: true,
       layers: [
@@ -8003,16 +8086,15 @@ async function handleTaxdeskProxy(req, env, url, fetchImpl = fetch) {
   }
   await rateLimit(env.RL_WRITE, `tx:${clientIp(req)}`);
   const apiOrigin = (env.API_ORIGIN || "https://api.aitherium.com").replace(/\/$/, "");
-  const target = `${apiOrigin}/taxdesk/${suffix}${url.search}`;
   const fwdHeaders = forwardTaxdeskHeaders(req.headers);
   let upstream;
   try {
-    upstream = await fetchImpl(target, {
+    upstream = await fetchViaVpcOrPublic(env, "AITHER_VEIL", apiOrigin, `/taxdesk/${suffix}${url.search}`, {
       method: m,
       headers: fwdHeaders,
       body: m === "POST" ? req.body : void 0,
       redirect: "manual"
-    });
+    }, fetchImpl);
   } catch {
     return errorResponse(502, "upstream_unreachable", "TaxDesk backend is unreachable right now");
   }
@@ -8243,7 +8325,7 @@ async function handleAppBuild(req, env, url, fetchImpl = fetch) {
     for (const target of candidateUpstreams) {
       let up;
       try {
-        up = await fetchImpl(`${target.origin}/v1/chat/completions`, {
+        const builderReq = {
           method: "POST",
           headers,
           body: JSON.stringify({
@@ -8259,7 +8341,10 @@ async function handleAppBuild(req, env, url, fetchImpl = fetch) {
           }),
           redirect: "manual",
           signal: AbortSignal.timeout(14e3)
-        });
+        };
+        up = target.servedBy === "aitherium"
+          ? await fetchViaVpcOrPublic(env, "AITHER_GATEWAY", target.origin, "/v1/chat/completions", builderReq, fetchImpl)
+          : await fetchImpl(`${target.origin}/v1/chat/completions`, builderReq);
       } catch {
         lastErr = errorResponse(502, "upstream_unreachable", "Aitherium App Builder gateway did not answer");
         continue;
@@ -8656,7 +8741,7 @@ async function handlePartnersPage(req, env, url) {
   if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
     const cleanUrl = new URL("/partners", url.origin);
     let res = await env.ASSETS.fetch(new Request(cleanUrl.toString(), { method: req.method, headers: req.headers }));
-    if (res.status === 404) {
+    if (!res.ok && res.status !== 304) {
       const htmlUrl = new URL("/partners.html", url.origin);
       res = await env.ASSETS.fetch(new Request(htmlUrl.toString(), { method: req.method, headers: req.headers }));
     }
@@ -8670,7 +8755,11 @@ async function handlePartnersPage(req, env, url) {
   }
   return new Response(req.method === "HEAD" ? null : PARTNERS_FALLBACK_HTML, {
     status: 200,
-    headers: cacheHeaders
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-openaw-fallback": "partners"
+    }
   });
 }
 __name(handlePartnersPage, "handlePartnersPage");
@@ -9367,7 +9456,7 @@ async function handleDiscordPage(req, env, url) {
   if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
     const cleanUrl = new URL("/discord", url.origin);
     let res = await env.ASSETS.fetch(new Request(cleanUrl.toString(), { method: req.method, headers: req.headers }));
-    if (res.status === 404) {
+    if (!res.ok && res.status !== 304) {
       const htmlUrl = new URL("/discord.html", url.origin);
       res = await env.ASSETS.fetch(new Request(htmlUrl.toString(), { method: req.method, headers: req.headers }));
     }
@@ -9381,10 +9470,205 @@ async function handleDiscordPage(req, env, url) {
   }
   return new Response(req.method === "HEAD" ? null : DISCORD_FALLBACK_HTML, {
     status: 200,
-    headers: cacheHeaders
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-openaw-fallback": "discord"
+    }
   });
 }
 __name(handleDiscordPage, "handleDiscordPage");
+
+var NIXMAS_FALLBACK_HTML = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>25 Days of Nixmas · openAW</title>
+  <meta name="description" content="25 daily drops from Dec 7 to Dec 31 leading into the Jan 1, 2027 launch of Aitheros WS (Free) and Eusyra Studio (Paid).">
+  <link rel="canonical" href="https://www.openaw.org/nixmas">
+  <meta property="og:site_name" content="openAW — Open Access World">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="25 Days of Nixmas · openAW">
+  <meta property="og:description" content="25 daily drops from Dec 7 to Dec 31 leading into the Jan 1, 2027 launch of Aitheros WS (Free) and Eusyra Studio (Paid).">
+  <meta property="og:url" content="https://www.openaw.org/nixmas">
+</head>
+<body>
+  <main>
+    <h1>25 Days of Nixmas</h1>
+    <p>25 daily drops from Dec 7 to Dec 31, 2026 leading into the Jan 1, 2027 launch of Aitheros WS (Free) + Eusyra Studio (Paid).</p>
+    <p><a href="/api/nixmas">View 25 Days of Nixmas Schedule (JSON)</a> · <a href="/api/nixmas/calendar.ics">Subscribe All (.ics)</a></p>
+  </main>
+</body>
+</html>`;
+
+function injectNixmasDayMeta(html, day, origin, nowMs) {
+  const cleanOrigin = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+  const unlocked = nowMs >= Date.parse(day.starts_at);
+  const pageTitle = unlocked
+    ? `Day ${day.day}: ${day.title} — 25 Days of Nixmas · openAW`
+    : `Day ${day.day} of 25 Days of Nixmas — Unlocks ${day.date_label} · openAW`;
+  const pageDesc = unlocked
+    ? day.description
+    : `Sealed Nixmas drop (${day.category}): ${day.teaser} Unlocks ${day.date_label} at 16:00 UTC on openAW.`;
+  const canonicalUrl = `${cleanOrigin}/nixmas/day/${day.day}`;
+
+  let out = String(html || NIXMAS_FALLBACK_HTML);
+  out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(pageTitle)}</title>`);
+  out = out.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${esc(pageDesc)}">`);
+  out = out.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${esc(canonicalUrl)}">`);
+  out = out.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${esc(pageTitle)}">`);
+  out = out.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${esc(pageDesc)}">`);
+  out = out.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${esc(canonicalUrl)}">`);
+  out = out.replace(/<html\b([^>]*)>/i, `<html$1 data-nixmas-day="${day.day}">`);
+  return out;
+}
+__name(injectNixmasDayMeta, "injectNixmasDayMeta");
+
+async function handleNixmasPage(req, env, url, dayNum = null) {
+  let day = null;
+  if (dayNum !== null) {
+    day = getNixmasDay(dayNum);
+    if (!day) return errorResponse(404, "not_found", "Nixmas day not found (valid range: 1-25)");
+  }
+
+  const cacheHeaders = {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": day ? "public, max-age=60, stale-while-revalidate=300" : "public, max-age=300, stale-while-revalidate=86400"
+  };
+
+  let html = null;
+  let assetHeaders = null;
+  if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
+    const assetReqHeaders = new Headers(req.headers);
+    if (day) {
+      assetReqHeaders.delete("if-none-match");
+      assetReqHeaders.delete("if-modified-since");
+    }
+    const cleanUrl = new URL("/nixmas", url.origin);
+    let res = await env.ASSETS.fetch(new Request(cleanUrl.toString(), { method: "GET", headers: assetReqHeaders }));
+    if (!res.ok && res.status !== 304) {
+      const htmlUrl = new URL("/nixmas.html", url.origin);
+      res = await env.ASSETS.fetch(new Request(htmlUrl.toString(), { method: "GET", headers: assetReqHeaders }));
+    }
+    if (res.ok) {
+      html = await res.text();
+      assetHeaders = new Headers(res.headers);
+    } else if (res.status === 304 && !day) {
+      return res;
+    }
+  }
+
+  const isFallback = html === null;
+  if (isFallback) {
+    html = NIXMAS_FALLBACK_HTML;
+  }
+
+  if (day) {
+    const origin = appOrigin(env) || (url && url.origin) || "https://www.openaw.org";
+    html = injectNixmasDayMeta(html, day, origin, Date.now());
+  }
+
+  const headers = assetHeaders || new Headers(cacheHeaders);
+  headers.set("content-type", "text/html; charset=utf-8");
+  headers.set("cache-control", isFallback ? "no-store" : cacheHeaders["cache-control"]);
+  if (isFallback) headers.set("x-openaw-fallback", "nixmas");
+  headers.delete("content-length");
+  headers.delete("etag");
+  return new Response(req.method === "HEAD" ? null : html, { status: 200, headers });
+}
+__name(handleNixmasPage, "handleNixmasPage");
+
+async function handleNixmasApi(req, env, url) {
+  let user = null;
+  try {
+    user = await sessionUser(req, env);
+    if (!user) user = await tokenUser(req, env);
+  } catch {
+    user = null;
+  }
+
+  const previewParam = String(url.searchParams.get("preview") || "").trim().toLowerCase();
+  const previewRequested = previewParam === "1" || previewParam === "true";
+  const isNoindex = String((env && env.NOINDEX) || "") === "1";
+  const isAdmin = Boolean(user && !user.banned_at && isSiteAdmin(user, env));
+
+  if (previewRequested && !isNoindex && !isAdmin) {
+    return errorResponse(403, "forbidden", "Preview mode requires NOINDEX=1 or site administrator authentication");
+  }
+  const previewMode = previewRequested && (isNoindex || isAdmin);
+
+  const dbByExternalId = new Map();
+  if (env && env.DB) {
+    await ensureSocialTables(env);
+    const rows = await all(
+      env,
+      `SELECT id, project_slug, title, description, starts_at, ends_at, location_url, source, external_id
+         FROM world_events
+        WHERE LOWER(source) = ?
+        ORDER BY starts_at ASC`,
+      NIXMAS_SOURCE
+    );
+    const viewerId = user && !user.banned_at ? user.id : null;
+    for (const r of rows) {
+      const extKey = String(r.external_id || "").trim().toLowerCase();
+      if (!extKey) continue;
+      const counts = await all(
+        env,
+        "SELECT status, COUNT(*) AS c FROM event_rsvps WHERE event_id = ? GROUP BY status",
+        r.id
+      );
+      let going_count = 0;
+      let interested_count = 0;
+      for (const c of counts) {
+        if (c.status === "going") going_count = Number(c.c || 0);
+        else if (c.status === "interested") interested_count = Number(c.c || 0);
+      }
+      let my_rsvp = "";
+      if (viewerId) {
+        const mine = await one(
+          env,
+          "SELECT status FROM event_rsvps WHERE event_id = ? AND user_id = ?",
+          r.id,
+          viewerId
+        );
+        if (mine && mine.status) my_rsvp = String(mine.status);
+      }
+      dbByExternalId.set(extKey, {
+        ...r,
+        going_count,
+        interested_count,
+        my_rsvp
+      });
+    }
+  }
+
+  const payload = buildNixmasPayload({
+    nowMs: Date.now(),
+    dbByExternalId,
+    previewMode
+  });
+
+  const cc = (previewMode || (user && !user.banned_at))
+    ? "no-store"
+    : "public, max-age=30, stale-while-revalidate=60";
+  return json(payload, 200, { "cache-control": cc });
+}
+__name(handleNixmasApi, "handleNixmasApi");
+
+function handleNixmasCalendarIcs(req, env, url) {
+  const origin = appOrigin(env) || (url && url.origin) || "https://www.openaw.org";
+  const ics = buildNixmasIcs(origin, Date.now());
+  return new Response(req.method === "HEAD" ? null : ics, {
+    status: 200,
+    headers: {
+      "content-type": "text/calendar; charset=utf-8",
+      "content-disposition": 'attachment; filename="25-days-of-nixmas-2026.ics"',
+      "cache-control": "public, max-age=300, stale-while-revalidate=600"
+    }
+  });
+}
+__name(handleNixmasCalendarIcs, "handleNixmasCalendarIcs");
 
 function handleDiscordRoster(req, env, url) {
   const origin = appOrigin(env) || (url && url.origin) || "https://www.openaw.org";
@@ -10231,6 +10515,9 @@ function buildOpenApiSpec(origin) {
       ...REALTIME_OPENAPI_PATHS,
       ...GRANT_LAW_OPENAPI_PATHS,
       ...AITHERONE_OPENAPI_PATHS,
+      ...CROSSLINK_OPENAPI_PATHS,
+      ...GIGS_OPENAPI_PATHS,
+      ...BLOGS_OPENAPI_PATHS,
       "/mcp": { post: { summary: `Streamable HTTP MCP JSON-RPC 2.0 endpoint (${TOOLS.length} tools)` } }
     },
     "x-mcp": {
@@ -10273,8 +10560,22 @@ async function route(req, env, ctx) {
   const url = new URL(req.url);
   const p = url.pathname, m = req.method;
   const origin = appOrigin(env);
-  if (origin && url.origin !== origin && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname) && (m === "GET" || m === "HEAD"))
+  const hostLower = url.hostname.toLowerCase();
+  if (hostLower === "www.opencopilot.dev" && (m === "GET" || m === "HEAD")) {
+    return Response.redirect("https://opencopilot.dev" + p + url.search, 301);
+  }
+  const onCopilotHost = isCopilotHost(hostLower);
+  if (origin && url.origin !== origin && !onCopilotHost && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname) && (m === "GET" || m === "HEAD"))
     return Response.redirect(origin + p + url.search, 301);
+  if (onCopilotHost && (p === "/" || p === "/copilot" || p === "/copilot/") && (m === "GET" || m === "HEAD")) {
+    return handleCopilotPage(req, env, url);
+  }
+  if (onCopilotHost && (p === "/guard" || p === "/guard/") && (m === "GET" || m === "HEAD")) {
+    return handleGuardPage(req, env, url);
+  }
+  if (onCopilotHost && (p === "/security" || p === "/security/") && (m === "GET" || m === "HEAD")) {
+    return Response.redirect("https://opencopilot.dev/guard", 301);
+  }
   if (p === "/.well-known/mcp.json" && (m === "GET" || m === "HEAD")) {
     return json(buildMcpDiscovery(origin || url.origin), 200, { "cache-control": "public, max-age=300" });
   }
@@ -10386,8 +10687,24 @@ Policy: ${origin}/terms.html
   if ((p === "/partners" || p === "/partners/") && (m === "GET" || m === "HEAD")) {
     return handlePartnersPage(req, env, url);
   }
+  if ((p === "/gigs" || p === "/gigs/") && (m === "GET" || m === "HEAD")) {
+    return handleGigsPage(req, env, url);
+  }
+  if ((p === "/copilot" || p === "/copilot/") && (m === "GET" || m === "HEAD")) {
+    return handleCopilotPage(req, env, url);
+  }
+  if ((p === "/blogs" || p === "/blogs/") && (m === "GET" || m === "HEAD")) {
+    return handleBlogsPage(req, env, url);
+  }
   if ((p === "/discord" || p === "/discord/") && (m === "GET" || m === "HEAD")) {
     return handleDiscordPage(req, env, url);
+  }
+  if ((p === "/nixmas" || p === "/nixmas/") && (m === "GET" || m === "HEAD")) {
+    return handleNixmasPage(req, env, url, null);
+  }
+  const nixmasDayMatch = /^\/nixmas\/day\/(\d{1,2})\/?$/.exec(p);
+  if (nixmasDayMatch && (m === "GET" || m === "HEAD")) {
+    return handleNixmasPage(req, env, url, Number(nixmasDayMatch[1]));
   }
   if (p === "/app-sandbox.html" && (m === "GET" || m === "HEAD")) {
     return handleAppSandbox();
@@ -10518,6 +10835,14 @@ async function handleUniverseHealth(env) {
     if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
     return handleDiscordFeedback(req, env, url);
   }
+  if (p === "/api/nixmas") {
+    if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
+    return handleNixmasApi(req, env, url);
+  }
+  if (p === "/api/nixmas/calendar.ics") {
+    if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
+    return handleNixmasCalendarIcs(req, env, url);
+  }
   if (p === "/api/discord/servers") {
     if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
     return handleDiscordServersList(req, env, url);
@@ -10547,6 +10872,34 @@ async function handleUniverseHealth(env) {
       isSiteAdmin
     });
     if (oneRes) return oneRes;
+  }
+  if (p === "/api/copilot" || p.startsWith("/api/copilot/")) {
+    const copilotRes = await handleCopilotRoute(req, env, ctx, url, { json, errorResponse, readJson });
+    if (copilotRes) return copilotRes;
+  }
+  if (p === "/api/gigs" || p.startsWith("/api/gigs/")) {
+    const gigsRes = await handleGigsRoute(req, env, ctx, url, {
+      json,
+      errorResponse,
+      readJson,
+      sessionUser,
+      tokenUser,
+      isSiteAdmin,
+      appOrigin
+    });
+    if (gigsRes) return gigsRes;
+  }
+  if (p === "/api/blogs" || p.startsWith("/api/blogs/")) {
+    const blogsRes = await handleBlogsRoute(req, env, ctx, url, {
+      json,
+      errorResponse,
+      readJson,
+      sessionUser,
+      tokenUser,
+      isSiteAdmin,
+      appOrigin
+    });
+    if (blogsRes) return blogsRes;
   }
   if (p === "/api/taxdesk" || p.startsWith("/api/taxdesk/")) return handleTaxdeskProxy(req, env, url);
   if (p.startsWith("/api/")) return handleApi(req, env, ctx, url);

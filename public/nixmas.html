@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>25 Days of Nixmas · openAW</title>
+<meta name="description" content="25 daily drops from Dec 7 to Dec 31, 2026 — kicking off with open-weight AitherZeal 35B v2 & AitherBits 4B v2 and leading into the Jan 1, 2027 launch of Aitheros WS (Free) and Eusyra Studio (Paid).">
+<link rel="canonical" href="https://www.openaw.org/nixmas">
+<meta name="robots" content="index, follow">
+<meta property="og:site_name" content="openAW — Open Access World">
+<meta property="og:type" content="website">
+<meta property="og:title" content="25 Days of Nixmas · openAW">
+<meta property="og:description" content="25 daily drops from Dec 7 to Dec 31, 2026 — kicking off with open-weight AitherZeal 35B v2 & AitherBits 4B v2 and leading into the Jan 1, 2027 launch of Aitheros WS (Free) and Eusyra Studio (Paid).">
+<meta property="og:url" content="https://www.openaw.org/nixmas">
+<meta property="og:image" content="https://www.openaw.org/og.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/nixmas.css?v=20261207c">
+<link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
+<script defer src="/constellation-bar.js?v=20261203i"></script>
+<script defer src="/openaw-themes.js?v=20261207a"></script>
+<script type="module" src="/nixmas.js?v=20261207c"></script>
+</head>
+<body>
+<a class="skip" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/">
+      <img class="brand-mark" src="/logos/openaw.svg" alt="" width="24" height="24">
+      <span>open<span class="brand-accent">AW</span></span>
+      <span class="brand-badge">nixmas 2026</span>
+    </a>
+    <nav class="topnav" aria-label="Primary">
+      <a href="/">Worlds</a>
+      <a href="/start">Start Here</a>
+      <a href="/discord">Discord</a>
+      <a href="/partners">Partners</a>
+      <a class="btn btn-primary" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Subscribe All (.ics)</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main-content" class="wrap">
+  <section class="hero" aria-labelledby="nixmas-title">
+    <div class="hero-main">
+      <div class="eyebrow-row">
+        <span class="eyebrow">DEC 7 – DEC 31, 2026 · LAUNCH JAN 1, 2027</span>
+        <span id="preview-badge" class="pill pill-warn" hidden>PREVIEW MODE</span>
+      </div>
+      <h1 id="nixmas-title">25 Days of Nixmas</h1>
+      <p class="hero-lede">
+        Twenty-five daily drops across <strong>Aitheros</strong>, <strong>AitherZeal 35B v2</strong>, <code>awnix</code>, <code>awzeal</code>, and <strong>Eusyra Studio</strong> — counting down to the January 1 official launch of <strong>Aitheros WS (Free)</strong> and <strong>Eusyra Studio (Paid)</strong>.
+      </p>
+
+      <div class="progress-block" aria-label="Advent unlock progress">
+        <div class="progress-meta">
+          <span id="progress-label" class="mono">0 / 25 unlocked</span>
+          <span id="server-sync-label" class="mono muted">Synced to openAW UTC clock</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="25" aria-valuenow="0" id="progress-bar-wrap">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Subscribe All (.ics)</a>
+        <a class="btn btn-emerald" href="#aitherzeal-drop">AitherZeal 35B v2 Drop</a>
+        <a class="btn" href="#advent-grid-section">Browse 25 Doors</a>
+        <a class="btn" href="#jan1-launch">Jan 1 Launch Pricing</a>
+        <a class="btn" href="/">Open World Events ↗</a>
+      </div>
+    </div>
+
+    <aside class="countdown-stack" aria-label="Live Countdowns">
+      <div class="countdown-card">
+        <div class="countdown-head">
+          <span class="countdown-kicker">NEXT DOOR UNLOCKS</span>
+          <span id="next-unlock-date" class="mono muted">Dec 7 · 16:00 UTC</span>
+        </div>
+        <div id="next-unlock-timer" class="timer-readout mono" aria-live="off">--d : --h : --m : --s</div>
+        <div id="next-unlock-sub" class="countdown-sub">Server-gated at 16:00 UTC daily</div>
+      </div>
+
+      <div class="countdown-card countdown-card-launch">
+        <div class="countdown-head">
+          <span class="countdown-kicker">JAN 1 OFFICIAL LAUNCH</span>
+          <span class="mono muted">Jan 1, 2027 · 16:00 UTC</span>
+        </div>
+        <div id="launch-timer" class="timer-readout mono" aria-live="off">--d : --h : --m : --s</div>
+        <div class="countdown-sub">Aitheros WS ($0 Free) + Eusyra Studio (Paid)</div>
+      </div>
+    </aside>
+  </section>
+
+  <section id="aitherzeal-drop" class="featured-drop" aria-labelledby="aitherzeal-drop-heading">
+    <div class="featured-drop-head">
+      <div>
+        <div class="eyebrow-row">
+          <span class="pill pill-emerald">LIVE LAUNCH DROP · DEC 7 · APACHE-2.0</span>
+          <span class="mono muted featured-sub-tag">Qwen4-35B-A3B (35B / 3B active MoE) · 1.4 KB/tok Edge PLE</span>
+        </div>
+        <h2 id="aitherzeal-drop-heading">AitherZeal 35B v2 &amp; AitherBits 4B v2</h2>
+        <p class="section-sub">
+          From 1M-token workstations and 12 GB laptops straight into a browser WebGPU tab — one open-weight model family on our custom <code>awzeal</code> C/CUDA, WebGPU, and 31 KB WASM runtime.
+        </p>
+      </div>
+      <div class="featured-drop-actions">
+        <a class="btn btn-primary" href="https://aitherium.com/os" target="_blank" rel="noopener noreferrer">Try Live in Browser ↗</a>
+        <a class="btn" href="https://blog.aitherium.com/blog/aitherzeal-1bit-vs-qwen4-4bit-dgx-spark-and-fusion-coding" target="_blank" rel="noopener noreferrer">1-Bit vs. 4-Bit (+13.1 pts) ↗</a>
+        <a class="btn" href="https://blog.aitherium.com/blog/running-35b-moe-in-browser-webgpu-awzeal-vs-prismml-bonsai" target="_blank" rel="noopener noreferrer">35B in WebGPU Blog ↗</a>
+      </div>
+    </div>
+
+    <div class="variant-grid">
+      <article class="variant-card variant-card-flagship">
+        <div class="variant-top">
+          <span class="variant-tier mono">Workstation · 1M Context</span>
+          <span class="variant-size mono">8.81 GiB GPU</span>
+        </div>
+        <h3 class="variant-name">256E Ternary (PTQ1_0)</h3>
+        <p class="variant-prec mono">1.75 bpw routed · Native Vision + 252 MB MTP</p>
+        <p class="variant-desc">250/345 agentic tasks passed, 168–179 tok/s single-stream lossless spec-decode (RTX 5090), 1M ctx in 14.74 GiB.</p>
+        <a class="variant-link mono" href="https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE" target="_blank" rel="noopener noreferrer">Hugging Face Weights ↗</a>
+      </article>
+
+      <article class="variant-card">
+        <div class="variant-top">
+          <span class="variant-tier mono">12 GB Laptops</span>
+          <span class="variant-size mono">5.49 GiB GPU</span>
+        </div>
+        <h3 class="variant-name">128E Pruned Ternary</h3>
+        <p class="variant-prec mono">1.75 bpw · 128 cosine-folded experts</p>
+        <p class="variant-desc">55–73 tok/s single-stream on an RTX 5070 Laptop GPU with 228/345 agentic tasks passed and host-RAM PLE.</p>
+        <a class="variant-link mono" href="https://github.com/Aitherium/aitherkvcache/releases/tag/aitherzeal-35b-v2-128e-ptq1-mote" target="_blank" rel="noopener noreferrer">Release Weights ↗</a>
+      </article>
+
+      <article class="variant-card">
+        <div class="variant-top">
+          <span class="variant-tier mono">Browser WebGPU Tab</span>
+          <span class="variant-size mono">5.21 GiB GGUF</span>
+        </div>
+        <h3 class="variant-name">Sub-1-Bit (LB2 v2)</h3>
+        <p class="variant-prec mono">0.787 bpw routed · 2.95 GiB experts</p>
+        <p class="variant-desc">Runs inside Chromium WebGPU at 20.88 tok/s cached-PLE with 1.4 KB/tok edge PLE and 100% CUDA greedy parity.</p>
+        <a class="variant-link mono" href="https://huggingface.co/Aitherium/AitherZeal-35B-v2-LB2-v2" target="_blank" rel="noopener noreferrer">Hugging Face Weights ↗</a>
+      </article>
+
+      <article class="variant-card">
+        <div class="variant-top">
+          <span class="variant-tier mono">Phone / CPU-Only Edge</span>
+          <span class="variant-size mono">2.39 GiB GGUF</span>
+        </div>
+        <h3 class="variant-name">AitherBits 4B v2</h3>
+        <p class="variant-prec mono">1.75 bpw ternary · 0 PLE</p>
+        <p class="variant-desc">Companion compact tier: 51 tok/s WebGPU or 222 MiB browser RAM in a 31 KB freestanding WASM SIMD128 build.</p>
+        <a class="variant-link mono" href="https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0" target="_blank" rel="noopener noreferrer">Hugging Face Weights ↗</a>
+      </article>
+    </div>
+  </section>
+
+  <section id="advent-grid-section" class="grid-section" aria-labelledby="grid-heading">
+    <div class="section-head">
+      <div>
+        <h2 id="grid-heading">Advent Calendar</h2>
+        <p class="section-sub">Each door unlocks at 16:00 UTC. Sealed doors withhold spoilers server-side until unlock time.</p>
+      </div>
+      <div class="filter-bar" role="group" aria-label="Filter doors">
+        <button type="button" class="filter-btn is-active" data-filter="all">All (25)</button>
+        <button type="button" class="filter-btn" data-filter="unlocked">Unlocked</button>
+        <button type="button" class="filter-btn" data-filter="locked">Sealed</button>
+      </div>
+    </div>
+
+    <div id="nixmas-status" class="status-banner" hidden></div>
+
+    <div class="special-day-banner" role="region" aria-label="Special Celebration Day: Dec 10">
+      <div class="special-day-main">
+        <div class="eyebrow-row">
+          <span class="pill pill-gold">★ SPECIAL DAY · DEC 10 · DAY 04</span>
+          <span class="mono muted special-day-subtag">Born Dec 10, 1815 (Note G) · Aither's Official Birthday</span>
+        </div>
+        <h3 class="special-day-title">Ada Lovelace Day &amp; Aither's Birthday</h3>
+        <p class="special-day-desc">
+          December 10 honors <strong>Ada Lovelace</strong> — the first computer programmer — and celebrates <strong>Aither's official birthday</strong> with our origin essay, <code>/noteg</code> tribute, community posts across X, LinkedIn, and Discord, plus a Sovereign Router bonus drop.
+        </p>
+      </div>
+      <div class="special-day-actions">
+        <button type="button" class="btn btn-primary" data-open-day="4">Open Day 04 · Dec 10</button>
+        <a class="btn" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Save Dec 10 (.ics)</a>
+      </div>
+    </div>
+
+    <div id="advent-grid" class="advent-grid" aria-live="polite">
+      <div class="grid-skeleton mono">Loading 25 Days of Nixmas schedule…</div>
+    </div>
+  </section>
+
+  <section id="jan1-launch" class="launch-section" aria-labelledby="launch-heading">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">JANUARY 1, 2027 · OFFICIAL LAUNCH &amp; REVEAL</p>
+        <h2 id="launch-heading">Aitheros WS (Free) + Eusyra Studio (Paid)</h2>
+        <p class="section-sub">One clean boundary: your local AI operating system stays free; studio creative packs and burst compute fund the platform.</p>
+      </div>
+      <a class="btn" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Add Launch to Calendar (.ics)</a>
+    </div>
+
+    <div class="launch-grid">
+      <article class="launch-card launch-card-free">
+        <div class="launch-card-head">
+          <span class="pill pill-emerald">FREE · LOCAL-FIRST</span>
+          <span class="launch-price mono">$0</span>
+        </div>
+        <h3>Aitheros WS</h3>
+        <p class="launch-desc">
+          Includes <code>awnix</code>, <code>awdk</code>, <code>awnode</code>, <strong>Aionyn</strong> sovereign identity + vault, and <strong>openAW</strong> worlds. Zero telemetry tax, zero cloud lock-in.
+        </p>
+        <ul class="launch-list">
+          <li><strong>AitherZeal 35B v2</strong> &amp; <strong>AitherBits 4B v2</strong> open weights (Apache-2.0)</li>
+          <li>Immutable <code>awnix-hypr</code> ISO &amp; 1-line Windows Goodbye WSL2</li>
+          <li><code>awzeal</code> zero-libc C/CUDA, WebGPU &amp; 31 KB WASM runtime + Sovereign Router</li>
+          <li>Aionyn passkey auth &amp; encrypted local vault</li>
+          <li>Full openAW spaces, events, and MCP tooling</li>
+        </ul>
+      </article>
+
+      <article class="launch-card launch-card-paid">
+        <div class="launch-card-head">
+          <span class="pill pill-gold">PAID · CREATIVE STUDIO</span>
+          <span class="launch-price mono">From $2.99</span>
+        </div>
+        <h3>Eusyra Studio</h3>
+        <p class="launch-desc">
+          Curated content packs, audio/video forge pipelines, and on-demand GPU rendering built for creators and studios.
+        </p>
+        <div class="sku-list" id="launch-sku-list">
+          <div class="sku-row">
+            <div>
+              <strong>Content Packs</strong>
+              <span>Discord, holiday &amp; social creator packs</span>
+            </div>
+            <span class="mono sku-price">$2.99</span>
+          </div>
+          <div class="sku-row">
+            <div>
+              <strong>Eusyra Studio (Creator Pro)</strong>
+              <span>Full studio suite &amp; production pipelines</span>
+            </div>
+            <span class="mono sku-price">$19/mo</span>
+          </div>
+          <div class="sku-row">
+            <div>
+              <strong>GPU Credits</strong>
+              <span>Pay-as-you-go burst rendering</span>
+            </div>
+            <span class="mono sku-price">$10 / $25 / $50</span>
+          </div>
+          <div class="sku-row">
+            <div>
+              <strong>World Studio Pro</strong>
+              <span>BYO-Key API &amp; multi-world production</span>
+            </div>
+            <span class="mono sku-price">$210/mo</span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+
+<div id="day-modal-backdrop" class="modal-backdrop" hidden>
+  <div id="day-modal" class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <div class="modal-head-meta">
+        <span id="modal-day-badge" class="mono modal-day-num">DAY 01</span>
+        <span id="modal-state-pill" class="pill">SEALED</span>
+        <span id="modal-category" class="mono muted">Launch</span>
+      </div>
+      <button type="button" id="modal-close" class="icon-btn" aria-label="Close modal">✕</button>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<div id="nixmas-toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

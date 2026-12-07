@@ -299,6 +299,20 @@
     renderKb((res.data && res.data.cards) || []);
   });
 
+  function syncDesktopDetails(selector, query = "(min-width: 761px)") {
+    const el = document.querySelector(selector);
+    if (!el || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(query);
+    const apply = () => {
+      if (mq.matches) el.setAttribute("open", "");
+      else el.removeAttribute("open");
+    };
+    apply();
+    if (typeof mq.addEventListener === "function") mq.addEventListener("change", apply);
+    else if (typeof mq.addListener === "function") mq.addListener(apply);
+  }
+
+  syncDesktopDetails(".gd-status-wrap", "(min-width: 761px)");
   syncTabFromHash();
   boot();
 })();

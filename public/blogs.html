@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Blog Studio — Engineering &amp; Journal + Substack · openAW</title>
+  <meta name="description" content="Unified Dual-Blog Studio on openAW: manage Engineering (blog.aitherium.com) and Journal (blog.aitherium.com + aitherium.substack.com) tracks, RSS feeds, drafts, and schedules from one Obsidian console.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/blogs.css?v=20261207a">
+  <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
+  <script defer src="/constellation-bar.js?v=20261207a"></script>
+  <script defer src="/openaw-themes.js?v=20261207a"></script>
+</head>
+<body>
+  <header class="bl-topbar">
+    <div class="bl-brand">
+      <a href="/" class="bl-home">← openAW</a>
+      <span class="bl-sep">/</span>
+      <span class="bl-title">Blog Studio</span>
+      <span class="bl-badge">Engineering + Journal</span>
+      <div class="bl-links">
+        <a href="https://blog.aitherium.com" target="_blank" rel="noopener" class="bl-link">blog.aitherium.com ↗</a>
+        <a href="https://aitherium.substack.com/" target="_blank" rel="noopener" class="bl-link bl-link-accent">aitherium.substack.com ↗</a>
+        <a href="/api/blogs/rss/engineering.xml" target="_blank" rel="noopener" class="bl-link">Eng RSS</a>
+        <a href="/api/blogs/rss/journal.xml" target="_blank" rel="noopener" class="bl-link">Journal RSS</a>
+      </div>
+    </div>
+    <div class="bl-actions">
+      <span id="blAuthBadge" class="bl-auth-badge">Checking session…</span>
+      <button id="blSyncBtn" type="button" class="bl-btn" hidden>Sync Live Feeds</button>
+      <button id="blNewBtn" type="button" class="bl-btn bl-btn-primary" hidden>+ New Post</button>
+    </div>
+  </header>
+
+  <main class="bl-shell">
+    <section class="bl-metrics" aria-label="Dual-blog metrics">
+      <div class="bl-metric">
+        <span class="bl-metric-label">Engineering Track</span>
+        <strong id="mEng" class="bl-cyan">0</strong>
+        <span class="bl-metric-sub">Deep tech · blog.aitherium.com only</span>
+      </div>
+      <div class="bl-metric">
+        <span class="bl-metric-label">Journal Track (Substack)</span>
+        <strong id="mJournal" class="bl-emerald">0</strong>
+        <span class="bl-metric-sub">Founder, product &amp; community → Substack</span>
+      </div>
+      <div class="bl-metric">
+        <span class="bl-metric-label">Substack Coverage</span>
+        <strong id="mSubstack">0 / 0</strong>
+        <span id="mSubstackSub" class="bl-metric-sub">Synced vs queued Journal posts</span>
+      </div>
+      <div class="bl-metric">
+        <span class="bl-metric-label">Pipeline Queue</span>
+        <strong id="mQueue">0</strong>
+        <span id="mSyncSub" class="bl-metric-sub">Drafts &amp; scheduled · Never synced</span>
+      </div>
+    </section>
+
+    <section class="bl-toolbar" aria-label="Filter blog posts">
+      <div class="bl-tabs" role="tablist" aria-label="Track filter">
+        <button type="button" class="bl-tab is-active" data-track="">All <span id="tAll">0</span></button>
+        <button type="button" class="bl-tab" data-track="engineering">Engineering <span id="tEng">0</span></button>
+        <button type="button" class="bl-tab" data-track="journal">Journal · Substack <span id="tJrn">0</span></button>
+      </div>
+      <div class="bl-status-group" id="blStatusGroup">
+        <button type="button" class="bl-chip is-active" data-status="">All</button>
+        <button type="button" class="bl-chip" data-status="draft">Draft</button>
+        <button type="button" class="bl-chip" data-status="scheduled">Scheduled</button>
+        <button type="button" class="bl-chip" data-status="published">Published</button>
+      </div>
+      <input id="blSearch" type="search" class="bl-search" placeholder="Filter by title, slug, or tag…" aria-label="Search posts">
+    </section>
+
+    <div id="blBanner" class="bl-banner" hidden></div>
+
+    <section class="bl-workspace">
+      <aside class="bl-list-pane" aria-label="Posts list">
+        <div id="blList" class="bl-list">
+          <div class="bl-empty">Loading posts…</div>
+        </div>
+      </aside>
+
+      <section class="bl-editor-pane" aria-label="Post editor">
+        <div id="blEditorEmpty" class="bl-editor-empty">
+          <h2>Dual-Blog Control Plane</h2>
+          <p>Select any post on the left to inspect, flip between <strong>Engineering</strong> and <strong>Journal (Substack)</strong>, or schedule publication.</p>
+          <div class="bl-feed-box">
+            <div><span class="bl-mono-label">Engineering RSS (Veil):</span> <code>https://aitherium.com/blog/engineering/rss.xml</code></div>
+            <div><span class="bl-mono-label">Journal RSS (Substack source):</span> <code>https://aitherium.com/blog/journal/rss.xml</code></div>
+            <div><span class="bl-mono-label">openAW Engineering RSS:</span> <code id="feedEngUrl">/api/blogs/rss/engineering.xml</code></div>
+            <div><span class="bl-mono-label">openAW Journal RSS:</span> <code id="feedJrnUrl">/api/blogs/rss/journal.xml</code></div>
+          </div>
+        </div>
+
+        <form id="blForm" class="bl-form" hidden>
+          <div class="bl-form-head">
+            <div>
+              <span id="fModeBadge" class="bl-pill">Edit Post</span>
+              <span id="fSourceBadge" class="bl-muted bl-mono"></span>
+            </div>
+            <div class="bl-form-head-actions">
+              <a id="fCanonicalLink" href="#" target="_blank" rel="noopener" class="bl-btn bl-btn-sm" hidden>Open Live ↗</a>
+              <a id="fSubstackLink" href="#" target="_blank" rel="noopener" class="bl-btn bl-btn-sm" hidden>Substack ↗</a>
+              <button id="fDeleteBtn" type="button" class="bl-btn bl-btn-sm bl-btn-danger" hidden>Delete</button>
+              <button id="fSaveBtn" type="submit" class="bl-btn bl-btn-sm bl-btn-primary" hidden>Save Changes</button>
+            </div>
+          </div>
+
+          <div class="bl-grid-2">
+            <label class="bl-field">
+              <span>Title</span>
+              <input id="fTitle" type="text" required maxlength="220" placeholder="Post headline">
+            </label>
+            <label class="bl-field">
+              <span>Slug</span>
+              <input id="fSlug" type="text" maxlength="96" placeholder="auto-from-title" class="bl-mono">
+            </label>
+          </div>
+
+          <div class="bl-grid-4">
+            <label class="bl-field">
+              <span>Track</span>
+              <select id="fTrack">
+                <option value="engineering">Engineering (Web only)</option>
+                <option value="journal">Journal (Web + Substack)</option>
+              </select>
+            </label>
+            <label class="bl-field">
+              <span>Status</span>
+              <select id="fStatus">
+                <option value="draft">Draft</option>
+                <option value="scheduled">Scheduled</option>
+                <option value="published">Published</option>
+                <option value="archived">Archived</option>
+              </select>
+            </label>
+            <label class="bl-field">
+              <span>Substack Sync</span>
+              <select id="fSubstackSync">
+                <option value="auto">Auto (Journal RSS)</option>
+                <option value="skip">Skip (Web only)</option>
+                <option value="synced">Synced</option>
+              </select>
+            </label>
+            <label class="bl-field">
+              <span>Publish At (ISO UTC)</span>
+              <input id="fPubAt" type="text" placeholder="2026-12-09T17:00:00Z" class="bl-mono">
+            </label>
+          </div>
+
+          <div class="bl-grid-2">
+            <label class="bl-field">
+              <span>Tags (comma-separated)</span>
+              <input id="fTags" type="text" placeholder="engineering, awzeal, quantization">
+            </label>
+            <label class="bl-field">
+              <span>Substack URL (optional)</span>
+              <input id="fSubstackUrl" type="url" placeholder="https://aitherium.substack.com/p/...">
+            </label>
+          </div>
+
+          <label class="bl-field">
+            <span>Excerpt</span>
+            <textarea id="fExcerpt" rows="2" maxlength="600" placeholder="1–2 sentence summary for index cards, RSS, and social copy"></textarea>
+          </label>
+
+          <label class="bl-field bl-field-grow">
+            <span>Markdown Body</span>
+            <textarea id="fBody" rows="12" class="bl-mono" placeholder="# Heading&#10;&#10;Write markdown content here…"></textarea>
+          </label>
+        </form>
+      </section>
+    </section>
+  </main>
+
+  <script src="/blogs.js?v=20261207a"></script>
+</body>
+</html>

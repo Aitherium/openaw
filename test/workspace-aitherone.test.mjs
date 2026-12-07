@@ -311,13 +311,20 @@ test('AitherOne on openAW: free status, notebooks, unified docs, proposals, data
     const recallJson = await recallRes.json()
     assert.ok(recallJson.world_model.results.some((r) => r.source === 'openaw-aitherone'))
 
-    // 8. Streamable HTTP MCP exposes 8 one_* tools and executes them live
+    // 8. Streamable HTTP MCP exposes 19 one_* tools and executes them live
     const mcpList = await (await call('POST', '/mcp', {
       bearer: TOK_MEMBER,
       body: { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
     })).json()
     const toolNames = new Set(mcpList.result.tools.map((t) => t.name))
-    assert.ok(toolNames.has('one_status') && toolNames.has('one_propose_doc_edit') && toolNames.has('one_add_database_row'))
+    for (const reqTool of [
+      'one_status', 'one_propose_doc_edit', 'one_add_database_row',
+      'one_list_docs', 'one_create_doc', 'one_promote_doc_to_blog',
+      'one_list_sheets', 'one_create_sheet', 'one_get_sheet', 'one_update_sheet_cells',
+      'one_list_slides', 'one_create_slides', 'one_get_slides', 'one_update_slides',
+    ]) {
+      assert.ok(toolNames.has(reqTool), `missing MCP tool ${reqTool}`)
+    }
 
     const mcpCall = await (await call('POST', '/mcp', {
       bearer: TOK_MEMBER,
@@ -326,6 +333,114 @@ test('AitherOne on openAW: free status, notebooks, unified docs, proposals, data
     assert.equal(mcpCall.result.isError, false)
     const payload = JSON.parse(mcpCall.result.content[0].text)
     assert.equal(payload.pricing.tier, 'free_for_openaw_members')
+    assert.ok(payload.agents.includes('hera'))
+    assert.ok(payload.counts.sheets >= 1)
+    assert.ok(payload.counts.slides >= 1)
+
+    // 9. s/aitherium org workspace is pre-seeded with Notebooks, Docs, Sheets, Slides, Tables & Vera proposal
+    const aithSt = await (await call('GET', '/api/one/status?project=aitherium')).json()
+    assert.equal(aithSt.ok, true)
+    assert.ok(aithSt.counts.notebooks >= 2)
+    assert.ok(aithSt.counts.docs >= 1)
+    assert.ok(aithSt.counts.sheets >= 1)
+    assert.ok(aithSt.counts.slides >= 1)
+    assert.ok(aithSt.counts.databases >= 1)
+    assert.ok(aithSt.counts.pending_proposals >= 1)
+
+    // 10. Word .doc export & 1-click Promote Doc -> Dual-Blog Studio (/blogs)
+    const wordExp = await call('GET', `/api/one/docs/${docId}/export/doc`)
+    assert.equal(wordExp.status, 200)
+    assert.match(wordExp.headers.get('content-type') || '', /msword/)
+    assert.match(await wordExp.text(), /urn:schemas-microsoft-com:office:word/)
+
+    const promoRes = await call('POST', `/api/one/docs/${docId}/to-blog`, {
+      bearer: TOK_MEMBER,
+      body: { track: 'journal', status: 'draft', author: 'vera' },
+    })
+    assert.equal(promoRes.status, 201)
+    const promo = await promoRes.json()
+    assert.equal(promo.blog.track, 'journal')
+    assert.equal(promo.blog.substack_status, 'auto')
+
+    // 11. Spreadsheets (Excel replacement): create, formula eval (=SUM, =AVERAGE, =IF, =ROUND, cycle guard), merge update, CSV & .xls export, private 404
+    const shRes = await call('POST', '/api/one/sheets', {
+      bearer: TOK_MEMBER,
+      body: {
+        project: 'openaw',
+        title: 'Q4 Launch Model',
+        cells: {
+          A1: 'Metric', B1: 'Val',
+          A2: 'Eng Posts', B2: '12',
+          A3: 'Journal Posts', B3: '8',
+          A4: 'Total', B4: '=SUM(B2:B3)',
+          A5: 'Avg', B5: '=AVERAGE(B2:B3)',
+          A6: 'Gate', B6: '=IF(B4>=20,"Ship","Wait")',
+          C1: '=C2', C2: '=C1',
+        },
+      },
+    })
+    assert.equal(shRes.status, 201)
+    const shJson = await shRes.json()
+    assert.equal(shJson.sheet.evaluated.B4, 20)
+    assert.equal(shJson.sheet.evaluated.B5, 10)
+    assert.equal(shJson.sheet.evaluated.B6, 'Ship')
+    assert.equal(shJson.sheet.evaluated.C1, '#CYCLE!')
+
+    const shUpd = await call('POST', '/mcp', {
+      bearer: TOK_MEMBER,
+      body: {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'tools/call',
+        params: { name: 'one_update_sheet_cells', arguments: { sheet_id: shJson.sheet.id, cells: { B3: '18' } } },
+      },
+    })
+    const shUpdData = JSON.parse((await shUpd.json()).result.content[0].text)
+    assert.equal(shUpdData.sheet.evaluated.B4, 30)
+    assert.equal(shUpdData.sheet.evaluated.B5, 15)
+
+    const csvExp = await call('GET', `/api/one/sheets/${shJson.sheet.id}/export/csv`)
+    assert.equal(csvExp.status, 200)
+    assert.match(await csvExp.text(), /Total,30/)
+
+    const xlsExp = await call('GET', `/api/one/sheets/${shJson.sheet.id}/export/xls`)
+    assert.equal(xlsExp.status, 200)
+    assert.match(await xlsExp.text(), /Excel\.Sheet/)
+
+    const privSheet = await call('POST', '/api/one/sheets', {
+      bearer: TOK_MEMBER,
+      body: { project: 'secret-org', title: 'Private Cap Table', cells: { A1: 'Founder', B1: '100' } },
+    })
+    assert.equal(privSheet.status, 201)
+    const privSheetId = (await privSheet.json()).sheet.id
+    assert.equal((await call('GET', `/api/one/sheets/${privSheetId}`)).status, 404)
+    assert.equal((await call('GET', `/api/one/sheets/${privSheetId}`, { bearer: TOK_OUTSIDER })).status, 404)
+
+    // 12. Presentations (PowerPoint replacement): create, update via MCP, HTML/PDF export, private 404
+    const deckRes = await call('POST', '/api/one/slides', {
+      bearer: TOK_MEMBER,
+      body: {
+        project: 'openaw',
+        title: 'AitherOne Launch Deck',
+        theme: 'cobalt',
+        slides: [
+          { layout: 'title', title: 'AitherOne', subtitle: 'Sovereign Office Suite', bullets: ['Docs', 'Sheets', 'Slides'], notes: 'Welcome' },
+        ],
+      },
+    })
+    assert.equal(deckRes.status, 201)
+    const deckId = (await deckRes.json()).deck.id
+    const deckHtml = await call('GET', `/api/one/slides/${deckId}/export/html`)
+    assert.equal(deckHtml.status, 200)
+    assert.match(await deckHtml.text(), /AitherOne Launch Deck/)
+
+    const privDeck = await call('POST', '/api/one/slides', {
+      bearer: TOK_MEMBER,
+      body: { project: 'secret-org', title: 'Secret Board Deck' },
+    })
+    assert.equal(privDeck.status, 201)
+    const privDeckId = (await privDeck.json()).deck.id
+    assert.equal((await call('GET', `/api/one/slides/${privDeckId}`, { bearer: TOK_OUTSIDER })).status, 404)
   } finally {
     db.close()
   }

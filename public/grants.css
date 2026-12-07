@@ -240,12 +240,16 @@ button:hover, .gd-btn-link:hover { background: #24385A; }
 .gd-status-wrap { margin-bottom: 18px; }
 .gd-status-sum { display: none; }
 @media (min-width: 761px) {
+  .gd-status-wrap::details-content { display: block; content-visibility: visible; }
   .gd-status-wrap > .gd-status-bar { display: grid !important; margin-bottom: 0; }
+}
+@media (min-width: 761px) and (max-width: 1020px) {
+  .gd-status-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .gd-mobbar { display: none; }
 
 @media (max-width: 760px) {
-  body { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   .gd-topbar {
     padding: 8px 12px;
     gap: 6px;
@@ -270,6 +274,8 @@ button:hover, .gd-btn-link:hover { background: #24385A; }
     background: var(--surface); color: var(--muted); font-family: var(--mono); font-size: 11px;
   }
   .gd-status-sum::-webkit-details-marker { display: none; }
+  .gd-status-sum > span:first-child { min-width: 0; }
+  .gd-status-sum > span:last-child { white-space: nowrap; flex: 0 0 auto; }
   .gd-status-wrap[open] .gd-status-sum { margin-bottom: 6px; color: var(--text); }
   .gd-status-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -394,7 +394,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
     },
     {
       "id": "deep-research",
-      "name": "Deep Research",
+      "name": "Deep Research (Lyra)",
       "ab": "DR",
       "category": "Tool & Pack",
       "status": "Live",
@@ -584,7 +584,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
     },
     {
       "id": "taxdesk",
-      "name": "TaxDesk",
+      "name": "TaxDesk (Plutus)",
       "ab": "Tx",
       "category": "Personal Tax & 1099-B",
       "status": "Coming Soon",

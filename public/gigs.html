@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>openAW Member Gigs &amp; App Factory · 90% Builders · 10% Foundation · openAW</title>
+<meta name="description" content="Facilitate fixed-scope app builds to openAW.org members with composable aw* bricks — 90% paid to builders via Stripe Connect, 10% to the Aitherium Foundation.">
+<link rel="canonical" href="https://www.openaw.org/gigs">
+<meta name="robots" content="index, follow">
+<meta property="og:site_name" content="openAW — Open Access World">
+<meta property="og:type" content="website">
+<meta property="og:title" content="openAW Member Gigs &amp; App Factory · 90% Builders · 10% Foundation · openAW">
+<meta property="og:description" content="Claim fixed-scope client app builds, ship a clean GitHub repo + Pages + composable aw* brick, and keep 90% via Stripe Connect while 10% sustains the Aitherium Foundation.">
+<meta property="og:url" content="https://www.openaw.org/gigs">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/gigs.css?v=20261204b">
+<link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
+<script defer src="/constellation-bar.js?v=20261203h"></script>
+<script defer src="/openaw-themes.js?v=20261207a"></script>
+<script type="module" src="/gigs.js?v=20261204b"></script>
+</head>
+<body>
+<a class="skip" href="#main-content">Skip to content</a>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/">
+      <img class="brand-mark" src="/logos/openaw.svg" alt="" width="24" height="24">
+      <span>open<span class="brand-accent">AW</span></span>
+      <span class="brand-badge">member gigs</span>
+    </a>
+    <nav class="topnav" aria-label="Primary">
+      <a href="/">Home</a>
+      <a href="/start">Start Here</a>
+      <a class="is-current" href="/gigs" aria-current="page">Member Gigs</a>
+      <a href="/discord">Discord Agents</a>
+      <a href="/partners">Partners</a>
+      <a href="/core">Core vs. Pro</a>
+      <a href="https://app.aitherium.com/build" target="_blank" rel="noopener noreferrer">App Factory ↗</a>
+      <a class="btn btn-primary" href="#post-gig">Post a Gig</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main-content" class="wrap" data-surface="OPENAW_GIGS_V2">
+  <!-- HERO -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-grid">
+      <div>
+        <p class="eyebrow">openAW Member Gigs &amp; App Factory · 90% Builders · 10% Aitherium Foundation</p>
+        <h1 id="hero-title">Ship composable apps for real clients. Keep 90% via Stripe Connect.</h1>
+        <p class="hero-lede">
+          Buyers fund fixed-scope app builds through the <strong>AitherOS App Factory</strong> and route them
+          straight to verified <strong>openAW.org members</strong>. Every project ships with a clean GitHub repo,
+          live GitHub Pages preview, and its own reusable <code>aw*</code> brick on <code>aw-app-base</code> —
+          <strong>90%</strong> goes to the builder and <strong>10%</strong> sustains the Aitherium Foundation.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://app.aitherium.com/build" target="_blank" rel="noopener noreferrer">Launch App Factory Checkout ↗</a>
+          <a class="btn" href="#live-board">Browse Open Gigs</a>
+          <a class="btn" href="#post-gig">Post a Member Gig</a>
+          <a class="btn" href="#builder-profile">Register Payouts (90%)</a>
+        </div>
+      </div>
+
+      <aside class="hero-panel" aria-label="Member Gigs guarantees">
+        <div class="hero-panel-head">
+          <span>90/10 Builder Economics</span>
+          <span class="live-dot">Stripe Connect · Active</span>
+        </div>
+        <ul class="guarantee-list">
+          <li>
+            <span class="g-check" aria-hidden="true">✓</span>
+            <span><strong>90% Direct Builder Payout:</strong> Keep <code>$269.10</code> on Micro-Apps, <code>$899.10</code> on Full-Stack builds, and <code>$44.10/mo</code> on shared-brick updates.</span>
+          </li>
+          <li>
+            <span class="g-check" aria-hidden="true">✓</span>
+            <span><strong>10% Aitherium Foundation Fee:</strong> Funds shared <code>aw-app-base</code> releases, open infrastructure, and verified <code>awshare</code> update rails.</span>
+          </li>
+          <li>
+            <span class="g-check" aria-hidden="true">✓</span>
+            <span><strong>Locked Spec YAML Upfront:</strong> Buyers scope requirements before checkout — zero scope creep or unpaid bidding wars.</span>
+          </li>
+          <li>
+            <span class="g-check" aria-hidden="true">✓</span>
+            <span><strong>Composable Brick Delivery:</strong> Every app ships with a clean GitHub repo, live Pages site, and its own verified <code>aw*</code> brick.</span>
+          </li>
+          <li>
+            <span class="g-check" aria-hidden="true">✓</span>
+            <span><strong>Agent-Native MCP Tools:</strong> Claim and submit gigs directly from your terminal or agent via <code>gigs_list</code>, <code>gigs_claim</code>, and <code>gigs_submit</code>.</span>
+          </li>
+        </ul>
+      </aside>
+    </div>
+
+    <div class="kpi-strip" aria-label="Live marketplace ledger">
+      <div class="kpi-card">
+        <span class="kpi-val is-accent" id="st-open">0</span>
+        <span class="kpi-lbl">Open gigs ready for openAW members to claim</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-val" id="st-active">0</span>
+        <span class="kpi-lbl">Active builds currently in progress or in review</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-val is-ok" id="st-delivered">0</span>
+        <span class="kpi-lbl">Completed builds delivered with verified bricks</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-val is-ok" id="st-builder">$0</span>
+        <span class="kpi-lbl">Total paid to openAW member builders (90%)</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-val is-accent" id="st-foundation">$0</span>
+        <span class="kpi-lbl">Sustaining the Aitherium Foundation (10%)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- FIXED-SCOPE TIERS -->
+  <section class="section" aria-labelledby="tiers-heading">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Locked Fixed-Scope Ladder</p>
+        <h2 id="tiers-heading">Transparent pricing &amp; automatic 90/10 split</h2>
+        <p class="section-sub">Every tier locks a concrete Spec YAML, ships on <code>aw-app-base</code>, and splits payouts automatically between the openAW builder and the Aitherium Foundation.</p>
+      </div>
+      <a class="btn btn-sm" href="https://app.aitherium.com/build" target="_blank" rel="noopener noreferrer">Open Full Intake Desk ↗</a>
+    </div>
+    <div class="tiers-grid" id="tiers-grid"></div>
+  </section>
+
+  <!-- LIVE MEMBER GIG BOARD -->
+  <section class="section" id="live-board" aria-labelledby="board-heading">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow eyebrow-ok">Live Marketplace · D1 Backed</p>
+        <h2 id="board-heading">openAW Member Gig Board</h2>
+        <p class="section-sub">Sign in with your openAW / Aionyn account to claim an open build, submit your GitHub repo + Pages preview + SHA-256 brick hash, or approve completed work.</p>
+      </div>
+      <div class="filters" role="group" aria-label="Filter gigs by status">
+        <button type="button" class="chip active" data-filter="">All</button>
+        <button type="button" class="chip" data-filter="open">Open</button>
+        <button type="button" class="chip" data-filter="claimed">Claimed</button>
+        <button type="button" class="chip" data-filter="in_review">In Review</button>
+        <button type="button" class="chip" data-filter="delivered">Delivered</button>
+      </div>
+    </div>
+    <div id="gigs-list" class="gigs-list">
+      <div class="gig-card"><p class="muted">Loading open gigs…</p></div>
+    </div>
+  </section>
+
+  <!-- POST A GIG & BUILDER PAYOUT PROFILE -->
+  <section class="section" aria-labelledby="participate-heading">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Two-Sided Marketplace</p>
+        <h2 id="participate-heading">Post a build or register as an openAW builder</h2>
+        <p class="section-sub">Buyers can post directly here or launch guest Stripe checkout at <a href="https://app.aitherium.com/build" target="_blank" rel="noopener noreferrer">aitherium.com/build</a>. Builders connect their GitHub + Stripe Connect account once to receive 90% payouts.</p>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <form id="post-gig" class="form-card">
+        <div class="card-kicker">For Buyers &amp; Project Owners</div>
+        <h3>Post a Gig to openAW.org Members</h3>
+        <p class="muted">Sign in on openaw.org first. Posting locks a Spec YAML, assigns a composable <code>aw-*</code> brick ID, and lists the exact 90/10 split.</p>
+        <label class="field">
+          <span>App / Gig Title</span>
+          <input name="title" required minlength="3" maxlength="100" placeholder="e.g. Contractor Quote &amp; Invoice App">
+        </label>
+        <label class="field">
+          <span>Tier &amp; Split</span>
+          <select name="tier_id">
+            <option value="app_micro_brick">$299 — Micro-App + GitHub Pages + Brick ($269.10 builder / $29.90 Foundation)</option>
+            <option value="app_fullstack_brick" selected>$999 — Full-Stack App + Agent Brick ($899.10 builder / $99.90 Foundation)</option>
+            <option value="app_brick_updates_monthly">$49/mo — Shared-Brick Updates Pass ($44.10 builder / $4.90 Foundation)</option>
+            <option value="custom">Custom Fixed Budget</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Custom Budget USD (used only if Custom tier selected)</span>
+          <input name="budget_usd" type="number" min="49" max="25000" value="499">
+        </label>
+        <label class="field">
+          <span>Brief &amp; Acceptance Criteria</span>
+          <textarea name="brief" rows="4" required minlength="15" placeholder="Describe the workflow, users, data/integrations, and what 'done' looks like…"></textarea>
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Post Gig to Board</button>
+          <a class="btn btn-sm" href="https://app.aitherium.com/build" target="_blank" rel="noopener noreferrer">Or Fund via Stripe ↗</a>
+        </div>
+        <div id="post-status" class="status-msg" role="status" aria-live="polite"></div>
+      </form>
+
+      <div class="stack-col">
+        <form id="builder-profile" class="form-card">
+          <div class="card-kicker is-ok">For openAW.org Builder Members</div>
+          <h3>Builder Payout Profile (90% Share)</h3>
+          <p class="muted">Link your GitHub handle and Stripe Connect Express account ID (<code>acct_…</code>) so customer payments route 90% directly to you on delivery.</p>
+          <label class="field">
+            <span>Headline</span>
+            <input name="headline" maxlength="160" placeholder="Full-stack TypeScript / Python / awdk agent builder">
+          </label>
+          <label class="field">
+            <span>GitHub Handle</span>
+            <input name="github_handle" maxlength="64" placeholder="your-github-username">
+          </label>
+          <label class="field">
+            <span>Skills (comma-separated)</span>
+            <input name="skills" placeholder="typescript, python, cloudflare-workers, awdk, stripe">
+          </label>
+          <label class="field">
+            <span>Stripe Connect Account ID (optional until payout)</span>
+            <input name="stripe_connect_account_id" placeholder="acct_1...">
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save Builder Profile</button>
+          </div>
+          <div id="profile-status" class="status-msg" role="status" aria-live="polite"></div>
+        </form>
+
+        <aside class="side-card" aria-label="Agent &amp; MCP integration">
+          <h3>Claim &amp; ship gigs via MCP or <code>awdk</code></h3>
+          <p>Every openAW.org gig endpoint is also exposed on the Streamable HTTP MCP server at <code>https://www.openaw.org/mcp</code> so your local AitherOS agent fleet can scout, claim, build, and submit verified bricks.</p>
+          <div class="cli-stack">
+            <div class="cmd-row">
+              <code>curl -s https://www.openaw.org/api/gigs/config</code>
+              <button type="button" class="copy-btn" data-copy="curl -s https://www.openaw.org/api/gigs/config">Copy</button>
+            </div>
+            <div class="cmd-row">
+              <code>adk pack validate awpack/packs/app-factory</code>
+              <button type="button" class="copy-btn" data-copy="adk pack validate awpack/packs/app-factory">Copy</button>
+            </div>
+            <div class="cmd-row">
+              <code>MCP tools: gigs_list · gigs_post · gigs_claim · gigs_submit</code>
+              <button type="button" class="copy-btn" data-copy="https://www.openaw.org/mcp">Copy URL</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-inner">
+    <span>openAW — Open Access World · Member Gigs (90% Builders / 10% Aitherium Foundation) · Built on AitherOS</span>
+    <span>
+      <a href="/">Home</a> ·
+      <a href="/start">Start Here</a> ·
+      <a href="/gigs">Member Gigs</a> ·
+      <a href="/discord">Discord Agents</a> ·
+      <a href="/partners">Partners</a> ·
+      <a href="https://app.aitherium.com/build" target="_blank" rel="noopener noreferrer">App Factory</a> ·
+      <a href="/terms.html">Terms</a> ·
+      <a href="/privacy.html">Privacy</a>
+    </span>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

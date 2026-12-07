@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OpenCopilot — Open-Source Multi-Model Coding Router · openAW × Aither Router</title>
+  <meta name="description" content="OpenCopilot (opencopilot.dev) — Apache-2.0 multi-model coding router and 5-agent Fusion Center built on openAW and Aitherium's local coding router (aitherium.com/router/).">
+  <meta property="og:title" content="OpenCopilot — openAW × Aither Router">
+  <meta property="og:description" content="Route coding tasks across local GPUs ($0) and conditional frontier closers via OpenRouter BYOK. 70.0% SWE-Atlas-QnA at $0.47/task — 8.8x cheaper than Copilot Fusion.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/copilot.css?v=20261205a">
+  <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
+  <script defer src="/constellation-bar.js?v=20261205a"></script>
+  <script defer src="/openaw-themes.js?v=20261207a"></script>
+</head>
+<body>
+  <header class="cp-topbar">
+    <div class="cp-brand">
+      <a href="https://www.openaw.org/" class="cp-home-link">← openAW</a>
+      <span class="cp-sep">/</span>
+      <span class="cp-title">OpenCopilot</span>
+      <span class="cp-badge">Apache-2.0</span>
+      <div class="cp-cross-links">
+        <a href="https://aitherium.com/router/" class="cp-cross cp-cross-accent" target="_blank" rel="noopener">Aither Router ↗</a>
+        <a href="https://github.com/Aitherium/opencopilot" class="cp-cross" target="_blank" rel="noopener">GitHub ↗</a>
+        <a href="https://www.openaw.org/p/opencopilot" class="cp-cross">openAW Project</a>
+        <a href="https://www.openaw.org/discord" class="cp-cross">Discord</a>
+        <a href="/api/copilot/manifest" class="cp-cross">API</a>
+      </div>
+    </div>
+    <nav class="cp-actions" aria-label="Quick actions">
+      <a href="#router-setup" class="cp-btn cp-btn-primary">Connect Aither Router</a>
+      <a href="https://aitherium.com/router/" class="cp-btn" target="_blank" rel="noopener">Local Coding Pass</a>
+    </nav>
+  </header>
+
+  <main class="cp-shell">
+    <!-- Hero -->
+    <section class="cp-hero">
+      <div class="cp-hero-copy">
+        <div class="cp-eyebrow">OPENAW.ORG × AITHERIUM LOCAL CODING ROUTER</div>
+        <h1>Multi-model coding fusion.<br>Local-first at <span class="cp-ok">$0/task</span>.</h1>
+        <p class="cp-lead">
+          <strong>OpenCopilot</strong> is the open-source coding router and 5-agent <code>FusionCenter</code> integrated natively with
+          <a href="https://www.openaw.org/">openAW</a> and <a href="https://aitherium.com/router/" target="_blank" rel="noopener">aitherium.com/router/</a>.
+          Scout and plan on your local GPU (<code>aitherzeal-35b</code> + <code>bonsai2.5-27b</code>), build fast on DeepSeek Flash,
+          and escalate to a frontier closer via OpenRouter BYOK <em>only</em> when the adversarial audit fails.
+        </p>
+        <div class="cp-hero-ctas">
+          <a href="#router-setup" class="cp-btn cp-btn-primary">Configure Your Harness</a>
+          <a href="https://github.com/Aitherium/opencopilot" class="cp-btn" target="_blank" rel="noopener">GitHub (Apache-2.0) ↗</a>
+          <a href="https://www.openaw.org/p/opencopilot" class="cp-btn">openAW Project</a>
+          <a href="https://aitherium.com/router/" class="cp-btn" target="_blank" rel="noopener">Aither Router ↗</a>
+        </div>
+      </div>
+
+      <aside class="cp-hero-metrics" aria-label="Verified Pilot10 metrics">
+        <div class="cp-metric">
+          <span class="cp-metric-label">SWE-Atlas-QnA (Pilot10)</span>
+          <strong class="cp-ok">70.0%</strong>
+          <span class="cp-metric-sub">vs Copilot Fusion 63% · Opus 5.5 66%</span>
+        </div>
+        <div class="cp-metric">
+          <span class="cp-metric-label">Avg Cost / Task</span>
+          <strong>$0.47</strong>
+          <span class="cp-metric-sub">8.8× cheaper than Copilot Fusion ($4.13)</span>
+        </div>
+        <div class="cp-metric">
+          <span class="cp-metric-label">Local-First Tier</span>
+          <strong class="cp-accent">$0.00</strong>
+          <span class="cp-metric-sub">aitherzeal-35b (131K–1M ctx) + bonsai2.5-27b</span>
+        </div>
+        <div class="cp-metric">
+          <span class="cp-metric-label">3-Family TB 4.1 Floor</span>
+          <strong>$0.06</strong>
+          <span class="cp-metric-sub">277 tool turns · 69× cheaper than Copilot Fusion</span>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 1-Command Dev Env Pack -->
+    <section class="cp-section" id="dev-env-pack" aria-labelledby="h-devpack">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-devpack">OpenCopilot Dev Env Pack — AitherZeal-35B + awdk + awsh TUI</h2>
+          <p class="cp-muted">Turn any Linux, macOS, or Windows/WSL2 workstation into a local-first coding environment with one pack — backed by <code>awpack</code>, <code>AitherZero</code>, <code>awsettings</code>, and <code>awskill</code>.</p>
+        </div>
+        <span class="cp-pill cp-pill-ok">aitherzeal-35b · :8126 / :8362</span>
+      </div>
+      <div class="cp-surface-grid">
+        <div class="cp-code-card">
+          <div class="cp-code-head">
+            <span class="cp-mono">Linux / macOS / WSL2 (Quickstart)</span>
+            <span class="cp-mono cp-ok">awdk + awsh TUI</span>
+          </div>
+          <pre class="cp-pre"># 1. Install awdk + OpenCopilot CLI (v0.1.0)
+pip install aither-adk "git+https://github.com/Aitherium/opencopilot.git"
+
+# 2. Sign in to openAW / Aitherium &amp; enable the awpack
+adk login &amp;&amp; adk pack enable opencopilot.dev
+
+# 3. Persist routing defaults via awsettings &amp; launch
+awsettings set opencopilot.preset balanced
+adk harness up &amp;&amp; awsh</pre>
+        </div>
+        <div class="cp-code-card">
+          <div class="cp-code-head">
+            <span class="cp-mono">Windows / Cross-Platform (AitherZero Playbook)</span>
+            <span class="cp-mono cp-accent">PowerShell 7</span>
+          </div>
+          <pre class="cp-pre"># Provision AitherZeal-35B + awdk + awsh + awpack + awsettings
+Invoke-AitherPlaybook -Name opencopilot-dev
+
+# Verify live endpoints (Aither Router :8150 + opencopilot.dev)
+opencopilot doctor
+opencopilot dev-pack --preset balanced</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5-Agent Fusion Spine -->
+    <section class="cp-section" aria-labelledby="h-spine">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-spine">5-Agent Cross-Family Fusion Spine</h2>
+          <p class="cp-muted">Each stage runs on the cheapest model family capable of owning it — backed by <code>awdk</code>'s native <code>FusionCenter</code> and Aither MicroScheduler (<code>:8150</code>).</p>
+        </div>
+        <span class="cp-pill">adk.fusion · Sandbox-Isolated</span>
+      </div>
+      <div id="spine-grid" class="cp-spine-grid"></div>
+    </section>
+
+    <!-- Interactive Router & Client Configurator -->
+    <section class="cp-section" id="router-setup" aria-labelledby="h-setup">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-setup">Wire Into Aither Router &amp; openAW</h2>
+          <p class="cp-muted">Pick your routing tier, router endpoint, and coding harness. Copy-paste ready — zero hardcoded secrets.</p>
+        </div>
+        <span class="cp-pill cp-pill-ok">Live /api/copilot/config</span>
+      </div>
+
+      <div class="cp-config-layout">
+        <div class="cp-controls">
+          <div class="cp-control-group">
+            <label class="cp-label">1. Fusion Routing Preset</label>
+            <div id="preset-buttons" class="cp-preset-list" role="radiogroup" aria-label="Fusion preset"></div>
+          </div>
+
+          <div class="cp-control-group">
+            <label class="cp-label">2. Aither Router Target</label>
+            <div class="cp-seg" role="radiogroup" aria-label="Router target">
+              <button type="button" class="cp-seg-btn active" data-router="local">Local Aither Router (:8150)</button>
+              <button type="button" class="cp-seg-btn" data-router="aitherium">Aitherium Cloud (api.aitherium.com)</button>
+            </div>
+          </div>
+
+          <div class="cp-control-group">
+            <label class="cp-label">3. Coding Client / Surface</label>
+            <div class="cp-client-grid" role="tablist" aria-label="Coding client">
+              <button type="button" class="cp-client-btn active" data-client="awdk">awdk CLI</button>
+              <button type="button" class="cp-client-btn" data-client="claude_code">Claude Code</button>
+              <button type="button" class="cp-client-btn" data-client="codex">Codex CLI</button>
+              <button type="button" class="cp-client-btn" data-client="cursor">Cursor / Cline</button>
+              <button type="button" class="cp-client-btn" data-client="openaw_mcp">openAW MCP</button>
+              <button type="button" class="cp-client-btn" data-client="discord">Discord Bot</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cp-code-card">
+          <div class="cp-code-head">
+            <span id="code-filename" class="cp-mono">shell (awdk + Aither Router)</span>
+            <button type="button" id="btn-copy" class="cp-btn cp-btn-sm">Copy</button>
+          </div>
+          <pre id="code-output" class="cp-pre">Loading configuration…</pre>
+          <div class="cp-code-foot">
+            <span class="cp-muted">Endpoint: <code id="code-endpoint">http://127.0.0.1:8150/v1</code></span>
+            <a href="https://aitherium.com/router/" target="_blank" rel="noopener" class="cp-link">Aither Router Docs ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Verified Pareto Scoreboard -->
+    <section class="cp-section" aria-labelledby="h-bench">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-bench">Verified Cost / Quality Pareto</h2>
+          <p class="cp-muted" id="bench-note">Measured on stratified Pilot10 splits via Harbor 0.25 + awdk FusionCenter.</p>
+        </div>
+        <span class="cp-pill">Artificial Analysis Index v2.1 Ref</span>
+      </div>
+      <div class="cp-table-wrap">
+        <table class="cp-table">
+          <thead>
+            <tr>
+              <th>System</th>
+              <th>SWE-Atlas-QnA</th>
+              <th>Avg Cost / Task</th>
+              <th>vs Copilot Fusion</th>
+              <th>Verification</th>
+            </tr>
+          </thead>
+          <tbody id="bench-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- openAW + AitherOS Integration Surfaces -->
+    <section class="cp-section" aria-labelledby="h-surfaces">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-surfaces">Native openAW &amp; AitherOS Surfaces</h2>
+          <p class="cp-muted">One policy store (<code>/v1/fusion/*</code>), one encrypted BYOK keyring, shared across every openAW and AitherOS client.</p>
+        </div>
+      </div>
+      <div class="cp-surface-grid">
+        <a class="cp-surface-card" href="https://aitherium.com/router/" target="_blank" rel="noopener">
+          <div class="cp-surface-top"><strong>Aither Router</strong><span class="cp-mono">aitherium.com/router/</span></div>
+          <p>Local Coding Pass &amp; MicroScheduler (<code>:8150</code>). Routes interactive coding prompts across RTX 5090, DGX Spark, and cloud fallback.</p>
+        </a>
+        <a class="cp-surface-card" href="https://www.openaw.org/">
+          <div class="cp-surface-top"><strong>openAW Spaces &amp; MCP</strong><span class="cp-mono">openaw.org/mcp</span></div>
+          <p>Shared Spaces, Tasks, Docs, and Streamable HTTP MCP (<code>get_opencopilot_router_config</code>) with AitherIdentity device-flow auth.</p>
+        </a>
+        <a class="cp-surface-card" href="https://www.openaw.org/discord">
+          <div class="cp-surface-top"><strong>Discord Fusion Control</strong><span class="cp-mono">awdiscord</span></div>
+          <p>Per-guild routing presets, spend caps, and Copilot Fusion savings ledger via <code>/fusion_presets</code> and <code>/fusion_set_preset</code>.</p>
+        </a>
+        <a class="cp-surface-card" href="https://aitherium.com/settings/fusion" target="_blank" rel="noopener">
+          <div class="cp-surface-top"><strong>AitherVeil &amp; ForgeIDE</strong><span class="cp-mono">/settings/fusion</span></div>
+          <p>Self-service tenant policy UI, OpenRouter BYOK vault, and ForgeIDE Copilot integration.</p>
+        </a>
+        <a class="cp-surface-card" href="https://github.com/Aitherium/opencopilot" target="_blank" rel="noopener">
+          <div class="cp-surface-top"><strong>Dev Env Pack (AitherZeal + awdk + awsh TUI)</strong><span class="cp-mono">opencopilot.dev awpack</span></div>
+          <p>One-command workstation: <code>aitherzeal-35b</code> recipe, <code>opencopilot.dev</code> awpack, <code>opencopilot-dev</code> AitherZero playbook, <code>awsettings</code> domain, and <code>opencopilot-dev-pack</code> awskill.</p>
+        </a>
+        <a class="cp-surface-card" href="https://www.openaw.org/p/opencopilot">
+          <div class="cp-surface-top"><strong>openAW Project &amp; Community</strong><span class="cp-mono">openaw.org/p/opencopilot</span></div>
+          <p>Open-source roadmap, issue threads, and verified benchmark discussions on openAW.</p>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="cp-footer">
+    <span>OpenCopilot · Apache-2.0 · Part of the <a href="https://www.openaw.org/">openAW</a> &amp; <a href="https://aitherium.com/router/" target="_blank" rel="noopener">Aitherium Router</a> ecosystem</span>
+    <span class="cp-mono"><a href="/api/copilot/manifest">/api/copilot/manifest</a> · <a href="/mcp">/mcp</a></span>
+  </footer>
+
+  <script defer src="/copilot.js?v=20261205a"></script>
+</body>
+</html>

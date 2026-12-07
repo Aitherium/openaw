@@ -2525,6 +2525,7 @@ ${extraBody}
   <span class="constellation-links-label">OccupySaaS Stack</span>
   <a class="constellation-chip constellation-chip--accent" href="https://github.com/occupysaas/salescompel" rel="noopener noreferrer">SalesCompel CRM (Apache-2.0)</a>
   <a class="constellation-chip constellation-chip--accent" href="https://github.com/occupysaas/zeroauthy" rel="noopener noreferrer">ZeroAuthy OIDC</a>
+  <a class="constellation-chip constellation-chip--accent" href="https://github.com/occupysaas/signxline" rel="noopener noreferrer">SignXLine E-Signature</a>
   <a class="constellation-chip" href="/partners">Aither Field Partners</a>
   <a class="constellation-chip" href="/p/aitherium-security">Aitherium Security Advisories</a>
   <a class="constellation-chip" href="https://aitherium.com/discord/" rel="noopener noreferrer">Aitherium Collective Discord</a>

@@ -302,3 +302,53 @@ test('Strict CSP hygiene, versioned constellation-bar includes, mobile offsets &
     assert.ok(appJs.includes(needle), `app.js must provide direct access to ${needle}`)
   }
 })
+
+test('worldProjectsFor deduplicates live D1 Spaces against static ecosystem catalog entries', async () => {
+  const { ECOSYSTEM_CATALOG } = await import('../public/ecosystem-catalog.js')
+  const appJs = readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8')
+  const start = appJs.indexOf('function normProjectKey(')
+  const end = appJs.indexOf('function worldAppsFor(')
+  assert.ok(start > 0 && end > start, 'worldProjectsFor helper block must exist in public/app.js')
+  const snippet = appJs.slice(start, end)
+  const sampleSpaces = [
+    { n: 'openAW', slug: 'openaw', visibility: 'public' },
+    { n: 'Aitherium', slug: 'aitherium', visibility: 'public' },
+    { n: 'Wesyn', slug: 'wesyn', visibility: 'public' },
+    { n: 'OccupySaaS', slug: 'occupysaas', visibility: 'public' },
+    { n: 'Eusyra', slug: 'eusyra', ab: 'EU', blurb: 'Creator studio', visibility: 'public' },
+    { n: 'Aionyn', slug: 'aionyn', ab: 'AI', blurb: 'Open network', visibility: 'public' },
+    { n: 'Authrizer', slug: 'authrizer', ab: 'AU', blurb: 'Community workspace', visibility: 'private' },
+    { n: 'Plutus Market Mirror', slug: 'plutus-market-mirror', ab: 'PL', blurb: 'Private hub', visibility: 'private' },
+    { n: 'Aitherium Security', slug: 'aitherium-security', ab: 'AS', blurb: 'Security', visibility: 'public' },
+  ]
+  const topSlugs = ['openaw', 'aitherium', 'wesyn', 'occupysaas']
+  const nonComm = () => sampleSpaces.filter((p) => !topSlugs.includes(p.slug))
+  const commChildren = (c) => (c === 'aitherium' ? nonComm().filter((x) => x.slug.includes('aither')) : [])
+  const standalone = () => nonComm().filter((x) => !x.slug.includes('aither'))
+  const factory = new Function(
+    'homeEco', 'PROJECTS', 'nonCommunityProjects', 'communityChildren', 'standaloneSpaces', 'esc',
+    `${snippet}\nreturn { normProjectKey, worldProjectsFor };`,
+  )
+  const { normProjectKey, worldProjectsFor } = factory(
+    () => ECOSYSTEM_CATALOG,
+    sampleSpaces,
+    nonComm,
+    commChildren,
+    standalone,
+    (s) => String(s || ''),
+  )
+  const openawItems = worldProjectsFor('openaw')
+  const openawKeys = openawItems.map((it) => normProjectKey(it.id))
+  assert.equal(new Set(openawKeys).size, openawKeys.length, `openAW Projects must not duplicate items: ${openawKeys.join(', ')}`)
+  assert.equal(openawItems.length, 5, 'openAW Projects should contain 5 unique cards (Eusyra, Aionyn, AitherOS, Authrizer, Plutus Market Mirror)')
+  assert.equal(openawItems.find((it) => normProjectKey(it.id) === 'eusyra')?.badge, 's/eusyra')
+  assert.equal(openawItems.find((it) => normProjectKey(it.id) === 'aionyn')?.badge, 's/aionyn')
+  assert.equal(openawItems.find((it) => normProjectKey(it.id) === 'aitheros')?.badge, 'beta')
+
+  const aitherItems = worldProjectsFor('aitherium')
+  const aitherKeys = aitherItems.map((it) => normProjectKey(it.id))
+  assert.equal(new Set(aitherKeys).size, aitherKeys.length, `Aitherium Projects must not duplicate items: ${aitherKeys.join(', ')}`)
+  assert.equal(aitherItems.find((it) => normProjectKey(it.id) === 'eusyra')?.badge, 's/eusyra')
+  assert.equal(aitherItems.find((it) => normProjectKey(it.id) === 'aionyn')?.badge, 's/aionyn')
+  assert.ok(appJs.includes('const usedSpaceKeys = new Set()'), 'constellation directory must deduplicate spaceProjects against eco catalog')
+})

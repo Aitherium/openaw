@@ -127,7 +127,7 @@ const isOccupySaasSpace = (x) => {
   const rp = String((x && x.repo) || "").toLowerCase();
   const bl = String((x && (x.blurb || x.description)) || "").toLowerCase();
   return rp.startsWith("occupysaas/") || bl.includes("[occupysaas]") || bl.includes("occupysaas") ||
-    ["aerie", "zeroauthy", "salescompel", "avelune", "wmate", "reddify", "pdfcraft-esign", "open-recruit", "opentax"].includes(sl);
+    ["aerie", "zeroauthy", "salescompel", "signxline", "avelune", "wmate", "reddify", "pdfcraft-esign", "open-recruit", "opentax"].includes(sl);
 };
 const communityChildren = (commSlug) => {
   const sl = String(commSlug || "").toLowerCase();
@@ -296,12 +296,28 @@ function store(p){
   }
   return stores[p];
 }
-const _savedTheme = (() => { try { const t = localStorage.getItem("openaw.theme"); return (t === "dark" || t === "light") ? t : "dark"; } catch (_) { return "dark"; } })();
+const _VALID_THEMES = new Set(["dark", "light", "nixmas", "frost", "hearth"]);
+const _savedTheme = (() => {
+  try {
+    if (window.OpenAWThemes && typeof window.OpenAWThemes.getTheme === "function") return window.OpenAWThemes.getTheme();
+    const t = (localStorage.getItem("openaw.theme") || "").trim().toLowerCase();
+    return _VALID_THEMES.has(t) ? t : "dark";
+  } catch (_) { return "dark"; }
+})();
 function setTheme(next) {
-  state.theme = next === "dark" ? "dark" : "light";
-  try { localStorage.setItem("openaw.theme", state.theme); } catch (_) {}
-  document.documentElement.setAttribute("data-theme", state.theme);
+  const clean = String(next || "").trim().toLowerCase();
+  state.theme = _VALID_THEMES.has(clean) ? clean : "dark";
+  if (window.OpenAWThemes && typeof window.OpenAWThemes.setTheme === "function") {
+    window.OpenAWThemes.setTheme(state.theme);
+  } else {
+    try { localStorage.setItem("openaw.theme", state.theme); } catch (_) {}
+    document.documentElement.setAttribute("data-theme", state.theme);
+  }
 }
+window.addEventListener("openaw:themechange", (e) => {
+  const next = e && e.detail && e.detail.theme;
+  if (_VALID_THEMES.has(next)) state.theme = next;
+});
 document.documentElement.setAttribute("data-theme", _savedTheme);
 const state = {
   project:"openAW", channel:"welcome", devTab:"chat", view:"home", homePage:"landing", homeTab:"directory", signedIn:true, authMode:"signup", joined:{openAW:true}, postId:null, roles:{}, theme:_savedTheme,
@@ -338,6 +354,7 @@ function fmt(t){
   let h=esc(t);
   h=h.replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");
   h=h.replace(/(^|[\s(])#(\d{2,5})\b/g,(m,a,n)=>a+'<button class="ref" data-act="ref" data-n="'+n+'">#'+n+'</button>');
+  h=h.replace(/(^|[\s(])s\/([a-z0-9][a-z0-9-]{1,47})\b/gi,(m,a,sl)=>a+'<button type="button" class="ref space-ref" data-act="openspaceref" data-slug="'+esc(sl.toLowerCase())+'">s/'+esc(sl.toLowerCase())+'</button>');
   h=h.replace(/(^|\s)@([\w-]+)/g,'$1<span class="mention">@$2</span>');
   h=h.replace(/\b([0-9a-f]{7})\b/g,'<code class="sha">$1</code>');
   return h;
@@ -458,9 +475,12 @@ function renderSide(){
     const ico = BRAND_LOGOS[slug]
       ? brandIcon(slug, "")
       : '<span class="snav-emblem">' + esc((p.ab || p.n.slice(0, 2)).toUpperCase()) + '</span>';
-    const lock = p.visibility === "private" ? '<span class="snav-lock" title="Private tenant workspace">🔒</span>' : (p.visibility === "unlisted" ? '<span class="snav-lock" title="Unlisted workspace">🔗</span>' : '');
+    const lock = p.group_kind === "family"
+      ? '<span class="snav-lock" title="Private Family Group">🏡</span>'
+      : (p.visibility === "private" ? '<span class="snav-lock" title="Private World / Team Workspace">🔒</span>' : (p.visibility === "unlisted" ? '<span class="snav-lock" title="Unlisted workspace">🔗</span>' : ''));
     const dl = COMMUNITY_DISCORD[slug];
-    const subSlug = 's/' + esc(slug) + (p.visibility === "private" ? ' · Tenant' : (dl && slug !== "openaw" && slug !== "wesyn" ? ' · Discord' : ''));
+    const kindLabel = p.group_kind === "family" ? " · Family" : (p.visibility === "private" ? (p.group_kind === "team" ? " · Team" : " · Private") : (dl && slug !== "openaw" && slug !== "wesyn" ? " · Discord" : ""));
+    const subSlug = 's/' + esc(slug) + kindLabel;
     return '<button type="button" class="snav-item' + (extraClass ? (" " + extraClass) : "") + (on ? " on" : "") + '"' + (on ? ' aria-current="page"' : '') + ' data-act="project" data-p="' + esc(p.n) + '" title="' + esc(p.n) + '">' +
       ico +
       '<span class="snav-meta"><span class="snav-name">' + esc(p.n) + '</span><span class="snav-slug">' + subSlug + '</span></span>' +
@@ -494,6 +514,7 @@ function renderSide(){
     '<button type="button" class="ibtn" data-act="search" title="Quick jump (' + KEY + ')" aria-label="Quick jump">' + IC_SEARCH + '</button>' +
     '</div></div><div class="sscroll">' +
     '<button type="button" class="snav-item' + (onHomeLanding ? " on" : "") + '"' + (onHomeLanding ? ' aria-current="page"' : '') + ' data-act="gohome"><span class="snav-meta"><span class="snav-name">Home</span></span></button>' +
+    '<a class="snav-item snav-nixmas" href="/nixmas"><span class="snav-meta"><span class="snav-name">🎄 25 Days of Nixmas</span><span class="snav-slug">Daily drops · Dec 7–31</span></span><span class="snav-nixmas-pill">LIVE</span></a>' +
     memberStrip +
     '<div class="cat" style="margin-top:12px"><span>WORLDS</span>' +
       (ME ? '<button type="button" data-act="newproject" title="Create a new World or Private Tenant Workspace" aria-label="Create a new World">＋</button>' : '') +
@@ -508,21 +529,13 @@ function renderSide(){
     worldRow(occupyProj, "", inOccupyChild) +
     (customTenants.length ? customTenants.map((t) => worldRow(t)).join("") : '') +
     '<div class="snav-sep"></div>' +
-    '<div class="cat" style="margin-top:8px"><span>AITHERIUM APPS · LAW &amp; GRAPHS</span></div>' +
-    '<a class="snav-item" href="/one" style="text-decoration:none"><span class="snav-emblem">1</span><span class="snav-meta"><span class="snav-name">AitherOne</span><span class="snav-slug">Free · Notebooks · Docs · Tables</span></span></a>' +
-    '<a class="snav-item" href="/grants" style="text-decoration:none"><span class="snav-emblem">GD</span><span class="snav-meta"><span class="snav-name">GrantDesk (Vesta)</span><span class="snav-slug">Nonprofit Grants · 990 · Audit</span></span></a>' +
-    '<button type="button" class="snav-item' + (HOME.runningAppSlug === "taxdesk" ? " on" : "") + '" data-act="openbuiltin" data-slug="taxdesk">' + brandIcon("taxdesk", '<span class="snav-emblem">Tx</span>') + '<span class="snav-meta"><span class="snav-name">TaxDesk</span><span class="snav-slug">1040 · 1099-B · CPA Export</span></span></button>' +
-    '<a class="snav-item" href="/grants#law" style="text-decoration:none"><span class="snav-emblem">§</span><span class="snav-meta"><span class="snav-name">Global Law (lexifina)</span><span class="snav-slug">~200 Jurisdictions · Citations</span></span></a>' +
-    '<a class="snav-item" href="/grants#ontology" style="text-decoration:none"><span class="snav-emblem">◈</span><span class="snav-meta"><span class="snav-name">Auto Ontology &amp; Graphs</span><span class="snav-slug">NVIDIA Ossie YAML · KB</span></span></a>' +
-    '<a class="snav-item" href="/grants#osint" style="text-decoration:none">' + brandIcon("shadowbroker", '<span class="snav-emblem">SB</span>') + '<span class="snav-meta"><span class="snav-name">ShadowBroker Leads</span><span class="snav-slug">OSINT Corroboration</span></span></a>' +
-    '<button type="button" class="snav-hub-btn' + (state.view === "home" && state.homePage === "apps" ? " on" : "") + '" data-act="openappshub" title="All Aitherium Apps, Desks, APKs &amp; awpacks"><span class="snav-hub-ic" aria-hidden="true">◫</span><span class="snav-meta"><span class="snav-name">Aitherium Apps &amp; Packs</span><span class="snav-slug">All consoles &amp; downloads</span></span><span class="snav-hub-chev" aria-hidden="true">›</span></button>' +
-    '<div class="snav-sep"></div>' +
     '<button type="button" class="snav-hub-btn' + (onUniverse ? " on" : "") + '" data-act="openuniverse" title="Browse Worlds like planets in the AitherNet Universe & index.aitherium.com"><span class="snav-hub-ic" aria-hidden="true">✦</span><span class="snav-meta"><span class="snav-name">AitherNet Universe</span><span class="snav-slug">Worlds · index.aitherium.com</span></span><span class="snav-hub-chev" aria-hidden="true">›</span></button>' +
     '</div><div class="user-foot">' +
     footIdentity +
     '<div class="theme-seg" role="group" aria-label="Theme">' +
-      '<button type="button" class="' + (state.theme === "light" ? "on" : "") + '" data-act="settheme" data-t="light" aria-pressed="' + (state.theme === "light" ? "true" : "false") + '">Light</button>' +
+      '<button type="button" class="' + (state.theme === "nixmas" ? "on" : "") + '" data-act="settheme" data-t="nixmas" aria-pressed="' + (state.theme === "nixmas" ? "true" : "false") + '">🎄 Nixmas</button>' +
       '<button type="button" class="' + (state.theme === "dark" ? "on" : "") + '" data-act="settheme" data-t="dark" aria-pressed="' + (state.theme === "dark" ? "true" : "false") + '">Dark</button>' +
+      '<button type="button" class="' + (state.theme === "light" ? "on" : "") + '" data-act="settheme" data-t="light" aria-pressed="' + (state.theme === "light" ? "true" : "false") + '">Light</button>' +
     '</div></div>';
   $("#side").innerHTML = h;
 }
@@ -547,11 +560,16 @@ function msgHtml(m, opts){
   }
   if(m.proj){const pj=PROJECTS.filter(x=>x.n===m.proj)[0];if(pj)emb+='<div class="embed"><span class="chip g">Project</span><div class="et">'+esc(pj.n)+'</div><div class="pmeta">'+esc(pj.blurb)+'</div><button class="btn sm primary" data-act="project" data-p="'+pj.n+'" style="margin-top:6px">'+(joined(pj.n)?"Open ":"Preview ")+esc(pj.n)+' →</button></div>'}
   if(m.feed){const f=store().feed.filter(x=>x.id===m.feed)[0];if(f)emb+='<div class="embed"><span class="chip i">'+esc(f.kind)+' #'+f.num+'</span> <span class="chip '+(f.status==="Merged"?"g":f.status==="Open"?"y":"")+'">'+esc(f.status)+'</span><div class="et">'+esc(f.title)+'</div>'+(f.diff?'<div class="pmeta"><span class="add">+'+f.diff.add+'</span> <span class="del">−'+f.diff.del+'</span></div>':"")+'<button class="btn sm" data-act="openfeed" data-p="'+f.id+'">Open thread</button></div>'}
+  if(m.crosspost){
+    const cp=m.crosspost;
+    emb+='<div class="embed crosspost-embed"><div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><span class="chip y">⇄ Auto-Synced</span><button type="button" class="ref space-ref" data-act="openspaceref" data-slug="'+esc(cp.source_slug||"")+'">s/'+esc(cp.source_slug||"space")+'</button>'+(cp.source_channel_key?'<span class="chip">#'+esc(cp.source_channel_key)+'</span>':'')+(cp.filter_mode?'<span class="chip">'+esc(cp.filter_mode)+'</span>':'')+'</div>'+(cp.source_title?'<div class="et">'+esc(cp.source_title)+'</div>':'')+(cp.excerpt?'<div class="pmeta" style="margin-top:4px">'+esc(cp.excerpt)+'</div>':'')+'<div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-act="openspaceref" data-slug="'+esc(cp.source_slug||"")+'" data-ch="'+esc(cp.source_channel_key||"general")+'">Jump to s/'+esc(cp.source_slug||"space")+' →</button></div></div>';
+  }
   const pinned=m.pinned?'<div style="margin-top:4px"><span class="chip g">Pinned to updates</span></div>':"";
   let acts="";
   if(opts.canReply) acts+='<button data-act="reply" data-m="'+m.id+'">Reply</button>';
   if(opts.canPin) acts+='<button data-act="pin" data-m="'+m.id+'">Pin to updates</button>';
   if(opts.canReply) acts+='<button data-act="react" data-m="'+m.id+'">+1</button>';
+  if(state.signedIn&&role()!=="visitor") acts+='<button data-act="crosslinkmsg" data-m="'+m.id+'">🔗 Cross-link</button>';
   acts+='<button data-act="copylink" data-m="'+m.id+'">Copy link</button><button data-act="copymd" data-m="'+m.id+'">Copy Markdown</button>'+(state.signedIn&&role()!=="visitor"?'<button data-act="report" data-m="'+m.id+'">Report</button>':'');
   const re=m.plus?'<div style="margin-top:4px"><button class="react'+(m.mine?" on":"")+'" data-act="react" data-m="'+m.id+'"'+(opts.canReply?"":" disabled")+'>+'+m.plus+'</button></div>':"";
   return '<div class="msg" id="m-'+m.id+'" data-mid="'+m.id+'">'+avatar(m.w)+'<div><div><span class="who">'+esc(m.w)+'</span>'+badge(r)+'<span class="t">'+esc(m.t)+'</span></div>'+q+'<div class="x">'+md(m.x)+'</div>'+card+emb+pinned+re+'<div class="acts">'+acts+'</div></div></div>';
@@ -569,11 +587,13 @@ function renderSpaceBanner(s){
   const p = PROJECTS.find((x) => x.n === state.project) || PROJECTS[0];
   const slug = String((p && (p.slug || p.n)) || "openaw").toLowerCase();
   const hub = slug === "openaw";
-  const visBadge = p && p.visibility === "private"
-    ? '<span class="chip y">🔒 Private</span>'
-    : (p && p.visibility === "unlisted"
-      ? '<span class="chip">🔗 Unlisted</span>'
-      : '');
+  const visBadge = p && p.group_kind === "family"
+    ? '<span class="chip y">🏡 Private Family</span>'
+    : (p && p.visibility === "private"
+      ? '<span class="chip y">' + (p.group_kind === "team" ? '🔒 Private Team' : '🔒 Private') + '</span>'
+      : (p && p.visibility === "unlisted"
+        ? '<span class="chip">🔗 Unlisted</span>'
+        : ''));
   const emb = BRAND_LOGOS[slug]
     ? '<div class="space-emblem">' + brandIcon(slug, "") + '</div>'
     : '<div class="space-emblem">' + esc((p && p.ab) || p.n.slice(0, 2)).toUpperCase() + '</div>';
@@ -592,7 +612,8 @@ function renderSpaceBanner(s){
   const spaceMoreItems =
     '<div class="space-more-sec">Explore</div>' +
     '<button type="button" class="space-more-it" data-act="members"><span>◎ Members</span></button>' +
-    '<button type="button" class="space-more-it" data-act="openevents" data-slug="' + esc(slug) + '"><span>📅 Events</span></button>' +
+    '<button type="button" class="space-more-it" data-act="openevents" data-slug="' + esc(slug) + '"><span>📅 Calendar &amp; Events</span></button>' +
+    '<a class="space-more-it" href="/nixmas"><span>❄ 25 Days of Nixmas</span><span class="m-ext">→</span></a>' +
     '<button type="button" class="space-more-it" data-act="openopps"><span>💼 Bounties</span></button>' +
     ((slug === "openaw" || slug === "aitherium" || slug === "aitherium-security") ? '<button type="button" class="space-more-it" data-act="project" data-p="Aitherium Security"><span>🛡 Security Advisories</span></button>' : '') +
     ((slug === "openaw" || slug === "aitherium") ? '<button type="button" class="space-more-it" data-act="opennews"><span>📰 News Wire</span></button>' : '') +
@@ -639,6 +660,9 @@ function renderSpaceBanner(s){
   } else if (state.channel === "__apps__") {
     crumbs.push({ label: p.n, act: "channel", attrs: 'data-c="updates"' });
     crumbs.push({ label: "Apps" });
+  } else if (state.channel === "__chatter__") {
+    crumbs.push({ label: p.n, act: "channel", attrs: 'data-c="updates"' });
+    crumbs.push({ label: "Crosstalk" });
   } else {
     crumbs.push({ label: p.n });
   }
@@ -689,6 +713,7 @@ function renderSpaceBanner(s){
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__apps__" ? " on" : "") + '" data-act="channel" data-c="__apps__"><span class="ic" aria-hidden="true">↓</span><span>Apps</span>' + (worldAppCount ? '<span class="ct">' + worldAppCount + '</span>' : '') + '</button>' +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__tasks__" ? " on" : "") + '" data-act="opentaskstab"><span class="ic" aria-hidden="true">☑</span><span>Tasks</span>' + (s.tasks && s.tasks.summary && (s.tasks.summary.total - s.tasks.summary.done) > 0 ? '<span class="ct">' + (s.tasks.summary.total - s.tasks.summary.done) + '</span>' : '') + '</button>' +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__docs__" ? " on" : "") + '" data-act="opendocstab"><span class="ic" aria-hidden="true">📄</span><span>Docs</span>' + (s.docs && s.docs.docs && s.docs.docs.length > 0 ? '<span class="ct">' + s.docs.docs.length + '</span>' : '') + '</button>' +
+    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__chatter__" ? " on" : "") + '" data-act="openchattertab"><span class="ic" aria-hidden="true">⇄</span><span>Crosstalk</span>' + (s.crosslink && s.crosslink.chatterCounts && s.crosslink.chatterCounts.total > 0 ? '<span class="ct">' + s.crosslink.chatterCounts.total + '</span>' : '') + '</button>' +
     deskInlineTabs.map((c) => renderTabBtn(c, "space-tab-sec")).join("") +
     '<details class="space-tabs-more"><summary class="space-tab' + (hasActiveSec ? " on" : "") + '">' + (activeMenuLbl ? esc(activeMenuLbl) + ' ▾' : 'More ▾') + '</summary><div class="space-tabs-menu" role="menu">' +
     deskInlineTabs.map((c) => renderTabBtn(c, "space-tabs-menu-sec")).join("") +
@@ -771,9 +796,16 @@ function renderSpaceAside(s){
   h += '<section class="aside-card"><h4><span>About s/' + esc(slug) + '</span></h4>' +
     '<p>' + esc(blurb) + '</p>' +
     '<div class="aside-meta">' +
-    '<span>' + (p.visibility === "private" ? "🔒 Invite-only" : p.visibility === "unlisted" ? "🔗 Unlisted" : "🌐 Public") + '</span>' +
+    '<span>' + (p.group_kind === "family" ? "🏡 Private Family" : p.visibility === "private" ? (p.group_kind === "team" ? "🔒 Private Team" : "🔒 Invite-only") : p.visibility === "unlisted" ? "🔗 Unlisted" : "🌐 Public") + '</span>' +
     (totalMembers != null ? '<span>· ' + plural(totalMembers, "member", "members") + '</span>' : '') +
     '</div>' +
+    (p.world_link && (p.world_link.workspace_slug || p.world_link.town_parcel || p.world_link.relay_channel)
+      ? '<div class="row" style="flex-wrap:wrap;gap:4px;margin-top:6px">' +
+        (p.world_link.workspace_slug ? '<span class="chip i" title="Linked Aitherium Workspace">✦ ws/' + esc(p.world_link.workspace_slug) + '</span>' : '') +
+        (p.world_link.town_parcel ? '<span class="chip g" title="Linked Tagalong Town Parcel">🏘 ' + esc(p.world_link.town_parcel) + '</span>' : '') +
+        (p.world_link.relay_channel ? '<span class="chip" title="Linked AitherRelay Channel">📡 ' + esc(p.world_link.relay_channel) + '</span>' : '') +
+        '</div>'
+      : '') +
     (notJoined() ? '<button type="button" class="btn sm primary" style="width:100%" data-act="join" data-p="' + esc(p.n) + '">Join ' + esc(p.n) + '</button>' : '') +
     (isLead() ? '<div style="display:grid;gap:6px;padding-top:6px;border-top:1px solid var(--line)"><select id="policySel" aria-label="Who can discuss updates"><option value="community"' + (s.policy === "community" ? " selected" : "") + '>Discussion: open to community</option><option value="verified"' + (s.policy === "verified" ? " selected" : "") + '>Discussion: contributors only</option></select>' +
       '<button type="button" class="btn sm primary" style="width:100%" data-act="projinvite">✉ Invite People to s/' + esc(slug) + '</button>' +
@@ -847,6 +879,10 @@ function renderSpaceAside(s){
     h += '<p class="fine" style="margin:0">Link a Discord server via Aither bot (<code class="ic">/watch set openaw_sync:true openaw_slug:' + esc(slug) + '</code>) to auto-sync projects, roadmap, and threads here.</p>';
   }
   h += '</section>';
+
+  if (typeof renderCrosslinkAsideCard === "function") {
+    h += renderCrosslinkAsideCard(s, p, slug);
+  }
 
   h += '<section class="aside-card"><h4><span>Verified Contributors (' + verified.length + ')</span>' +
     (canChat() ? '<button type="button" class="btn sm" data-act="contrib">' + esc(btnLabel) + '</button>' : '') + '</h4>' +
@@ -977,7 +1013,8 @@ function renderWelcomeView(c, s){
   }
   if (commItems.length || subSpaces.length) {
     const apps = commItems.filter((x) => x.tier === "application");
-    const projs = commItems.filter((x) => x.tier !== "application");
+    const subKeys = new Set(subSpaces.map((sp) => normProjectKey(sp.slug || sp.n)));
+    const projs = commItems.filter((x) => x.tier !== "application" && !subKeys.has(normProjectKey(x.id || x.name)));
     const renderEcoCard = (item) => {
       const act = item.action === "openbuiltin" ? "openbuiltin" : item.action === "awpack" ? "openawpack" : item.action === "research" ? "startresearch" : "openeco";
       const slugAttr = item.appSlug ? ' data-slug="' + esc(item.appSlug) + '"' : "";
@@ -986,7 +1023,7 @@ function renderWelcomeView(c, s){
         '<span class="appdir-meta"><span class="appdir-name">' + esc(item.name) + '</span>' +
         '<span class="appdir-sub">' + esc(item.appCategory || item.category || "") + ' · ' + esc(item.status || "Live") + '</span></span></button>';
     };
-    h += '<section class="ch-section"><div class="ch-section-head"><h3>' + esc(p.n) + ' Ecosystem (' + (commItems.length + subSpaces.length) + ')</h3>' +
+    h += '<section class="ch-section"><div class="ch-section-head"><h3>' + esc(p.n) + ' Ecosystem (' + (apps.length + projs.length + subSpaces.length) + ')</h3>' +
       '<button type="button" class="btn sm" data-act="openconstellation" data-comm="' + esc(slug) + '">Open directory →</button></div>';
     if (apps.length) {
       h += '<div><p class="entry-sec-label" style="margin-bottom:6px">Applications</p><div class="comm-eco-grid">' + apps.map(renderEcoCard).join("") + '</div></div>';
@@ -1954,73 +1991,99 @@ function renderDocsView(s, p) {
   h += '</div></div></div>';
   return h;
 }
+function normProjectKey(s) {
+  return String(s || "").toLowerCase().replace(/^space:/, "").replace(/^s\//, "").replace(/[^a-z0-9]+/g, "");
+}
+function spaceProjectCard(sp, fallbackDesc) {
+  return {
+    kind: "space",
+    id: sp.slug || sp.n,
+    name: sp.n,
+    ab: sp.ab || sp.n.slice(0, 2),
+    desc: sp.blurb || sp.description || fallbackDesc || "Community project workspace.",
+    repo: sp.repo || "",
+    badge: "s/" + String(sp.slug || sp.n).toLowerCase(),
+    act: "project",
+    attrs: 'data-p="' + esc(sp.n) + '"'
+  };
+}
 function worldProjectsFor(slug) {
   const sl = String(slug || "").toLowerCase();
   const eco = homeEco();
   const ecoProjs = (eco.ecosystem || []).filter((x) => x.tier !== "application");
+  const allSpaces = nonCommunityProjects();
+  const spaceByKey = new Map();
+  allSpaces.forEach((sp) => {
+    const k = normProjectKey(sp.slug || sp.n);
+    if (k && !spaceByKey.has(k)) spaceByKey.set(k, sp);
+  });
   if (sl === "occupysaas") {
-    return communityChildren("occupysaas").map((sp) => ({
-      kind: "space",
-      id: sp.slug || sp.n,
-      name: sp.n,
-      ab: sp.ab || sp.n.slice(0, 2),
-      desc: sp.blurb || sp.description || "OccupySaaS replacement project workspace.",
-      repo: sp.repo || "",
-      badge: "s/" + String(sp.slug || sp.n).toLowerCase(),
-      act: "project",
-      attrs: 'data-p="' + esc(sp.n) + '"'
-    }));
+    return communityChildren("occupysaas").map((sp) => spaceProjectCard(sp, "OccupySaaS replacement project workspace."));
   }
   if (sl === "aitherium") {
     const ids = ["aitheros", "eusyra", "aionyn", "awnix", "awdesk", "forge-ide", "aitherbrowser", "plutus", "aitherzero", "aithermesh", "awnode", "awconnect", "aithercanvas", "prometheus", "media-forge"];
     const matched = ids.map((id) => ecoProjs.find((x) => x.id === id)).filter(Boolean);
-    const list = (matched.length ? matched : ecoProjs).map((item) => ({
-      kind: "eco",
-      id: item.id,
-      name: item.name,
-      ab: item.ab || item.name.slice(0, 2),
-      desc: item.summary || item.tagline || "Aitherium ecosystem project.",
-      badge: item.comingSoon ? "soon" : (String(item.status || "").toLowerCase().includes("preview") ? "preview" : "beta"),
-      act: item.action === "openbuiltin" ? "openbuiltin" : item.action === "awpack" ? "openawpack" : "openeco",
-      attrs: 'data-id="' + esc(item.id) + '"' + (item.appSlug ? ' data-slug="' + esc(item.appSlug) + '"' : "")
-    }));
-    const childSpaces = communityChildren("aitherium").map((sp) => ({
-      kind: "space",
-      id: sp.slug || sp.n,
-      name: sp.n,
-      ab: sp.ab || sp.n.slice(0, 2),
-      desc: sp.blurb || sp.description || "Aitherium workspace.",
-      repo: sp.repo || "",
-      badge: "s/" + String(sp.slug || sp.n).toLowerCase(),
-      act: "project",
-      attrs: 'data-p="' + esc(sp.n) + '"'
-    }));
-    return list.concat(childSpaces);
+    const seen = new Set();
+    const out = [];
+    (matched.length ? matched : ecoProjs).forEach((item) => {
+      const k = normProjectKey(item.id || item.name);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      const liveSp = spaceByKey.get(k);
+      if (liveSp) {
+        out.push(spaceProjectCard(liveSp, item.summary || item.tagline || "Aitherium workspace."));
+        return;
+      }
+      out.push({
+        kind: "eco",
+        id: item.id,
+        name: item.name,
+        ab: item.ab || item.name.slice(0, 2),
+        desc: item.summary || item.tagline || "Aitherium ecosystem project.",
+        badge: item.comingSoon ? "soon" : (String(item.status || "").toLowerCase().includes("preview") ? "preview" : "beta"),
+        act: item.action === "openbuiltin" ? "openbuiltin" : item.action === "awpack" ? "openawpack" : "openeco",
+        attrs: 'data-id="' + esc(item.id) + '"' + (item.appSlug ? ' data-slug="' + esc(item.appSlug) + '"' : "")
+      });
+    });
+    communityChildren("aitherium").forEach((sp) => {
+      const k = normProjectKey(sp.slug || sp.n);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      out.push(spaceProjectCard(sp, "Aitherium workspace."));
+    });
+    return out;
   }
   if (sl === "openaw") {
     const ids = ["eusyra", "aionyn", "aitheros"];
-    const base = ids.map((id) => ecoProjs.find((x) => x.id === id)).filter(Boolean).map((item) => ({
-      kind: "eco",
-      id: item.id,
-      name: item.name,
-      ab: item.ab || item.name.slice(0, 2),
-      desc: item.summary || item.tagline || "Open Access World core project.",
-      badge: "beta",
-      act: item.action === "openbuiltin" ? "openbuiltin" : "openeco",
-      attrs: 'data-id="' + esc(item.id) + '"' + (item.appSlug ? ' data-slug="' + esc(item.appSlug) + '"' : "")
-    }));
-    const custom = standaloneSpaces().map((sp) => ({
-      kind: "space",
-      id: sp.slug || sp.n,
-      name: sp.n,
-      ab: sp.ab || sp.n.slice(0, 2),
-      desc: sp.blurb || sp.description || "Community project workspace.",
-      repo: sp.repo || "",
-      badge: "s/" + String(sp.slug || sp.n).toLowerCase(),
-      act: "project",
-      attrs: 'data-p="' + esc(sp.n) + '"'
-    }));
-    return base.concat(custom);
+    const seen = new Set();
+    const out = [];
+    ids.map((id) => ecoProjs.find((x) => x.id === id)).filter(Boolean).forEach((item) => {
+      const k = normProjectKey(item.id || item.name);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      const liveSp = spaceByKey.get(k);
+      if (liveSp) {
+        out.push(spaceProjectCard(liveSp, item.summary || item.tagline || "Open Access World core project."));
+        return;
+      }
+      out.push({
+        kind: "eco",
+        id: item.id,
+        name: item.name,
+        ab: item.ab || item.name.slice(0, 2),
+        desc: item.summary || item.tagline || "Open Access World core project.",
+        badge: "beta",
+        act: item.action === "openbuiltin" ? "openbuiltin" : "openeco",
+        attrs: 'data-id="' + esc(item.id) + '"' + (item.appSlug ? ' data-slug="' + esc(item.appSlug) + '"' : "")
+      });
+    });
+    standaloneSpaces().forEach((sp) => {
+      const k = normProjectKey(sp.slug || sp.n);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      out.push(spaceProjectCard(sp, "Community project workspace."));
+    });
+    return out;
   }
   if (sl === "wesyn") {
     const item = ecoProjs.find((x) => x.id === "wesyn");
@@ -2048,9 +2111,10 @@ function worldAppsFor(slug) {
     const out = [
       { kind: "href", id: "aitherone", name: "AitherOne", ab: "1", desc: "Collaborative notebooks, unified Markdown docs, Notion-style databases & agent proposals — free for openAW members through Aitherium.", badge: "Free · openAW", href: "/one", external: false },
       { kind: "href", id: "grantdesk", name: "GrantDesk (Vesta)", ab: "GD", desc: "Nonprofit grant radar (Grants.gov + IRS 990 + USAspending), 6-stage drafting & compliance audit gate — free for openAW members through Aitherium.", badge: "Free · openAW", href: "/grants", external: false },
-      { kind: "act", id: "taxdesk", name: "TaxDesk", ab: "Tx", desc: "Privacy-first 1040, Schedule C, W-2/1099-B broker lot reconciliation & CPA-ready DOCX/XLSX packages.", badge: "Aitherium App", act: "openbuiltin", attrs: 'data-slug="taxdesk"' },
+      { kind: "act", id: "taxdesk", name: "TaxDesk (Plutus)", ab: "Tx", desc: "Privacy-first 1040, Schedule C, W-2/1099-B broker lot reconciliation & CPA-ready DOCX/XLSX packages.", badge: "Aitherium App", act: "openbuiltin", attrs: 'data-slug="taxdesk"' },
       { kind: "href", id: "global-law", name: "Global Law (lexifina)", ab: "§", desc: "Point-in-time statutes across ~200 jurisdictions (CC0-1.0) & statutory citation verifier.", badge: "Live", href: "/grants#law", external: false },
       { kind: "href", id: "auto-ontology", name: "Auto Ontology & Knowledge Graphs", ab: "◈", desc: "NVIDIA Auto Ontology (Apache Ossie YAML) semantic graph, verified SQL & unified KB/MCP.", badge: "Live", href: "/grants#ontology", external: false },
+      { kind: "href", id: "shadowbroker", name: "ShadowBroker OSINT Leads", ab: "SB", desc: "Read-only geospatial & regional incident leads with mandatory primary-source corroboration.", badge: "Live", href: "/grants#osint", external: false },
       { kind: "href", id: "aitherium", name: "Aither Android", ab: "An", desc: "Native Aither companion app for Android & Wear OS with voice, mesh & Decision Cards.", badge: "v0.5.2 ↗", href: "https://github.com/Aitherium/awdk/releases/tag/aither-android-v0.5.2", external: true },
       { kind: "act", id: "aithersearch", name: "AitherSearch", ab: "AS", desc: "Open web search, AI synthesis, multi-page Deep Research & standalone App Builder.", badge: "Workbench", act: "opensearchwb", attrs: "" }
     ];
@@ -2067,12 +2131,6 @@ function worldAppsFor(slug) {
   }
   if (sl === "openaw") {
     return [
-      { kind: "href", id: "aitherone", name: "AitherOne", ab: "1", desc: "Free for openAW members through Aitherium — notebooks, versioned Markdown docs, structured tables & agent review.", badge: "Free · openAW", href: "/one", external: false },
-      { kind: "href", id: "grantdesk", name: "GrantDesk (Vesta)", ab: "GD", desc: "Nonprofit grant discovery, IRS 501(c)(3) standing, 990-PF funder dossiers & compliance audit.", badge: "Free · openAW", href: "/grants", external: false },
-      { kind: "act", id: "taxdesk", name: "TaxDesk", ab: "Tx", desc: "1040, Schedule C, W-2/1099-B broker lot reconciliation & CPA-ready DOCX/XLSX export.", badge: "Aitherium App", act: "openbuiltin", attrs: 'data-slug="taxdesk"' },
-      { kind: "href", id: "global-law", name: "Global Law (lexifina)", ab: "§", desc: "Point-in-time statutory lookup across ~200 jurisdictions + citation verifier.", badge: "Live", href: "/grants#law", external: false },
-      { kind: "href", id: "auto-ontology", name: "Auto Ontology & Knowledge Graphs", ab: "◈", desc: "NVIDIA Auto Ontology (Apache Ossie YAML) semantic model, verified SQL & D1 Knowledge Base.", badge: "Live", href: "/grants#ontology", external: false },
-      { kind: "href", id: "shadowbroker", name: "ShadowBroker OSINT Leads", ab: "SB", desc: "Read-only geospatial & regional incident leads with mandatory primary-source corroboration.", badge: "Live", href: "/grants#osint", external: false },
       { kind: "href", id: "openaw", name: "openAW Android (.apk)", ab: "↓", desc: "Installable openAW Android app for Worlds, discussions, and generated PWAs.", badge: "v0.2.0", href: "/downloads/openaw-0.2.0.apk", external: false },
       { kind: "act", id: "aithersearch", name: "AitherSearch & Deep Research", ab: "AS", desc: "Full search, AI synthesis, cited Deep Research, and App Builder workbench.", badge: "Workbench", act: "opensearchwb", attrs: "" },
       { kind: "act", id: "awpack", name: "awpack Package Shelf", ab: "◫", desc: "Installable agent tool packs & community bundles (" + ((eco.packs && eco.packs.length) || 0) + " packs).", badge: "Packages", act: "openawpack", attrs: "" },
@@ -2086,7 +2144,7 @@ function worldAppsFor(slug) {
     ];
   }
   if (sl === "occupysaas") {
-    const PIN = ["zeroauthy", "salescompel", "aerie"];
+    const PIN = ["zeroauthy", "salescompel", "signxline", "aerie"];
     const kids = communityChildren("occupysaas").slice().sort((a, b) => {
       const ia = PIN.indexOf(String(a.slug || "").toLowerCase());
       const ib = PIN.indexOf(String(b.slug || "").toLowerCase());
@@ -2238,6 +2296,10 @@ function renderMain(){
   }
   if(state.channel==="__apps__"){
     $("#main").innerHTML = banner + '<div class="space-layout"><div class="space-col">' + renderWorldAppsView(s, pm) + '</div>' + renderSpaceAside(s) + '</div>';
+    return;
+  }
+  if(state.channel==="__chatter__"){
+    $("#main").innerHTML = banner + '<div class="space-layout"><div class="space-col">' + (typeof renderChatterView === "function" ? renderChatterView(s, pm) : '<div class="mbody"><div class="empty">Loading Chatter…</div></div>') + '</div>' + renderSpaceAside(s) + '</div>';
     return;
   }
   const c=chan(state.channel);
@@ -2540,7 +2602,7 @@ document.addEventListener("change",function(e){
   else if(t.id==="sortSel"){state.sort=t.value;renderMain()}
   else if(t.id==="policySel"){store().policy=t.value;renderAll();toast(t.value==="community"?"Discussion is open to the community":"Discussion is limited to contributors")}
   else if(t.id==="statusSel"){const it=currentThread().item;it.tags=it.tags.filter(x=>["Open","Accepted","Rejected"].indexOf(x)<0);it.tags.push(t.value);renderMain();toast("RFC status set to "+t.value)}
-  else if(t.getAttribute&&t.getAttribute("data-k")&&state.modal){state.modal[t.getAttribute("data-k")]=t.value}
+  else if(t.getAttribute&&t.getAttribute("data-k")&&state.modal){state.modal[t.getAttribute("data-k")]=t.type==="checkbox"?!!t.checked:t.value}
 });
 $("#scrim").addEventListener("click",function(){state.drawer=false;state.members=false;state.modal=null;renderAll()});
 document.addEventListener("keydown",function(e){
@@ -2595,6 +2657,9 @@ function toMsg(m, pname) {
     if (!list.some((p) => p.sid === e.thread_id)) list.push({ id: lid(e.thread_id), sid: e.thread_id, title: e.title, tags: [], author: m.author.login, authorRole: o.role, t: "", votes: 0, body: "", replies: [], replyCount: 0, _stub: true });
     o.update = { c: e.channel_key, p: lid(e.thread_id) };
   }
+  if (e && e.type === "crosspost") {
+    o.crosspost = e;
+  }
   return o;
 }
 function toPost(t, s) {
@@ -2623,7 +2688,8 @@ async function loadProjects(prefetched) {
   const j = prefetched || await apiFetch("GET", "/api/projects");
   PROJECTS = j.projects.map((p) => ({
     n: p.name, slug: p.slug, ab: p.is_hub ? "oA" : p.name.slice(0, 2), blurb: p.description || "",
-    visibility: p.visibility || "public", join_policy: p.join_policy || "open", repo: p.repo || null, rawRole: p.role || null,
+    visibility: p.visibility || "public", group_kind: p.group_kind || "community", world_link: p.world_link || null,
+    join_policy: p.join_policy || "open", repo: p.repo || null, rawRole: p.role || null,
     space_link: p.space_link || null,
     wiki_link: p.wiki_link || null
   }));
@@ -2643,6 +2709,8 @@ async function loadChannels(pname) {
   const pm = PROJECTS.find((x) => x.n === pname);
   if (pm) {
     if (j.project.visibility) pm.visibility = j.project.visibility;
+    if (j.project.group_kind) pm.group_kind = j.project.group_kind;
+    if (j.project.world_link !== undefined) pm.world_link = j.project.world_link;
     if (j.project.join_policy) pm.join_policy = j.project.join_policy;
     if (j.project.repo !== undefined) pm.repo = j.project.repo;
     if (j.project.description !== undefined) pm.blurb = j.project.description;
@@ -2862,22 +2930,38 @@ renderModal = function () {
   const m = state.modal, box = $("#modal");
   if (m && !box.classList.contains("show")) lastFocus = document.activeElement;
   if (m && m.type === "newproject") {
-    box.innerHTML = '<header><h3 id="mt">Create a project</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
-      '<div class="gate"><div>Start a private invite-only space for your collaborators (hidden from search, SEO, and non-members) or a public community project.</div></div>' +
-      '<div class="fld"><label for="cpName">Project name</label><input type="text" id="cpName" data-k="name" value="' + esc(m.name || "") + '" placeholder="e.g. AitherOS Enterprise Pilot"></div>' +
-      '<div class="fld"><label for="cpVis">Visibility</label><select id="cpVis" data-k="visibility">' +
-      '<option value="private"' + ((m.visibility || "private") === "private" ? " selected" : "") + '>Private — invite-only, hidden from public directory &amp; search</option>' +
-      '<option value="unlisted"' + (m.visibility === "unlisted" ? " selected" : "") + '>Unlisted — accessible by link, hidden from directory</option>' +
-      '<option value="public"' + (m.visibility === "public" ? " selected" : "") + '>Public — listed in openAW directory</option>' +
-      '</select></div>' +
-      '<div class="fld"><label for="cpDesc">Description (optional)</label><textarea id="cpDesc" data-k="description" placeholder="What are you building together?">' + esc(m.description || "") + '</textarea></div>' +
+    const preset = m.preset || (m.group_kind === "family" ? "family" : (m.visibility === "public" ? "public" : "team"));
+    const isFamily = preset === "family";
+    const isTeam = preset === "team";
+    const isPublic = preset === "public";
+    box.innerHTML = '<header><h3 id="mt">Create Private World / Group</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
+      '<div class="gate"><div>Launch a strictly isolated <b>Private Team World</b> or <b>Private Family Group</b> (never listed in public directory, search, or feeds), or a <b>Public Project</b>.</div></div>' +
+      '<div class="fld"><label>World / Group Type</label><div class="row" style="gap:6px;flex-wrap:wrap">' +
+      '<button type="button" class="btn sm' + (isTeam ? ' primary' : '') + '" data-act="worldpreset" data-preset="team">🔒 Private Team World</button>' +
+      '<button type="button" class="btn sm' + (isFamily ? ' primary' : '') + '" data-act="worldpreset" data-preset="family">🏡 Private Family Group</button>' +
+      '<button type="button" class="btn sm' + (isPublic ? ' primary' : '') + '" data-act="worldpreset" data-preset="public">🌐 Public Project</button>' +
+      '</div><p class="fine" style="margin:6px 0 0">' +
+      (isFamily
+        ? 'Strictly private &amp; invite-only. Family groups are permanently locked out of public directories, search, feeds, and sitemaps.'
+        : (isTeam
+          ? 'Private invite-only workspace for your team or collaborators — hidden from public directory, search, and SEO.'
+          : 'Public community project listed in the openAW directory and searchable by everyone.')) +
+      '</p></div>' +
+      '<div class="fld"><label for="cpName">World / Group name</label><input type="text" id="cpName" data-k="name" value="' + esc(m.name || "") + '" placeholder="' + (isFamily ? 'e.g. Our Family Space' : isTeam ? 'e.g. AitherOS Core Team' : 'e.g. Open Source Community') + '"></div>' +
+      '<div class="fld"><label for="cpDesc">Description (optional)</label><textarea id="cpDesc" data-k="description" placeholder="What is this world or group for?">' + esc(m.description || "") + '</textarea></div>' +
+      '<div class="qi" style="display:grid;gap:8px"><div class="row"><b>Aitherium Workspace &amp; Tagalong Town Link</b><span class="chip i">optional</span></div>' +
+      '<div class="fld" style="margin:0"><label for="cpWsSlug">Aitherium Workspace slug</label><input type="text" id="cpWsSlug" data-k="workspace_slug" value="' + esc(m.workspace_slug || "") + '" placeholder="e.g. aither-core or family-home"></div>' +
+      '<div class="fld" style="margin:0"><label for="cpTownParcel">Tagalong Town parcel</label><input type="text" id="cpTownParcel" data-k="town_parcel" value="' + esc(m.town_parcel || "") + '" placeholder="e.g. meadow-04 or town:north-plaza"></div>' +
+      '<div class="fld" style="margin:0"><label for="cpRelayChan">AitherRelay channel</label><input type="text" id="cpRelayChan" data-k="relay_channel" value="' + esc(m.relay_channel || "") + '" placeholder="e.g. #team-ops or #family-home"></div>' +
+      '</div>' +
+      (!isPublic ? '<label class="row" style="gap:8px;cursor:pointer;margin-top:4px"><input type="checkbox" id="cpMintInvite" data-k="mint_invite"' + (m.mint_invite !== false ? ' checked' : '') + '><span>Mint a shareable collaborator invite link immediately after creating</span></label>' : '') +
       '<div class="fld"><label for="cpRepo">GitHub repository (optional, owner/name)</label><input type="text" id="cpRepo" data-k="repo" value="' + esc(m.repo || "") + '" placeholder="e.g. Aitherium/awdk">' +
       (ME && ME.github && ME.github.linked
         ? '<p class="fine" style="margin:6px 0 0">GitHub linked: <b>@' + esc(ME.github.login) + '</b></p>'
         : (API.cfg && API.cfg.github
           ? '<form method="post" action="/auth/github/link/start" class="row" style="margin-top:8px"><span class="fine" style="margin:0">GitHub not linked yet</span><button type="submit" class="btn sm">Link GitHub account</button></form>'
           : '<div class="row" style="margin-top:8px"><span class="fine" style="margin:0">GitHub not linked yet</span><button type="button" class="btn sm" data-act="account">Account &amp; GitHub</button></div>')) + '</div>' +
-      '</div><div class="mf"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="createproject">Create project</button></div>';
+      '</div><div class="mf"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="createproject">' + (isFamily ? 'Create Family Group' : isTeam ? 'Create Private World' : 'Create Public Project') + '</button></div>';
   } else if (m && m.type === "account") {
     const gh = ME && ME.github ? ME.github : { linked: false };
     const canGh = !!(API.cfg && API.cfg.github);
@@ -2944,11 +3028,18 @@ renderModal = function () {
       '</div></div>'
     ).join("") : '<p class="fine" style="margin:0">Loading members…</p>';
     box.innerHTML = '<header><h3 id="mt">' + esc(pm.n) + ' · Invite &amp; Settings</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
-      (isOwner ? '<div class="fld"><label for="psVis">Project visibility</label><select id="psVis">' +
-        '<option value="private"' + (pm.visibility === "private" ? " selected" : "") + '>Private (invite-only)</option>' +
-        '<option value="unlisted"' + (pm.visibility === "unlisted" ? " selected" : "") + '>Unlisted</option>' +
-        '<option value="public"' + (pm.visibility === "public" ? " selected" : "") + '>Public</option>' +
-        '</select></div>' : '<div class="row"><span class="chip y">' + esc(pm.visibility) + '</span><span class="fine">Only the project owner can change visibility.</span></div>') +
+      (pm.group_kind === "family"
+        ? '<div class="row"><span class="chip y">🏡 Private Family Group</span><span class="fine">Strictly private &amp; invite-only — cannot be listed publicly.</span></div>'
+        : (isOwner ? '<div class="fld"><label for="psVis">Project visibility</label><select id="psVis">' +
+          '<option value="private"' + (pm.visibility === "private" ? " selected" : "") + '>Private (invite-only)</option>' +
+          '<option value="unlisted"' + (pm.visibility === "unlisted" ? " selected" : "") + '>Unlisted</option>' +
+          '<option value="public"' + (pm.visibility === "public" ? " selected" : "") + '>Public</option>' +
+          '</select></div>' : '<div class="row"><span class="chip y">' + esc(pm.visibility) + '</span><span class="fine">Only the project owner can change visibility.</span></div>')) +
+      '<div class="qi" style="display:grid;gap:8px"><div class="row"><b>Aitherium Workspace &amp; Tagalong Town Link</b><span class="chip i">' + esc(pm.group_kind || "community") + '</span></div>' +
+      '<div class="fld" style="margin:0"><label for="psWsSlug">Aitherium Workspace slug</label><input type="text" id="psWsSlug" data-k="workspace_slug" value="' + esc(m.workspace_slug !== undefined ? m.workspace_slug : ((pm.world_link && pm.world_link.workspace_slug) || "")) + '" placeholder="e.g. aither-core"></div>' +
+      '<div class="fld" style="margin:0"><label for="psTownParcel">Tagalong Town parcel</label><input type="text" id="psTownParcel" data-k="town_parcel" value="' + esc(m.town_parcel !== undefined ? m.town_parcel : ((pm.world_link && pm.world_link.town_parcel) || "")) + '" placeholder="e.g. meadow-04"></div>' +
+      '<div class="fld" style="margin:0"><label for="psRelayChan">AitherRelay channel</label><input type="text" id="psRelayChan" data-k="relay_channel" value="' + esc(m.relay_channel !== undefined ? m.relay_channel : ((pm.world_link && pm.world_link.relay_channel) || "")) + '" placeholder="e.g. #team-ops"></div>' +
+      '<div class="row"><button type="button" class="btn sm primary" data-act="saveworldlink">Save World Link</button></div></div>' +
       '<div class="fld"><label>Aither Space Sync</label>' +
       (pm.space_link && pm.space_link.handle
         ? '<div class="qi"><div class="row"><b>✦ @' + esc(pm.space_link.handle) + '</b><span class="chip g">linked</span><span class="sp"></span>' +
@@ -3289,7 +3380,26 @@ renderModal = function () {
       projectName: x.n,
       summary: x.blurb || ""
     }));
-    const combined = (eco.ecosystem || []).concat(nativeApps).concat(spaceProjects);
+    const spaceProjByKey = new Map();
+    spaceProjects.forEach((sp) => {
+      const k = normProjectKey(sp.iconKey || sp.name);
+      if (k && !spaceProjByKey.has(k)) spaceProjByKey.set(k, sp);
+    });
+    const usedSpaceKeys = new Set();
+    const dedupedEco = (eco.ecosystem || []).map((item) => {
+      if (item.tier === "application") return item;
+      const k = normProjectKey(item.id || item.name);
+      const liveSp = k ? spaceProjByKey.get(k) : null;
+      if (!liveSp) return item;
+      usedSpaceKeys.add(k);
+      return Object.assign({}, liveSp, {
+        appCategory: item.appCategory || liveSp.appCategory,
+        community: item.community || liveSp.community,
+        summary: liveSp.summary || item.summary || ""
+      });
+    });
+    const extraSpaces = spaceProjects.filter((sp) => !usedSpaceKeys.has(normProjectKey(sp.iconKey || sp.name)));
+    const combined = dedupedEco.concat(nativeApps).concat(extraSpaces);
     const filtered = combined.filter((item) => {
       if (tab === "applications" && item.tier !== "application") return false;
       if (tab === "projects" && item.tier !== "project") return false;
@@ -3558,8 +3668,10 @@ function clearPendingInvite() {
 function openProjectSettings(freshUrl, focusInvite) {
   const slug = slugOf(state.project);
   if (!slug) return;
+  const pm = PROJECTS.find((x) => x.n === state.project) || {};
+  const wl = pm.world_link || {};
   const keepTab = state.modal && state.modal.type === "projsettings" && state.modal.invTab === "history" ? "history" : "active";
-  state.modal = { type: "projsettings", invites: null, members: null, freshUrl: freshUrl || null, invRole: "contributor", invUses: "1", invTab: freshUrl ? "active" : keepTab, addLogin: "" };
+  state.modal = { type: "projsettings", invites: null, members: null, freshUrl: freshUrl || null, invRole: "contributor", invUses: "1", invTab: freshUrl ? "active" : keepTab, addLogin: "", workspace_slug: wl.workspace_slug || "", town_parcel: wl.town_parcel || "", relay_channel: wl.relay_channel || "" };
   renderAll();
   if (focusInvite) {
     setTimeout(() => {
@@ -3667,16 +3779,67 @@ document.addEventListener("click", function (e) {
     case "account": stop(); if (!ME) { state.modal = null; state.signedIn = false; renderSignin(); break; } state.modal = { type: "account" }; renderAll(); break;
     case "ghunlink": stop(); apiFetch("DELETE", "/api/me/github").then((j) => { if (ME) ME.github = j.github; renderSide(); renderModal(); toast("GitHub account unlinked"); }).catch(errToast); break;
     case "newproject": stop(); {
-      if (!ME) { state.authMode = "signup"; state.modal = null; state.signedIn = false; renderSignin(); toast("Create a free account or sign in to create a project"); break; }
-      state.modal = { type: "newproject", visibility: "private", name: "", description: "", repo: "" }; renderAll(); break;
+      if (!ME) { state.authMode = "signup"; state.modal = null; state.signedIn = false; renderSignin(); toast("Create a free account or sign in to create a world or project"); break; }
+      state.modal = { type: "newproject", preset: "team", visibility: "private", group_kind: "team", name: "", description: "", repo: "", workspace_slug: "", town_parcel: "", relay_channel: "", mint_invite: true }; renderAll(); break;
+    }
+    case "worldpreset": stop(); {
+      if (state.modal && state.modal.type === "newproject") {
+        const p = el.getAttribute("data-preset") || "team";
+        state.modal.preset = p;
+        if (p === "family") { state.modal.visibility = "private"; state.modal.group_kind = "family"; state.modal.mint_invite = true; }
+        else if (p === "public") { state.modal.visibility = "public"; state.modal.group_kind = "community"; state.modal.mint_invite = false; }
+        else { state.modal.visibility = "private"; state.modal.group_kind = "team"; state.modal.mint_invite = true; }
+        renderModal();
+      }
+      break;
     }
     case "createproject": {
       stop(); const m = state.modal || {};
-      apiFetch("POST", "/api/projects", { name: m.name || "", visibility: m.visibility || "private", description: m.description || "", repo: m.repo || "" }).then(async (j) => {
+      const preset = m.preset || "team";
+      const visibility = preset === "public" ? "public" : "private";
+      const group_kind = preset === "family" ? "family" : (preset === "public" ? "community" : "team");
+      const wl = {
+        workspace_slug: String(m.workspace_slug || "").trim(),
+        town_parcel: String(m.town_parcel || "").trim(),
+        relay_channel: String(m.relay_channel || "").trim()
+      };
+      const hasWorldLink = !!(wl.workspace_slug || wl.town_parcel || wl.relay_channel);
+      const shouldMintInvite = visibility === "private" && m.mint_invite !== false;
+      apiFetch("POST", "/api/projects", {
+        name: m.name || "",
+        visibility,
+        group_kind,
+        world_link: hasWorldLink ? wl : null,
+        description: m.description || "",
+        repo: m.repo || ""
+      }).then(async (j) => {
         state.modal = null;
         await loadProjects();
         switchProject(j.project.name);
-        toast("Created " + j.project.name + " (" + j.project.visibility + ")");
+        if (shouldMintInvite) {
+          try {
+            const inv = await apiFetch("POST", "/api/projects/" + encodeURIComponent(j.project.slug) + "/invites", { role: "contributor", max_uses: 5, expires_in_days: 7 });
+            openProjectSettings(inv.invite_url);
+            toast("Created " + j.project.name + " & minted invite link");
+            return;
+          } catch (_) {}
+        }
+        toast("Created " + j.project.name + " (" + (j.project.group_kind === "family" ? "private family" : j.project.visibility) + ")");
+      }).catch(errToast); break;
+    }
+    case "saveworldlink": {
+      stop(); const m = state.modal || {}, slug = slugOf(pname);
+      const wl = {
+        workspace_slug: String(m.workspace_slug || "").trim(),
+        town_parcel: String(m.town_parcel || "").trim(),
+        relay_channel: String(m.relay_channel || "").trim()
+      };
+      const hasAny = !!(wl.workspace_slug || wl.town_parcel || wl.relay_channel);
+      apiFetch("PATCH", "/api/projects/" + encodeURIComponent(slug), { world_link: hasAny ? wl : null }).then(async () => {
+        await loadProjects();
+        renderAll();
+        openProjectSettings();
+        toast(hasAny ? "World link saved" : "World link cleared");
       }).catch(errToast); break;
     }
     case "projsettings": stop(); openProjectSettings(); break;
@@ -4266,7 +4429,7 @@ const BUILTIN_APPS = {
   },
   taxdesk: {
     slug: "taxdesk",
-    name: "TaxDesk",
+    name: "TaxDesk (Plutus)",
     tagline: "Privacy-first 1040, Schedule C, W-2/1099-B broker lot reconciliation, receipt scanning, and CPA-ready DOCX/XLSX packages — paired with Global Law statutory lookup.",
     status: "Beta",
     comingSoon: false,
@@ -4364,7 +4527,7 @@ const BUILTIN_APPS = {
   },
   "deep-research": {
     slug: "deep-research",
-    name: "Deep Research",
+    name: "Deep Research (Lyra)",
     tagline: "Multi-page web sweep, extraction, and cited synthesis via /api/research plus the 10-tool dr_* deep_research awpack.",
     status: "Live",
     comingSoon: false,
@@ -5207,7 +5370,7 @@ function renderAppsHub(eco) {
     '<div class="hub-grid">' +
       '<a class="hub-card" href="/one"><div class="hub-card-top"><span class="snav-emblem">1</span><b>AitherOne</b><span class="sp"></span><span class="chip g">Free · openAW →</span></div><div class="hub-card-desc">Free for openAW members through Aitherium — collaborative notebooks, unified Markdown docs, Notion-style databases &amp; agent tracked-change proposals.</div></a>' +
       '<a class="hub-card" href="/grants"><div class="hub-card-top"><span class="snav-emblem">GD</span><b>GrantDesk (Vesta)</b><span class="sp"></span><span class="chip g">Free · openAW →</span></div><div class="hub-card-desc">Nonprofit grant radar (Grants.gov, Federal Register), IRS 501(c)(3) verification, 990-PF funder dossiers, and Vesta adversarial compliance audit.</div></a>' +
-      '<button type="button" class="hub-card" data-act="openbuiltin" data-slug="taxdesk"><div class="hub-card-top">' + brandIcon("taxdesk", '<span class="ab">Tx</span>') + '<b>TaxDesk</b><span class="sp"></span><span class="chip i">Aitherium App →</span></div><div class="hub-card-desc">Privacy-first 1040, Schedule C, W-2/1099-B broker lot reconciliation, receipt scanning, and CPA-ready DOCX/XLSX packages.</div></button>' +
+      '<button type="button" class="hub-card" data-act="openbuiltin" data-slug="taxdesk"><div class="hub-card-top">' + brandIcon("taxdesk", '<span class="ab">Tx</span>') + '<b>TaxDesk (Plutus)</b><span class="sp"></span><span class="chip i">Aitherium App →</span></div><div class="hub-card-desc">Privacy-first 1040, Schedule C, W-2/1099-B broker lot reconciliation, receipt scanning, and CPA-ready DOCX/XLSX packages.</div></button>' +
       '<a class="hub-card" href="/grants#law"><div class="hub-card-top"><span class="snav-emblem">§</span><b>Global Law (lexifina)</b><span class="sp"></span><span class="chip g">~200 Jurisdictions</span></div><div class="hub-card-desc">Point-in-time statutory search across dated Git history (CC0-1.0) and automated U.S.C./C.F.R./501(c)(3) citation verification.</div></a>' +
       '<a class="hub-card" href="/grants#ontology"><div class="hub-card-top"><span class="snav-emblem">◈</span><b>Auto Ontology &amp; Knowledge Graphs</b><span class="sp"></span><span class="chip g">Ossie YAML</span></div><div class="hub-card-desc">NVIDIA Auto Ontology semantic graph layer, deterministic SQL pre-flight checks, Apache Ossie YAML contract, and unified D1 Knowledge Base.</div></a>' +
       '<a class="hub-card" href="/grants#osint"><div class="hub-card-top">' + brandIcon("shadowbroker", '<span class="ab">SB</span>') + '<b>ShadowBroker OSINT Leads</b><span class="sp"></span><span class="chip y">Leads Only</span></div><div class="hub-card-desc">Read-only geospatial telemetry and regional incident feeds wired for primary-source corroboration into grant statements of need.</div></a>' +
@@ -5281,14 +5444,14 @@ function renderWorldCardsGrid(worldCards) {
       const sl = String(w.slug || w.n || "").toLowerCase();
       const pc = worldProjectsFor(sl).length;
       const ac = worldAppsFor(sl).length;
-      const vis = w.visibility === "private" ? "🔒 Private Tenant" : (w.visibility === "unlisted" ? "🔗 Unlisted" : "Public World");
+      const vis = w.group_kind === "family" ? "🏡 Private Family" : (w.visibility === "private" ? (w.group_kind === "team" ? "🔒 Private Team" : "🔒 Private Tenant") : (w.visibility === "unlisted" ? "🔗 Unlisted" : "Public World"));
       return '<button type="button" class="hub-card" data-act="project" data-p="' + esc(w.n) + '">' +
         '<div class="hub-card-top">' + brandIcon(sl, '<span class="snav-emblem">' + esc((w.ab || w.n.slice(0, 2)).toUpperCase()) + '</span>') + '<b>' + esc(w.n) + '</b><span class="sp"></span><span class="chip' + (w.visibility === "private" ? " y" : " g") + '">' + esc(vis) + '</span></div>' +
         '<div class="hub-card-desc">' + esc(w.blurb || w.description || "Sovereign openAW World & Workspace.") + '</div>' +
-        '<div class="hub-card-meta"><span>s/' + esc(sl) + '</span><span>· ' + pc + ' projects</span><span>· ' + ac + ' apps</span><span>· Tasks &amp; Roadmap</span></div>' +
+        '<div class="hub-card-meta"><span>s/' + esc(sl) + '</span><span>· ' + pc + ' projects</span><span>· ' + ac + ' apps</span>' + (w.world_link && w.world_link.workspace_slug ? '<span>· ✦ ws/' + esc(w.world_link.workspace_slug) + '</span>' : '<span>· Tasks &amp; Roadmap</span>') + '</div>' +
         '</button>';
     }).join("") +
-    (ME ? '<button type="button" class="hub-card" data-act="newproject" style="border-style:dashed"><div class="hub-card-top"><span class="snav-emblem">＋</span><b>Create a New World / Tenant</b></div><div class="hub-card-desc">Launch a public community World or an isolated private team workspace with its own Projects, Tasks &amp; Roadmap, Apps, Wiki, and invite links.</div></button>' : '') +
+    (ME ? '<button type="button" class="hub-card" data-act="newproject" style="border-style:dashed"><div class="hub-card-top"><span class="snav-emblem">＋</span><b>Create Private World / Group</b></div><div class="hub-card-desc">Launch a Private Team World, Private Family Group, or Public Project with optional Aitherium Workspace &amp; Tagalong Town links and invite links.</div></button>' : '') +
     '</div>';
 }
 function renderUniverseView(eco) {
@@ -5353,6 +5516,159 @@ function renderUniverseView(eco) {
   h += '</div>';
   $("#main").innerHTML = h;
 }
+const HOME_NIXMAS = {
+  data: null,
+  clockOffsetMs: 0,
+  loading: false,
+  timerId: 0,
+  lastFetchAt: 0,
+};
+function formatHomeNixCountdown(targetMs, nowMs) {
+  if (!Number.isFinite(targetMs)) return "--d : --h : --m : --s";
+  const diff = targetMs - nowMs;
+  if (diff <= 0) return "00d : 00h : 00m : 00s";
+  const totalSec = Math.floor(diff / 1000);
+  const d = Math.floor(totalSec / 86400);
+  const hr = Math.floor((totalSec % 86400) / 3600);
+  const mn = Math.floor((totalSec % 3600) / 60);
+  const sc = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return pad(d) + "d : " + pad(hr) + "h : " + pad(mn) + "m : " + pad(sc) + "s";
+}
+function computeHomeNixmasSnapshot() {
+  const nowMs = Date.now() + HOME_NIXMAS.clockOffsetMs;
+  const launchMs = Date.parse((HOME_NIXMAS.data && HOME_NIXMAS.data.launch && HOME_NIXMAS.data.launch.starts_at) || "2027-01-01T16:00:00Z");
+  const total = Number((HOME_NIXMAS.data && HOME_NIXMAS.data.total_days) || 25);
+  let unlockedCount = 0;
+  let nextMs = NaN;
+  let nextDateLabel = "Dec 7 · 16:00 UTC";
+  let nextSubLabel = "Server-gated daily at 16:00 UTC";
+  let latestDay = null;
+  if (HOME_NIXMAS.data && Array.isArray(HOME_NIXMAS.data.days)) {
+    unlockedCount = Number(HOME_NIXMAS.data.unlocked_count || 0);
+    const nextIso = HOME_NIXMAS.data.next_unlock_at;
+    if (nextIso) nextMs = Date.parse(nextIso);
+    const lockedNext = HOME_NIXMAS.data.days.find((d) => !d.time_unlocked);
+    if (lockedNext) {
+      if (!Number.isFinite(nextMs)) nextMs = Date.parse(lockedNext.starts_at);
+      nextDateLabel = (lockedNext.date_label || ("Dec " + (6 + Number(lockedNext.day)))) + " · 16:00 UTC";
+      nextSubLabel = "Next: Day " + String(lockedNext.day).padStart(2, "0") + " (" + (lockedNext.category || "Drop") + ") — " + (lockedNext.date_label || "");
+    } else {
+      nextDateLabel = "Complete";
+      nextSubLabel = "All 25 daily drops unlocked — Jan 1 launch up next";
+    }
+    const unlockedDays = HOME_NIXMAS.data.days.filter((d) => d.unlocked);
+    if (unlockedDays.length) latestDay = unlockedDays[unlockedDays.length - 1];
+  } else {
+    const startMs = Date.parse("2026-12-07T16:00:00Z");
+    const dayMs = 86400000;
+    if (nowMs < startMs) {
+      unlockedCount = 0;
+      nextMs = startMs;
+      nextDateLabel = "Dec 7 · 16:00 UTC";
+      nextSubLabel = "Next: Day 01 (Launch) — Dec 7";
+    } else {
+      const passed = Math.min(total, Math.floor((nowMs - startMs) / dayMs) + 1);
+      unlockedCount = passed;
+      if (passed < total) {
+        const nextNum = passed + 1;
+        nextMs = startMs + passed * dayMs;
+        nextDateLabel = "Dec " + (6 + nextNum) + " · 16:00 UTC";
+        nextSubLabel = "Next: Day " + String(nextNum).padStart(2, "0") + " — Dec " + (6 + nextNum);
+      } else {
+        nextDateLabel = "Complete";
+        nextSubLabel = "All 25 daily drops unlocked — Jan 1 launch up next";
+      }
+    }
+  }
+  const nextCountdown = Number.isFinite(nextMs) && nextMs > nowMs
+    ? formatHomeNixCountdown(nextMs, nowMs)
+    : (unlockedCount >= total ? "ALL 25 DOORS OPEN" : "UNLOCKING NOW");
+  const launchCountdown = launchMs > nowMs
+    ? formatHomeNixCountdown(launchMs, nowMs)
+    : "LAUNCHED · LIVE NOW";
+  const pct = total > 0 ? Math.min(100, Math.max(unlockedCount > 0 ? 4 : 0, Math.round((unlockedCount / total) * 100))) : 0;
+  const badgeText = unlockedCount > 0 ? (unlockedCount + " / " + total + " DOORS OPEN") : "DAY 01 COUNTDOWN";
+  const latestHref = latestDay ? ("/nixmas/day/" + latestDay.day) : (unlockedCount > 0 ? ("/nixmas/day/" + unlockedCount) : "/nixmas");
+  const latestKicker = latestDay
+    ? ("LIVE NOW · DAY " + String(latestDay.day).padStart(2, "0") + " · " + String(latestDay.category || "DROP").toUpperCase())
+    : (unlockedCount > 0 ? ("LIVE NOW · DAY " + String(unlockedCount).padStart(2, "0") + " · LAUNCH DROP") : "FEATURED LAUNCH DROP · DEC 7");
+  const latestTitle = latestDay && latestDay.title
+    ? latestDay.title
+    : "25 Days of Nixmas Begins — AitherZeal 35B v2 + Sovereign AI OS";
+  const todayBtnLabel = latestDay
+    ? ("Open Day " + latestDay.day + " Drop →")
+    : (unlockedCount > 0 ? ("Open Day " + unlockedCount + " Drop →") : "Preview Schedule →");
+  return {
+    unlockedCount,
+    total,
+    pct,
+    badgeText,
+    nextDateLabel,
+    nextCountdown,
+    nextSubLabel,
+    launchCountdown,
+    progressLabel: unlockedCount + " / " + total + " unlocked",
+    latestHref,
+    latestKicker,
+    latestTitle,
+    todayBtnLabel,
+  };
+}
+function updateHomeNixmasDom() {
+  const nextEl = document.getElementById("homeNixNextTimer");
+  if (!nextEl) return;
+  const snap = computeHomeNixmasSnapshot();
+  nextEl.textContent = snap.nextCountdown;
+  const launchEl = document.getElementById("homeNixLaunchTimer");
+  if (launchEl) launchEl.textContent = snap.launchCountdown;
+  const dateEl = document.getElementById("homeNixNextDate");
+  if (dateEl) dateEl.textContent = snap.nextDateLabel;
+  const subEl = document.getElementById("homeNixNextSub");
+  if (subEl) subEl.textContent = snap.nextSubLabel;
+  const badgeEl = document.getElementById("homeNixBadge");
+  if (badgeEl) badgeEl.textContent = snap.badgeText;
+  const progLabel = document.getElementById("homeNixProgLabel");
+  if (progLabel) progLabel.textContent = snap.progressLabel;
+  const progWrap = document.getElementById("homeNixProgWrap");
+  if (progWrap) progWrap.setAttribute("aria-valuenow", String(snap.unlockedCount));
+  const progFill = document.getElementById("homeNixProgFill");
+  if (progFill) progFill.style.width = snap.pct + "%";
+  const dropEl = document.getElementById("homeNixDrop");
+  if (dropEl) dropEl.setAttribute("href", snap.latestHref);
+  const dropKicker = document.getElementById("homeNixDropKicker");
+  if (dropKicker) dropKicker.textContent = snap.latestKicker;
+  const dropTitle = document.getElementById("homeNixDropTitle");
+  if (dropTitle) dropTitle.textContent = snap.latestTitle;
+  const todayBtn = document.getElementById("homeNixTodayBtn");
+  if (todayBtn) {
+    todayBtn.setAttribute("href", snap.latestHref);
+    todayBtn.textContent = snap.todayBtnLabel;
+  }
+}
+function mountHomeNixmasCountdown() {
+  updateHomeNixmasDom();
+  if (!HOME_NIXMAS.timerId) {
+    HOME_NIXMAS.timerId = setInterval(updateHomeNixmasDom, 1000);
+  }
+  const stale = Date.now() - HOME_NIXMAS.lastFetchAt > 60000;
+  if (!HOME_NIXMAS.loading && (!HOME_NIXMAS.data || stale)) {
+    HOME_NIXMAS.loading = true;
+    fetch("/api/nixmas", { headers: { accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.days)) {
+          HOME_NIXMAS.data = data;
+          HOME_NIXMAS.lastFetchAt = Date.now();
+          const srvMs = Date.parse(data.server_now || "");
+          if (Number.isFinite(srvMs)) HOME_NIXMAS.clockOffsetMs = srvMs - Date.now();
+          updateHomeNixmasDom();
+        }
+      })
+      .catch(() => {})
+      .finally(() => { HOME_NIXMAS.loading = false; });
+  }
+}
 function renderEntryHome() {
   if (HOME.runningAppSlug) {
     const builtinApp = getConstellationApp(HOME.runningAppSlug);
@@ -5409,18 +5725,59 @@ function renderEntryHome() {
       ? '<div class="row" style="margin-left:auto;align-items:center;gap:6px;flex-wrap:nowrap"><button type="button" class="btn sm" data-act="signin">Sign in</button><button type="button" class="btn sm primary" data-act="signup" aria-label="Create free account">Create account</button></div>'
       : '<div class="row" style="margin-left:auto;align-items:center;gap:6px;flex-wrap:nowrap"></div>');
 
-  /* Layer 0 Landing Page — calm 3-pillar home + quiet 1-line search that expands modes on focus */
+  /* Layer 0 Landing Page — 25 Days of Nixmas Countdown Hub directing to /nixmas + search, Worlds & Live Community */
   if (state.homePage !== "search" && !HOME.query && !HOME.builtApp) {
     const bySlug = (sl) => PROJECTS.find((p) => String(p.slug || p.n || "").toLowerCase() === sl);
     const showMemberFeed = !!(API.on && ME && state.homeTab === "feed");
     const l0Ai = HOME.mode === "ai", l0Dr = HOME.mode === "research", l0Bld = HOME.mode === "build";
+    const nixSnap = computeHomeNixmasSnapshot();
     let h = '<div class="entry-wrap">' +
       '<div class="entry-mobile-bar"><button class="ibtn only-m" data-act="drawer" aria-label="Open navigation">☰</button>' + topAuthBar + '</div>' +
       '<div class="entry-stage layer0">' +
-      '<div class="entry-brand"><img class="entry-brand-logo" src="/logos/openaw.svg" alt="openAW" width="46" height="46"><span class="entry-brand-name">openAW<span class="beta">BETA</span></span></div>' +
+      '<section class="nixmas-home-hero" aria-labelledby="homeNixTitle">' +
+        '<div class="nixmas-home-top">' +
+          '<div class="nixmas-home-brand">' +
+            '<img class="entry-brand-logo" src="/logos/openaw.svg" alt="openAW" width="34" height="34">' +
+            '<span class="nixmas-home-eyebrow">🎄 25 DAYS OF NIXMAS · DEC 7 – DEC 31, 2026</span>' +
+          '</div>' +
+          '<span class="nixmas-home-badge" id="homeNixBadge">' + esc(nixSnap.badgeText) + '</span>' +
+        '</div>' +
+        '<div>' +
+          '<h1 class="nixmas-home-title" id="homeNixTitle">Countdown to Nixmas</h1>' +
+          '<p class="nixmas-home-sub">Twenty-five daily open-source drops across <strong>Aitheros</strong>, <strong>AitherZeal 35B v2</strong>, <code>awnix</code>, and <code>awzeal</code> — counting down to the January 1 official launch of <strong>Aitheros WS (Free)</strong> and <strong>Eusyra Studio</strong>.</p>' +
+        '</div>' +
+        '<div class="nixmas-home-timers">' +
+          '<div class="nixmas-home-timer">' +
+            '<div class="nixmas-home-t-head"><span class="nixmas-home-t-kicker">NEXT DOOR UNLOCKS</span><span id="homeNixNextDate">' + esc(nixSnap.nextDateLabel) + '</span></div>' +
+            '<div class="nixmas-home-readout" id="homeNixNextTimer">' + esc(nixSnap.nextCountdown) + '</div>' +
+            '<div class="nixmas-home-t-sub" id="homeNixNextSub">' + esc(nixSnap.nextSubLabel) + '</div>' +
+          '</div>' +
+          '<div class="nixmas-home-timer is-launch">' +
+            '<div class="nixmas-home-t-head"><span class="nixmas-home-t-kicker">JAN 1 OFFICIAL LAUNCH</span><span>Jan 1, 2027 · 16:00 UTC</span></div>' +
+            '<div class="nixmas-home-readout" id="homeNixLaunchTimer">' + esc(nixSnap.launchCountdown) + '</div>' +
+            '<div class="nixmas-home-t-sub">Aitheros WS ($0 Free) + Eusyra Studio (Paid)</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="nixmas-home-progress">' +
+          '<div class="nixmas-home-pmeta"><span id="homeNixProgLabel">' + esc(nixSnap.progressLabel) + '</span><span>Server-gated daily at 16:00 UTC</span></div>' +
+          '<div class="nixmas-home-ptrack" role="progressbar" aria-valuemin="0" aria-valuemax="25" aria-valuenow="' + String(nixSnap.unlockedCount) + '" id="homeNixProgWrap"><div class="nixmas-home-pfill" id="homeNixProgFill"></div></div>' +
+        '</div>' +
+        '<a class="nixmas-home-drop" id="homeNixDrop" href="' + esc(nixSnap.latestHref) + '">' +
+          '<div class="nixmas-home-drop-meta">' +
+            '<span class="nixmas-home-drop-kicker" id="homeNixDropKicker">' + esc(nixSnap.latestKicker) + '</span>' +
+            '<span class="nixmas-home-drop-title" id="homeNixDropTitle">' + esc(nixSnap.latestTitle) + '</span>' +
+          '</div>' +
+          '<span class="nixmas-home-drop-arrow">Open Drop →</span>' +
+        '</a>' +
+        '<div class="nixmas-home-actions">' +
+          '<a class="nixmas-home-cta-primary" href="/nixmas">🎄 Enter 25 Days of Nixmas →</a>' +
+          '<a class="nixmas-home-cta-emerald" id="homeNixTodayBtn" href="' + esc(nixSnap.latestHref) + '">' + esc(nixSnap.todayBtnLabel) + '</a>' +
+          '<a class="nixmas-home-cta-ghost" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Subscribe All (.ics)</a>' +
+        '</div>' +
+      '</section>' +
       '<div class="entry-bar-wrap' + (HOME.mode !== "search" ? " is-active" : "") + '">' +
         '<form class="entry-bar" id="homeSearchForm" role="search" autocomplete="off">' +
-          '<input id="homeQ" name="q" type="search" spellcheck="false" value="" placeholder="' + (l0Bld ? 'Describe an app to build &amp; install…' : l0Dr ? 'Deep Research — multi-page web sweep &amp; citations' : l0Ai ? 'Ask anything — AI Mode with sources' : 'Search openAW, Worlds, or the open web') + '" aria-label="Search openAW, Worlds, or the open web" style="padding-left:16px">' +
+          '<input id="homeQ" name="q" type="search" spellcheck="false" value="" placeholder="' + (l0Bld ? 'Describe an app to build' : l0Dr ? 'Deep Research (cited)' : l0Ai ? 'Ask AI with sources' : 'Search openAW &amp; the web') + '" aria-label="Search openAW, Worlds, or the open web" style="padding-left:16px">' +
           '<button type="submit" class="entry-go">' + (l0Bld ? 'Build' : l0Dr ? 'Research' : l0Ai ? 'Ask AI' : 'Search') + '</button>' +
         '</form>' +
         '<div class="entry-modes entry-modes-expand" role="group" aria-label="Search and creation mode">' +
@@ -5444,15 +5801,6 @@ function renderEntryHome() {
         quickWorlds.map((p) => '<button type="button" class="entry-pill" data-act="project" data-p="' + esc(p.n) + '">' + brandIcon(p.slug || p.n, '<span class="ab">' + esc(p.ab) + '</span>') + esc(p.n) + '</button>').join("") +
         '</div></div>';
 
-      h += '<div class="entry-quick"><div class="entry-sec-head"><p class="entry-sec-label">Aitherium Apps</p><span class="entry-sec-sub">Free for openAW members · notebooks, grants, law &amp; graphs</span></div><div class="entry-quick-grid">' +
-        '<a class="entry-pill entry-pill-feat" href="/one"><span class="ab">1</span>AitherOne<span class="pill-live">free</span></a>' +
-        '<a class="entry-pill entry-pill-feat" href="/grants"><span class="ab">GD</span>GrantDesk<span class="pill-live">free</span></a>' +
-        '<a class="entry-pill entry-pill-feat" href="/grants#law"><span class="ab">§</span>Global Law</a>' +
-        '<a class="entry-pill entry-pill-feat" href="/grants#ontology"><span class="ab">◈</span>Ontology &amp; Graphs</a>' +
-        '<button type="button" class="entry-pill entry-pill-feat" data-act="openbuiltin" data-slug="taxdesk">' + brandIcon("taxdesk", '<span class="ab">Tx</span>') + 'TaxDesk<span class="pill-soon">beta</span></button>' +
-        '<button type="button" class="entry-pill" data-act="openappshub"><span class="ab">◫</span>All Apps →</button>' +
-        '</div></div>';
-
       h += '<div class="entry-quick"><div class="entry-sec-head"><p class="entry-sec-label">Live Community</p><span class="entry-sec-sub">Builders, operators &amp; live Aither agents</span></div>' +
         '<div class="dw-home-card" data-discord-widget="' + COLLECTIVE_DISCORD_GUILD_ID + '">' +
           '<div class="dw-home-main">' +
@@ -5462,9 +5810,13 @@ function renderEntryHome() {
           '<div class="dw-home-actions"><a class="btn sm primary" data-dw-invite href="' + COLLECTIVE_DISCORD_INVITE + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Join Discord ↗</a></div>' +
         '</div></div>';
     }
-    h += '<footer class="entry-powered"><span>openAW</span><span class="entry-powered-sep">·</span><a href="/discord">Discord Agents</a><span class="entry-powered-sep">·</span><a href="/start">Start Here</a><span class="entry-powered-sep">·</span><a href="/core">Core vs. Pro</a><span class="entry-powered-sep">·</span><a href="https://aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium</a><span class="entry-powered-sep">·</span><a href="' + COLLECTIVE_DISCORD_INVITE + '" target="_blank" rel="noopener noreferrer">Discord ↗</a><span class="entry-powered-sep">·</span><a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source</a></footer>';
+    h += '<footer class="entry-powered"><a href="/nixmas">25 Days of Nixmas</a><span class="entry-powered-sep">·</span><span>openAW</span><span class="entry-powered-sep">·</span><a href="/discord">Discord Agents</a><span class="entry-powered-sep">·</span><a href="/start">Start Here</a><span class="entry-powered-sep">·</span><a href="/core">Core vs. Pro</a><span class="entry-powered-sep">·</span><a href="https://aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium</a><span class="entry-powered-sep">·</span><a href="' + COLLECTIVE_DISCORD_INVITE + '" target="_blank" rel="noopener noreferrer">Discord ↗</a><span class="entry-powered-sep">·</span><a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source</a></footer>';
     h += '</div></div>';
     $("#main").innerHTML = h;
+    mountHomeNixmasCountdown();
+    if (window.OpenAWThemes && typeof window.OpenAWThemes.rescanSnow === "function") {
+      requestAnimationFrame(() => window.OpenAWThemes.rescanSnow());
+    }
     if (showMemberFeed && window.OpenAWSocial) {
       const fm = $("#homeFeedMount");
       if (fm) window.OpenAWSocial.mountHomeFeed(fm);
@@ -5480,12 +5832,12 @@ function renderEntryHome() {
   const isResearch = HOME.mode === "research";
   const isBuild = HOME.mode === "build";
   const placeholder = isBuild
-    ? "Describe an app to build & install (e.g. Markdown notes with search, Pomodoro timer)…"
+    ? "Describe an app to build"
     : isResearch
-      ? "Deep Research — multi-page web sweep & cited report"
+      ? "Deep Research (cited)"
       : isAi
-        ? "Ask anything — AI Mode answers with sources"
-        : "Search openAW, awpack, ecosystem, and the open web";
+        ? "Ask AI with sources"
+        : "Search openAW & packs";
   let h = '<div class="entry-wrap">' +
     renderBreadcrumb(
       [{ label: "Home", act: "gohome" }, { label: "Aitherium", act: "project", attrs: 'data-p="Aitherium"' }, { label: "Apps & Packages", act: "openworldtab", attrs: 'data-p="Aitherium" data-tab="__apps__"' }, { label: isBuild ? "App Builder" : isResearch ? "Deep Research" : "AitherSearch" }],
@@ -7657,6 +8009,7 @@ async function deepLink(first) {
   if (reqC === "roadmap") state.channel = "welcome";
   else if (reqC === "tasks" || reqC === "__tasks__") state.channel = "__tasks__";
   else if (reqC === "docs" || reqC === "__docs__") state.channel = "__docs__";
+  else if (reqC === "crosstalk" || reqC === "chatter" || reqC === "__chatter__") state.channel = "__chatter__";
   else if (reqC === "rfcs") { state.channel = "dev"; state.devTab = "rfcs"; }
   else if (reqC === "contribute") state.channel = "updates";
   else state.channel = reqC || "updates";
@@ -7676,6 +8029,10 @@ async function deepLink(first) {
       }
       if (state.channel === "__docs__") {
         await loadWorkspaceDocs(slugOf(state.project), { docSlug: h.get("doc") || undefined, reloadCurrent: true });
+        return;
+      }
+      if (state.channel === "__chatter__") {
+        if (typeof loadSpaceCrosslinkData === "function") await loadSpaceCrosslinkData(slugOf(state.project), { forceChatter: true });
         return;
       }
       if (!chan(state.channel)) state.channel = "updates";
@@ -7752,6 +8109,7 @@ function currentRtChannel() {
   if (state.channel === "__tasks__") return "tasks";
   if (state.channel === "__docs__") return "docs";
   if (state.channel === "__wiki__") return "wiki";
+  if (state.channel === "__chatter__") return "crosstalk";
   return String(state.channel || "general").replace(/^#/, "") || "general";
 }
 
@@ -7907,6 +8265,8 @@ function handleFluxWorkspaceEvent(slug, ev) {
     }
   } else if (t === "relay.updated") {
     loadWorkspacePresenceAndRelay(slug);
+  } else if (t === "crosslink.created") {
+    if (typeof loadSpaceCrosslinkData === "function") loadSpaceCrosslinkData(slug, { forceChatter: state.channel === "__chatter__" });
   } else if (t === "message.created" || t === "message.deleted") {
     const c = chan(state.channel);
     if (c && c.type === "text" && state.view === "channel") {
@@ -8168,6 +8528,576 @@ if (typeof deepLink === "function") {
     else stopWorkspaceRealtime();
   };
 }
+
+// ===== Cross-Linking, Cross-Pollination Auto-Sync (openAW, Aither Spaces, Tagalong Town) & Chatter =====
+function ensureCrosslinkStore(s) {
+  s = s || store();
+  if (!s.crosslink) {
+    s.crosslink = {
+      loaded: false,
+      loading: false,
+      links: [],
+      incoming: [],
+      outgoing: [],
+      rules: [],
+      outboundRules: [],
+      inboundRules: [],
+      canManageRules: false,
+      townVenue: null,
+      chatterLoaded: false,
+      chatterLoading: false,
+      chatterFilter: "all",
+      chatterCounts: { total: 0, links: 0, mentions: 0, synced: 0 },
+      chatterItems: []
+    };
+  }
+  return s.crosslink;
+}
+
+function formatEndpointLabel(kind, ref) {
+  if (kind === "aither_space") return "✦ @" + String(ref || "").replace(/^@+/, "");
+  if (kind === "town_venue") return "🏘 Town: " + String(ref || "");
+  return "s/" + String(ref || "");
+}
+
+function formatEndpointBadgeHtml(kind, ref, channelKey) {
+  if (kind === "aither_space") {
+    const h = String(ref || "").replace(/^@+/, "");
+    return '<a class="ref space-ref" href="https://aitherium.com/spaces/view/?h=' + encodeURIComponent(h) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">✦ @' + esc(h) + '</a>';
+  }
+  if (kind === "town_venue") {
+    const v = String(ref || "");
+    return '<a class="ref space-ref" href="https://aitherium.com/town/?venue=' + encodeURIComponent(v) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">🏘 ' + esc(v) + '</a>';
+  }
+  return '<button type="button" class="ref space-ref" data-act="openspaceref" data-slug="' + esc(ref || "") + '"' + (channelKey ? ' data-ch="' + esc(channelKey) + '"' : '') + '>s/' + esc(ref || "") + '</button>';
+}
+
+async function loadSpaceCrosslinkData(slug, opts) {
+  if (!API.on || !slug) return;
+  opts = opts || {};
+  const pname = nameOf(slug) || state.project;
+  const s = store(pname);
+  const cs = ensureCrosslinkStore(s);
+  if (cs.loading && !opts.forceChatter) return;
+  cs.loading = true;
+  try {
+    const [linksRes, rulesRes, chatterRes, townRes, anchorsRes] = await Promise.all([
+      apiFetch("GET", "/api/spaces/" + encodeURIComponent(slug) + "/links").catch(() => null),
+      apiFetch("GET", "/api/spaces/" + encodeURIComponent(slug) + "/sync-rules").catch(() => null),
+      apiFetch("GET", "/api/spaces/" + encodeURIComponent(slug) + "/crosstalk?filter=" + encodeURIComponent(cs.chatterFilter || "all")).catch(() => null),
+      apiFetch("GET", "/api/spaces/" + encodeURIComponent(slug) + "/town-venue").catch(() => null),
+      window.__openawCrosstalkAnchors ? Promise.resolve(null) : apiFetch("GET", "/api/crosstalk/anchors").catch(() => null)
+    ]);
+    if (anchorsRes && Array.isArray(anchorsRes.anchors)) {
+      window.__openawCrosstalkAnchors = anchorsRes.anchors;
+    }
+    if (linksRes) {
+      cs.links = Array.isArray(linksRes.links) ? linksRes.links : [];
+      cs.incoming = Array.isArray(linksRes.incoming) ? linksRes.incoming : [];
+      cs.outgoing = Array.isArray(linksRes.outgoing) ? linksRes.outgoing : [];
+    }
+    if (rulesRes) {
+      cs.rules = Array.isArray(rulesRes.rules) ? rulesRes.rules : [];
+      cs.outboundRules = Array.isArray(rulesRes.outbound) ? rulesRes.outbound : [];
+      cs.inboundRules = Array.isArray(rulesRes.inbound) ? rulesRes.inbound : [];
+      cs.canManageRules = !!rulesRes.can_manage;
+    }
+    if (townRes) {
+      cs.townVenue = townRes.venue || null;
+      if (townRes.can_manage) cs.canManageRules = true;
+    }
+    if (chatterRes) {
+      cs.chatterCounts = chatterRes.counts || { total: 0, links: 0, mentions: 0, synced: 0 };
+      cs.chatterItems = Array.isArray(chatterRes.items) ? chatterRes.items : [];
+      if (chatterRes.town_venue !== undefined) cs.townVenue = chatterRes.town_venue || cs.townVenue;
+      cs.chatterLoaded = true;
+    }
+    cs.loaded = true;
+  } finally {
+    cs.loading = false;
+    cs.chatterLoading = false;
+    if (slugOf(state.project) === slug) rerender();
+  }
+}
+
+function renderCrosslinkAsideCard(s, p, slug) {
+  const cs = ensureCrosslinkStore(s);
+  const activeRules = (cs.rules || []).filter((r) => r.enabled);
+  const linkedSlugs = [];
+  const seen = new Set();
+  (cs.links || []).forEach((l) => {
+    const other = l.source_slug === slug ? l.target_slug : l.source_slug;
+    if (other && !seen.has(other)) { seen.add(other); linkedSlugs.push(other); }
+  });
+  const totalChatter = Number((cs.chatterCounts && cs.chatterCounts.total) || 0);
+  const tv = cs.townVenue;
+
+  let h = '<section class="aside-card town-venue-aside"><h4><span>Tagalong Town</span>' +
+    (tv ? '<span class="chip g">' + (tv.auto_sync_chatter ? 'SYNC ON' : 'LINKED') + '</span>' : '<span class="chip">Optional</span>') +
+    '</h4>';
+  if (tv) {
+    h += '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><b>🏘 ' + esc(tv.venue_name || tv.town_venue_id) + '</b>' +
+      '<span class="chip i">' + esc(tv.district || "Town Square") + '</span></div>' +
+      '<div class="aside-meta"><span>venue: <code class="ic">' + esc(tv.town_venue_id) + '</code></span></div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' +
+        '<a class="btn sm primary" href="' + esc(tv.venue_url || ("https://aitherium.com/town/?venue=" + encodeURIComponent(tv.town_venue_id))) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Visit Venue ↗</a>' +
+        ((isLead() || cs.canManageRules) ? '<button type="button" class="btn sm" data-act="toggletownsync" data-en="' + (tv.auto_sync_chatter ? "0" : "1") + '">' + (tv.auto_sync_chatter ? "Pause Sync" : "Enable Sync") + '</button>' : '') +
+        ((isLead() || cs.canManageRules) ? '<button type="button" class="btn sm" data-act="opentownmodal">Change</button>' : '') +
+      '</div>';
+  } else {
+    h += '<p class="fine" style="margin:0">Bind <b>s/' + esc(slug) + '</b> to a Tagalong Town venue so town visitors &amp; Crosstalk stay cross-linked.</p>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' +
+        ((isLead() || cs.canManageRules) ? '<button type="button" class="btn sm primary" data-act="opentownmodal">🏘 Bind Town Venue</button>' : '') +
+        '<a class="btn sm" href="https://aitherium.com/town/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Town ↗</a>' +
+      '</div>';
+  }
+  h += '</section>';
+
+  h += '<section class="aside-card crosslink-aside"><h4><span>Crosstalk &amp; Sync</span>' +
+    (activeRules.length > 0
+      ? '<span class="chip g">' + activeRules.length + ' active</span>'
+      : (linkedSlugs.length > 0 ? '<span class="chip y">' + linkedSlugs.length + ' linked</span>' : '<span class="chip">Optional</span>')) +
+    '</h4>';
+  if (activeRules.length > 0) {
+    h += '<div class="xl-rule-list">' + activeRules.slice(0, 4).map((r) => {
+      const modeLbl = r.filter_mode === "keyword" ? ("#" + r.keyword_tag) : r.filter_mode;
+      return '<div class="xl-rule-pill">' +
+        formatEndpointBadgeHtml(r.source_kind || "openaw_space", r.source_slug) +
+        '<span aria-hidden="true">→</span>' +
+        formatEndpointBadgeHtml(r.target_kind || "openaw_space", r.target_slug) +
+        '<span class="chip">' + esc(modeLbl) + '</span></div>';
+    }).join("") + '</div>';
+  }
+  if (linkedSlugs.length > 0) {
+    h += '<div class="row" style="gap:4px;flex-wrap:wrap;margin-top:4px">' +
+      linkedSlugs.slice(0, 6).map((sl) => '<button type="button" class="ref space-ref" data-act="openspaceref" data-slug="' + esc(sl) + '">s/' + esc(sl) + '</button>').join("") +
+      '</div>';
+  }
+  if (!activeRules.length && !linkedSlugs.length) {
+    h += '<p class="fine" style="margin:0">Cross-link discussions or auto-sync updates across openAW spaces, Aither Spaces (<code class="ic">@handle</code>), and Tagalong Town venues.</p>';
+  }
+  h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' +
+    '<button type="button" class="btn sm primary" data-act="openchattertab">⇄ Crosstalk' + (totalChatter ? ' (' + totalChatter + ')' : '') + '</button>' +
+    (ME ? '<button type="button" class="btn sm" data-act="crosslinkspace">🔗 Cross-link</button>' : '') +
+    ((isLead() || cs.canManageRules) ? '<button type="button" class="btn sm" data-act="opensyncrules">⚙ Auto-Sync</button>' : '') +
+    '</div></section>';
+  return h;
+}
+
+function renderChatterView(s, pm) {
+  const slug = String((pm && (pm.slug || pm.n)) || "openaw").toLowerCase();
+  const cs = ensureCrosslinkStore(s);
+  const f = cs.chatterFilter || "all";
+  const c = cs.chatterCounts || { total: 0, links: 0, mentions: 0, synced: 0 };
+  const items = Array.isArray(cs.chatterItems) ? cs.chatterItems : [];
+  const kindBadge = (k) => k === "cross_link"
+    ? '<span class="chip y">🔗 Cross-Linked</span>'
+    : (k === "auto_sync" ? '<span class="chip g">⇄ Auto-Synced</span>' : '<span class="chip i">@ Mentioned</span>');
+
+  let h = '<div class="mbody chatter-view">' +
+    '<div class="chatter-head">' +
+      '<div>' +
+        '<h2 style="margin:0;font-size:18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>⇄ Around openAW · Crosstalk</span><span class="chip">s/' + esc(slug) + '</span>' +
+        (cs.townVenue ? '<span class="chip g">🏘 ' + esc(cs.townVenue.venue_name || cs.townVenue.town_venue_id) + '</span>' : '') +
+        '</h2>' +
+        '<p class="fine" style="margin:4px 0 0">Cross-linked discussions, mentions of <code class="ic">s/' + esc(slug) + '</code>, and auto-synced updates across openAW spaces, Aither Spaces, and Tagalong Town — so you never worry about posting in the wrong project.</p>' +
+      '</div>' +
+      '<div class="row" style="gap:6px;flex-wrap:wrap">' +
+        (ME ? '<button type="button" class="btn sm primary" data-act="crosslinkspace">🔗 Cross-Link Space</button>' : '') +
+        ((isLead() || cs.canManageRules) ? '<button type="button" class="btn sm" data-act="opensyncrules">⚙ Configure Auto-Sync</button>' : '') +
+        '<button type="button" class="btn sm" data-act="refreshchatter">↻ Refresh</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="chatter-filters">' +
+      '<button type="button" class="btn sm' + (f === "all" ? " primary" : "") + '" data-act="chatterfilter" data-f="all">All (' + c.total + ')</button>' +
+      '<button type="button" class="btn sm' + (f === "links" ? " primary" : "") + '" data-act="chatterfilter" data-f="links">Cross-Links (' + c.links + ')</button>' +
+      '<button type="button" class="btn sm' + (f === "mentions" ? " primary" : "") + '" data-act="chatterfilter" data-f="mentions">Mentions (' + c.mentions + ')</button>' +
+      '<button type="button" class="btn sm' + (f === "synced" ? " primary" : "") + '" data-act="chatterfilter" data-f="synced">Auto-Synced (' + c.synced + ')</button>' +
+      '<button type="button" class="btn sm' + (f === "aither_space" ? " primary" : "") + '" data-act="chatterfilter" data-f="aither_space">✦ Aither Spaces</button>' +
+      '<button type="button" class="btn sm' + (f === "town_venue" ? " primary" : "") + '" data-act="chatterfilter" data-f="town_venue">🏘 Tagalong Town</button>' +
+    '</div>';
+
+  if (cs.chatterLoading && !cs.chatterLoaded) {
+    h += '<div class="empty">Loading cross-space chatter for s/' + esc(slug) + '…</div>';
+  } else if (!items.length) {
+    h += '<div class="empty" style="padding:28px 16px">' +
+      '<div style="font-size:15px;font-weight:600;margin-bottom:6px">No cross-space chatter yet for s/' + esc(slug) + '</div>' +
+      '<p class="fine" style="max-width:460px;margin:0 auto 12px">Mention <code class="ic">s/' + esc(slug) + '</code> in any other space, click <b>🔗 Cross-link</b> on any chat message, or add an <b>Auto-Sync rule</b> to cross-pollinate updates across openAW, Aither Spaces, and Tagalong Town.</p>' +
+      (ME ? '<button type="button" class="btn sm primary" data-act="crosslinkspace">🔗 Create First Cross-Link</button>' : '') +
+    '</div>';
+  } else {
+    h += '<div class="chatter-list">' + items.map((it) => {
+      const epKind = it.endpoint_kind || "openaw_space";
+      const isExt = epKind === "aither_space" || epKind === "town_venue";
+      const jumpBtn = isExt
+        ? '<a class="btn sm" href="' + esc(it.jump_url || "#") + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open ' + esc(formatEndpointLabel(epKind, it.source_slug)) + ' ↗</a>'
+        : '<button type="button" class="btn sm" data-act="openspaceref" data-slug="' + esc(it.source_slug) + '" data-ch="' + esc(it.source_channel_key || "general") + '">Open in s/' + esc(it.source_slug) + ' →</button>';
+      return '<article class="chatter-card">' +
+        '<div class="chatter-card-top">' +
+          '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap">' +
+            formatEndpointBadgeHtml(epKind, it.source_slug, it.source_channel_key) +
+            kindBadge(it.kind) +
+            (it.source_channel_key ? '<span class="chip">#' + esc(it.source_channel_key) + '</span>' : '') +
+            '<span class="fine">by <b>@' + esc(it.author_login || "member") + '</b> · ' + esc(ago(it.created_at)) + '</span>' +
+          '</div>' +
+          jumpBtn +
+        '</div>' +
+        (it.title ? '<div class="chatter-title">' + esc(it.title) + '</div>' : '') +
+        (it.excerpt ? '<div class="chatter-excerpt">' + esc(it.excerpt) + '</div>' : '') +
+        (it.note ? '<div class="chatter-note">💬 ' + esc(it.note) + '</div>' : '') +
+      '</article>';
+    }).join("") + '</div>';
+  }
+
+  h += '</div>';
+  return h;
+}
+
+function openTownVenueModal() {
+  const slug = slugOf(state.project) || "openaw";
+  const cs = ensureCrosslinkStore(store());
+  const tv = cs.townVenue || {};
+  const box = $("#modal"), sc = $("#scrim");
+  if (!box || !sc) return;
+  box.innerHTML =
+    '<div class="mh"><h3>🏘 Tagalong Town Venue · s/' + esc(slug) + '</h3><button type="button" class="ibtn" data-act="closexlmodal" aria-label="Close">✕</button></div>' +
+    '<form id="xlTownForm" class="mb" style="display:grid;gap:12px">' +
+      '<p class="fine" style="margin:0">Bind a Tagalong Town venue ID to <b>s/' + esc(slug) + '</b> to link your 3D town hub and enable Crosstalk sync.</p>' +
+      '<div class="fld"><label for="tvId">Town Venue ID</label><input id="tvId" type="text" required maxlength="64" value="' + esc(tv.town_venue_id || (slug + "-hq")) + '" placeholder="e.g. salescompel-hq" /></div>' +
+      '<div class="fld"><label for="tvName">Venue Display Name</label><input id="tvName" type="text" maxlength="100" value="' + esc(tv.venue_name || state.project) + '" placeholder="e.g. SalesCompel HQ" /></div>' +
+      '<div class="fld"><label for="tvDist">District</label><input id="tvDist" type="text" maxlength="80" value="' + esc(tv.district || "Town Square") + '" placeholder="e.g. Commerce Row / Town Square" /></div>' +
+      '<label class="row" style="gap:8px;align-items:center;font-size:13px"><input id="tvAuto" type="checkbox"' + (tv.auto_sync_chatter !== false ? " checked" : "") + ' /><span>Auto-sync Crosstalk with Tagalong Town</span></label>' +
+      '<div class="row" style="justify-content:space-between;gap:8px;margin-top:4px">' +
+        (tv.town_venue_id ? '<button type="button" class="btn sm" data-act="unbindtownvenue">Unbind Venue</button>' : '<span></span>') +
+        '<div class="row" style="gap:8px"><button type="button" class="btn sm" data-act="closexlmodal">Cancel</button><button type="submit" class="btn sm primary">Save Venue Binding</button></div>' +
+      '</div>' +
+    '</form>';
+  box.classList.add("show");
+  sc.classList.add("show");
+  const form = $("#xlTownForm");
+  if (form) {
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const town_venue_id = ($("#tvId") && $("#tvId").value.trim()) || "";
+      const venue_name = ($("#tvName") && $("#tvName").value.trim()) || "";
+      const district = ($("#tvDist") && $("#tvDist").value.trim()) || "Town Square";
+      const auto_sync_chatter = !!($("#tvAuto") && $("#tvAuto").checked);
+      if (!town_venue_id) return;
+      try {
+        await apiFetch("PUT", "/api/spaces/" + encodeURIComponent(slug) + "/town-venue", {
+          town_venue_id,
+          venue_name,
+          district,
+          auto_sync_chatter
+        });
+        box.classList.remove("show");
+        sc.classList.remove("show");
+        toast("Bound Tagalong Town venue: " + town_venue_id);
+        loadSpaceCrosslinkData(slug, { forceChatter: true });
+      } catch (err) {
+        errToast(err);
+      }
+    });
+  }
+}
+
+function openCrosslinkModal(opts) {
+  opts = opts || {};
+  const srcSlug = slugOf(state.project) || "openaw";
+  const kind = opts.source_kind || "project";
+  const sourceId = opts.source_id || "";
+  const preview = opts.preview || ("s/" + srcSlug);
+  const targets = PROJECTS.filter((p) => p.slug && p.slug !== srcSlug);
+  const box = $("#modal"), sc = $("#scrim");
+  if (!box || !sc) return;
+  box.innerHTML =
+    '<div class="mh"><h3>🔗 Cross-Link ' + (kind === "message" ? "Message" : "Space") + '</h3><button type="button" class="ibtn" data-act="closexlmodal" aria-label="Close">✕</button></div>' +
+    '<form id="xlCreateForm" class="mb" style="display:grid;gap:12px">' +
+      '<div class="fine">Link from <b>s/' + esc(srcSlug) + '</b>: <span style="color:var(--text)">' + esc(String(preview).slice(0, 120)) + '</span></div>' +
+      '<div class="fld"><label for="xlTargetSlug">Target Space</label>' +
+        '<select id="xlTargetSlug" required>' +
+          targets.map((p) => '<option value="' + esc(p.slug) + '">s/' + esc(p.slug) + ' — ' + esc(p.n) + '</option>').join("") +
+        '</select>' +
+      '</div>' +
+      '<div class="fld"><label for="xlNote">Context Note (optional)</label>' +
+        '<input id="xlNote" type="text" maxlength="280" placeholder="e.g. Relevant for sales pipeline &amp; CRM integration" />' +
+      '</div>' +
+      '<div class="row" style="justify-content:flex-end;gap:8px">' +
+        '<button type="button" class="btn sm" data-act="closexlmodal">Cancel</button>' +
+        '<button type="submit" class="btn sm primary">Create Cross-Link</button>' +
+      '</div>' +
+    '</form>';
+  box.classList.add("show");
+  sc.classList.add("show");
+  const form = $("#xlCreateForm");
+  if (form) {
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const targetSlug = ($("#xlTargetSlug") && $("#xlTargetSlug").value) || "";
+      const note = ($("#xlNote") && $("#xlNote").value.trim()) || "";
+      if (!targetSlug) return;
+      try {
+        await apiFetch("POST", "/api/spaces/" + encodeURIComponent(srcSlug) + "/links", {
+          target_slug: targetSlug,
+          source_kind: kind,
+          source_id: sourceId || undefined,
+          note
+        });
+        box.classList.remove("show");
+        sc.classList.remove("show");
+        toast("Cross-linked to s/" + targetSlug);
+        loadSpaceCrosslinkData(srcSlug, { forceChatter: true });
+      } catch (err) {
+        errToast(err);
+      }
+    });
+  }
+}
+
+function openSyncRulesModal() {
+  const slug = slugOf(state.project) || "openaw";
+  const cs = ensureCrosslinkStore(store());
+  const peers = PROJECTS.filter((p) => p.slug && p.slug !== slug);
+  const box = $("#modal"), sc = $("#scrim");
+  if (!box || !sc) return;
+
+  const rulesHtml = (cs.rules || []).length
+    ? cs.rules.map((r) => {
+        const modeLbl = r.filter_mode === "keyword" ? ("keyword: #" + r.keyword_tag) : r.filter_mode;
+        return '<div class="xl-sync-row">' +
+          '<div style="display:grid;gap:2px">' +
+            '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(formatEndpointLabel(r.source_kind || "openaw_space", r.source_slug)) + ' → ' + esc(formatEndpointLabel(r.target_kind || "openaw_space", r.target_slug)) + '</b><span class="chip">#' + esc(r.target_channel_key) + '</span><span class="chip i">' + esc(modeLbl) + '</span></div>' +
+            '<span class="fine">' + (r.enabled ? "Active · loop-safe (sync_hop=1)" : "Paused") + '</span>' +
+          '</div>' +
+          '<div class="row" style="gap:6px">' +
+            '<button type="button" class="btn sm" data-act="togglesyncrule" data-id="' + esc(r.id) + '" data-en="' + (r.enabled ? "0" : "1") + '">' + (r.enabled ? "Pause" : "Enable") + '</button>' +
+            '<button type="button" class="btn sm" data-act="deletesyncrule" data-id="' + esc(r.id) + '">Remove</button>' +
+          '</div>' +
+        '</div>';
+      }).join("")
+    : '<p class="fine" style="margin:0">No auto-sync rules configured yet for s/' + esc(slug) + '.</p>';
+
+  const anchors = Array.isArray(window.__openawCrosstalkAnchors) && window.__openawCrosstalkAnchors.length
+    ? window.__openawCrosstalkAnchors
+    : [
+        { id: "aionyn", name: "Aionyn", kind: "openaw_space", slug: "aionyn" },
+        { id: "aitherium", name: "Aitherium", kind: "openaw_space", slug: "aitherium" },
+        { id: "openaw", name: "openAW", kind: "openaw_space", slug: "openaw" },
+        { id: "aither-spaces", name: "Aither Spaces", kind: "aither_space", aither_space_handle: "aitherium" },
+        { id: "tagalong-town", name: "Tagalong Town", kind: "town_venue", town_venue_id: "town-square" },
+        { id: "salescompel", name: "SalesCompel CRM", kind: "openaw_space", slug: "salescompel" }
+      ];
+  const anchorChipsHtml = anchors.map((a) => {
+    const ref = a.kind === "aither_space" ? (a.aither_space_handle || "") : a.kind === "town_venue" ? (a.town_venue_id || "") : (a.slug || "");
+    const icon = a.kind === "aither_space" ? "✦ " : a.kind === "town_venue" ? "🏘 " : "s/";
+    return '<button type="button" class="btn sm xl-anchor-pick" data-anchor-kind="' + esc(a.kind) + '" data-anchor-ref="' + esc(ref) + '">' + esc(icon + a.name) + '</button>';
+  }).join("");
+
+  box.innerHTML =
+    '<div class="mh"><h3>⇄ Crosstalk &amp; Sync · s/' + esc(slug) + '</h3><button type="button" class="ibtn" data-act="closexlmodal" aria-label="Close">✕</button></div>' +
+    '<div class="mb" style="display:grid;gap:14px">' +
+      '<p class="fine" style="margin:0">Automatically fan out matching updates, releases, or tagged posts across openAW spaces, Aither Spaces (<code class="ic">@handle</code>), and Tagalong Town venues. Loop-prevention (<code class="ic">sync_hop</code>) ensures A↔B never ping-pongs.</p>' +
+      '<div class="xl-sync-list">' + rulesHtml + '</div>' +
+      '<form id="xlSyncRuleForm" style="display:grid;gap:10px;padding-top:10px;border-top:1px solid var(--line)">' +
+        '<div style="font-weight:600;font-size:13px">Add Crosstalk Sync Rule</div>' +
+        '<div style="display:grid;gap:4px"><span class="fine">Aionyn Platform Anchors (quick-pick):</span><div class="row" style="gap:6px;flex-wrap:wrap">' + anchorChipsHtml + '</div></div>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+          '<div class="fld" style="flex:1;min-width:130px"><label for="srDir">Direction</label><select id="srDir"><option value="outbound">Push from s/' + esc(slug) + ' → endpoint</option><option value="inbound">Pull from endpoint → s/' + esc(slug) + '</option></select></div>' +
+          '<div class="fld" style="flex:1;min-width:140px"><label for="srKind">Endpoint Type</label><select id="srKind"><option value="openaw_space">openAW Space (s/slug)</option><option value="aither_space">Aither Space (@handle)</option><option value="town_venue">Tagalong Town Venue</option></select></div>' +
+        '</div>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+          '<div class="fld" id="srPeerWrap" style="flex:1;min-width:150px"><label for="srPeer">openAW Space</label><select id="srPeer">' + peers.map((p) => '<option value="' + esc(p.slug) + '">s/' + esc(p.slug) + ' — ' + esc(p.n) + '</option>').join("") + '</select></div>' +
+          '<div class="fld" id="srExtWrap" style="flex:1;min-width:150px" hidden><label for="srExtRef" id="srExtLbl">Aither Space Handle</label><input id="srExtRef" type="text" maxlength="64" placeholder="@salescompel or venue-id" /></div>' +
+        '</div>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+          '<div class="fld" style="flex:1;min-width:130px"><label for="srFilter">Filter</label><select id="srFilter"><option value="updates">Updates (#updates / Feed)</option><option value="releases">Releases (#release / vX.Y)</option><option value="all">All Messages &amp; Posts</option><option value="keyword">Keyword / Tag</option></select></div>' +
+          '<div class="fld" style="flex:1;min-width:130px"><label for="srKw">Keyword Tag (if Keyword)</label><input id="srKw" type="text" maxlength="64" placeholder="e.g. crm or partnership" /></div>' +
+          '<div class="fld" style="flex:1;min-width:110px"><label for="srChan">Target Channel</label><input id="srChan" type="text" value="general" maxlength="48" /></div>' +
+        '</div>' +
+        '<div class="row" style="justify-content:flex-end;gap:8px">' +
+          '<button type="button" class="btn sm" data-act="closexlmodal">Close</button>' +
+          '<button type="submit" class="btn sm primary">＋ Add Sync Rule</button>' +
+        '</div>' +
+      '</form>' +
+    '</div>';
+  box.classList.add("show");
+  sc.classList.add("show");
+
+  const kindSel = $("#srKind");
+  const syncKindVisibility = () => {
+    if (!kindSel) return;
+    const k = kindSel.value;
+    const pw = $("#srPeerWrap"), ew = $("#srExtWrap"), el = $("#srExtLbl"), er = $("#srExtRef");
+    if (pw) pw.hidden = k !== "openaw_space";
+    if (ew) ew.hidden = k === "openaw_space";
+    if (el) el.textContent = k === "aither_space" ? "Aither Space Handle (@handle)" : "Tagalong Town Venue ID";
+    if (er) er.placeholder = k === "aither_space" ? "@salescompel" : (slug + "-hq");
+  };
+  if (kindSel) {
+    kindSel.addEventListener("change", syncKindVisibility);
+  }
+  box.querySelectorAll(".xl-anchor-pick").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.getAttribute("data-anchor-kind") || "openaw_space";
+      const ref = btn.getAttribute("data-anchor-ref") || "";
+      if (kindSel) { kindSel.value = k; syncKindVisibility(); }
+      if (k === "openaw_space") {
+        const ps = $("#srPeer");
+        if (ps && ref) {
+          if (!Array.from(ps.options).some((o) => o.value === ref)) {
+            const opt = document.createElement("option");
+            opt.value = ref;
+            opt.textContent = "s/" + ref;
+            ps.appendChild(opt);
+          }
+          ps.value = ref;
+        }
+      } else {
+        const er = $("#srExtRef");
+        if (er && ref) er.value = k === "aither_space" ? ("@" + ref.replace(/^@+/, "")) : ref;
+      }
+    });
+  });
+
+  const form = $("#xlSyncRuleForm");
+  if (form) {
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const direction = ($("#srDir") && $("#srDir").value) || "outbound";
+      const peer_kind = ($("#srKind") && $("#srKind").value) || "openaw_space";
+      const peerSlug = ($("#srPeer") && $("#srPeer").value) || "";
+      const extRef = ($("#srExtRef") && $("#srExtRef").value.trim()) || "";
+      const filter_mode = ($("#srFilter") && $("#srFilter").value) || "updates";
+      const keyword_tag = ($("#srKw") && $("#srKw").value.trim()) || "";
+      const target_channel_key = ($("#srChan") && $("#srChan").value.trim()) || "general";
+      const payload = { direction, peer_kind, filter_mode, keyword_tag, target_channel_key };
+      if (peer_kind === "openaw_space") {
+        if (!peerSlug) return;
+        payload.peer_slug = peerSlug;
+      } else if (peer_kind === "aither_space") {
+        if (!extRef) { toast("Enter an Aither Space @handle"); return; }
+        payload.aither_space_handle = extRef;
+      } else if (peer_kind === "town_venue") {
+        if (!extRef) { toast("Enter a Tagalong Town venue ID"); return; }
+        payload.town_venue_id = extRef;
+      }
+      try {
+        await apiFetch("POST", "/api/spaces/" + encodeURIComponent(slug) + "/sync-rules", payload);
+        toast("Auto-sync rule created");
+        await loadSpaceCrosslinkData(slug, { forceChatter: true });
+        openSyncRulesModal();
+      } catch (err) {
+        errToast(err);
+      }
+    });
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const el = e.target && e.target.closest ? e.target.closest("[data-act]") : null;
+  if (!el) return;
+  const act = el.getAttribute("data-act");
+  if (act === "openchattertab") {
+    e.preventDefault(); e.stopPropagation();
+    state.view = "channel";
+    state.channel = "__chatter__";
+    state.post = null;
+    renderAll();
+    loadSpaceCrosslinkData(slugOf(state.project), { forceChatter: true });
+  } else if (act === "refreshchatter") {
+    e.preventDefault(); e.stopPropagation();
+    loadSpaceCrosslinkData(slugOf(state.project), { forceChatter: true });
+  } else if (act === "chatterfilter") {
+    e.preventDefault(); e.stopPropagation();
+    const cs = ensureCrosslinkStore(store());
+    cs.chatterFilter = el.getAttribute("data-f") || "all";
+    loadSpaceCrosslinkData(slugOf(state.project), { forceChatter: true });
+  } else if (act === "openspaceref") {
+    e.preventDefault(); e.stopPropagation();
+    const targetSlug = (el.getAttribute("data-slug") || "").toLowerCase();
+    const targetCh = el.getAttribute("data-ch") || "";
+    const proj = PROJECTS.find((p) => (p.slug || "").toLowerCase() === targetSlug);
+    if (proj) {
+      switchProject(proj.n);
+      if (targetCh && targetCh !== "updates") {
+        setTimeout(() => { if (chan(targetCh)) go(targetCh); }, 150);
+      }
+    } else if (targetSlug) {
+      toast("Space s/" + targetSlug + " not found");
+    }
+  } else if (act === "crosslinkspace") {
+    e.preventDefault(); e.stopPropagation();
+    openCrosslinkModal({ source_kind: "project" });
+  } else if (act === "crosslinkmsg") {
+    e.preventDefault(); e.stopPropagation();
+    const mid = +el.getAttribute("data-m");
+    const m = typeof findMsg === "function" ? findMsg(mid) : null;
+    if (!m || !m.sid) { toast("Save or reload message to cross-link"); return; }
+    openCrosslinkModal({ source_kind: "message", source_id: m.sid, preview: plain(m.x).slice(0, 120) });
+  } else if (act === "opensyncrules") {
+    e.preventDefault(); e.stopPropagation();
+    openSyncRulesModal();
+  } else if (act === "opentownmodal") {
+    e.preventDefault(); e.stopPropagation();
+    openTownVenueModal();
+  } else if (act === "toggletownsync") {
+    e.preventDefault(); e.stopPropagation();
+    const slug = slugOf(state.project);
+    const cs = ensureCrosslinkStore(store());
+    const tv = cs.townVenue;
+    if (!tv || !tv.town_venue_id) return;
+    const auto_sync_chatter = el.getAttribute("data-en") === "1";
+    apiFetch("PUT", "/api/spaces/" + encodeURIComponent(slug) + "/town-venue", {
+      town_venue_id: tv.town_venue_id,
+      venue_name: tv.venue_name,
+      district: tv.district,
+      venue_url: tv.venue_url,
+      auto_sync_chatter
+    }).then(() => {
+      toast(auto_sync_chatter ? "Tagalong Town sync enabled" : "Tagalong Town sync paused");
+      loadSpaceCrosslinkData(slug, { forceChatter: true });
+    }).catch(errToast);
+  } else if (act === "unbindtownvenue") {
+    e.preventDefault(); e.stopPropagation();
+    const slug = slugOf(state.project);
+    apiFetch("DELETE", "/api/spaces/" + encodeURIComponent(slug) + "/town-venue")
+      .then(() => {
+        const box = $("#modal"), sc = $("#scrim");
+        if (box) box.classList.remove("show");
+        if (sc) sc.classList.remove("show");
+        toast("Tagalong Town venue unbound");
+        loadSpaceCrosslinkData(slug, { forceChatter: true });
+      }).catch(errToast);
+  } else if (act === "closexlmodal") {
+    e.preventDefault(); e.stopPropagation();
+    const box = $("#modal"), sc = $("#scrim");
+    if (box) box.classList.remove("show");
+    if (sc) sc.classList.remove("show");
+  } else if (act === "togglesyncrule") {
+    e.preventDefault(); e.stopPropagation();
+    const slug = slugOf(state.project);
+    const id = el.getAttribute("data-id");
+    const enabled = el.getAttribute("data-en") === "1";
+    apiFetch("PATCH", "/api/spaces/" + encodeURIComponent(slug) + "/sync-rules/" + encodeURIComponent(id), { enabled })
+      .then(() => loadSpaceCrosslinkData(slug, { forceChatter: true }))
+      .then(() => { openSyncRulesModal(); toast(enabled ? "Sync rule enabled" : "Sync rule paused"); })
+      .catch(errToast);
+  } else if (act === "deletesyncrule") {
+    e.preventDefault(); e.stopPropagation();
+    const slug = slugOf(state.project);
+    const id = el.getAttribute("data-id");
+    apiFetch("DELETE", "/api/spaces/" + encodeURIComponent(slug) + "/sync-rules/" + encodeURIComponent(id))
+      .then(() => loadSpaceCrosslinkData(slug, { forceChatter: true }))
+      .then(() => { openSyncRulesModal(); toast("Sync rule removed"); })
+      .catch(errToast);
+  }
+});
+
+const _xlSwitchProject = switchProject;
+switchProject = function (n) {
+  _xlSwitchProject(n);
+  if (API.on && state.view !== "home") loadSpaceCrosslinkData(slugOf(n));
+};
 
   boot();
 })();

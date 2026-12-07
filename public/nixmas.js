@@ -1,0 +1,455 @@
+// 25 Days of Nixmas — Interactive Advent Calendar Hub (openAW)
+// Zero inline JS/CSS, strict CSP compliant.
+
+const state = {
+  data: null,
+  clockOffsetMs: 0,
+  filter: "all",
+  activeDayNum: null,
+  rsvping: new Set(),
+};
+
+const els = {
+  previewBadge: document.getElementById("preview-badge"),
+  progressLabel: document.getElementById("progress-label"),
+  progressBarWrap: document.getElementById("progress-bar-wrap"),
+  progressFill: document.getElementById("progress-fill"),
+  serverSyncLabel: document.getElementById("server-sync-label"),
+  nextUnlockDate: document.getElementById("next-unlock-date"),
+  nextUnlockTimer: document.getElementById("next-unlock-timer"),
+  nextUnlockSub: document.getElementById("next-unlock-sub"),
+  launchTimer: document.getElementById("launch-timer"),
+  grid: document.getElementById("advent-grid"),
+  status: document.getElementById("nixmas-status"),
+  filterButtons: Array.from(document.querySelectorAll(".filter-btn")),
+  modalBackdrop: document.getElementById("day-modal-backdrop"),
+  modalClose: document.getElementById("modal-close"),
+  modalDayBadge: document.getElementById("modal-day-badge"),
+  modalStatePill: document.getElementById("modal-state-pill"),
+  modalCategory: document.getElementById("modal-category"),
+  modalBody: document.getElementById("modal-body"),
+  toast: document.getElementById("nixmas-toast"),
+};
+
+let toastTimer = null;
+
+function esc(val) {
+  return String(val == null ? "" : val)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeHttps(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (s.startsWith("/")) return s;
+  try {
+    const u = new URL(s);
+    if (u.protocol === "https:" || u.protocol === "http:") return u.toString();
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+function showToast(msg) {
+  if (!els.toast) return;
+  els.toast.textContent = String(msg || "");
+  els.toast.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    els.toast.hidden = true;
+  }, 2600);
+}
+
+function serverNowMs() {
+  return Date.now() + state.clockOffsetMs;
+}
+
+function formatCountdown(targetIso) {
+  const targetMs = Date.parse(targetIso || "");
+  if (!Number.isFinite(targetMs)) return "--d : --h : --m : --s";
+  const diff = targetMs - serverNowMs();
+  if (diff <= 0) return "00d : 00h : 00m : 00s";
+  const totalSec = Math.floor(diff / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(days)}d : ${pad(hours)}h : ${pad(mins)}m : ${pad(secs)}s`;
+}
+
+function formatUtcLabel(iso) {
+  const ms = Date.parse(iso || "");
+  if (!Number.isFinite(ms)) return "";
+  const d = new Date(ms);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) + " · 16:00 UTC";
+}
+
+function getInitialDayFromLocation() {
+  const attr = document.documentElement.getAttribute("data-nixmas-day");
+  if (attr && /^\d{1,2}$/.test(attr)) return Number(attr);
+  const m = /^\/nixmas\/day\/(\d{1,2})\/?$/.exec(window.location.pathname || "");
+  if (m) return Number(m[1]);
+  return null;
+}
+
+function updateCountdowns() {
+  if (!state.data) return;
+  const nextIso = state.data.next_unlock_at;
+  const launchIso = state.data.launch && state.data.launch.starts_at;
+
+  if (els.nextUnlockTimer) {
+    if (nextIso && Date.parse(nextIso) > serverNowMs()) {
+      els.nextUnlockTimer.textContent = formatCountdown(nextIso);
+      if (els.nextUnlockDate) els.nextUnlockDate.textContent = formatUtcLabel(nextIso);
+    } else {
+      els.nextUnlockTimer.textContent = "ALL 25 DOORS OPEN";
+      if (els.nextUnlockDate) els.nextUnlockDate.textContent = "Complete";
+    }
+  }
+
+  if (els.launchTimer && launchIso) {
+    if (Date.parse(launchIso) > serverNowMs()) {
+      els.launchTimer.textContent = formatCountdown(launchIso);
+    } else {
+      els.launchTimer.textContent = "LAUNCHED · LIVE NOW";
+    }
+  }
+
+  const modalCountdown = document.getElementById("modal-live-countdown");
+  if (modalCountdown && state.activeDayNum != null) {
+    const day = findDay(state.activeDayNum);
+    if (day && !day.unlocked) {
+      modalCountdown.textContent = formatCountdown(day.starts_at);
+    }
+  }
+}
+
+function findDay(dayNum) {
+  if (!state.data || !Array.isArray(state.data.days)) return null;
+  return state.data.days.find((d) => Number(d.day) === Number(dayNum)) || null;
+}
+
+function renderHeroProgress() {
+  if (!state.data) return;
+  const unlocked = Number(state.data.unlocked_count || 0);
+  const total = Number(state.data.total_days || 25);
+  const pct = total > 0 ? Math.min(100, Math.round((unlocked / total) * 100)) : 0;
+
+  if (els.progressLabel) els.progressLabel.textContent = `${unlocked} / ${total} unlocked`;
+  if (els.progressBarWrap) els.progressBarWrap.setAttribute("aria-valuenow", String(unlocked));
+  if (els.progressFill) els.progressFill.style.width = `${pct}%`;
+  if (els.previewBadge) els.previewBadge.hidden = !state.data.preview_mode;
+
+  const lockedNext = (state.data.days || []).find((d) => !d.time_unlocked);
+  if (els.nextUnlockSub) {
+    els.nextUnlockSub.textContent = lockedNext
+      ? `Next: Day ${String(lockedNext.day).padStart(2, "0")} (${lockedNext.category}) — ${lockedNext.date_label}`
+      : "All 25 daily drops unlocked — Jan 1 launch up next";
+  }
+}
+
+function renderGrid() {
+  if (!els.grid || !state.data) return;
+  const days = Array.isArray(state.data.days) ? state.data.days : [];
+  const filtered = days.filter((d) => {
+    if (state.filter === "unlocked") return Boolean(d.unlocked);
+    if (state.filter === "locked") return !d.unlocked;
+    return true;
+  });
+
+  if (!filtered.length) {
+    els.grid.innerHTML = `<div class="grid-skeleton mono">No doors match "${esc(state.filter)}" yet.</div>`;
+    return;
+  }
+
+  let html = "";
+  for (const d of filtered) {
+    const numStr = String(d.day).padStart(2, "0");
+    const cls = [
+      "door-card",
+      d.unlocked ? "is-unlocked" : "is-locked",
+      d.is_today ? "is-today" : "",
+      d.special ? "is-special" : "",
+    ].filter(Boolean).join(" ");
+
+    const headline = d.unlocked ? d.title : d.teaser;
+    const statusLabel = d.is_today
+      ? (d.unlocked ? "LIVE TODAY" : "UNLOCKS TODAY")
+      : (d.unlocked ? "UNLOCKED" : (d.special ? "SPECIAL · SEALED" : "SEALED"));
+    const rsvpCount = Number(d.going_count || 0) + Number(d.interested_count || 0);
+    const rightMeta = rsvpCount > 0 ? `${rsvpCount} RSVP` : `s/${d.project_slug || "openaw"}`;
+
+    html += `<button type="button" class="${cls}" data-day="${d.day}" aria-label="Day ${d.day}: ${esc(headline)}">`;
+    html += `<div class="door-top"><span class="door-num">${numStr}</span><span class="door-date">${esc(d.date_label)}</span></div>`;
+    html += `<div class="door-body">`;
+    if (d.special) {
+      html += `<span class="door-special-ribbon">★ ${esc(d.special_badge || "Special Day")}</span>`;
+    }
+    html += `<span class="door-cat">${esc(d.category)}</span>`;
+    html += `<span class="door-title">${esc(headline)}</span>`;
+    html += `</div>`;
+    html += `<div class="door-foot">`;
+    html += `<span class="door-state-dot">${esc(statusLabel)}</span>`;
+    html += `<span>${esc(rightMeta)}</span>`;
+    html += `</div>`;
+    html += `</button>`;
+  }
+
+  els.grid.innerHTML = html;
+}
+
+function openDayModal(dayNum, pushUrl = true) {
+  const day = findDay(dayNum);
+  if (!day || !els.modalBackdrop || !els.modalBody) return;
+  state.activeDayNum = day.day;
+
+  if (els.modalDayBadge) els.modalDayBadge.textContent = `DAY ${String(day.day).padStart(2, "0")} · ${day.date_label}`;
+  if (els.modalCategory) els.modalCategory.textContent = day.category || "";
+  if (els.modalStatePill) {
+    els.modalStatePill.textContent = day.is_today
+      ? (day.unlocked ? "LIVE TODAY" : "UNLOCKS TODAY")
+      : (day.unlocked ? "UNLOCKED" : "SEALED");
+    els.modalStatePill.className = "pill " + (day.is_today ? "pill-gold" : (day.unlocked ? "pill-emerald" : ""));
+  }
+
+  const shareUrl = `${window.location.origin}/nixmas/day/${day.day}`;
+  const busy = day.event_id ? state.rsvping.has(String(day.event_id)) : false;
+  const rsvp = String(day.my_rsvp || "");
+
+  let h = "";
+  if (day.special) {
+    h += `<div class="modal-special-banner"><span class="pill pill-gold">★ SPECIAL DAY</span><span class="mono">${esc(day.special_badge || "Special Nixmas Celebration")}</span></div>`;
+  }
+  if (day.unlocked) {
+    h += `<h3 id="modal-title" class="modal-title">${esc(day.title)}</h3>`;
+    h += `<p class="modal-desc">${esc(day.description)}</p>`;
+    const specs = Array.isArray(day.specs) ? day.specs.filter(Boolean) : [];
+    if (specs.length) {
+      h += `<div class="modal-specs" aria-label="Highlights">`;
+      for (const s of specs) {
+        h += `<span class="modal-spec-chip">${esc(s)}</span>`;
+      }
+      h += `</div>`;
+    }
+    h += `<div class="modal-meta-grid">`;
+    h += `<div class="modal-meta-box"><span class="modal-meta-label">Deliverable</span><span class="modal-meta-val">${esc(day.deliverable || "Daily Nixmas Drop")}</span></div>`;
+    h += `<div class="modal-meta-box"><span class="modal-meta-label">World Space</span><span class="modal-meta-val"><a href="/s/${encodeURIComponent(day.project_slug || "openaw")}" class="mono">s/${esc(day.project_slug || "openaw")} ↗</a></span></div>`;
+    h += `</div>`;
+    const links = Array.isArray(day.links) ? day.links : [];
+    const safeLinks = links
+      .map((item) => ({ label: String((item && item.label) || "").trim(), url: safeHttps(item && item.url) }))
+      .filter((item) => item.label && item.url);
+    if (safeLinks.length) {
+      h += `<div class="modal-links">`;
+      h += `<span class="modal-meta-label">Drop Links &amp; Weights</span>`;
+      h += `<div class="modal-links-list">`;
+      for (const item of safeLinks) {
+        const ext = item.url.startsWith("http") ? ' target="_blank" rel="noopener noreferrer"' : "";
+        h += `<a class="modal-link-chip" href="${esc(item.url)}"${ext}>${esc(item.label)} ↗</a>`;
+      }
+      h += `</div></div>`;
+    }
+  } else {
+    h += `<h3 id="modal-title" class="modal-title">Day ${day.day} · Sealed Drop</h3>`;
+    h += `<p class="modal-desc">${esc(day.teaser)}</p>`;
+    h += `<div class="modal-sealed-box">`;
+    h += `<span class="modal-meta-label">Unlocks ${esc(formatUtcLabel(day.starts_at))}</span>`;
+    h += `<div id="modal-live-countdown" class="modal-sealed-timer">${esc(formatCountdown(day.starts_at))}</div>`;
+    h += `<span class="muted" style="font-size:12.5px">Details, media, and drop links are withheld server-side until unlock time.</span>`;
+    h += `</div>`;
+  }
+
+  if (day.event_id) {
+    h += `<div class="modal-rsvp-row">`;
+    if (day.unlocked) {
+      h += `<button type="button" class="btn btn-sm${rsvp === "going" ? " btn-emerald" : ""}" data-mact="rsvp" data-event-id="${esc(day.event_id)}" data-status="${rsvp === "going" ? "none" : "going"}"${busy ? " disabled" : ""}>${rsvp === "going" ? "✓ Going" : "Going"} (${Number(day.going_count || 0)})</button>`;
+    }
+    h += `<button type="button" class="btn btn-sm${rsvp === "interested" ? " btn-primary" : ""}" data-mact="rsvp" data-event-id="${esc(day.event_id)}" data-status="${rsvp === "interested" ? "none" : "interested"}"${busy ? " disabled" : ""}>${rsvp === "interested" ? "★ Interested" : "Interested"} (${Number(day.interested_count || 0)})</button>`;
+    h += `<a class="btn btn-sm" href="/api/events/${encodeURIComponent(day.event_id)}/ics" download>↓ Day .ics</a>`;
+    h += `</div>`;
+  }
+
+  h += `<div class="modal-actions">`;
+  const loc = safeHttps(day.location_url);
+  if (day.unlocked && loc) {
+    h += `<a class="btn btn-primary" href="${esc(loc)}"${loc.startsWith("http") ? ' target="_blank" rel="noopener noreferrer"' : ""}>${esc(day.cta_label || "Open Drop")} ↗</a>`;
+  }
+  h += `<button type="button" class="btn" data-mact="copy-share" data-url="${esc(shareUrl)}">Copy Share Link</button>`;
+  h += `<a class="btn" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Subscribe All (.ics)</a>`;
+  h += `</div>`;
+
+  els.modalBody.innerHTML = h;
+  els.modalBackdrop.hidden = false;
+
+  if (pushUrl && window.history && typeof window.history.replaceState === "function") {
+    const targetPath = `/nixmas/day/${day.day}${window.location.search || ""}`;
+    if (window.location.pathname + window.location.search !== targetPath) {
+      window.history.replaceState({ day: day.day }, "", targetPath);
+    }
+  }
+}
+
+function closeDayModal() {
+  if (!els.modalBackdrop) return;
+  els.modalBackdrop.hidden = true;
+  state.activeDayNum = null;
+  if (window.history && typeof window.history.replaceState === "function") {
+    const basePath = `/nixmas${window.location.search || ""}`;
+    if (window.location.pathname !== "/nixmas") {
+      window.history.replaceState({}, "", basePath);
+    }
+  }
+}
+
+async function handleRsvp(eventId, status) {
+  if (!eventId || state.rsvping.has(eventId)) return;
+  state.rsvping.add(eventId);
+  if (state.activeDayNum != null) openDayModal(state.activeDayNum, false);
+  try {
+    const res = await fetch(`/api/events/${encodeURIComponent(eventId)}/rsvp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ status }),
+    });
+    if (res.status === 401) {
+      showToast("Sign in on openAW to save RSVPs");
+      return;
+    }
+    const payload = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(payload.message || "Could not update RSVP");
+      return;
+    }
+    const day = (state.data && state.data.days || []).find((d) => String(d.event_id) === String(eventId));
+    if (day) {
+      day.going_count = Number(payload.going_count || 0);
+      day.interested_count = Number(payload.interested_count || 0);
+      day.my_rsvp = String(payload.my_rsvp || "");
+    }
+    renderGrid();
+    showToast(status === "none" ? "RSVP cleared" : `Marked as ${status}`);
+  } catch {
+    showToast("Network error updating RSVP");
+  } finally {
+    state.rsvping.delete(eventId);
+    if (state.activeDayNum != null) openDayModal(state.activeDayNum, false);
+  }
+}
+
+async function loadNixmas() {
+  const qs = new URLSearchParams(window.location.search);
+  const apiUrl = qs.get("preview") === "1" ? "/api/nixmas?preview=1" : "/api/nixmas";
+  try {
+    const res = await fetch(apiUrl, { credentials: "same-origin" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (els.status) {
+        els.status.textContent = data.message || `Failed to load Nixmas schedule (HTTP ${res.status})`;
+        els.status.hidden = false;
+      }
+      if (res.status === 403 && apiUrl.includes("preview=1")) {
+        const fallbackRes = await fetch("/api/nixmas", { credentials: "same-origin" });
+        if (fallbackRes.ok) {
+          state.data = await fallbackRes.json();
+        }
+      }
+      if (!state.data) return;
+    } else {
+      state.data = data;
+    }
+
+    const srvMs = Date.parse(state.data.server_now || "");
+    if (Number.isFinite(srvMs)) {
+      state.clockOffsetMs = srvMs - Date.now();
+    }
+
+    renderHeroProgress();
+    renderGrid();
+    updateCountdowns();
+
+    const initialDay = getInitialDayFromLocation();
+    if (initialDay != null) {
+      openDayModal(initialDay, false);
+    }
+  } catch {
+    if (els.status) {
+      els.status.textContent = "Unable to reach /api/nixmas right now. Please refresh.";
+      els.status.hidden = false;
+    }
+  }
+}
+
+// Event delegation
+if (els.grid) {
+  els.grid.addEventListener("click", (e) => {
+    const card = e.target.closest("[data-day]");
+    if (!card) return;
+    const dayNum = Number(card.getAttribute("data-day"));
+    if (Number.isInteger(dayNum)) openDayModal(dayNum, true);
+  });
+}
+
+for (const btn of els.filterButtons) {
+  btn.addEventListener("click", () => {
+    const nextFilter = btn.getAttribute("data-filter") || "all";
+    state.filter = nextFilter;
+    for (const b of els.filterButtons) {
+      b.classList.toggle("is-active", b === btn);
+    }
+    renderGrid();
+  });
+}
+
+if (els.modalClose) {
+  els.modalClose.addEventListener("click", closeDayModal);
+}
+
+if (els.modalBackdrop) {
+  els.modalBackdrop.addEventListener("click", (e) => {
+    if (e.target === els.modalBackdrop) closeDayModal();
+  });
+}
+
+if (els.modalBody) {
+  els.modalBody.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-mact]");
+    if (!btn) return;
+    const act = btn.getAttribute("data-mact");
+    if (act === "copy-share") {
+      const url = btn.getAttribute("data-url") || window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("Share link copied");
+      } catch {
+        showToast(url);
+      }
+    } else if (act === "rsvp") {
+      const evId = btn.getAttribute("data-event-id");
+      const status = btn.getAttribute("data-status") || "interested";
+      handleRsvp(evId, status);
+    }
+  });
+}
+
+document.addEventListener("click", (e) => {
+  const trigger = e.target.closest("[data-open-day]");
+  if (!trigger) return;
+  const dayNum = Number(trigger.getAttribute("data-open-day"));
+  if (Number.isInteger(dayNum)) openDayModal(dayNum, true);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.activeDayNum != null) {
+    closeDayModal();
+  }
+});
+
+setInterval(updateCountdowns, 1000);
+loadNixmas();
