@@ -1,5 +1,5 @@
 import { ensureSocialTables, createSocialRoutes, renderOgPermalink } from "./social/social-api.js";
-import { NIXMAS_SOURCE, getNixmasDay, buildNixmasPayload, buildNixmasIcs } from "./nixmas-data.js";
+import { NIXMAS_SOURCE, getNixmasDay, buildNixmasPayload, buildNixmasIcs, NIXMAS_PERIODIC_SCHEDULE } from "./nixmas-data.js";
 import { ensureTasksTables, createTaskRoutes, TASK_MCP_TOOLS, handleTaskMcpTool, TASK_OPENAPI_PATHS } from "./workspace-tasks.js";
 import { ensureDocsTables, createDocRoutes, DOC_MCP_TOOLS, handleDocMcpTool, DOC_OPENAPI_PATHS } from "./workspace-docs.js";
 import { ensureRealtimeTables, emitWorkspaceEvent, createRealtimeRoutes, REALTIME_MCP_TOOLS, handleRealtimeMcpTool, REALTIME_OPENAPI_PATHS } from "./workspace-realtime.js";
@@ -11379,6 +11379,18 @@ async function handleUniverseHealth(env) {
   if (p === "/api/discord/feedback") {
     if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
     return handleDiscordFeedback(req, env, url);
+  }
+  if (p === "/api/nixmas/periodic-table") {
+    if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
+    return json({
+      ok: true,
+      series: "Periodic Table of aw* Bricks",
+      total_bricks: 75,
+      total_free_packs: 11,
+      start_day: 4,
+      end_day: 25,
+      schedule: NIXMAS_PERIODIC_SCHEDULE,
+    }, 200, { "cache-control": "public, max-age=300" });
   }
   if (p === "/api/nixmas") {
     if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
