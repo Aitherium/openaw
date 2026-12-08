@@ -2556,9 +2556,12 @@ async function handleApi(req, env, ctx, url, userOverride) {
     }
   }
   const isSignedIngest = method === "POST" && path === "/api/crosstalk/ingest";
+  const isPublicReport = method === "POST" && path === "/api/report-link";
   const write = method !== "GET" && method !== "HEAD";
   if (isSignedIngest) {
     await rateLimit(env.RL_WRITE, `ingest:${clientIp(req)}`);
+  } else if (isPublicReport) {
+    await rateLimit(env.RL_WRITE, `report:${clientIp(req)}`);
   } else if (write) {
     if (!userOverride && !viaToken) assertSameOrigin(req, env);
     if (!user) fail(401, "sign_in_required", "Sign in or send Authorization: Bearer oaw_pat_... to do that");
@@ -11514,6 +11517,433 @@ function buildMcpDiscovery(origin) {
 __name(buildMcpDiscovery, "buildMcpDiscovery");
 
 // src/worker.js
+function handleA30ReportPage(req, env, url) {
+  const escReportHtml = (v) => String(v || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+  const prefillSlug = String(url.searchParams.get("slug") || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "")
+    .slice(0, 60);
+  const prefillUrl = String(url.searchParams.get("url") || "").trim().slice(0, 500);
+  const nonceBytes = new Uint8Array(16);
+  crypto.getRandomValues(nonceBytes);
+  const nonce = Array.from(nonceBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const reportCsp = [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}'`,
+    "style-src 'self' 'unsafe-inline'",
+    "connect-src 'self' https://index.aitherium.com",
+    "img-src 'self' data:",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+  const body = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>a30.report — Aitherium Link Safety &amp; Abuse Portal</title>
+  <meta name="description" content="Report abusive, phishing, or malicious a30.link shortlinks and URLs for automated quarantine and Aitherium Trust & Reputation review." />
+  <style>
+    :root {
+      --bg: #060911;
+      --surface: rgba(13, 19, 34, 0.88);
+      --surface-2: rgba(17, 25, 44, 0.92);
+      --border: rgba(148, 163, 184, 0.18);
+      --border-strong: rgba(56, 189, 248, 0.35);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --red: #f87171;
+      --green: #34d399;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(700px 450px at 85% 0%, rgba(245, 158, 11, 0.10), transparent 55%),
+        var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 36px 16px 56px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 680px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-size: 1.15rem;
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      background: rgba(248, 113, 113, 0.12);
+      color: #fca5a5;
+    }
+    .nav-links {
+      display: flex;
+      gap: 14px;
+      font-size: 0.88rem;
+    }
+    .nav-links a {
+      color: var(--cyan);
+      text-decoration: none;
+    }
+    .nav-links a:hover { text-decoration: underline; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 0 0 22px;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 0.95rem;
+    }
+    .trust-banner {
+      display: none;
+      margin-bottom: 18px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.86rem;
+      line-height: 1.5;
+    }
+    .trust-banner.visible { display: block; }
+    .field {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #cbd5e1;
+    }
+    .slug-wrap {
+      display: flex;
+      align-items: stretch;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #070b14;
+    }
+    .slug-prefix {
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      color: var(--muted);
+      background: rgba(148, 163, 184, 0.08);
+      border-right: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #070b14;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 0.94rem;
+      outline: none;
+    }
+    .slug-wrap input {
+      border: 0;
+      border-radius: 0;
+      font-family: var(--mono);
+    }
+    input:focus, select:focus, textarea:focus, .slug-wrap:focus-within {
+      border-color: var(--border-strong);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+    }
+    textarea {
+      min-height: 104px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+    .hint {
+      margin-top: 5px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+    button[type="submit"] {
+      appearance: none;
+      border: 1px solid rgba(248, 113, 113, 0.5);
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(245, 158, 11, 0.22));
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.94rem;
+      padding: 11px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    button[type="submit"]:hover {
+      border-color: rgba(248, 113, 113, 0.85);
+      filter: brightness(1.08);
+    }
+    button[type="submit"]:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    .result {
+      display: none;
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.9rem;
+      line-height: 1.55;
+    }
+    .result.visible { display: block; }
+    .result.ok { border-color: rgba(52, 211, 153, 0.45); }
+    .result.quarantined { border-color: rgba(248, 113, 113, 0.6); }
+    .result.err { border-color: rgba(248, 113, 113, 0.6); color: #fecaca; }
+    .mono { font-family: var(--mono); }
+    .pill {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+    .pill.red { background: rgba(248, 113, 113, 0.18); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.45); }
+    .pill.amber { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+    footer {
+      margin-top: 22px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    footer a { color: var(--cyan); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <span>a30.report</span>
+        <span class="badge">Trust &amp; Abuse Portal</span>
+      </div>
+      <nav class="nav-links">
+        <a href="https://index.aitherium.com" rel="noopener noreferrer">index.aitherium.com</a>
+        <a href="https://www.openaw.org" rel="noopener noreferrer">openAW</a>
+      </nav>
+    </header>
+    <section class="card">
+      <h1>Report a Suspicious Link</h1>
+      <p class="sub">
+        Submit an <span class="mono">a30.link</span> shortlink or destination URL for automated abuse triage.
+        Shortlinks receiving <strong>3 distinct reports</strong> are automatically quarantined and removed from active redirects.
+      </p>
+      <div id="trust-banner" class="trust-banner"></div>
+      <form id="report-form" novalidate>
+        <div class="field">
+          <label for="report-slug">a30.link Shortlink Slug</label>
+          <div class="slug-wrap">
+            <span class="slug-prefix">https://a30.link/</span>
+            <input id="report-slug" name="slug" type="text" maxlength="60" placeholder="example-slug" value="${escReportHtml(prefillSlug)}" autocomplete="off" />
+          </div>
+          <div class="hint">Optional if you provide a full destination URL below.</div>
+        </div>
+        <div class="field">
+          <label for="report-url">Destination or Suspicious URL</label>
+          <input id="report-url" name="url" type="url" maxlength="500" placeholder="https://example.com/suspicious-path" value="${escReportHtml(prefillUrl)}" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="report-reason">Abuse Category</label>
+          <select id="report-reason" name="reason">
+            <option value="phishing">Phishing / Credential Harvesting</option>
+            <option value="malware">Malware / Malicious Payload</option>
+            <option value="scam">Scam / Financial Fraud</option>
+            <option value="impersonation">Impersonation / Brand Abuse</option>
+            <option value="spam">Spam / Unsolicited Redirect</option>
+            <option value="suspicious" selected>Suspicious / Needs Review</option>
+            <option value="other">Other Safety Issue</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="report-details">Evidence &amp; Details</label>
+          <textarea id="report-details" name="details" maxlength="500" placeholder="Describe what happened when opening this link, where you saw it, or any indicators of abuse."></textarea>
+        </div>
+        <div class="actions">
+          <button id="submit-btn" type="submit">Submit Abuse Report</button>
+          <span class="hint">Powered by <a href="https://index.aitherium.com" style="color:var(--cyan)" rel="noopener noreferrer">Aitherium Trust &amp; Reputation</a></span>
+        </div>
+      </form>
+      <div id="report-result" class="result" role="status" aria-live="polite"></div>
+    </section>
+    <footer>
+      <span>Auto-quarantine threshold: 3 distinct reporter hashes</span>
+      <span>Verify reputation at <a href="https://index.aitherium.com" rel="noopener noreferrer">https://index.aitherium.com</a></span>
+    </footer>
+  </main>
+  <script nonce="${nonce}">
+    (function () {
+      const form = document.getElementById("report-form");
+      const slugInput = document.getElementById("report-slug");
+      const urlInput = document.getElementById("report-url");
+      const reasonInput = document.getElementById("report-reason");
+      const detailsInput = document.getElementById("report-details");
+      const submitBtn = document.getElementById("submit-btn");
+      const resultBox = document.getElementById("report-result");
+      const trustBanner = document.getElementById("trust-banner");
+
+      function esc(s) {
+        return String(s || "").replace(/[&<>"']/g, function (c) {
+          return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+        });
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      if (!slugInput.value && params.get("slug")) {
+        slugInput.value = params.get("slug").trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 60);
+      }
+      if (!urlInput.value && params.get("url")) {
+        urlInput.value = params.get("url").trim().slice(0, 500);
+      }
+
+      async function loadTrustPreview(slug) {
+        if (!slug) return;
+        try {
+          const r = await fetch("/api/shortlinks/" + encodeURIComponent(slug) + "/trust", { headers: { accept: "application/json" } });
+          if (!r.ok) return;
+          const d = await r.json();
+          if (!d || !d.ok) return;
+          const statusPill = d.quarantined
+            ? '<span class="pill red">QUARANTINED</span>'
+            : '<span class="pill amber">' + Number(d.report_count || 0) + ' / 3 REPORTS</span>';
+          const attr = d.attribution
+            ? '<div>Owner: <span class="mono">@' + esc(d.attribution.owner_login) + '</span> &middot; Target: <span class="mono">' + esc(d.attribution.target_url) + '</span></div>'
+            : '<div>No openAW member attribution record found for <span class="mono">a30.link/' + esc(slug) + '</span>.</div>';
+          trustBanner.innerHTML = '<div><strong>Live Status for <span class="mono">a30.link/' + esc(slug) + '</span></strong>' + statusPill + '</div>' + attr;
+          trustBanner.classList.add("visible");
+        } catch {}
+      }
+
+      if (slugInput.value) loadTrustPreview(slugInput.value);
+
+      form.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        const slug = slugInput.value.trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
+        const url = urlInput.value.trim();
+        const reason = reasonInput.value || "suspicious";
+        const details = detailsInput.value.trim();
+        if (!slug && !url) {
+          resultBox.className = "result visible err";
+          resultBox.textContent = "Please enter an a30.link slug or a URL to report.";
+          return;
+        }
+        submitBtn.disabled = true;
+        resultBox.className = "result visible";
+        resultBox.textContent = "Submitting report...";
+        try {
+          const res = await fetch("/api/report-link", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ slug, url, reason, details }),
+          });
+          const data = await res.json().catch(function () { return {}; });
+          if (!res.ok || !data.ok) {
+            const msg = (data && data.error && data.error.message) || ("Request failed (" + res.status + ")");
+            resultBox.className = "result visible err";
+            resultBox.textContent = msg;
+            return;
+          }
+          const quarantined = Boolean(data.quarantined);
+          resultBox.className = "result visible " + (quarantined ? "quarantined" : "ok");
+          resultBox.innerHTML =
+            '<div><strong>Report Recorded</strong>' +
+            (quarantined ? '<span class="pill red">QUARANTINED</span>' : '<span class="pill amber">OPEN TRIAGE</span>') +
+            '</div>' +
+            '<div>Report ID: <span class="mono">' + esc(data.report_id) + '</span></div>' +
+            '<div>Status: ' + (quarantined
+              ? 'Threshold reached (3+ distinct reporters). Shortlink has been auto-quarantined.'
+              : 'Logged for review. Shortlinks auto-quarantine at 3 distinct reports.') + '</div>' +
+            '<div style="margin-top:8px"><a href="https://index.aitherium.com" style="color:var(--cyan)" rel="noopener noreferrer">Inspect domain reputation on index.aitherium.com &rarr;</a></div>';
+          if (slug) loadTrustPreview(slug);
+        } catch (err) {
+          resultBox.className = "result visible err";
+          resultBox.textContent = "Network error submitting report. Please try again.";
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>`;
+  return new Response(req.method === "HEAD" ? null : body, {
+    status: 200,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "Content-Security-Policy": reportCsp,
+    },
+  });
+}
+__name(handleA30ReportPage, "handleA30ReportPage");
 async function route(req, env, ctx) {
   const url = new URL(req.url);
   const p = url.pathname, m = req.method;
@@ -11523,8 +11953,12 @@ async function route(req, env, ctx) {
     return Response.redirect("https://opencopilot.dev" + p + url.search, 301);
   }
   const onCopilotHost = isCopilotHost(hostLower);
-  if (origin && url.origin !== origin && !onCopilotHost && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname) && (m === "GET" || m === "HEAD"))
+  const onReportHost = hostLower === "a30.report" || hostLower === "www.a30.report";
+  if (origin && url.origin !== origin && !onCopilotHost && !onReportHost && !/^(localhost|127\.0\.0\.1)$/.test(url.hostname) && (m === "GET" || m === "HEAD"))
     return Response.redirect(origin + p + url.search, 301);
+  if (onReportHost && p === "/" && (m === "GET" || m === "HEAD")) {
+    return handleA30ReportPage(req, env, url);
+  }
   if (onCopilotHost && (p === "/" || p === "/copilot" || p === "/copilot/") && (m === "GET" || m === "HEAD")) {
     return handleCopilotPage(req, env, url);
   }
