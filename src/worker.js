@@ -9,6 +9,7 @@ import { ensureCrosslinkTables, createCrosslinkRoutes, fanOutSyncRules, CROSSLIN
 import { ensureGigsTables, handleGigsPage, handleGigsRoute, GIGS_MCP_TOOLS, handleGigsMcpTool, GIGS_OPENAPI_PATHS } from "./workspace-gigs.js";
 import { isCopilotHost, handleCopilotPage, handleGuardPage, handleCopilotRoute, COPILOT_MCP_TOOLS, handleCopilotMcpTool } from "./workspace-copilot.js";
 import { ensureBlogsTables, handleBlogsPage, handlePublicBlogPage, handleBlogsRoute, BLOGS_MCP_TOOLS, handleBlogsMcpTool, BLOGS_OPENAPI_PATHS } from "./workspace-blogs.js";
+import { MAX_LINKEDIN_UPLOAD_BYTES, canonicalLinkedInUrl, parseLinkedInFile } from "./linkedin-import.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -1187,7 +1188,7 @@ var KNOWN_NONTECH_KEYWORDS = [
   "Open Source Governance", "Legal", "Finance", "Operations", "Recruiting", "Security Auditing", "Research",
   "Video Production", "Public Speaking", "Mentoring", "Leadership"
 ];
-function parseLinkedInInput({ csvText = "", skillsCsv = "", positionsCsv = "", pasteText = "", linkedinUrl = "" }) {
+function parseLinkedInInput({ csvText = "", skillsCsv = "", positionsCsv = "", projectsCsv = "", languagesCsv = "", pasteText = "", linkedinUrl = "" }) {
   let headline = "", bio = "", location = "", detectedUrl = "";
   const tech = [], nonTech = [], langs = [];
   const addMatchKeywords = (blob) => {
@@ -1246,31 +1247,94 @@ function parseLinkedInInput({ csvText = "", skillsCsv = "", positionsCsv = "", p
       if (!bio && summaries.length) bio = `Experience: ${summaries.join(" · ")}`.slice(0, 950);
     }
   }
-  if (pasteText) {
-    const lines = String(pasteText).replace(/\r\n/g, "\n").split("\n").map((l) => l.trim()).filter(Boolean);
-    const urlMatch = String(pasteText).match(/https?:\/\/(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9_.-]+/i);
-    if (urlMatch) detectedUrl = urlMatch[0];
-    if (!headline && lines.length >= 2) {
-      const cand = lines.find((l, idx) => idx > 0 && l.length >= 12 && l.length <= 140 && !/^https?:/i.test(l) && !/^(about|experience|skills|education|connections|followers)/i.test(l));
-      if (cand) headline = cand;
-    }
-    const aboutIdx = lines.findIndex((l) => /^(about|summary)$/i.test(l));
-    if (!bio && aboutIdx >= 0 && lines[aboutIdx + 1]) {
-      bio = lines.slice(aboutIdx + 1, aboutIdx + 6).join(" ").slice(0, 950);
-    } else if (!bio && lines.length) {
-      bio = lines.slice(0, 6).join(" ").slice(0, 600);
-    }
-    const skillsIdx = lines.findIndex((l) => /^(skills|top skills|core skills)$/i.test(l));
-    if (skillsIdx >= 0) {
-      const rawSk = lines.slice(skillsIdx + 1, skillsIdx + 15).join(",").split(/[·•,|]/);
-      for (const s of rawSk) {
-        const clean = s.trim();
-        if (clean.length >= 2 && clean.length <= 36 && !/^\d+\s+endorsement/i.test(clean)) tech.push(clean);
+  if (projectsCsv) {
+    const rows = parseCsvRows(projectsCsv);
+    if (rows.length >= 2) {
+      const hdr = rows[0].map((h) => h.toLowerCase());
+      const tIdx = hdr.findIndex((h) => h.includes("title") || h.includes("name"));
+      const dIdx = hdr.findIndex((h) => h.includes("description"));
+      for (let i = 1; i < Math.min(rows.length, 10); i++) {
+        addMatchKeywords(`${tIdx >= 0 ? rows[i][tIdx] : ""} ${dIdx >= 0 ? rows[i][dIdx] : ""}`);
       }
     }
-    addMatchKeywords(pasteText);
   }
-  const finalLiUrl = linkedinUrl || detectedUrl;
+  if (languagesCsv) {
+    const rows = parseCsvRows(languagesCsv);
+    for (let i = 1; i < Math.min(rows.length, 15); i++) {
+      const lg = (rows[i][0] || "").trim();
+      if (lg && lg.length <= 32) langs.push(lg);
+    }
+  }
+  if (pasteText) {
+    const rawPaste = String(pasteText).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    const lines = rawPaste.split("\n").map((l) => l.trim()).filter(Boolean);
+    detectedUrl = canonicalLinkedInUrl(rawPaste) || "";
+    const sectionMap = {
+      "contact": "contact",
+      "top skills": "skills", "skills": "skills", "core skills": "skills",
+      "languages": "languages",
+      "summary": "summary", "about": "summary",
+      "experience": "experience", "work experience": "experience",
+      "projects": "projects", "selected projects": "projects",
+      "education": "other", "certifications": "other",
+      "honors-awards": "other", "publications": "other"
+    };
+    const buckets = { top: [], contact: [], skills: [], languages: [], summary: [], experience: [], projects: [], other: [] };
+    let cur = "top";
+    for (const line of lines) {
+      const low = line.toLowerCase().replace(/:$/, "");
+      if (sectionMap[low]) { cur = sectionMap[low]; continue; }
+      if (/^page\s+\d+\s+of\s+\d+$/i.test(low)) continue;
+      if (/^\((?:linkedin|personal|company|portfolio|mobile|work|home)\)$/i.test(low)) continue;
+      buckets[cur].push(line);
+    }
+    const isMetaLine = (l) => /linkedin\.com/i.test(l) || /^https?:/i.test(l) || /\S+@\S+\.\S+/.test(l) || /^\+?\d[\d\s().-]{6,}$/.test(l);
+    if (!headline && buckets.top.length) {
+      const cleanTop = buckets.top.filter((l) => l.length >= 6 && l.length <= 140 && !isMetaLine(l));
+      if (cleanTop.length === 1) {
+        headline = cleanTop[0];
+      } else if (cleanTop.length >= 2) {
+        const looksLikeName = cleanTop[0].split(/\s+/).length <= 4 && !/[|&@·•,]/.test(cleanTop[0]);
+        headline = looksLikeName ? cleanTop[1] : cleanTop[0];
+        if (!location && cleanTop.length >= 3 && /,/.test(cleanTop[2]) && cleanTop[2].length <= 80) {
+          location = cleanTop[2];
+        }
+      }
+    }
+    if (!bio && buckets.summary.length) {
+      const sumLines = buckets.summary.filter((l) => !isMetaLine(l));
+      if (sumLines.length) bio = sumLines.slice(0, 8).join(" ").slice(0, 950);
+    }
+    if (!bio && buckets.experience.length) {
+      const dateRe = /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{4})\b/i;
+      const expLines = buckets.experience.filter((l) => !dateRe.test(l) && !isMetaLine(l) && l.length >= 4 && l.length <= 100).slice(0, 5);
+      if (expLines.length) bio = `Experience: ${expLines.join(" · ")}`.slice(0, 950);
+    }
+    if (!bio && lines.length) {
+      bio = lines.filter((l) => !isMetaLine(l)).slice(0, 6).join(" ").slice(0, 600);
+    }
+    for (const line of buckets.skills.slice(0, 25)) {
+      if (/^\d+\s+endorsement/i.test(line) || isMetaLine(line)) continue;
+      for (const s of line.split(/[·•,|]/)) {
+        const clean = s.trim();
+        if (clean.length >= 2 && clean.length <= 40) {
+          if (KNOWN_NONTECH_KEYWORDS.some((k) => k.toLowerCase() === clean.toLowerCase())) nonTech.push(clean);
+          else tech.push(clean);
+        }
+      }
+    }
+    for (const line of buckets.languages.slice(0, 12)) {
+      const cleaned = line.replace(/\s*\([^)]*\)\s*$/, "").trim();
+      if (cleaned.length >= 2 && cleaned.length <= 32 && !isMetaLine(cleaned)) langs.push(cleaned);
+    }
+    if (!headline && buckets.experience.length) {
+      const dateRe = /^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{4})\b/i;
+      const firstRole = buckets.experience.find((l) => !dateRe.test(l) && !isMetaLine(l) && l.length >= 6 && l.length <= 140);
+      if (firstRole) headline = firstRole;
+    }
+    addMatchKeywords(rawPaste);
+  }
+  const finalLiUrl = canonicalLinkedInUrl(linkedinUrl) || linkedinUrl || detectedUrl;
   return {
     headline: headline.slice(0, 140),
     bio: bio.slice(0, 1000),
@@ -2779,22 +2843,98 @@ var ROUTES = [
   }],
   ["POST", /^\/api\/me\/profile\/import-linkedin$/, async ({ req, env, user }) => {
     await ensureMemberProfilesTable(env);
-    const body = await readJson(req);
+    const ct = (req.headers.get("content-type") || "").toLowerCase();
+    let csvText = "", skillsCsv = "", positionsCsv = "", projectsCsv = "", languagesCsv = "", pasteText = "", linkedinUrl = "";
+    let overwrite = false;
+    let source = "linkedin_text";
+
+    if (ct.startsWith("multipart/form-data")) {
+      let form;
+      try {
+        form = await req.formData();
+      } catch {
+        fail(400, "bad_multipart", "Could not read multipart upload");
+      }
+      const file = form.get("file");
+      linkedinUrl = String(form.get("linkedin_url") || "").slice(0, 200);
+      overwrite = String(form.get("overwrite") || "").toLowerCase() === "true" || String(form.get("overwrite") || "") === "1";
+      if (!file || typeof file === "string" || typeof file.arrayBuffer !== "function") {
+        fail(400, "missing_file", "Attach a LinkedIn Save-to-PDF (.pdf), Data Export (.zip / .csv), or text file");
+      }
+      if (Number(file.size || 0) > MAX_LINKEDIN_UPLOAD_BYTES) {
+        fail(413, "too_large", "Uploaded file exceeds 5 MB limit");
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const fileRes = await parseLinkedInFile({ filename: file.name || "", bytes, linkedinUrl });
+      if (!fileRes.ok) fail(400, "linkedin_import_error", fileRes.error || "Could not parse uploaded LinkedIn file");
+      source = fileRes.source || source;
+      csvText = String(fileRes.profileCsv || "").slice(0, 60000);
+      skillsCsv = String(fileRes.skillsCsv || "").slice(0, 60000);
+      positionsCsv = String(fileRes.positionsCsv || "").slice(0, 80000);
+      projectsCsv = String(fileRes.projectsCsv || "").slice(0, 60000);
+      languagesCsv = String(fileRes.languagesCsv || "").slice(0, 20000);
+      pasteText = String(fileRes.pasteText || "").slice(0, 80000);
+      linkedinUrl = String(fileRes.linkedinUrl || linkedinUrl || "").slice(0, 200);
+    } else {
+      let body;
+      if (!ct.startsWith("application/json")) fail(415, "unsupported_media_type", "Send JSON or multipart/form-data");
+      const rawText = await req.text();
+      if (rawText.length > 7 * 1024 * 1024) fail(413, "too_large", "Request body too large");
+      try {
+        body = JSON.parse(rawText || "{}");
+        if (body === null || typeof body !== "object" || Array.isArray(body)) throw 0;
+      } catch {
+        fail(400, "bad_json", "Body must be a JSON object");
+      }
+      overwrite = Boolean(body.overwrite);
+      linkedinUrl = String(body.linkedin_url || "").slice(0, 200);
+      if (body.file_base64) {
+        const b64 = String(body.file_base64).replace(/^data:[^;]+;base64,/, "").replace(/\s+/g, "");
+        let bytes;
+        try {
+          const bin = atob(b64);
+          bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        } catch {
+          fail(400, "bad_base64", "Invalid base64 file payload");
+        }
+        const fileRes = await parseLinkedInFile({ filename: String(body.file_name || ""), bytes, linkedinUrl });
+        if (!fileRes.ok) fail(400, "linkedin_import_error", fileRes.error || "Could not parse uploaded LinkedIn file");
+        source = fileRes.source || source;
+        csvText = String(fileRes.profileCsv || "").slice(0, 60000);
+        skillsCsv = String(fileRes.skillsCsv || "").slice(0, 60000);
+        positionsCsv = String(fileRes.positionsCsv || "").slice(0, 80000);
+        projectsCsv = String(fileRes.projectsCsv || "").slice(0, 60000);
+        languagesCsv = String(fileRes.languagesCsv || "").slice(0, 20000);
+        pasteText = String(fileRes.pasteText || "").slice(0, 80000);
+        linkedinUrl = String(fileRes.linkedinUrl || linkedinUrl || "").slice(0, 200);
+      } else {
+        csvText = String(body.profile_csv || body.csv_text || "").slice(0, 60000);
+        skillsCsv = String(body.skills_csv || "").slice(0, 60000);
+        positionsCsv = String(body.positions_csv || "").slice(0, 80000);
+        projectsCsv = String(body.projects_csv || "").slice(0, 60000);
+        languagesCsv = String(body.languages_csv || "").slice(0, 20000);
+        pasteText = String(body.paste_text || "").slice(0, 40000);
+        source = (csvText || skillsCsv || positionsCsv) ? "linkedin_csv" : "linkedin_text";
+      }
+    }
+
     const cur = (await getMemberProfile(env, user.id)) || {};
     const parsed = parseLinkedInInput({
-      csvText: String(body.profile_csv || body.csv_text || "").slice(0, 60000),
-      skillsCsv: String(body.skills_csv || "").slice(0, 60000),
-      positionsCsv: String(body.positions_csv || "").slice(0, 80000),
-      pasteText: String(body.paste_text || "").slice(0, 40000),
-      linkedinUrl: String(body.linkedin_url || "").slice(0, 200)
+      csvText,
+      skillsCsv,
+      positionsCsv,
+      projectsCsv,
+      languagesCsv,
+      pasteText,
+      linkedinUrl
     });
-    const overwrite = Boolean(body.overwrite);
     const headline = (!overwrite && cur.headline) ? cur.headline : (parsed.headline || cur.headline || "");
     const bio = (!overwrite && cur.bio) ? cur.bio : (parsed.bio || cur.bio || "");
     const location = (!overwrite && cur.location) ? cur.location : (parsed.location || cur.location || "");
-    let linkedinUrl = cur.linkedin_url || "";
+    let finalLinkedInUrl = cur.linkedin_url || "";
     if (parsed.linkedin_url) {
-      try { linkedinUrl = sanitizeHttpsUrl(parsed.linkedin_url); } catch (_) {}
+      try { finalLinkedInUrl = sanitizeHttpsUrl(parsed.linkedin_url); } catch (_) {}
     }
     const mergedSkills = sanitizeTagList([...(cur.skills || []), ...parsed.skills], 20, 40);
     const mergedNonTech = sanitizeTagList([...(cur.non_tech_skills || []), ...parsed.non_tech_skills], 15, 40);
@@ -2814,11 +2954,11 @@ var ROUTES = [
       user.id, headline, bio, JSON.stringify(mergedSkills), JSON.stringify(mergedLangs),
       JSON.stringify(mergedNonTech), JSON.stringify(cur.featured_projects || []),
       cur.availability || "open", cur.aither_space_handle || "", cur.github_url || "",
-      linkedinUrl, cur.discord_handle || "", cur.x_handle || "", cur.bsky_handle || "",
+      finalLinkedInUrl, cur.discord_handle || "", cur.x_handle || "", cur.bsky_handle || "",
       cur.substack_url || "", cur.website_url || "", location, now
     );
-    await audit(env, { actorId: user.id, action: "profile.import_linkedin", detail: { skills: parsed.skills.length, non_tech: parsed.non_tech_skills.length } });
-    return json({ ok: true, extracted: parsed, profile: await getMemberProfile(env, user.id) });
+    await audit(env, { actorId: user.id, action: "profile.import_linkedin", detail: { source, skills: parsed.skills.length, non_tech: parsed.non_tech_skills.length } });
+    return json({ ok: true, source, extracted: parsed, profile: await getMemberProfile(env, user.id) });
   }],
   ["GET", /^\/api\/me\/profile\/export$/, async ({ env, url, user }) => {
     if (!user) fail(401, "unauthenticated", "Sign in to export your profile");

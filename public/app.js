@@ -2727,7 +2727,13 @@ const API = { on: false, cfg: null };
 let ME = null;
 async function apiFetch(method, path, body) {
   const opt = { method, credentials: "same-origin", headers: { accept: "application/json" } };
-  if (method !== "GET") { opt.headers["x-openaw-csrf"] = "1"; if (body !== undefined) { opt.headers["content-type"] = "application/json"; opt.body = JSON.stringify(body); } }
+  if (method !== "GET") {
+    opt.headers["x-openaw-csrf"] = "1";
+    if (body !== undefined) {
+      if (typeof FormData !== "undefined" && body instanceof FormData) { opt.body = body; }
+      else { opt.headers["content-type"] = "application/json"; opt.body = JSON.stringify(body); }
+    }
+  }
   const r = await fetch(path, opt);
   let j = null; try { j = await r.json(); } catch (_) { /* empty */ }
   if (!r.ok) { const e = new Error((j && j.error && j.error.message) || ("Request failed (" + r.status + ")")); e.status = r.status; throw e; }
@@ -3343,13 +3349,14 @@ renderModal = function () {
       '<a class="btn sm" href="/api/me/profile/export?format=md" download style="text-decoration:none">↓ Export .md</a>' +
       '</div>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">' +
-      '<label class="btn sm" style="cursor:pointer;margin:0">↑ Upload LinkedIn Export CSV<input type="file" id="epLiFile" accept=".csv,.txt" style="display:none"></label>' +
+      '<label class="btn sm" style="cursor:pointer;margin:0">↑ Import LinkedIn (PDF / ZIP / CSV)<input type="file" id="epLiFile" accept=".pdf,.zip,.csv,.txt,.md" style="display:none"></label>' +
       '<button type="button" class="btn sm" data-act="togglelipaste">' + (m.showLiPaste ? "Hide LinkedIn Paste" : "📋 Paste LinkedIn / Resume Text") + '</button>' +
       '<a class="btn sm" href="https://aionyn.aitherium.com/?verify=awnest" target="_blank" rel="noopener noreferrer" style="text-decoration:none;margin-left:auto" title="Cryptographic human verification via awNest + Aionyn">🛡 Verify Human (awNest) ↗</a>' +
       '</div>' +
+      '<div class="fine" style="margin-top:-2px">Optional &amp; non-destructive: upload LinkedIn <b>More → Save to PDF</b> (<code>.pdf</code>), Data Export (<code>.zip</code> / <code>.csv</code>), or paste text.</div>' +
       (m.showLiPaste ? '<div class="fld" style="margin:0"><textarea id="epLiPaste" data-k="li_paste_text" rows="4" placeholder="Paste your LinkedIn About / Experience / Skills text or CSV here…">' + esc(m.li_paste_text || "") + '</textarea>' +
         '<div class="row" style="gap:6px;margin-top:6px"><button type="button" class="btn sm primary" data-act="profileimportli"' + (m.importingLi ? " disabled" : "") + '>' + (m.importingLi ? "Parsing LinkedIn…" : "⚡ Parse & Import LinkedIn") + '</button>' +
-        '<span class="fine">Tip: On LinkedIn go to Settings → Data Privacy → Get a copy of your data → upload Profile.csv / Skills.csv / Positions.csv.</span></div></div>' : '') +
+        '<span class="fine">Tip: Use LinkedIn More → Save to PDF, or Settings → Data Privacy → Get a copy of your data (.zip / .csv).</span></div></div>' : '') +
       '</div>' +
       '<div class="fld"><label for="epHead">Headline / Role</label><input type="text" id="epHead" data-k="headline" value="' + esc(m.headline || "") + '" placeholder="e.g. Community Manager · Open-Source Maintainer · Systems Engineer"></div>' +
       '<div class="fld"><label for="epBio">Bio</label><textarea id="epBio" data-k="bio" rows="3" placeholder="What you are building, how you like to collaborate, what help you can offer…">' + esc(m.bio || "") + '</textarea></div>' +
@@ -3379,26 +3386,23 @@ renderModal = function () {
       liInput.onchange = () => {
         const f = liInput.files && liInput.files[0];
         if (!f) return;
-        const fname = String(f.name || "").toLowerCase();
-        const reader = new FileReader();
-        reader.onload = () => {
-          const txt = String(reader.result || "");
-          const payload = fname.includes("skill") ? { skills_csv: txt } : (fname.includes("position") ? { positions_csv: txt } : { profile_csv: txt });
-          state.modal.importingLi = true; renderModal();
-          apiFetch("POST", "/api/me/profile/import-linkedin", payload).then((j) => {
-            if (ME && j && j.profile) ME.profile = j.profile;
-            const p = (j && j.profile) || {};
-            Object.assign(state.modal, {
-              importingLi: false,
-              headline: p.headline || "", bio: p.bio || "",
-              skills: (p.skills || []).join(", "), languages: (p.languages || []).join(", "),
-              non_tech_skills: (p.non_tech_skills || []).join(", "),
-              linkedin_url: p.linkedin_url || "", location: p.location || ""
-            });
-            renderModal(); toast("Imported LinkedIn CSV (" + esc(f.name) + ")");
-          }).catch((err) => { state.modal.importingLi = false; renderModal(); errToast(err); });
-        };
-        reader.readAsText(f);
+        if (f.size > 5 * 1024 * 1024) { toast("File exceeds 5 MB limit — upload a LinkedIn Save-to-PDF, CSV, or smaller ZIP."); liInput.value = ""; return; }
+        const fd = new FormData();
+        fd.append("file", f);
+        if (state.modal && state.modal.linkedin_url) fd.append("linkedin_url", state.modal.linkedin_url);
+        state.modal.importingLi = true; renderModal();
+        apiFetch("POST", "/api/me/profile/import-linkedin", fd).then((j) => {
+          if (ME && j && j.profile) ME.profile = j.profile;
+          const p = (j && j.profile) || {};
+          Object.assign(state.modal, {
+            importingLi: false,
+            headline: p.headline || "", bio: p.bio || "",
+            skills: (p.skills || []).join(", "), languages: (p.languages || []).join(", "),
+            non_tech_skills: (p.non_tech_skills || []).join(", "),
+            linkedin_url: p.linkedin_url || "", location: p.location || ""
+          });
+          renderModal(); toast("Imported LinkedIn (" + esc(f.name) + ")");
+        }).catch((err) => { state.modal.importingLi = false; renderModal(); errToast(err); });
       };
     }
   } else if (m && m.type === "wikilink") {
