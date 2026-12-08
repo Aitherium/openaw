@@ -143,19 +143,21 @@ export const NIXMAS_DAYS = [
     ends_at: "2026-12-09T17:00:00Z",
     project_slug: "aitherium",
     category: "Inference",
-    teaser: "One 29.3 MB C/CUDA + WebGPU + 31 KB WASM kernel — 168-179 tok/s lossless MTP, 90 ms images, 1M context.",
-    title: "One Kernel, Every Modality (awzeal Plane-1 + AitherZeal 35B v2)",
-    description: "Every GPU and browser modality inside one custom C/CUDA, WebGPU, and 31 KB freestanding WASM runtime (zero PyTorch or llama.cpp): AitherZeal 35B v2 with a 252 MB 1-layer PTQ1_0 MTP head hitting 168-179 tok/s single-stream lossless speculative decoding on RTX 5090 (0 token diffs up to 16K), 1M-token native context in 14.74 GiB (tq3) / 22.53 GiB (k16v3), 20.88 tok/s Chromium WebGPU 35B MoE, 89.5 ms 1024px image gen, 4.36 ms TensorRT LoRA refit, and strict 3-Plane isolation.",
-    deliverable: "45s Benchmark Short + Capstone Architecture Post",
+    teaser: "Free local awzeal v0.1.0 Linux CUDA runtime (2.5 MB, 0 deps, 0 telemetry) — 7.76 GiB laptop mode, 168-179 tok/s lossless MTP, 1M context.",
+    title: "awzeal v0.1.0 Free Local CUDA Runtime + AitherZeal 35B v2",
+    description: "Download and run the free local awzeal v0.1.0 Linux CUDA runtime on your own GPU in 60 seconds (2.5 MB x86_64 for RTX 30/40/50 + A100; 1.0 MB aarch64 for DGX Spark; zero Python dependencies, zero telemetry, binds 127.0.0.1:8126). Includes --laptop-8gb mode (7.76 GiB total RAM+VRAM by cutting the 13.11 GiB Qwen4 PLE table to 201 MiB via QD=8 SSD-LRU with 0 bit diffs), the 236 MiB 1207 PTQ1_0 MTP speculative drafter (168-179 tok/s single-stream on RTX 5090, 0 greedy diffs), 1M-token 1.58-bit TurboQuant KV cache, native CUDA vision, and zero-dep pure-C 248K sampling. Built for awnix & Linux — drive natively with awdk / awsh, Goose, OpenCode, or Atomic Chat.",
+    deliverable: "awzeal v0.1.0 Linux CUDA Tarballs (x86_64 + aarch64) + 84s Benchmark Short + Architecture Breakdown",
     media_url: "https://www.openaw.org/nixmas/day/3",
-    location_url: "https://blog.aitherium.com/blog/running-35b-moe-in-browser-webgpu-awzeal-vs-prismml-bonsai",
-    cta_label: "Read awzeal Stack Post",
-    specs: ["168-179 tok/s Lossless MTP", "1M Context in 14.74 GiB", "20.88 tok/s 35B WebGPU", "31 KB Freestanding WASM"],
+    location_url: "https://github.com/Aitherium/awdk/releases/tag/awzeal-v0.1.0",
+    cta_label: "Download awzeal v0.1.0",
+    specs: ["2.5 MB Linux CUDA · 0 Telemetry", "7.76 GiB Laptop Mode (--laptop-8gb)", "168-179 tok/s Lossless 1207 MTP", "1M Context · 1.58-Bit KV"],
     links: [
-      { label: "35B MoE in WebGPU + 252 MB MTP", url: "https://blog.aitherium.com/blog/running-35b-moe-in-browser-webgpu-awzeal-vs-prismml-bonsai" },
-      { label: "Full Capstone Release", url: "https://blog.aitherium.com/blog/aitherzeal-35b-v2-and-aitherbits-4b-capstone-release" },
+      { label: "Download awzeal v0.1.0 (x86_64 + aarch64)", url: "https://github.com/Aitherium/awdk/releases/tag/awzeal-v0.1.0" },
       { label: "AitherZeal 35B v2 Weights · HF", url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE" },
-      { label: "Developer Portal", url: "https://developer.aitherium.com/" }
+      { label: "236 MiB 1207 MTP Drafter Weights", url: "https://github.com/Aitherium/aitherkvcache/releases/tag/aitherzeal-35b-v2-mtp-1207" },
+      { label: "Local AI Stack Ranked Benchmark", url: "https://blog.aitherium.com/blog/local-ai-stack-ranked-aitherzeal-vs-looped-qwen4-omlx-inkling-bonsai" },
+      { label: "35B MoE in WebGPU + 252 MB MTP", url: "https://blog.aitherium.com/blog/running-35b-moe-in-browser-webgpu-awzeal-vs-prismml-bonsai" },
+      { label: "Full Capstone Release", url: "https://blog.aitherium.com/blog/aitherzeal-35b-v2-and-aitherbits-4b-capstone-release" }
     ]
   },
   {
