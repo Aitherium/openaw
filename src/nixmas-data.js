@@ -130,23 +130,26 @@ export const NIXMAS_DAYS = [
     bonus_badge: "BONUS DROP · SWARM10K",
     bonus_status: "bonus",
     bonus_title: "Bonus Drop: Swarm10K — 11,068 Zero-Libc Security Agents in 23s for $0.00",
-    bonus_summary: "13,466 B WASM & 14,856 B static ELF (0 shared libs) sweeping 100% of live AitherThreatFeed across Cloudflare Edge (5,000), 20 GHA runners (3,000 · 21/21 green), and local silicon (3,068) in 23s E2E for $0.00 — plus 10.04s mean MTTP live RED->PATCH->GREEN on DGX Spark awzeal-qwen4-v2 (42.5 tok/s B=1), Ed25519 awseal receipts, Decision Card d-zdby, and interactive browser Agent #11,069.",
+    bonus_summary: "13,466 B WASM & 14,856 B static ELF (0 shared libs) sweeping 100% of live AitherThreatFeed across Cloudflare Edge (5,000), 20 GHA runners (3,000 · 21/21 green), and local silicon (3,068) in 23s E2E for $0.00 — plus 10.04s mean MTTP live RED->PATCH->GREEN on DGX Spark awzeal-qwen4-v2 (42.5 tok/s B=1), Ed25519 awseal signed endpoint patch rollout (:8240 -> DGX Spark :8213 & rtx5070-awnix0 with garg-jason prod gate), awpatch/awpack ToolPack, 30fps WebGL ShadowBroker globe (12Z · 30 ELF · 293.4 GW), 60fps live.agentvs.ai swarm stage, Decision Card d-zdby, and interactive browser Agent #11,069.",
     bonus_url: "https://swarm10k.agentvs.ai/",
     bonus_cta: "Launch Swarm10K & Agent #11,069",
-    teaser: "One command from Windows to an immutable Linux AI workstation — plus Dec 8 Bonus Drop: Swarm10K (11,068 zero-libc security agents in 23s for $0.00).",
+    teaser: "One command from Windows to an immutable Linux AI workstation — plus Dec 8 Bonus Drop: Swarm10K (11,068 zero-libc security agents -> autonomous SOC, awpatch/awpack & 30fps WebGL ShadowBroker).",
     title: "Goodbye Windows, Hello awnix",
-    description: "Drop into awnix in one line via Windows Goodbye (WSL2 import or bare-metal bootc ISO) — no reboot required for WSL2, SHA-256 verified, and cleanly reversible. Dec 8 Bonus Drop (Swarm10K): 11,068 isolated zero-libc security agents (13,466 B WASM / 14,856 B static ELF, 0 shared libs) swept 100% of live AitherThreatFeed in 23s E2E across Cloudflare Workers, 20 parallel GitHub Actions runners (21/21 green), and local DGX Spark silicon for $0.00 cloud spend — proving 10.04s mean MTTP live RED->PATCH->GREEN (+ rotated-IP blocked + benign 200 OK @ 42.5 tok/s B=1), Ed25519 awseal receipts, Decision Card d-zdby, and live browser Agent #11,069.",
-    deliverable: "45s Short + 1-liner WSL2/ISO Teaser + Bonus Drop: Swarm10K Visualizer, 1080p Film & Browser Agent #11,069",
+    description: "Drop into awnix in one line via Windows Goodbye (WSL2 import or bare-metal bootc ISO) — no reboot required for WSL2, SHA-256 verified, and cleanly reversible. Dec 8 Bonus Drop (Swarm10K -> Autonomous SOC, awpatch & ShadowBroker): 11,068 isolated zero-libc security agents (13,466 B WASM / 14,856 B static ELF, 0 shared libs) swept 100% of live AitherThreatFeed in 23s E2E across Cloudflare Workers, 20 parallel GitHub Actions runners (21/21 green), and local DGX Spark silicon for $0.00 cloud spend — proving 10.04s mean MTTP live RED->PATCH->GREEN (+ rotated-IP blocked + benign 200 OK @ 42.5 tok/s B=1), Ed25519 awseal signed endpoint patch rollout (:8240 -> DGX Spark :8213 + rtx5070-awnix0 with garg-jason prod gate), awpatch/awpack ToolPack, 30fps MapLibre WebGL ShadowBroker globe (12Z · 30 ELF · 293.4 GW), 60fps live.agentvs.ai swarm stage, Decision Card d-zdby, and live browser Agent #11,069.",
+    deliverable: "45s Short + 1-liner WSL2/ISO Teaser + Bonus Drop: Swarm10K, Autonomous SOC, awpatch/awpack & ShadowBroker WebGL",
     media_url: "https://www.openaw.org/nixmas/day/2",
     location_url: "https://aitherium.com/",
     cta_label: "Meet awnix",
-    specs: ["WSL2 1-Liner + bootc ISO", "Bonus: 11,068 Zero-Libc Agents · 23s E2E", "13,466 B WASM / 14,856 B ELF · $0.00", "10.04s Mean MTTP · Ed25519 awseal"],
+    specs: ["WSL2 1-Liner + bootc ISO", "Bonus: 11,068 Zero-Libc Agents · 23s · $0.00", "10.04s MTTP · Signed Endpoint Rollout", "awpatch/awpack ToolPack · Ed25519 awseal", "ShadowBroker 30fps WebGL · live.agentvs.ai 60fps"],
     links: [
       { label: "Meet awnix", url: "https://aitherium.com/" },
       { label: "Bonus Drop: Swarm10K Visualizer & Agent #11,069", url: "https://swarm10k.agentvs.ai/" },
-      { label: "Swarm10K Engineering Blog (Aitherium)", url: "https://blog.aitherium.com/blog/11068-zero-libc-security-agents-23-seconds-zero-dollars" },
-      { label: "Swarm10K Engineering Blog (Worker)", url: "https://swarm10k.agentvs.ai/blog" },
-      { label: "Public 21/21 GREEN GHA Run (#47960898340)", url: "https://github.com/Aitherium/awrun/actions/runs/47960898340" }
+      { label: "Full-Stack Blog: 11,068 Agents -> Autonomous SOC & ShadowBroker", url: "https://blog.aitherium.com/blog/from-11068-zero-libc-agents-to-autonomous-soc-and-shadowbroker" },
+      { label: "ShadowBroker 30fps WebGL Globe (12Z · 30 ELF · 293.4 GW)", url: "https://shadowbroker.aitherium.com/" },
+      { label: "Live 60fps Global Swarm (live.agentvs.ai)", url: "https://live.agentvs.ai/?stage=swarm" },
+      { label: "Public 21/21 GREEN GHA Run (#47960898340)", url: "https://github.com/Aitherium/awrun/actions/runs/47960898340" },
+      { label: "Original 11,068-Agent Launch Breakdown", url: "https://blog.aitherium.com/blog/11068-zero-libc-security-agents-23-seconds-zero-dollars" },
+      { label: "Swarm10K Engineering Blog (Worker)", url: "https://swarm10k.agentvs.ai/blog" }
     ]
   },
   {
@@ -348,6 +351,7 @@ export const NIXMAS_DAYS = [
     links: [
       { label: "Read Security Advisory", url: "https://www.openaw.org/p/aitherium-security" },
       { label: "Verified 11K Baseline: Swarm10K", url: "https://swarm10k.agentvs.ai/" },
+      { label: "Full-Stack Architecture: 11K Agents -> Autonomous SOC & ShadowBroker", url: "https://blog.aitherium.com/blog/from-11068-zero-libc-agents-to-autonomous-soc-and-shadowbroker" },
       { label: "Swarm10K Engineering Blog", url: "https://blog.aitherium.com/blog/11068-zero-libc-security-agents-23-seconds-zero-dollars" }
     ]
   },
