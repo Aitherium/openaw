@@ -336,4 +336,51 @@ test('nixmas.html leads with the Advent Calendar before trailer, model drop, and
   assert.ok(trailerIdx < dropIdx, 'Launch trailer should appear before #aitherzeal-drop')
   assert.ok(html.includes('Hearth Base Desktop'), 'nixmas.html should feature Hearth Base Desktop')
   assert.equal(/Aither[Oo][Ss]\s+(WS|Home)/i.test(html), false, 'nixmas.html must not contain legacy Aitheros WS / Home label')
+  assert.ok(html.includes('id="swarm-bonus-drops"'), 'nixmas.html should expose the Swarm10K Bonus Drop & planned Swarm100K banner')
+  assert.ok(html.includes('https://swarm10k.agentvs.ai/'), 'nixmas.html should link to live swarm10k visualizer')
+  assert.ok(html.includes('UPCOMING / PLANNED'), 'nixmas.html must explicitly mark Swarm100K as UPCOMING / PLANNED')
+})
+
+test('Day 2 (Dec 8) carries Swarm10K Bonus Drop without breaking awnix primary, and Day 12 (Dec 18) marks Swarm100K PLANNED', () => {
+  // Before Dec 8 16:00 UTC: Day 2 stays sealed, bonus_drop is redacted server-side
+  const beforeDec8 = buildNixmasPayload({ nowMs: Date.parse('2026-12-08T02:00:00Z') })
+  const day2Sealed = beforeDec8.days[1]
+  assert.equal(day2Sealed.day, 2)
+  assert.equal(day2Sealed.date_label, 'Dec 8')
+  assert.equal(day2Sealed.unlocked, false)
+  assert.equal(day2Sealed.bonus_badge, 'BONUS DROP · SWARM10K')
+  assert.equal(day2Sealed.bonus_drop, null)
+  assert.equal(day2Sealed.description, '')
+  assert.deepEqual(day2Sealed.links, [])
+
+  // After Dec 8 16:00 UTC: Day 2 unlocks primary awnix + Swarm10K Bonus Drop
+  const afterDec8 = buildNixmasPayload({ nowMs: Date.parse('2026-12-08T16:05:00Z') })
+  const day2Live = afterDec8.days[1]
+  assert.equal(day2Live.unlocked, true)
+  assert.equal(day2Live.title, 'Goodbye Windows, Hello awnix')
+  assert.ok(day2Live.description.includes('Windows Goodbye'))
+  assert.ok(day2Live.description.includes('11,068'))
+  assert.ok(day2Live.description.includes('10.04s'))
+  assert.ok(day2Live.bonus_drop && day2Live.bonus_drop.status === 'bonus')
+  assert.equal(day2Live.bonus_drop.url, 'https://swarm10k.agentvs.ai/')
+  assert.ok(day2Live.links.some((l) => l.url === 'https://swarm10k.agentvs.ai/'))
+  assert.ok(day2Live.links.some((l) => l.url === 'https://swarm10k.agentvs.ai/blog'))
+  assert.ok(day2Live.links.some((l) => l.url === 'https://github.com/Aitherium/awrun/actions/runs/47960898340'))
+  assert.ok(day2Live.links.some((l) => l.url.includes('/blog/11068-zero-libc-security-agents-23-seconds-zero-dollars')))
+
+  // Day 12 (Dec 18) sealed before Dec 18, and marked PLANNED when unlocked
+  const day12Sealed = afterDec8.days[11]
+  assert.equal(day12Sealed.day, 12)
+  assert.equal(day12Sealed.date_label, 'Dec 18')
+  assert.equal(day12Sealed.unlocked, false)
+  assert.equal(day12Sealed.bonus_status, 'planned')
+  assert.equal(day12Sealed.bonus_drop, null)
+
+  const afterDec18 = buildNixmasPayload({ nowMs: Date.parse('2026-12-18T16:05:00Z') })
+  const day12Live = afterDec18.days[11]
+  assert.equal(day12Live.unlocked, true)
+  assert.equal(day12Live.title, 'Defeating Prompt Injection Without Deleting the Transformer')
+  assert.ok(day12Live.bonus_drop && day12Live.bonus_drop.status === 'planned')
+  assert.ok(/PLANNED|UPCOMING/i.test(day12Live.bonus_drop.title))
+  assert.ok(/not yet executed/i.test(day12Live.bonus_drop.summary))
 })

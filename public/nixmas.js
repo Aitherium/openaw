@@ -191,6 +191,10 @@ function renderGrid() {
     if (d.special) {
       html += `<span class="door-special-ribbon">★ ${esc(d.special_badge || "Special Day")}</span>`;
     }
+    if (d.bonus_badge) {
+      const bCls = d.bonus_status === "planned" ? "door-bonus-ribbon is-planned" : "door-bonus-ribbon";
+      html += `<span class="${bCls}">+ ${esc(d.bonus_badge)}</span>`;
+    }
     html += `<span class="door-cat">${esc(d.category)}</span>`;
     html += `<span class="door-title">${esc(headline)}</span>`;
     html += `</div>`;
@@ -246,6 +250,23 @@ function openDayModal(dayNum, pushUrl = true) {
       h += `</div></div></div>`;
     }
     h += `<p class="modal-desc">${esc(day.description)}</p>`;
+    if (day.bonus_drop && day.bonus_drop.title) {
+      const bd = day.bonus_drop;
+      const isPlanned = bd.status === "planned";
+      const bdUrl = safeHttps(bd.url);
+      h += `<div class="modal-bonus-card${isPlanned ? " is-planned" : ""}">`;
+      h += `<div class="modal-bonus-head">`;
+      h += `<span class="pill ${isPlanned ? "pill-warn" : "pill-emerald"}">${esc(isPlanned ? "UPCOMING / PLANNED · TARGET (NOT YET EXECUTED)" : (bd.badge || "BONUS DROP"))}</span>`;
+      h += `</div>`;
+      h += `<h4 class="modal-bonus-title">${esc(bd.title)}</h4>`;
+      if (bd.summary) {
+        h += `<p class="modal-bonus-summary">${esc(bd.summary)}</p>`;
+      }
+      if (bdUrl) {
+        h += `<div class="modal-bonus-actions"><a class="btn btn-sm ${isPlanned ? "" : "btn-emerald"}" href="${esc(bdUrl)}" target="_blank" rel="noopener noreferrer">${esc(bd.cta_label || "Open Bonus Drop")} ↗</a></div>`;
+      }
+      h += `</div>`;
+    }
     const specs = Array.isArray(day.specs) ? day.specs.filter(Boolean) : [];
     if (specs.length) {
       h += `<div class="modal-specs" aria-label="Highlights">`;
@@ -274,6 +295,10 @@ function openDayModal(dayNum, pushUrl = true) {
     }
   } else {
     h += `<h3 id="modal-title" class="modal-title">Day ${day.day} · Sealed Drop</h3>`;
+    if (day.bonus_badge) {
+      const isPlanned = day.bonus_status === "planned";
+      h += `<div class="modal-bonus-sealed-row"><span class="pill ${isPlanned ? "pill-warn" : "pill-emerald"}">+ ${esc(day.bonus_badge)}</span></div>`;
+    }
     h += `<p class="modal-desc">${esc(day.teaser)}</p>`;
     h += `<div class="modal-sealed-box">`;
     h += `<span class="modal-meta-label">Unlocks ${esc(formatUtcLabel(day.starts_at))}</span>`;

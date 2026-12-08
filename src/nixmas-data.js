@@ -127,13 +127,27 @@ export const NIXMAS_DAYS = [
     ends_at: "2026-12-08T17:00:00Z",
     project_slug: "aitherium",
     category: "OS",
-    teaser: "One command from Windows to an immutable Linux AI workstation.",
+    bonus_badge: "BONUS DROP · SWARM10K",
+    bonus_status: "bonus",
+    bonus_title: "Bonus Drop: Swarm10K — 11,068 Zero-Libc Security Agents in 23s for $0.00",
+    bonus_summary: "13,466 B WASM & 14,856 B static ELF (0 shared libs) sweeping 100% of live AitherThreatFeed across Cloudflare Edge (5,000), 20 GHA runners (3,000 · 21/21 green), and local silicon (3,068) in 23s E2E for $0.00 — plus 10.04s mean MTTP live RED->PATCH->GREEN on DGX Spark awzeal-qwen4-v2 (42.5 tok/s B=1), Ed25519 awseal receipts, Decision Card d-zdby, and interactive browser Agent #11,069.",
+    bonus_url: "https://swarm10k.agentvs.ai/",
+    bonus_cta: "Launch Swarm10K & Agent #11,069",
+    teaser: "One command from Windows to an immutable Linux AI workstation — plus Dec 8 Bonus Drop: Swarm10K (11,068 zero-libc security agents in 23s for $0.00).",
     title: "Goodbye Windows, Hello awnix",
-    description: "Drop into awnix in one line via Windows Goodbye (WSL2 import or bare-metal bootc ISO) — no reboot required for WSL2, SHA-256 verified, and cleanly reversible.",
-    deliverable: "45s Short + 1-liner WSL2/ISO Teaser",
+    description: "Drop into awnix in one line via Windows Goodbye (WSL2 import or bare-metal bootc ISO) — no reboot required for WSL2, SHA-256 verified, and cleanly reversible. Dec 8 Bonus Drop (Swarm10K): 11,068 isolated zero-libc security agents (13,466 B WASM / 14,856 B static ELF, 0 shared libs) swept 100% of live AitherThreatFeed in 23s E2E across Cloudflare Workers, 20 parallel GitHub Actions runners (21/21 green), and local DGX Spark silicon for $0.00 cloud spend — proving 10.04s mean MTTP live RED->PATCH->GREEN (+ rotated-IP blocked + benign 200 OK @ 42.5 tok/s B=1), Ed25519 awseal receipts, Decision Card d-zdby, and live browser Agent #11,069.",
+    deliverable: "45s Short + 1-liner WSL2/ISO Teaser + Bonus Drop: Swarm10K Visualizer, 1080p Film & Browser Agent #11,069",
     media_url: "https://www.openaw.org/nixmas/day/2",
     location_url: "https://aitherium.com/",
-    cta_label: "Meet awnix"
+    cta_label: "Meet awnix",
+    specs: ["WSL2 1-Liner + bootc ISO", "Bonus: 11,068 Zero-Libc Agents · 23s E2E", "13,466 B WASM / 14,856 B ELF · $0.00", "10.04s Mean MTTP · Ed25519 awseal"],
+    links: [
+      { label: "Meet awnix", url: "https://aitherium.com/" },
+      { label: "Bonus Drop: Swarm10K Visualizer & Agent #11,069", url: "https://swarm10k.agentvs.ai/" },
+      { label: "Swarm10K Engineering Blog (Aitherium)", url: "https://blog.aitherium.com/blog/11068-zero-libc-security-agents-23-seconds-zero-dollars" },
+      { label: "Swarm10K Engineering Blog (Worker)", url: "https://swarm10k.agentvs.ai/blog" },
+      { label: "Public 21/21 GREEN GHA Run (#47960898340)", url: "https://github.com/Aitherium/awrun/actions/runs/47960898340" }
+    ]
   },
   {
     day: 3,
@@ -317,13 +331,25 @@ export const NIXMAS_DAYS = [
     ends_at: "2026-12-18T17:00:00Z",
     project_slug: "aitherium-security",
     category: "Security",
-    teaser: "Architectural isolation beats prompt-level wishful thinking.",
+    bonus_badge: "PLANNED · SWARM100K",
+    bonus_status: "planned",
+    bonus_title: "UPCOMING / PLANNED Roadmap Drop: Swarm100K (100,000 Zero-Libc Agents)",
+    bonus_summary: "PLANNED TARGET (not yet executed): Scaling our verified 11,068-agent zero-libc architecture ~10x to a targeted 100,000 isolated agents across multi-PoP Global Cloudflare Edge workers, 50 parallel GitHub Actions shards, and opt-in visitor browser WASM tabs — cryptographically attested with Ed25519 awseal for $0.00 cloud spend.",
+    bonus_url: "https://swarm10k.agentvs.ai/",
+    bonus_cta: "Inspect Verified 11K Baseline",
+    teaser: "Architectural isolation beats prompt-level wishful thinking — plus UPCOMING / PLANNED roadmap teaser: Swarm100K (targeted 100,000 zero-libc agents across Global CF PoPs, 50 GHA shards & visitor browser tabs).",
     title: "Defeating Prompt Injection Without Deleting the Transformer",
-    description: "Capability-scoped tool planes, strict trust boundaries, and deterministic verification gates that stop prompt injection without lobotomizing model usefulness.",
-    deliverable: "irisfilm Security Short",
+    description: "Capability-scoped tool planes, strict trust boundaries, and deterministic verification gates that stop prompt injection without lobotomizing model usefulness. UPCOMING / PLANNED Bonus Roadmap Drop (Swarm100K — target, not yet executed): scaling our verified Dec 8 Swarm10K baseline (11,068 agents) to a planned 100,000 zero-libc agents across Global Cloudflare PoPs, 50 GitHub Actions shards, and opt-in visitor browser tabs.",
+    deliverable: "irisfilm Security Short + UPCOMING / PLANNED Roadmap Drop: Swarm100K Blueprint",
     media_url: "https://www.openaw.org/nixmas/day/12",
     location_url: "https://www.openaw.org/p/aitherium-security",
-    cta_label: "Read Security Advisory"
+    cta_label: "Read Security Advisory",
+    specs: ["Capability-Scoped Tool Planes", "PLANNED (Not Yet Run): Swarm100K Target", "Global CF PoPs + 50 GHA Shards + Browser Tabs", "Built on Verified 11,068-Agent Baseline"],
+    links: [
+      { label: "Read Security Advisory", url: "https://www.openaw.org/p/aitherium-security" },
+      { label: "Verified 11K Baseline: Swarm10K", url: "https://swarm10k.agentvs.ai/" },
+      { label: "Swarm10K Engineering Blog", url: "https://blog.aitherium.com/blog/11068-zero-libc-security-agents-23-seconds-zero-dollars" }
+    ]
   },
   {
     day: 13,
@@ -596,6 +622,8 @@ export function buildNixmasPayload({ nowMs = Date.now(), dbByExternalId = new Ma
       category: day.category,
       special: Boolean(day.special),
       special_badge: day.special_badge ? String(day.special_badge) : "",
+      bonus_badge: day.bonus_badge ? String(day.bonus_badge) : "",
+      bonus_status: day.bonus_status ? String(day.bonus_status) : "",
       teaser: day.teaser,
       unlocked,
       time_unlocked: timeUnlocked,
@@ -620,7 +648,17 @@ export function buildNixmasPayload({ nowMs = Date.now(), dbByExternalId = new Ma
         location_url: (dbRow && dbRow.location_url) || day.location_url,
         cta_label: day.cta_label,
         specs: Array.isArray(day.specs) ? day.specs : [],
-        links: Array.isArray(day.links) ? day.links : []
+        links: Array.isArray(day.links) ? day.links : [],
+        bonus_drop: day.bonus_title
+          ? {
+              status: day.bonus_status || "bonus",
+              badge: day.bonus_badge || "BONUS DROP",
+              title: day.bonus_title,
+              summary: day.bonus_summary || "",
+              url: day.bonus_url || "",
+              cta_label: day.bonus_cta || "Explore Bonus Drop"
+            }
+          : null
       };
     }
 
@@ -637,7 +675,8 @@ export function buildNixmasPayload({ nowMs = Date.now(), dbByExternalId = new Ma
       location_url: "",
       cta_label: "",
       specs: [],
-      links: []
+      links: [],
+      bonus_drop: null
     };
   });
 
