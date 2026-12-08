@@ -9278,7 +9278,7 @@ function renderPeriodicBricksView(spaceSlug) {
       '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
         '<input id="periodic-brick-filter" type="search" placeholder="Filter elements or pages..." style="min-width:200px;padding:7px 11px;border-radius:6px;border:1px solid var(--border,rgba(255,255,255,.14));background:var(--surface,#0c0e13);color:inherit;font-size:13px" />' +
-        '<span id="periodic-owner-actions" style="display:none;gap:6px">' +
+        '<button type="button" class="btn sm" id="btn-free-shortlink" title="Mint a free a30.link custom shortlink attributed to this Space">🔗 Free a30.link</button><span id="periodic-owner-actions" style="display:none;gap:6px">' +
           '<button type="button" class="btn sm primary" id="btn-add-element">+ Add Element</button>' +
           '<button type="button" class="btn sm" id="btn-add-custom-page">+ Custom HTML / URL Tab</button>' +
         '</span>' +
@@ -9371,6 +9371,39 @@ function hydratePeriodicBricks(spaceSlug) {
 
     // Wire Owner "+ Add Element" & "+ Custom HTML / URL Tab" editors
     const slot = document.getElementById("periodic-editor-slot");
+    const btnSl = document.getElementById("btn-free-shortlink");
+    if (btnSl && slot) {
+      btnSl.onclick = () => {
+        slot.style.display = "block";
+        slot.innerHTML =
+          '<form id="frm-add-sl" style="background:var(--surface,#0c0e13);border:1px solid rgba(56,189,248,.35);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px">' +
+            '<div style="font-size:12px;color:#38bdf8"><strong>Free Member Custom Shortlink (a30.link)</strong> · Auto-attributed to s/' + esc(spaceSlug) + '</div>' +
+            '<div style="display:grid;grid-template-columns:180px 1fr;gap:8px">' +
+              '<input name="slug" required maxlength="40" placeholder="my-slug (a30.link/my-slug)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+              '<input name="target_url" value="https://www.openaw.org/s/' + esc(spaceSlug) + '" placeholder="https://..." style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;align-items:center"><button type="submit" class="btn sm primary">Mint Free a30.link</button><button type="button" class="btn sm" id="btn-cancel-sl">Cancel</button><span id="sl-msg" style="font-size:12px;color:var(--muted,#8a94a6)"></span></div>' +
+          '</form>';
+        document.getElementById("btn-cancel-sl").onclick = () => { slot.style.display = "none"; };
+        document.getElementById("frm-add-sl").onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const payload = Object.fromEntries(fd.entries());
+          payload.space_slug = spaceSlug;
+          fetch("/api/me/shortlinks", {
+            method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          }).then((r) => r.json()).then((res) => {
+            const msg = document.getElementById("sl-msg");
+            if (res.ok && res.shortlink) {
+              if (msg) msg.innerHTML = 'Live: <a href="' + esc(res.shortlink.short_url) + '" target="_blank" rel="noopener noreferrer">' + esc(res.shortlink.short_url) + '</a>';
+            } else if (msg) {
+              msg.textContent = res.message || res.error || "Sign in to mint a free a30.link";
+            }
+          });
+        };
+      };
+    }
     const btnEl = document.getElementById("btn-add-element");
     const btnPg = document.getElementById("btn-add-custom-page");
     if (btnEl && slot) {
@@ -9406,9 +9439,9 @@ function hydratePeriodicBricks(spaceSlug) {
             '<div style="display:grid;grid-template-columns:1fr 90px 130px;gap:8px">' +
               '<input name="title" required maxlength="60" placeholder="Tab Title (e.g. Lore Map, Live Dashboard)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
               '<input name="icon" value="🧩" maxlength="8" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
-              '<select name="mode" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit"><option value="html">Sandboxed HTML</option><option value="url">GitHub Pages / HTTPS URL</option></select>' +
+              '<select name="mode" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit"><option value="html">Sandboxed HTML</option><option value="github_repo">GitHub Repo HTML (Public/Private)</option><option value="url">GitHub Pages / HTTPS URL</option></select>' +
             '</div>' +
-            '<input name="external_url" placeholder="https://your-org.github.io/your-page (when mode = URL)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:6px"><input name="repo" placeholder="owner/repo (for GitHub Repo mode)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" /><input name="file_path" placeholder="docs/index.html" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" /><input name="ref" value="main" placeholder="main" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" /></div><input name="external_url" placeholder="https://your-org.github.io/your-page (when mode = URL)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
             '<textarea name="html_body" rows="6" placeholder="<!doctype html><html><body style=background:#07080b;color:#fff;font-family:sans-serif;padding:20px><h1>Custom Space App</h1></body></html>" style="padding:8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit;font-family:monospace;font-size:12px"></textarea>' +
             '<div style="display:flex;gap:6px"><button type="submit" class="btn sm primary">Publish Tab</button><button type="button" class="btn sm" id="btn-cancel-pg">Cancel</button></div>' +
           '</form>';

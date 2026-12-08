@@ -998,6 +998,48 @@ async function ensureSpaceElementsTables(env) {
     updated_at TEXT NOT NULL,
     UNIQUE(project_id, page_slug)
   )`);
+  await run(env, `CREATE TABLE IF NOT EXISTS member_shortlinks (
+    slug TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    owner_login TEXT NOT NULL,
+    space_slug TEXT NOT NULL DEFAULT '',
+    space_url TEXT NOT NULL DEFAULT '',
+    target_url TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`);
+  await run(env, `CREATE INDEX IF NOT EXISTS idx_member_shortlinks_user ON member_shortlinks(user_id, created_at)`);
+}
+
+const RESERVED_SHORTLINKS = new Set([
+  "admin", "api", "app", "auth", "aither", "aitherium", "aitheros", "awnix", "awdk", "awzeal",
+  "blog", "docs", "discord", "download", "github", "hearth", "help", "login", "logout",
+  "nixmas", "openaw", "privacy", "receipts", "register", "s", "settings", "status", "support", "terms", "www"
+]);
+
+async function fetchGitHubRepoHtml(env, repoSpec, filePath, ref = "main") {
+  const cleanRepo = String(repoSpec || "").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleanRepo)) {
+    fail(400, "invalid_repo", "repo must be owner/name");
+  }
+  const cleanPath = String(filePath || "index.html").trim().replace(/^\/+/, "");
+  if (!cleanPath || cleanPath.includes("..")) fail(400, "invalid_path", "Invalid file_path");
+  const cleanRef = String(ref || "main").trim() || "main";
+  const url = `https://api.github.com/repos/${cleanRepo}/contents/${cleanPath.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(cleanRef)}`;
+  const hdrs = {
+    "Accept": "application/vnd.github.raw+json",
+    "User-Agent": "openaw-space-pages/1.0",
+  };
+  const ghTok = env.GITHUB_TOKEN || env.GH_TOKEN || env.GITHUB_APP_TOKEN || "";
+  if (ghTok) hdrs["Authorization"] = `Bearer ${ghTok}`;
+  const res = await fetch(url, { headers: hdrs, signal: AbortSignal.timeout(10000) });
+  if (!res.ok) {
+    fail(400, "github_fetch_failed", `GitHub fetch failed (${res.status}) for ${cleanRepo}/${cleanPath}@${cleanRef}`);
+  }
+  const html = await res.text();
+  if (html.length > 131072) fail(400, "too_large", "Synced HTML exceeds 128 KB limit");
+  return { html, repoRef: `gh:${cleanRepo}@${cleanRef}:${cleanPath}` };
 }
 
 async function ensureMemberProfilesTable(env) {
@@ -3304,10 +3346,19 @@ var ROUTES = [
     const page_slug = rawSlug.toLowerCase().replace(/[^a-z0-9-]/g, "");
     if (!page_slug) fail(400, "invalid", "Invalid page_slug");
     const icon = str(body.icon || "🧩", 8, { min: 1, name: "icon" });
-    const mode = body.mode === "url" ? "url" : "html";
-    const html_body = mode === "html" ? str(body.html_body || "", 131072, { min: 1, name: "html_body" }) : "";
-    const external_url = mode === "url" ? str(body.external_url || "", 500, { min: 8, name: "external_url" }) : "";
-    if (mode === "url" && !/^https:\/\//i.test(external_url)) fail(400, "invalid_url", "External page URL must use https://");
+    const mode = body.mode === "url" ? "url" : (body.mode === "github_repo" ? "github_repo" : "html");
+    let html_body = "";
+    let external_url = "";
+    if (mode === "html") {
+      html_body = str(body.html_body || "", 131072, { min: 1, name: "html_body" });
+    } else if (mode === "url") {
+      external_url = str(body.external_url || "", 500, { min: 8, name: "external_url" });
+      if (!/^https:\/\//i.test(external_url)) fail(400, "invalid_url", "External page URL must use https://");
+    } else {
+      const synced = await fetchGitHubRepoHtml(env, body.repo || project.repo || "", body.file_path || "index.html", body.ref || "main");
+      html_body = synced.html;
+      external_url = synced.repoRef;
+    }
     const nowIso = new Date().toISOString();
     const id = "pg_" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
     await run(
@@ -3320,6 +3371,117 @@ var ROUTES = [
       id, project.id, project.slug, page_slug, title, icon, mode, html_body, external_url, user.login || user.id, nowIso, nowIso
     );
     return json({ ok: true, page: { page_slug, title, icon, mode, html_body, external_url, updated_at: nowIso } }, 201);
+  }],
+  ["POST", /^\/api\/projects\/([\w-]+)\/custom-pages\/([\w-]+)\/sync$/, async ({ env, user }, slug, pageSlug) => {
+    if (!user) fail(401, "unauthorized", "Sign in required");
+    const project = await loadProject(env, slug);
+    const membership = await membershipOf(env, project.id, user.id);
+    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    await ensureSpaceElementsTables(env);
+    const row = await one(env, "SELECT * FROM space_custom_pages WHERE project_id = ? AND page_slug = ?", project.id, pageSlug);
+    if (!row || row.mode !== "github_repo" || !String(row.external_url || "").startsWith("gh:")) {
+      fail(400, "not_github_repo", "Custom page is not a github_repo page");
+    }
+    const spec = row.external_url.slice(3);
+    const atIdx = spec.indexOf("@");
+    const colIdx = spec.indexOf(":", atIdx + 1);
+    const repoSpec = spec.slice(0, atIdx);
+    const ref = spec.slice(atIdx + 1, colIdx);
+    const filePath = spec.slice(colIdx + 1);
+    const synced = await fetchGitHubRepoHtml(env, repoSpec, filePath, ref);
+    const nowIso = new Date().toISOString();
+    await run(env, "UPDATE space_custom_pages SET html_body = ?, updated_at = ? WHERE id = ?", synced.html, nowIso, row.id);
+    return json({ ok: true, page_slug: pageSlug, bytes: synced.html.length, updated_at: nowIso });
+  }],
+  ["GET", /^\/api\/me\/shortlinks$/, async ({ env, user }) => {
+    if (!user) fail(401, "unauthorized", "Sign in required");
+    await ensureSpaceElementsTables(env);
+    const rows = await all(env, "SELECT * FROM member_shortlinks WHERE user_id = ? ORDER BY created_at DESC LIMIT 25", user.id);
+    return json({
+      ok: true,
+      limit: 10,
+      domain: "https://a30.link",
+      shortlinks: rows.map((r) => ({
+        slug: r.slug,
+        short_url: `https://a30.link/${r.slug}`,
+        target_url: r.target_url,
+        space_slug: r.space_slug,
+        space_url: r.space_url,
+        owner_login: r.owner_login,
+        note: r.note,
+        created_at: r.created_at,
+      })),
+    });
+  }],
+  ["POST", /^\/api\/me\/shortlinks$/, async ({ req, env, user }) => {
+    if (!user) fail(401, "unauthorized", "Sign in required");
+    await ensureSpaceElementsTables(env);
+    const body = await readJson(req);
+    const rawSlug = str(body.slug || "", 40, { min: 2, name: "slug" }).toLowerCase().replace(/[^a-z0-9-]/g, "");
+    if (!rawSlug || rawSlug.length < 2 || RESERVED_SHORTLINKS.has(rawSlug)) {
+      fail(400, "invalid_slug", "Slug must be 2-40 lowercase letters/digits/hyphens and not reserved");
+    }
+    const spaceSlug = str(body.space_slug || "", 60, { min: 0, name: "space_slug" }).toLowerCase().replace(/[^a-z0-9-]/g, "");
+    const spaceUrl = spaceSlug ? `https://www.openaw.org/s/${spaceSlug}` : `https://www.openaw.org/u/${encodeURIComponent(user.login || user.id)}`;
+    const targetUrl = str(body.target_url || spaceUrl, 500, { min: 8, name: "target_url" });
+    if (!/^https:\/\//i.test(targetUrl)) fail(400, "invalid_url", "target_url must start with https://");
+    const existing = await one(env, "SELECT user_id FROM member_shortlinks WHERE slug = ?", rawSlug);
+    if (existing && existing.user_id !== user.id) fail(409, "slug_taken", "That a30.link slug is already claimed");
+    const cnt = await one(env, "SELECT COUNT(*) AS n FROM member_shortlinks WHERE user_id = ?", user.id);
+    if (!existing && Number(cnt && cnt.n || 0) >= 10) fail(429, "limit_reached", "Free member limit of 10 custom a30.link shortlinks reached");
+    const nowIso = new Date().toISOString();
+    const ownerLogin = user.login || user.id;
+    const note = str(body.note || (spaceSlug ? `s/${spaceSlug} by @${ownerLogin} (${spaceUrl})` : `openAW member @${ownerLogin} (${spaceUrl})`), 240, { min: 0, name: "note" });
+    const specJson = JSON.stringify({
+      source: "openaw-member",
+      owner_login: ownerLogin,
+      space_slug: spaceSlug,
+      space_url: spaceUrl,
+    });
+    if (env.A30LINK_DB) {
+      const takenGlobal = await env.A30LINK_DB.prepare("SELECT slug, spec FROM links WHERE slug = ?").bind(rawSlug).first();
+      if (takenGlobal && !existing) {
+        let specObj = {};
+        try { specObj = JSON.parse(takenGlobal.spec || "{}"); } catch {}
+        if (specObj.owner_login !== ownerLogin) fail(409, "slug_taken", "That a30.link slug is already taken");
+      }
+      await env.A30LINK_DB.prepare(
+        `INSERT INTO links (slug, url, note, created_at, updated_at, kind, spec)
+         VALUES (?, ?, ?, ?, ?, 'url', ?)
+         ON CONFLICT(slug) DO UPDATE SET url = excluded.url, note = excluded.note, updated_at = excluded.updated_at, spec = excluded.spec`
+      ).bind(rawSlug, targetUrl, note, nowIso, nowIso, specJson).run();
+    }
+    await run(
+      env,
+      `INSERT INTO member_shortlinks (slug, user_id, owner_login, space_slug, space_url, target_url, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(slug) DO UPDATE SET target_url = excluded.target_url, space_slug = excluded.space_slug, space_url = excluded.space_url, note = excluded.note, updated_at = excluded.updated_at`,
+      rawSlug, user.id, ownerLogin, spaceSlug, spaceUrl, targetUrl, note, nowIso, nowIso
+    );
+    return json({
+      ok: true,
+      shortlink: {
+        slug: rawSlug,
+        short_url: `https://a30.link/${rawSlug}`,
+        target_url: targetUrl,
+        space_slug: spaceSlug,
+        space_url: spaceUrl,
+        owner_login: ownerLogin,
+        note,
+        live_on_a30link: !!env.A30LINK_DB,
+      },
+    }, 201);
+  }],
+  ["DELETE", /^\/api\/me\/shortlinks\/([\w-]+)$/, async ({ env, user }, slug) => {
+    if (!user) fail(401, "unauthorized", "Sign in required");
+    await ensureSpaceElementsTables(env);
+    const existing = await one(env, "SELECT user_id FROM member_shortlinks WHERE slug = ?", slug);
+    if (!existing || existing.user_id !== user.id) fail(404, "not_found", "Shortlink not found");
+    await run(env, "DELETE FROM member_shortlinks WHERE slug = ? AND user_id = ?", slug, user.id);
+    if (env.A30LINK_DB) {
+      await env.A30LINK_DB.prepare("DELETE FROM links WHERE slug = ?").bind(slug).run();
+    }
+    return json({ ok: true, deleted: slug });
   }],
   ["DELETE", /^\/api\/projects\/([\w-]+)\/custom-pages\/([\w-]+)$/, async ({ env, user }, slug, pageSlug) => {
     if (!user) fail(401, "unauthorized", "Sign in required");
