@@ -2220,9 +2220,10 @@ function renderWorldProjectsView(s, pm) {
   if (items.length) {
     h += '<div class="hub-grid">' + items.map((it) =>
       '<button type="button" class="hub-card" data-act="' + esc(it.act) + '"' + (it.attrs ? (" " + it.attrs) : "") + '>' +
-      '<div class="hub-card-top">' + brandIcon(it.id, '<span class="snav-emblem">' + esc(it.ab.slice(0, 2).toUpperCase()) + '</span>') + '<b>' + esc(it.name) + '</b><span class="sp"></span><span class="chip">' + esc(it.badge) + '</span></div>' +
+      '<div class="hub-card-top">' + brandIcon(it.id, '<span class="snav-emblem">' + esc(it.ab.slice(0, 2).toUpperCase()) + '</span>') + '<b>' + esc(it.name) + '</b></div>' +
+      (it.badge ? '<div class="hub-card-slug"><span class="chip" title="' + esc(it.badge) + '">' + esc(it.badge) + '</span></div>' : '') +
       '<div class="hub-card-desc">' + esc(it.desc) + '</div>' +
-      (it.repo ? '<div class="hub-card-meta"><span>github/' + esc(it.repo) + '</span></div>' : '') +
+      (it.repo ? '<div class="hub-card-meta"><span title="github/' + esc(it.repo) + '">github/' + esc(it.repo) + '</span></div>' : '') +
       '</button>'
     ).join("") + '</div>';
   } else {
@@ -5375,9 +5376,10 @@ function renderProjectsHub(eco) {
       extraSpaces.map((sp) => {
         const sl = String(sp.slug || sp.n || "").toLowerCase();
         return '<button type="button" class="hub-card" data-act="project" data-p="' + esc(sp.n) + '">' +
-          '<div class="hub-card-top"><span class="snav-emblem">' + esc((sp.ab || sp.n.slice(0, 2)).toUpperCase()) + '</span><b>' + esc(sp.n) + '</b><span class="sp"></span><span class="chip">s/' + esc(sl) + '</span></div>' +
+          '<div class="hub-card-top"><span class="snav-emblem">' + esc((sp.ab || sp.n.slice(0, 2)).toUpperCase()) + '</span><b>' + esc(sp.n) + '</b></div>' +
+          '<div class="hub-card-slug"><span class="chip" title="s/' + esc(sl) + '">s/' + esc(sl) + '</span></div>' +
           '<div class="hub-card-desc">' + esc(sp.blurb || sp.description || "Community project workspace.") + '</div>' +
-          (sp.repo ? '<div class="hub-card-meta"><span>github/' + esc(sp.repo) + '</span></div>' : '') +
+          (sp.repo ? '<div class="hub-card-meta"><span title="github/' + esc(sp.repo) + '">github/' + esc(sp.repo) + '</span></div>' : '') +
           '</button>';
       }).join("") +
       '</div></section>'
