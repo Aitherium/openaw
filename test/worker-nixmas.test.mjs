@@ -381,19 +381,19 @@ test('Day 2 (Dec 8) carries Swarm10K Bonus Drop without breaking awnix primary, 
   assert.ok(day2Live.description.includes('awpatch'))
   assert.ok(day2Live.description.includes('garg-jason'))
 
-  // Day 12 (Dec 18) sealed before Dec 18, and marked PLANNED when unlocked
+  // Day 12 (Dec 18) sealed before Dec 18, and carries VERIFIED Swarm100K Math Bonus Drop when unlocked
   const day12Sealed = afterDec8.days[11]
   assert.equal(day12Sealed.day, 12)
   assert.equal(day12Sealed.date_label, 'Dec 18')
   assert.equal(day12Sealed.unlocked, false)
-  assert.equal(day12Sealed.bonus_status, 'planned')
+  assert.equal(day12Sealed.bonus_status, 'bonus')
   assert.equal(day12Sealed.bonus_drop, null)
 
   const afterDec18 = buildNixmasPayload({ nowMs: Date.parse('2026-12-18T16:05:00Z') })
   const day12Live = afterDec18.days[11]
   assert.equal(day12Live.unlocked, true)
   assert.equal(day12Live.title, 'Defeating Prompt Injection Without Deleting the Transformer')
-  assert.ok(day12Live.bonus_drop && day12Live.bonus_drop.status === 'planned')
-  assert.ok(/PLANNED|UPCOMING/i.test(day12Live.bonus_drop.title))
-  assert.ok(/not yet executed/i.test(day12Live.bonus_drop.summary))
+  assert.ok(day12Live.bonus_drop && day12Live.bonus_drop.status === 'bonus')
+  assert.ok(/Swarm100K/i.test(day12Live.bonus_drop.title))
+  assert.ok(/Lean 4\.36\.0/i.test(day12Live.bonus_drop.summary))
 })
