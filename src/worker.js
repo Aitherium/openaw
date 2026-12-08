@@ -964,6 +964,42 @@ async function linkAndSyncProjectSpace({ env, ctx, user, project, handle, syncDe
 __name(linkAndSyncProjectSpace, "linkAndSyncProjectSpace");
 // ----- Member Skill Profiles (LinkedIn layer) -----
 var memberProfilesTableReady = new WeakSet();
+
+async function ensureSpaceElementsTables(env) {
+  await run(env, `CREATE TABLE IF NOT EXISTS space_elements (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    atomic_num INTEGER NOT NULL DEFAULT 1,
+    symbol TEXT NOT NULL,
+    name TEXT NOT NULL,
+    group_name TEXT NOT NULL DEFAULT 'Custom',
+    badge TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    install_cmd TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT '#38bdf8',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  )`);
+  await run(env, `CREATE INDEX IF NOT EXISTS idx_space_elements_proj ON space_elements(project_id, atomic_num)`);
+  await run(env, `CREATE TABLE IF NOT EXISTS space_custom_pages (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    slug TEXT NOT NULL,
+    page_slug TEXT NOT NULL,
+    title TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT '🧩',
+    mode TEXT NOT NULL DEFAULT 'html',
+    html_body TEXT NOT NULL DEFAULT '',
+    external_url TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(project_id, page_slug)
+  )`);
+}
+
 async function ensureMemberProfilesTable(env) {
   if (!env || !env.DB) return;
   if (memberProfilesTableReady.has(env.DB)) return;
@@ -3166,6 +3202,133 @@ var ROUTES = [
       joined: !!membership && !membership.banned_at,
       channels
     });
+  }],
+  ["GET", /^\/api\/projects\/([\w-]+)\/elements$/, async ({ env, user }, slug) => {
+    const project = await loadProject(env, slug);
+    const membership = await membershipOf(env, project.id, user && user.id);
+    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    await ensureSpaceElementsTables(env);
+    const rows = await all(env, "SELECT * FROM space_elements WHERE project_id = ? ORDER BY atomic_num ASC, created_at ASC LIMIT 250", project.id);
+    const cleanSlug = String(project.slug || slug).toLowerCase();
+    return json({
+      ok: true,
+      slug: cleanSlug,
+      can_edit: !!user && can("lead", { user, membership, project }),
+      has_builtin_periodic: cleanSlug === "aitherium" || cleanSlug === "openaw",
+      elements: rows.map((r) => ({
+        id: r.id,
+        atomic_num: r.atomic_num,
+        symbol: r.symbol,
+        name: r.name,
+        group_name: r.group_name,
+        badge: r.badge,
+        summary: r.summary,
+        install_cmd: r.install_cmd,
+        url: r.url,
+        color: r.color,
+        created_by: r.created_by,
+        created_at: r.created_at,
+      })),
+    });
+  }],
+  ["POST", /^\/api\/projects\/([\w-]+)\/elements$/, async ({ req, env, user }, slug) => {
+    if (!user) fail(401, "unauthorized", "Sign in required");
+    const project = await loadProject(env, slug);
+    const membership = await membershipOf(env, project.id, user.id);
+    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    await ensureSpaceElementsTables(env);
+    const body = await readJson(req);
+    const symbol = str(body.symbol, 8, { min: 1, name: "symbol" });
+    const name = str(body.name, 80, { min: 1, name: "name" });
+    const group_name = str(body.group_name || "Custom", 40, { min: 1, name: "group_name" });
+    const badge = str(body.badge || "", 32, { min: 0, name: "badge" });
+    const summary = str(body.summary || "", 240, { min: 0, name: "summary" });
+    const install_cmd = str(body.install_cmd || "", 200, { min: 0, name: "install_cmd" });
+    const rawUrl = str(body.url || "", 300, { min: 0, name: "url" });
+    if (rawUrl && !/^https?:\/\//i.test(rawUrl)) fail(400, "invalid_url", "URL must start with http:// or https://");
+    const rawColor = str(body.color || "#38bdf8", 24, { min: 0, name: "color" });
+    const color = /^#[0-9a-fA-F]{3,8}$/.test(rawColor) ? rawColor : "#38bdf8";
+    const cnt = await one(env, "SELECT COUNT(*) AS n FROM space_elements WHERE project_id = ?", project.id);
+    const atomic_num = Number(body.atomic_num) > 0 ? Math.min(999, Math.floor(Number(body.atomic_num))) : (Number(cnt && cnt.n || 0) + 1);
+    const id = "el_" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    const nowIso = new Date().toISOString();
+    await run(
+      env,
+      `INSERT INTO space_elements (id, project_id, slug, atomic_num, symbol, name, group_name, badge, summary, install_cmd, url, color, created_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, project.id, project.slug, atomic_num, symbol, name, group_name, badge, summary, install_cmd, rawUrl, color, user.login || user.id, nowIso
+    );
+    return json({ ok: true, element: { id, atomic_num, symbol, name, group_name, badge, summary, install_cmd, url: rawUrl, color, created_by: user.login || user.id, created_at: nowIso } }, 201);
+  }],
+  ["DELETE", /^\/api\/projects\/([\w-]+)\/elements\/([\w-]+)$/, async ({ env, user }, slug, elId) => {
+    if (!user) fail(401, "unauthorized", "Sign in required");
+    const project = await loadProject(env, slug);
+    const membership = await membershipOf(env, project.id, user.id);
+    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    await ensureSpaceElementsTables(env);
+    await run(env, "DELETE FROM space_elements WHERE id = ? AND project_id = ?", elId, project.id);
+    return json({ ok: true, deleted: elId });
+  }],
+  ["GET", /^\/api\/projects\/([\w-]+)\/custom-pages$/, async ({ env, user }, slug) => {
+    const project = await loadProject(env, slug);
+    const membership = await membershipOf(env, project.id, user && user.id);
+    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    await ensureSpaceElementsTables(env);
+    const rows = await all(env, "SELECT * FROM space_custom_pages WHERE project_id = ? ORDER BY created_at ASC LIMIT 30", project.id);
+    return json({
+      ok: true,
+      slug: project.slug,
+      can_edit: !!user && can("lead", { user, membership, project }),
+      pages: rows.map((r) => ({
+        id: r.id,
+        page_slug: r.page_slug,
+        title: r.title,
+        icon: r.icon,
+        mode: r.mode,
+        html_body: r.html_body,
+        external_url: r.external_url,
+        created_by: r.created_by,
+        updated_at: r.updated_at,
+      })),
+    });
+  }],
+  ["POST", /^\/api\/projects\/([\w-]+)\/custom-pages$/, async ({ req, env, user }, slug) => {
+    if (!user) fail(401, "unauthorized", "Sign in required");
+    const project = await loadProject(env, slug);
+    const membership = await membershipOf(env, project.id, user.id);
+    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    await ensureSpaceElementsTables(env);
+    const body = await readJson(req);
+    const title = str(body.title, 60, { min: 1, name: "title" });
+    const rawSlug = str(body.page_slug || title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), 40, { min: 1, name: "page_slug" });
+    const page_slug = rawSlug.toLowerCase().replace(/[^a-z0-9-]/g, "");
+    if (!page_slug) fail(400, "invalid", "Invalid page_slug");
+    const icon = str(body.icon || "🧩", 8, { min: 1, name: "icon" });
+    const mode = body.mode === "url" ? "url" : "html";
+    const html_body = mode === "html" ? str(body.html_body || "", 131072, { min: 1, name: "html_body" }) : "";
+    const external_url = mode === "url" ? str(body.external_url || "", 500, { min: 8, name: "external_url" }) : "";
+    if (mode === "url" && !/^https:\/\//i.test(external_url)) fail(400, "invalid_url", "External page URL must use https://");
+    const nowIso = new Date().toISOString();
+    const id = "pg_" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    await run(
+      env,
+      `INSERT INTO space_custom_pages (id, project_id, slug, page_slug, title, icon, mode, html_body, external_url, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(project_id, page_slug) DO UPDATE SET
+         title = excluded.title, icon = excluded.icon, mode = excluded.mode,
+         html_body = excluded.html_body, external_url = excluded.external_url, updated_at = excluded.updated_at`,
+      id, project.id, project.slug, page_slug, title, icon, mode, html_body, external_url, user.login || user.id, nowIso, nowIso
+    );
+    return json({ ok: true, page: { page_slug, title, icon, mode, html_body, external_url, updated_at: nowIso } }, 201);
+  }],
+  ["DELETE", /^\/api\/projects\/([\w-]+)\/custom-pages\/([\w-]+)$/, async ({ env, user }, slug, pageSlug) => {
+    if (!user) fail(401, "unauthorized", "Sign in required");
+    const project = await loadProject(env, slug);
+    const membership = await membershipOf(env, project.id, user.id);
+    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    await ensureSpaceElementsTables(env);
+    await run(env, "DELETE FROM space_custom_pages WHERE project_id = ? AND page_slug = ?", project.id, pageSlug);
+    return json({ ok: true, deleted: pageSlug });
   }],
   ["GET", /^\/api\/projects\/([\w-]+)\/members$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);

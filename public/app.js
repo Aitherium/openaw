@@ -786,7 +786,7 @@ function renderSpaceBanner(s){
     '<nav class="space-tabs" aria-label="World sections">' +
     rawTabs.slice(0, 1).map((c) => renderTabBtn(c, "")).join("") +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__projects__" ? " on" : "") + '" data-act="channel" data-c="__projects__"><span class="ic" aria-hidden="true">📁</span><span>Projects</span>' + (worldProjCount ? '<span class="ct">' + worldProjCount + '</span>' : '') + '</button>' +
-    ((slug === "aitherium" || slug === "openaw") ? '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__bricks__" ? " on" : "") + '" data-act="channel" data-c="__bricks__"><span class="ic" aria-hidden="true">⚛</span><span>Periodic Table</span><span class="ct">75</span></button>' : '') +
+    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__bricks__" ? " on" : "") + '" data-act="channel" data-c="__bricks__"><span class="ic" aria-hidden="true">⚛</span><span>' + ((slug === "aitherium" || slug === "openaw") ? 'Periodic Table' : 'Elements & Pages') + '</span>' + ((slug === "aitherium" || slug === "openaw") ? '<span class="ct">75</span>' : '') + '</button>' +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__apps__" ? " on" : "") + '" data-act="channel" data-c="__apps__"><span class="ic" aria-hidden="true">↓</span><span>Apps</span>' + (worldAppCount ? '<span class="ct">' + worldAppCount + '</span>' : '') + '</button>' +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__tasks__" ? " on" : "") + '" data-act="opentaskstab"><span class="ic" aria-hidden="true">☑</span><span>Tasks</span>' + (s.tasks && s.tasks.summary && (s.tasks.summary.total - s.tasks.summary.done) > 0 ? '<span class="ct">' + (s.tasks.summary.total - s.tasks.summary.done) + '</span>' : '') + '</button>' +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__docs__" ? " on" : "") + '" data-act="opendocstab"><span class="ic" aria-hidden="true">📄</span><span>Docs</span>' + (s.docs && s.docs.docs && s.docs.docs.length > 0 ? '<span class="ct">' + s.docs.docs.length + '</span>' : '') + '</button>' +
@@ -2383,8 +2383,9 @@ function renderMain(){
     return;
   }
   if(state.channel==="__bricks__"){
-    $("#main").innerHTML = banner + '<div class="space-layout"><div class="space-col">' + renderPeriodicBricksView() + '</div>' + renderSpaceAside(s) + '</div>';
-    hydratePeriodicBricks();
+    const pSlug = String((pm && (pm.slug || pm.n)) || "openaw").toLowerCase();
+    $("#main").innerHTML = banner + '<div class="space-layout"><div class="space-col">' + renderPeriodicBricksView(pSlug) + '</div>' + renderSpaceAside(s) + '</div>';
+    hydratePeriodicBricks(pSlug);
     return;
   }
   if(state.channel==="__apps__"){
@@ -9264,109 +9265,229 @@ switchProject = function (n) {
   if (API.on && state.view !== "home") loadSpaceCrosslinkData(slugOf(n));
 };
 
-/* ── Periodic Table of aw* Bricks (s/aitherium · 75 Bricks + 11 Free Packs) ── */
-function renderPeriodicBricksView() {
+/* ── Per-Space Elements & Sandboxed Custom HTML/URL Pages (s/<slug>) ── */
+function renderPeriodicBricksView(spaceSlug) {
+  const isAither = spaceSlug === "aitherium" || spaceSlug === "openaw";
   return (
-    '<div class="mbody" id="periodic-bricks-root">' +
+    '<div class="mbody" id="periodic-bricks-root" data-slug="' + esc(spaceSlug) + '">' +
     '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border,rgba(255,255,255,.1))">' +
       '<div>' +
-        '<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#8a94a6)">Aither World · Composable Agent OS Stack</div>' +
-        '<h2 style="margin:4px 0 2px;font-size:20px">Periodic Table of aw* Bricks &amp; Free Packs</h2>' +
-        '<div style="font-size:13px;color:var(--muted,#8a94a6)">All 75 offline-first aw* bricks + 11 free open-source aw* packs — featured daily across 25 Days of Nixmas (Day 4 / Dec 10 → Day 25 / Dec 31). Click any element to copy its install command.</div>' +
+        '<div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#8a94a6)">s/' + esc(spaceSlug) + ' · Programmable Space Surface</div>' +
+        '<h2 style="margin:4px 0 2px;font-size:20px">' + (isAither ? 'Periodic Table of aw* Bricks &amp; Custom Elements' : 'Space Elements &amp; Custom HTML Pages') + '</h2>' +
+        '<div style="font-size:13px;color:var(--muted,#8a94a6)">Space owners can add custom element tiles and sandboxed HTML / GitHub Pages / Aither Space tabs directly to their world.</div>' +
       '</div>' +
-      '<input id="periodic-brick-filter" type="search" placeholder="Filter bricks, packs, or Day 4..25..." style="min-width:240px;padding:7px 11px;border-radius:6px;border:1px solid var(--border,rgba(255,255,255,.14));background:var(--surface,#0c0e13);color:inherit;font-size:13px" />' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+        '<input id="periodic-brick-filter" type="search" placeholder="Filter elements or pages..." style="min-width:200px;padding:7px 11px;border-radius:6px;border:1px solid var(--border,rgba(255,255,255,.14));background:var(--surface,#0c0e13);color:inherit;font-size:13px" />' +
+        '<span id="periodic-owner-actions" style="display:none;gap:6px">' +
+          '<button type="button" class="btn sm primary" id="btn-add-element">+ Add Element</button>' +
+          '<button type="button" class="btn sm" id="btn-add-custom-page">+ Custom HTML / URL Tab</button>' +
+        '</span>' +
+      '</div>' +
     '</div>' +
-    '<div id="periodic-bricks-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;margin-bottom:22px"><div style="color:var(--muted,#8a94a6);font-size:13px">Loading 75 aw* bricks...</div></div>' +
-    '<div style="margin-top:8px">' +
-      '<h3 style="font-size:15px;margin:0 0 10px">11 Free Open-Source aw* Packs ($0 · Zero Paywall)</h3>' +
-      '<div id="periodic-packs-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px"></div>' +
+    '<div id="periodic-editor-slot" style="display:none;margin-bottom:16px"></div>' +
+    '<div id="custom-pages-bar" style="display:none;margin-bottom:16px"></div>' +
+    '<div id="custom-page-stage" style="display:none;margin-bottom:18px"></div>' +
+    '<div id="custom-elements-section" style="display:none;margin-bottom:20px">' +
+      '<h3 style="font-size:14px;margin:0 0 8px;color:#38bdf8">Custom Space Elements</h3>' +
+      '<div id="custom-elements-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px"></div>' +
     '</div>' +
+    (isAither
+      ? '<div id="periodic-bricks-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;margin-bottom:22px"><div style="color:var(--muted,#8a94a6);font-size:13px">Loading 75 aw* bricks...</div></div>' +
+        '<div style="margin-top:8px"><h3 style="font-size:15px;margin:0 0 10px">11 Free Open-Source aw* Packs ($0 · Zero Paywall)</h3><div id="periodic-packs-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px"></div></div>'
+      : '<div id="periodic-empty-hint" style="color:var(--muted,#8a94a6);font-size:13px">Loading space elements &amp; custom pages...</div>') +
     '</div>'
   );
 }
 
-function hydratePeriodicBricks() {
-  const draw = (data) => {
+function hydratePeriodicBricks(spaceSlug) {
+  const isAither = spaceSlug === "aitherium" || spaceSlug === "openaw";
+  const slugEnc = encodeURIComponent(spaceSlug);
+  const elReq = fetch("/api/projects/" + slugEnc + "/elements", { credentials: "same-origin" }).then((r) => r.ok ? r.json() : { elements: [], can_edit: false }).catch(() => ({ elements: [], can_edit: false }));
+  const pgReq = fetch("/api/projects/" + slugEnc + "/custom-pages", { credentials: "same-origin" }).then((r) => r.ok ? r.json() : { pages: [], can_edit: false }).catch(() => ({ pages: [], can_edit: false }));
+  const ptReq = isAither
+    ? (window.__aitherPeriodicData ? Promise.resolve(window.__aitherPeriodicData) : fetch("/api/nixmas/periodic-table").then((r) => r.json()).then((d) => { window.__aitherPeriodicData = d; return d; }).catch(() => null))
+    : Promise.resolve(null);
+
+  Promise.all([elReq, pgReq, ptReq]).then(([elData, pgData, ptData]) => {
+    const canEdit = Boolean((elData && elData.can_edit) || (pgData && pgData.can_edit));
+    const ownerBar = document.getElementById("periodic-owner-actions");
+    if (ownerBar && canEdit) ownerBar.style.display = "inline-flex";
+
+    // Render Custom HTML / GitHub Pages Tabs bar
+    const pages = (pgData && pgData.pages) || [];
+    const pgBar = document.getElementById("custom-pages-bar");
+    const pgStage = document.getElementById("custom-page-stage");
+    const openCustomPage = (pg) => {
+      if (!pgStage) return;
+      pgStage.style.display = "block";
+      if (pg.mode === "url" && pg.external_url) {
+        pgStage.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px"><strong>' + esc(pg.icon) + ' ' + esc(pg.title) + '</strong><span><a href="' + esc(pg.external_url) + '" target="_blank" rel="noopener noreferrer">Open External ↗</a> · <button type="button" class="btn sm" id="btn-close-cpage">Close</button></span></div>' +
+          '<iframe sandbox="allow-scripts allow-forms allow-popups" src="' + esc(pg.external_url) + '" style="width:100%;height:520px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:8px;background:#07080b"></iframe>';
+      } else {
+        pgStage.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px"><strong>' + esc(pg.icon) + ' ' + esc(pg.title) + ' (Sandboxed HTML)</strong><button type="button" class="btn sm" id="btn-close-cpage">Close</button></div>' +
+          '<iframe id="custom-html-iframe" sandbox="allow-scripts allow-forms" style="width:100%;height:520px;border:1px solid var(--border,rgba(255,255,255,.14));border-radius:8px;background:#07080b"></iframe>';
+        const ifr = document.getElementById("custom-html-iframe");
+        if (ifr) ifr.srcdoc = pg.html_body || "";
+      }
+      const cls = document.getElementById("btn-close-cpage");
+      if (cls) cls.onclick = () => { pgStage.style.display = "none"; pgStage.innerHTML = ""; };
+    };
+    if (pgBar && pages.length) {
+      pgBar.style.display = "flex";
+      pgBar.style.flexWrap = "wrap";
+      pgBar.style.gap = "8px";
+      pgBar.innerHTML = pages.map((pg, idx) =>
+        '<button type="button" class="btn sm" data-cpage-idx="' + idx + '">' + esc(pg.icon) + ' ' + esc(pg.title) + '</button>'
+      ).join("");
+      pgBar.querySelectorAll("button[data-cpage-idx]").forEach((b) => {
+        b.onclick = () => openCustomPage(pages[Number(b.getAttribute("data-cpage-idx"))]);
+      });
+    }
+
+    // Render Custom Space Elements
+    const customEls = (elData && elData.elements) || [];
+    const customSec = document.getElementById("custom-elements-section");
+    const customGrid = document.getElementById("custom-elements-grid");
+    const emptyHint = document.getElementById("periodic-empty-hint");
+    if (customSec && customGrid && customEls.length) {
+      customSec.style.display = "block";
+      customGrid.innerHTML = customEls.map((el) => (
+        '<button type="button" data-copy="' + esc(el.install_cmd || el.url || el.name) + '" title="' + esc(el.summary || el.install_cmd || el.name) + '" ' +
+        'style="text-align:left;cursor:pointer;background:var(--surface,#0c0e13);border:1px solid ' + esc(el.color || "#38bdf8") + '66;border-radius:7px;padding:9px 10px;color:inherit;display:flex;flex-direction:column;gap:3px">' +
+          '<div style="display:flex;justify-content:space-between;font-family:monospace;font-size:10px;color:var(--muted,#8a94a6)"><span>' + String(el.atomic_num).padStart(2, "0") + '</span><span style="color:' + esc(el.color || "#38bdf8") + '">' + esc(el.badge || el.group_name) + '</span></div>' +
+          '<div style="font-size:18px;font-weight:700;font-family:monospace">' + esc(el.symbol) + '</div>' +
+          '<div style="font-size:12px;font-weight:600">' + esc(el.name) + '</div>' +
+        '</button>'
+      )).join("");
+    }
+    if (emptyHint) {
+      emptyHint.style.display = (customEls.length || pages.length) ? "none" : "block";
+      emptyHint.textContent = canEdit
+        ? "No custom elements or HTML pages yet — click '+ Add Element' or '+ Custom HTML / URL Tab' above to build your Space's own Periodic Table or embedded web app."
+        : "This Space hasn't published custom elements or HTML pages yet.";
+    }
+
+    // Wire Owner "+ Add Element" & "+ Custom HTML / URL Tab" editors
+    const slot = document.getElementById("periodic-editor-slot");
+    const btnEl = document.getElementById("btn-add-element");
+    const btnPg = document.getElementById("btn-add-custom-page");
+    if (btnEl && slot) {
+      btnEl.onclick = () => {
+        slot.style.display = "block";
+        slot.innerHTML =
+          '<form id="frm-add-el" style="background:var(--surface,#0c0e13);border:1px solid var(--border,rgba(255,255,255,.16));border-radius:8px;padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">' +
+            '<input name="symbol" required maxlength="8" placeholder="Symbol (e.g. Aw, Db, Ai)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+            '<input name="name" required maxlength="80" placeholder="Element Name" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+            '<input name="group_name" maxlength="40" placeholder="Category (e.g. Core, Agents)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+            '<input name="install_cmd" maxlength="200" placeholder="Copy cmd (e.g. pip install ...)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+            '<input name="color" value="#38bdf8" maxlength="16" placeholder="#38bdf8" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+            '<div style="display:flex;gap:6px"><button type="submit" class="btn sm primary">Save Element</button><button type="button" class="btn sm" id="btn-cancel-ed">Cancel</button></div>' +
+          '</form>';
+        document.getElementById("btn-cancel-ed").onclick = () => { slot.style.display = "none"; };
+        document.getElementById("frm-add-el").onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          fetch("/api/projects/" + slugEnc + "/elements", {
+            method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.fromEntries(fd.entries())),
+          }).then((r) => r.json()).then((res) => {
+            if (res.ok) { slot.style.display = "none"; hydratePeriodicBricks(spaceSlug); }
+          });
+        };
+      };
+    }
+    if (btnPg && slot) {
+      btnPg.onclick = () => {
+        slot.style.display = "block";
+        slot.innerHTML =
+          '<form id="frm-add-pg" style="background:var(--surface,#0c0e13);border:1px solid var(--border,rgba(255,255,255,.16));border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px">' +
+            '<div style="display:grid;grid-template-columns:1fr 90px 130px;gap:8px">' +
+              '<input name="title" required maxlength="60" placeholder="Tab Title (e.g. Lore Map, Live Dashboard)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+              '<input name="icon" value="🧩" maxlength="8" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+              '<select name="mode" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit"><option value="html">Sandboxed HTML</option><option value="url">GitHub Pages / HTTPS URL</option></select>' +
+            '</div>' +
+            '<input name="external_url" placeholder="https://your-org.github.io/your-page (when mode = URL)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+            '<textarea name="html_body" rows="6" placeholder="<!doctype html><html><body style=background:#07080b;color:#fff;font-family:sans-serif;padding:20px><h1>Custom Space App</h1></body></html>" style="padding:8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit;font-family:monospace;font-size:12px"></textarea>' +
+            '<div style="display:flex;gap:6px"><button type="submit" class="btn sm primary">Publish Tab</button><button type="button" class="btn sm" id="btn-cancel-pg">Cancel</button></div>' +
+          '</form>';
+        document.getElementById("btn-cancel-pg").onclick = () => { slot.style.display = "none"; };
+        document.getElementById("frm-add-pg").onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          fetch("/api/projects/" + slugEnc + "/custom-pages", {
+            method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.fromEntries(fd.entries())),
+          }).then((r) => r.json()).then((res) => {
+            if (res.ok) { slot.style.display = "none"; hydratePeriodicBricks(spaceSlug); }
+          });
+        };
+      };
+    }
+
+    // Render built-in 75 aw* Bricks + 11 Free Packs on s/aitherium & s/openaw
     const grid = document.getElementById("periodic-bricks-grid");
     const pgrid = document.getElementById("periodic-packs-grid");
     const inp = document.getElementById("periodic-brick-filter");
-    if (!grid || !pgrid || !data || !data.schedule) return;
-
-    const tiles = [];
-    const packs = [];
-    let num = 1;
-    Object.keys(data.schedule).sort((a, b) => Number(a) - Number(b)).forEach((dayKey) => {
-      const ep = data.schedule[dayKey];
-      (ep.bricks || []).forEach((b) => {
-        const stem = b.replace(/^aw/, "");
-        const sym = (stem.slice(0, 1).toUpperCase() + stem.slice(1, 3)).replace(/[^A-Za-z0-9]/g, "") || "Aw";
-        tiles.push({ num: num++, sym, name: b, day: Number(dayKey), ep: ep.episode, cmd: "pip install " + b });
-      });
-      if (ep.free_pack) {
-        packs.push({ name: ep.free_pack, day: Number(dayKey), cmd: "adk pack enable " + ep.free_pack });
-      }
-    });
-
-    const paint = (q) => {
-      const needle = String(q || "").trim().toLowerCase();
-      const ft = needle ? tiles.filter((t) => t.name.includes(needle) || ("day " + t.day).includes(needle) || t.sym.toLowerCase().includes(needle)) : tiles;
-      const fp = needle ? packs.filter((p) => p.name.includes(needle) || ("day " + p.day).includes(needle)) : packs;
-
-      grid.innerHTML = ft.map((t) => (
-        '<button type="button" data-copy="' + esc(t.cmd) + '" title="Click to copy: ' + esc(t.cmd) + '" ' +
-        'style="text-align:left;cursor:pointer;background:var(--surface,#0c0e13);border:1px solid var(--border,rgba(255,255,255,.12));border-radius:7px;padding:9px 10px;color:inherit;display:flex;flex-direction:column;gap:3px;transition:border-color .15s">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;font-family:monospace;font-size:10px;color:var(--muted,#8a94a6)">' +
-            '<span>' + String(t.num).padStart(2, "0") + '</span>' +
-            '<span style="color:#38bdf8">Day ' + t.day + '</span>' +
-          '</div>' +
-          '<div style="font-size:18px;font-weight:700;font-family:monospace;letter-spacing:-.02em">' + esc(t.sym) + '</div>' +
-          '<div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(t.name) + '</div>' +
-        '</button>'
-      )).join("") || '<div style="color:var(--muted,#8a94a6);font-size:13px">No matching bricks.</div>';
-
-      pgrid.innerHTML = fp.map((p) => (
-        '<button type="button" data-copy="' + esc(p.cmd) + '" title="Click to copy: ' + esc(p.cmd) + '" ' +
-        'style="text-align:left;cursor:pointer;background:var(--surface,#0c0e13);border:1px solid rgba(34,197,94,.32);border-radius:7px;padding:10px 12px;color:inherit;display:flex;flex-direction:column;gap:4px">' +
-          '<div style="display:flex;justify-content:space-between;font-family:monospace;font-size:10px;color:#4ade80"><span>FREE · $0</span><span>Nixmas Day ' + p.day + '</span></div>' +
-          '<div style="font-size:14px;font-weight:700">' + esc(p.name) + '</div>' +
-          '<div style="font-size:11px;font-family:monospace;color:var(--muted,#8a94a6)">' + esc(p.cmd) + '</div>' +
-        '</button>'
-      )).join("") || '<div style="color:var(--muted,#8a94a6);font-size:13px">No matching packs.</div>';
-
-      const root = document.getElementById("periodic-bricks-root");
-      if (root && !root.dataset.copyWired) {
-        root.dataset.copyWired = "1";
-        root.addEventListener("click", (ev) => {
-          const btn = ev.target.closest("button[data-copy]");
-          if (!btn) return;
-          const cmd = btn.getAttribute("data-copy");
-          if (navigator.clipboard && cmd) {
-            navigator.clipboard.writeText(cmd).catch(() => {});
-            const prev = btn.style.borderColor;
-            btn.style.borderColor = "#22c55e";
-            setTimeout(() => { btn.style.borderColor = prev; }, 700);
-          }
+    if (grid && pgrid && ptData && ptData.schedule) {
+      const tiles = [];
+      const packs = [];
+      let num = 1;
+      Object.keys(ptData.schedule).sort((a, b) => Number(a) - Number(b)).forEach((dayKey) => {
+        const ep = ptData.schedule[dayKey];
+        (ep.bricks || []).forEach((b) => {
+          const stem = b.replace(/^aw/, "");
+          const sym = (stem.slice(0, 1).toUpperCase() + stem.slice(1, 3)).replace(/[^A-Za-z0-9]/g, "") || "Aw";
+          tiles.push({ num: num++, sym, name: b, day: Number(dayKey), cmd: "pip install " + b });
         });
+        if (ep.free_pack) packs.push({ name: ep.free_pack, day: Number(dayKey), cmd: "adk pack enable " + ep.free_pack });
+      });
+      const paint = (q) => {
+        const needle = String(q || "").trim().toLowerCase();
+        const ft = needle ? tiles.filter((t) => t.name.includes(needle) || ("day " + t.day).includes(needle) || t.sym.toLowerCase().includes(needle)) : tiles;
+        const fp = needle ? packs.filter((p) => p.name.includes(needle) || ("day " + p.day).includes(needle)) : packs;
+        grid.innerHTML = ft.map((t) => (
+          '<button type="button" data-copy="' + esc(t.cmd) + '" title="Click to copy: ' + esc(t.cmd) + '" ' +
+          'style="text-align:left;cursor:pointer;background:var(--surface,#0c0e13);border:1px solid var(--border,rgba(255,255,255,.12));border-radius:7px;padding:9px 10px;color:inherit;display:flex;flex-direction:column;gap:3px">' +
+            '<div style="display:flex;justify-content:space-between;font-family:monospace;font-size:10px;color:var(--muted,#8a94a6)"><span>' + String(t.num).padStart(2, "0") + '</span><span style="color:#38bdf8">Day ' + t.day + '</span></div>' +
+            '<div style="font-size:18px;font-weight:700;font-family:monospace">' + esc(t.sym) + '</div>' +
+            '<div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(t.name) + '</div>' +
+          '</button>'
+        )).join("") || '<div style="color:var(--muted,#8a94a6);font-size:13px">No matching bricks.</div>';
+        pgrid.innerHTML = fp.map((p) => (
+          '<button type="button" data-copy="' + esc(p.cmd) + '" title="Click to copy: ' + esc(p.cmd) + '" ' +
+          'style="text-align:left;cursor:pointer;background:var(--surface,#0c0e13);border:1px solid rgba(34,197,94,.32);border-radius:7px;padding:10px 12px;color:inherit;display:flex;flex-direction:column;gap:4px">' +
+            '<div style="display:flex;justify-content:space-between;font-family:monospace;font-size:10px;color:#4ade80"><span>FREE · $0</span><span>Nixmas Day ' + p.day + '</span></div>' +
+            '<div style="font-size:14px;font-weight:700">' + esc(p.name) + '</div>' +
+            '<div style="font-size:11px;font-family:monospace;color:var(--muted,#8a94a6)">' + esc(p.cmd) + '</div>' +
+          '</button>'
+        )).join("") || '<div style="color:var(--muted,#8a94a6);font-size:13px">No matching packs.</div>';
+      };
+      paint("");
+      if (inp && !inp.dataset.wired) {
+        inp.dataset.wired = "1";
+        inp.addEventListener("input", () => paint(inp.value));
       }
-    };
-
-    paint("");
-    if (inp && !inp.dataset.wired) {
-      inp.dataset.wired = "1";
-      inp.addEventListener("input", () => paint(inp.value));
     }
-  };
 
-  if (window.__aitherPeriodicData) {
-    draw(window.__aitherPeriodicData);
-    return;
-  }
-  fetch("/api/nixmas/periodic-table")
-    .then((r) => r.json())
-    .then((d) => { window.__aitherPeriodicData = d; draw(d); })
-    .catch(() => {});
+    const root = document.getElementById("periodic-bricks-root");
+    if (root && !root.dataset.copyWired) {
+      root.dataset.copyWired = "1";
+      root.addEventListener("click", (ev) => {
+        const btn = ev.target.closest("button[data-copy]");
+        if (!btn) return;
+        const cmd = btn.getAttribute("data-copy");
+        if (navigator.clipboard && cmd) {
+          navigator.clipboard.writeText(cmd).catch(() => {});
+          const prev = btn.style.borderColor;
+          btn.style.borderColor = "#22c55e";
+          setTimeout(() => { btn.style.borderColor = prev; }, 700);
+        }
+      });
+    }
+  });
 }
-
   boot();
 })();
 
