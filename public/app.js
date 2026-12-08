@@ -9264,10 +9264,6 @@ switchProject = function (n) {
   if (API.on && state.view !== "home") loadSpaceCrosslinkData(slugOf(n));
 };
 
-  boot();
-})();
-
-
 /* ── Periodic Table of aw* Bricks (s/aitherium · 75 Bricks + 11 Free Packs) ── */
 function renderPeriodicBricksView() {
   return (
@@ -9370,3 +9366,8 @@ function hydratePeriodicBricks() {
     .then((d) => { window.__aitherPeriodicData = d; draw(d); })
     .catch(() => {});
 }
+
+  boot();
+})();
+
+
