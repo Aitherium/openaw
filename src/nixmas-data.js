@@ -80,6 +80,7 @@ export const NIXMAS_FEATURED_DROP = {
   ],
   links: [
     { label: "Try Live in Browser (aitherium.com/os)", url: "https://aitherium.com/os", primary: true },
+    { label: "Multi-Turn Field Notes & Live 72h Receipts (qwen4-35b.a30.run)", url: "https://qwen4-35b.a30.run/" },
     { label: "1-Bit vs. 4-Bit on DGX Spark (+13.1 pts)", url: "https://blog.aitherium.com/blog/aitherzeal-1bit-vs-qwen4-4bit-dgx-spark-and-fusion-coding" },
     { label: "35B MoE in a Browser Tab (vs. Bonsai)", url: "https://blog.aitherium.com/blog/running-35b-moe-in-browser-webgpu-awzeal-vs-prismml-bonsai" },
     { label: "Full Capstone Release", url: "https://blog.aitherium.com/blog/aitherzeal-35b-v2-and-aitherbits-4b-capstone-release" }
@@ -111,6 +112,7 @@ export const NIXMAS_DAYS = [
       { label: "60s Launch Trailer (16:9 MP4)", url: "https://receipts.a30.run/media/nixmas-2026-day01-launch-trailer-16x9.mp4?v=20261207h" },
       { label: "Launch Trailer Vertical (9:16 MP4)", url: "https://receipts.a30.run/media/nixmas-2026-day01-launch-trailer-9x16.mp4?v=20261207h" },
       { label: "AitherZeal 35B v2 (256E + Vision + MTP) · HF", url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE" },
+      { label: "Multi-Turn Coding Field Notes & Live 72h Receipts", url: "https://qwen4-35b.a30.run/" },
       { label: "AitherZeal 35B v2 Sub-1-Bit WebGPU · HF", url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-LB2-v2" },
       { label: "AitherBits 4B v2 WebGPU / WASM · HF", url: "https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0" },
       { label: "1-Bit vs. 4-Bit on DGX Spark (+13.1 pts)", url: "https://blog.aitherium.com/blog/aitherzeal-1bit-vs-qwen4-4bit-dgx-spark-and-fusion-coding" },
