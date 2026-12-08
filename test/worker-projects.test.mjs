@@ -1998,3 +1998,49 @@ test('Gate 2 regressions: restricted relay channel stripping, badge dict normali
     regDb.close()
   }
 })
+
+test('Legacy project_world_meta table without world_link_json migrates idempotently and returns 200 on GET /api/projects, /api/projects/:slug, and /api/spaces', async () => {
+  const legacyDb = createSqliteD1()
+  try {
+    await legacyDb.exec(SCHEMA_SQL)
+    // Pre-create legacy project_world_meta WITHOUT world_link_json (matching live D1 schema before migration)
+    await legacyDb.exec(`
+      CREATE TABLE IF NOT EXISTS project_world_meta (
+        project_id TEXT PRIMARY KEY,
+        group_kind TEXT NOT NULL DEFAULT 'community',
+        workspace_slug TEXT,
+        town_parcel TEXT,
+        relay_channel TEXT,
+        updated_at TEXT
+      );
+      INSERT INTO projects (id, slug, name, description, is_hub, visibility, join_policy, position)
+        VALUES ('prj_hub', 'openaw', 'openAW', 'Hub', 1, 'public', 'open', 0);
+      INSERT INTO projects (id, slug, name, description, is_hub, visibility, join_policy, position)
+        VALUES ('prj_leg', 'legacy-world', 'Legacy World', 'World with legacy meta row', 0, 'public', 'open', 1);
+      INSERT INTO project_world_meta (project_id, group_kind, workspace_slug, town_parcel, relay_channel, updated_at)
+        VALUES ('prj_leg', 'team', 'ws-legacy', 'parcel-1', '#legacy', '2025-01-01T00:00:00.000Z');
+    `)
+
+    const mockFetch = async () => new Response(JSON.stringify({ spaces: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+    const tEnv = { ...ENV, DB: legacyDb, __SPACE_FETCH: mockFetch }
+
+    const listRes = await worker.fetch(new Request(`${ORIGIN}/api/projects`), tEnv, CTX)
+    assert.equal(listRes.status, 200, `GET /api/projects failed on legacy project_world_meta: ${await listRes.clone().text()}`)
+    const listBody = await listRes.json()
+    const legItem = listBody.projects.find((p) => p.slug === 'legacy-world')
+    assert.ok(legItem, 'legacy-world project should appear in GET /api/projects')
+    assert.equal(legItem.group_kind, 'team')
+    assert.equal(legItem.world_link, null)
+
+    const detailRes = await worker.fetch(new Request(`${ORIGIN}/api/projects/legacy-world`), tEnv, CTX)
+    assert.equal(detailRes.status, 200, `GET /api/projects/:slug failed on legacy project_world_meta: ${await detailRes.clone().text()}`)
+    const detailBody = await detailRes.json()
+    assert.equal(detailBody.project.slug, 'legacy-world')
+    assert.equal(detailBody.project.group_kind, 'team')
+
+    const spacesRes = await worker.fetch(new Request(`${ORIGIN}/api/spaces`), tEnv, CTX)
+    assert.equal(spacesRes.status, 200, `GET /api/spaces failed on legacy project_world_meta: ${await spacesRes.clone().text()}`)
+  } finally {
+    legacyDb.close()
+  }
+})

@@ -261,6 +261,11 @@ async function ensureProjectWorldMetaTable(env) {
     } catch (_) {
       // column already exists
     }
+    try {
+      await run(env, `ALTER TABLE project_world_meta ADD COLUMN ${col} ${def}`);
+    } catch (_) {
+      // column already exists
+    }
   }
   if (altered) projectSchemaCache.delete(env.DB);
   worldMetaTableReady.add(env.DB);
