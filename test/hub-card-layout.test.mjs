@@ -48,5 +48,5 @@ test('project hub cards render s/<slug> chips on a dedicated .hub-card-slug row 
 
   const html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')
   assert.match(html, /\/app\.css\?v=20261207c/)
-  assert.match(html, /\/app\.js\?v=20261207g/)
+  assert.match(html, /\/app\.js\?v=20261208a/)
 })

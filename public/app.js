@@ -571,10 +571,11 @@ function renderSide(){
       '</div>'
     : '';
   const footIdentity = (API.on && ME)
-    ? '<div class="user-foot-id" data-act="account" role="button" tabindex="0" title="Account & profile (@' + esc(ME.login) + ')">' +
-      avatar(ME.login, 24) + '<span style="color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis">@' + esc(ME.login) + '</span></div>' +
+    ? '<button type="button" class="user-foot-id" data-act="viewprofile" data-login="' + esc(ME.login) + '" title="View your openAW profile (@' + esc(ME.login) + ')">' +
+      avatar(ME.login, 24) + '<span style="color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis">@' + esc(ME.login) + '</span></button>' +
       '<div class="user-foot-actions">' +
-      '<button type="button" class="btn sm" data-act="editprofile">Profile</button>' +
+      '<button type="button" class="btn sm" data-act="editprofile">Edit</button>' +
+      '<button type="button" class="btn sm" data-act="account">Account</button>' +
       '<button type="button" class="btn sm" data-act="mcp">mcp</button>' +
       '<button type="button" class="btn sm" data-act="signout">exit</button>' +
       '</div>'
@@ -3063,7 +3064,9 @@ renderModal = function () {
     box.innerHTML = '<header><h3 id="mt">Account &amp; Linked Identities</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
       linkErr +
       '<div class="qi"><div class="row"><b>@' + esc((ME && ME.login) || "") + '</b><span class="chip i">' + esc((ME && ME.provider) === "aionyn" ? "Aionyn / Aitherium ID" : "GitHub") + '</span></div>' +
-      '<div class="pmeta">Signed in as ' + esc((ME && ME.name) || (ME && ME.login) || "") + '</div></div>' +
+      '<div class="pmeta">Signed in as ' + esc((ME && ME.name) || (ME && ME.login) || "") + '</div>' +
+      (ME && ME.login ? '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm primary" data-act="viewprofile" data-login="' + esc(ME.login) + '">View openAW Profile</button><button type="button" class="btn sm" data-act="editprofile">Edit Profile</button></div>' : '') +
+      '</div>' +
       '<div class="qi"><div class="row"><b>GitHub Repository Verification (optional)</b>' + (gh.linked ? '<span class="chip g">linked</span>' : '<span class="chip y">not linked</span>') + '</div>' +
       (gh.linked
         ? '<div class="pmeta">Connected to <a href="https://github.com/' + esc(gh.login) + '" target="_blank" rel="noopener noreferrer">github.com/' + esc(gh.login) + '</a>' + (gh.native ? ' (legacy GitHub account)' : ' · auto-verifies owned repositories &amp; merged PRs') + '</div>' +
@@ -3076,6 +3079,9 @@ renderModal = function () {
       '<div class="qi"><div class="row"><b>API &amp; MCP Tokens</b><span class="chip">agents &amp; CLI</span></div>' +
       '<div class="pmeta">Create personal <code class="ic">oaw_pat_…</code> tokens to manage projects, channels, and invites from Aither, Claude Code, or the <code class="ic">openaw</code> awpack.</div>' +
       '<div class="row" style="margin-top:8px"><button class="btn primary sm" type="button" data-act="mcp">Manage API / MCP tokens</button></div></div>' +
+      '<div class="qi"><div class="row"><b>AitherOS Workspace Settings</b><span class="chip">external</span></div>' +
+      '<div class="pmeta">Manage AitherOS cloud workspace credentials, billing, and devices on <code class="ic">app.aitherium.com</code> (uses your Aionyn / Aitherium sign-in).</div>' +
+      '<div class="row" style="margin-top:8px"><a class="btn sm" href="https://app.aitherium.com/workspace/settings" target="_blank" rel="noopener noreferrer" style="text-decoration:none">AitherOS Settings ↗</a></div></div>' +
       '</div><div class="mf"><button class="btn" data-act="closemodal">Done</button></div>';
   } else if (m && m.type === "projsettings") {
     const pm = PROJECTS.find((x) => x.n === state.project) || { n: state.project, visibility: "public", rawRole: "lead" };
@@ -3283,7 +3289,7 @@ renderModal = function () {
         ? '<span class="chip i" title="Aionyn / Aitherium Identity">✦ Aionyn Verified</span>'
         : (p.verification_tier === "github_verified" ? '<span class="chip" title="GitHub Verified">✓ GitHub Verified</span>' : '<span class="chip">Unverified</span>'));
     box.innerHTML = '<header><h3 id="mt">' + (pr ? (esc(pr.name || pr.login) + ' (@' + esc(pr.login) + ')') : 'Member Profile') + '</h3>' +
-      (isSelf ? '<button type="button" class="btn sm primary" data-act="editprofile" style="margin-right:8px">Edit / Import</button>' : '') +
+      (isSelf ? '<button type="button" class="btn sm primary" data-act="editprofile" style="margin-right:6px">Edit / Import</button><button type="button" class="btn sm" data-act="account" style="margin-right:8px">Account</button>' : '') +
       '<button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
       (m.loading ? '<div class="empty">Loading profile…</div>' : (!pr ? '<div class="empty">Profile not found.</div>' : (
         '<div class="row" style="gap:10px;align-items:center">' + avatar(pr.login, 44) +
@@ -5405,7 +5411,7 @@ function renderBuiltinAppView(app) {
     (app.localUrl ? '<a class="btn sm" href="' + esc(app.localUrl) + '" target="_blank" rel="noopener noreferrer">Open Local (' + esc(app.localUrl.replace(/^https?:\/\//, "")) + ') ↗</a>' : '') +
     (app.slug === "awpack" ? '<button type="button" class="btn sm" data-act="openawpack">Browse Pack Shelf</button>' : '') +
     (ME
-      ? '<button type="button" class="btn sm" data-act="account">' + brandIcon("aionyn", "") + ' Signed in as @' + esc(ME.login) + '</button>'
+      ? '<button type="button" class="btn sm" data-act="viewprofile" data-login="' + esc(ME.login) + '" title="View your openAW profile (@' + esc(ME.login) + ')">' + brandIcon("aionyn", "") + ' Signed in as @' + esc(ME.login) + '</button>'
       : '<button type="button" class="btn sm primary" data-act="signup">' + brandIcon("aionyn", "") + ' Create free account</button><button type="button" class="btn sm" data-act="signin">Sign in</button>') +
     '</div>' +
     '<div class="crosslink-bar" aria-label="Connected in Aitherium">' +
@@ -5858,7 +5864,7 @@ function renderEntryHome() {
           ? '<form method="post" action="/auth/github/link/start" style="margin:0"><button type="submit" class="btn sm primary">Link GitHub</button></form>'
           : '<button type="button" class="btn sm" data-act="account">Link GitHub</button>')
         : '') +
-      '<button type="button" class="btn sm" data-act="account" title="' + esc(ME.github && ME.github.linked ? ('Account & GitHub (@' + ME.github.login + ' linked)') : 'Account & settings') + '">@' + esc(ME.login) + (ME.github && ME.github.linked ? ' ✓' : '') + '</button></div>'
+      '<button type="button" class="btn sm" data-act="viewprofile" data-login="' + esc(ME.login) + '" title="View your openAW profile (@' + esc(ME.login) + ')">@' + esc(ME.login) + (ME.github && ME.github.linked ? ' ✓' : '') + '</button></div>'
     : (API.on
       ? '<div class="row" style="margin-left:auto;align-items:center;gap:6px;flex-wrap:nowrap"><button type="button" class="btn sm" data-act="signin">Sign in</button><button type="button" class="btn sm primary" data-act="signup" aria-label="Create free account">Create account</button></div>'
       : '<div class="row" style="margin-left:auto;align-items:center;gap:6px;flex-wrap:nowrap"></div>');
