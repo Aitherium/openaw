@@ -56,10 +56,30 @@ var SECURITY_HEADERS = {
 };
 function withSecurity(res, env) {
   if (res.status === 101 || res.webSocket) return res;
-  const out = new Response(res.body, res);
-  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
-  if (env && env.NOINDEX === "1") out.headers.set("X-Robots-Tag", "noindex, nofollow");
-  return out;
+  const headers = new Headers(res.headers);
+  const ct = (headers.get("content-type") || "").toLowerCase();
+  const isImageAsset = ct.startsWith("image/");
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    if (isImageAsset && (k === "Content-Security-Policy" || k === "X-Frame-Options" || k === "Cross-Origin-Opener-Policy" || k === "Cross-Origin-Resource-Policy")) {
+      continue;
+    }
+    if (!headers.has(k)) headers.set(k, v);
+  }
+  if (isImageAsset) {
+    headers.delete("Content-Security-Policy");
+    headers.delete("X-Frame-Options");
+    headers.delete("Cross-Origin-Opener-Policy");
+    headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+    if (!headers.has("Access-Control-Allow-Origin")) {
+      headers.set("Access-Control-Allow-Origin", "*");
+    }
+  }
+  if (env && env.NOINDEX === "1") headers.set("X-Robots-Tag", "noindex, nofollow");
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers
+  });
 }
 __name(withSecurity, "withSecurity");
 function json(data, status = 200, headers = {}) {
@@ -6548,9 +6568,20 @@ function page(env, { title, description, path, index = true, ld = [], body, ogTy
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(url)}">
 <meta property="og:image" content="${esc(origin)}/og.png">
+<meta property="og:image:secure_url" content="${esc(origin)}/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(title)}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${esc(origin)}/og.png">
+<meta name="twitter:image:alt" content="${esc(title)}">
 <meta name="theme-color" content="#07080b">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="${SEO_CSS_HREF}">
 <script defer src="/constellation-bar.js?v=20261203h"></script>
 ${ld.map((o) => `<script type="application/ld+json">${ldJson(o)}<\/script>`).join("\n")}
@@ -9962,6 +9993,20 @@ var NIXMAS_FALLBACK_HTML = `<!doctype html>
   <meta property="og:title" content="25 Days of Nixmas · openAW">
   <meta property="og:description" content="25 daily drops from Dec 7 to Dec 31 leading into the Jan 1, 2027 launch of Hearth — the free base desktop with family apps, tools, and your local Aither agent.">
   <meta property="og:url" content="https://www.openaw.org/nixmas">
+  <meta property="og:image" content="https://www.openaw.org/og/nixmas.png">
+  <meta property="og:image:secure_url" content="https://www.openaw.org/og/nixmas.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="25 Days of Nixmas · openAW — Daily drops leading into the Jan 1 launch of Hearth">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="25 Days of Nixmas · openAW">
+  <meta name="twitter:description" content="25 daily drops from Dec 7 to Dec 31 leading into the Jan 1, 2027 launch of Hearth — the free base desktop with family apps, tools, and your local Aither agent.">
+  <meta name="twitter:image" content="https://www.openaw.org/og/nixmas.png">
+  <meta name="twitter:image:alt" content="25 Days of Nixmas · openAW">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body>
   <main>
@@ -9971,6 +10016,15 @@ var NIXMAS_FALLBACK_HTML = `<!doctype html>
   </main>
 </body>
 </html>`;
+
+function replaceOrInsertMetaTag(htmlDoc, attrName, attrValue, content) {
+  const escapedAttr = attrValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`<meta\\s+${attrName}="${escapedAttr}"\\s+content="[^"]*"\\s*\\/?>`, "i");
+  const tag = `<meta ${attrName}="${attrValue}" content="${esc(content)}">`;
+  if (re.test(htmlDoc)) return htmlDoc.replace(re, tag);
+  return htmlDoc.replace(/<\/head>/i, `${tag}\n</head>`);
+}
+__name(replaceOrInsertMetaTag, "replaceOrInsertMetaTag");
 
 function injectNixmasDayMeta(html, day, origin, nowMs) {
   const cleanOrigin = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
@@ -9982,14 +10036,30 @@ function injectNixmasDayMeta(html, day, origin, nowMs) {
     ? day.description
     : `Sealed Nixmas drop (${day.category}): ${day.teaser} Unlocks ${day.date_label} at 16:00 UTC on openAW.`;
   const canonicalUrl = `${cleanOrigin}/nixmas/day/${day.day}`;
+  const dayPad = String(day.day).padStart(2, "0");
+  const imageUrl = `${cleanOrigin}/og/nixmas-day-${dayPad}-${unlocked ? "live" : "sealed"}.png`;
+  const imageAlt = unlocked
+    ? `Day ${day.day}: ${day.title} — 25 Days of Nixmas on openAW`
+    : `Day ${day.day} of 25 Days of Nixmas — Sealed drop unlocking ${day.date_label} at 16:00 UTC on openAW`;
 
   let out = String(html || NIXMAS_FALLBACK_HTML);
   out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${esc(pageTitle)}</title>`);
-  out = out.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${esc(pageDesc)}">`);
+  out = replaceOrInsertMetaTag(out, "name", "description", pageDesc);
   out = out.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, `<link rel="canonical" href="${esc(canonicalUrl)}">`);
-  out = out.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:title" content="${esc(pageTitle)}">`);
-  out = out.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:description" content="${esc(pageDesc)}">`);
-  out = out.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i, `<meta property="og:url" content="${esc(canonicalUrl)}">`);
+  out = replaceOrInsertMetaTag(out, "property", "og:title", pageTitle);
+  out = replaceOrInsertMetaTag(out, "property", "og:description", pageDesc);
+  out = replaceOrInsertMetaTag(out, "property", "og:url", canonicalUrl);
+  out = replaceOrInsertMetaTag(out, "property", "og:image", imageUrl);
+  out = replaceOrInsertMetaTag(out, "property", "og:image:secure_url", imageUrl);
+  out = replaceOrInsertMetaTag(out, "property", "og:image:type", "image/png");
+  out = replaceOrInsertMetaTag(out, "property", "og:image:width", "1200");
+  out = replaceOrInsertMetaTag(out, "property", "og:image:height", "630");
+  out = replaceOrInsertMetaTag(out, "property", "og:image:alt", imageAlt);
+  out = replaceOrInsertMetaTag(out, "name", "twitter:card", "summary_large_image");
+  out = replaceOrInsertMetaTag(out, "name", "twitter:title", pageTitle);
+  out = replaceOrInsertMetaTag(out, "name", "twitter:description", pageDesc);
+  out = replaceOrInsertMetaTag(out, "name", "twitter:image", imageUrl);
+  out = replaceOrInsertMetaTag(out, "name", "twitter:image:alt", imageAlt);
   out = out.replace(/<html\b([^>]*)>/i, `<html$1 data-nixmas-day="${day.day}">`);
   return out;
 }
@@ -10034,9 +10104,11 @@ async function handleNixmasPage(req, env, url, dayNum = null) {
     html = NIXMAS_FALLBACK_HTML;
   }
 
+  const origin = (appOrigin(env) || (url && url.origin) || "https://www.openaw.org").replace(/\/+$/, "");
   if (day) {
-    const origin = appOrigin(env) || (url && url.origin) || "https://www.openaw.org";
     html = injectNixmasDayMeta(html, day, origin, Date.now());
+  } else if (origin !== "https://www.openaw.org") {
+    html = html.replace(/https:\/\/www\.openaw\.org\/og\/nixmas\.png/g, `${origin}/og/nixmas.png`);
   }
 
   const headers = assetHeaders || new Headers(cacheHeaders);

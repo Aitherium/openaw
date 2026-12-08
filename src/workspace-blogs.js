@@ -1445,9 +1445,34 @@ export async function handlePublicBlogPage(req, env, url, appOrigin) {
     }).join("\n");
 
     const currentPath = `/b/${encodeURIComponent(site.slug)}${trackFilter ? `/${trackFilter}` : ""}`;
+    const cleanOrigin = origin.replace(/\/+$/, "");
+    const siteTitle = `${site.name} — ${trackFilter ? (trackFilter === "journal" ? site.journal_label : site.eng_label) : "Blog"} · openAW`;
+    const siteDesc = site.description || site.name;
+    const siteCanonical = `${cleanOrigin}${currentPath}`;
+    const siteOgImage = `${cleanOrigin}/og.png`;
     const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${htmlEscape(site.name)} — ${trackFilter ? htmlEscape(trackFilter === "journal" ? site.journal_label : site.eng_label) : "Blog"} · openAW</title>
-<meta name="description" content="${htmlEscape(site.description || site.name)}">
+<title>${htmlEscape(siteTitle)}</title>
+<meta name="description" content="${htmlEscape(siteDesc)}">
+<link rel="canonical" href="${htmlEscape(siteCanonical)}">
+<meta property="og:site_name" content="openAW — Open Access World">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${htmlEscape(siteTitle)}">
+<meta property="og:description" content="${htmlEscape(siteDesc)}">
+<meta property="og:url" content="${htmlEscape(siteCanonical)}">
+<meta property="og:image" content="${htmlEscape(siteOgImage)}">
+<meta property="og:image:secure_url" content="${htmlEscape(siteOgImage)}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${htmlEscape(siteTitle)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${htmlEscape(siteTitle)}">
+<meta name="twitter:description" content="${htmlEscape(siteDesc)}">
+<meta name="twitter:image" content="${htmlEscape(siteOgImage)}">
+<meta name="twitter:image:alt" content="${htmlEscape(siteTitle)}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="alternate" type="application/rss+xml" title="${htmlEscape(site.name)} ${htmlEscape(site.eng_label)} RSS" href="${htmlEscape(site.urls.rss_engineering)}">
 <link rel="alternate" type="application/rss+xml" title="${htmlEscape(site.name)} ${htmlEscape(site.journal_label)} RSS" href="${htmlEscape(site.urls.rss_journal)}">
 <link rel="alternate" type="application/feed+json" title="${htmlEscape(site.name)} JSON Feed" href="${htmlEscape(site.urls.json_feed)}">
@@ -1500,20 +1525,34 @@ export async function handlePublicBlogPage(req, env, url, appOrigin) {
   const label = post.track === "journal" ? site.journal_label : site.eng_label;
   const pillCls = post.track === "journal" ? "pill-jrn" : "pill-eng";
 
+  const cleanOrigin = origin.replace(/\/+$/, "");
+  const isCustomCover = Boolean(post.cover_image);
   const ogImage = post.cover_image
-    ? (post.cover_image.startsWith("/") ? `${origin.replace(/\/+$/, "")}${post.cover_image}` : post.cover_image)
-    : "";
+    ? (post.cover_image.startsWith("/") ? `${cleanOrigin}${post.cover_image}` : post.cover_image)
+    : `${cleanOrigin}/og.png`;
   const articlePath = `/b/${encodeURIComponent(site.slug)}/${encodeURIComponent(post.slug)}`;
 
   const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${htmlEscape(post.title)} — ${htmlEscape(site.name)}</title>
 <meta name="description" content="${htmlEscape(post.excerpt || post.title)}">
 <link rel="canonical" href="${htmlEscape(post.canonical_url)}">
+<meta property="og:site_name" content="openAW — Open Access World">
 <meta property="og:type" content="article">
 <meta property="og:title" content="${htmlEscape(post.title)}">
 <meta property="og:description" content="${htmlEscape(post.excerpt || post.title)}">
 <meta property="og:url" content="${htmlEscape(post.hosted_url)}">
-${ogImage ? `<meta property="og:image" content="${htmlEscape(ogImage)}">` : ""}
+<meta property="og:image" content="${htmlEscape(ogImage)}">
+<meta property="og:image:secure_url" content="${htmlEscape(ogImage)}">
+${!isCustomCover ? `<meta property="og:image:type" content="image/png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">` : ""}
+<meta property="og:image:alt" content="${htmlEscape(post.title)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${htmlEscape(post.title)}">
+<meta name="twitter:description" content="${htmlEscape(post.excerpt || post.title)}">
+<meta name="twitter:image" content="${htmlEscape(ogImage)}">
+<meta name="twitter:image:alt" content="${htmlEscape(post.title)}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>${READER_CSS}</style></head>
 <body>
   <header class="top">

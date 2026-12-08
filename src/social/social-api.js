@@ -2462,11 +2462,20 @@ export async function renderOgPermalink(env, urlInput, deps = {}) {
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(canonicalUrl)}">
 <meta property="og:image" content="${esc(origin)}/og.png">
+<meta property="og:image:secure_url" content="${esc(origin)}/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(title)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${esc(origin)}/og.png">
+<meta name="twitter:image:alt" content="${esc(title)}">
 <meta name="theme-color" content="#07080b">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/seo.css">
 <script defer src="/constellation-bar.js?v=20261203h"></script>
 <meta http-equiv="refresh" content="0;url=${esc(hashRoute)}">

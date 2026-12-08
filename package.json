@@ -3,6 +3,7 @@
   "private": true,
   "name": "openaw-app",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "build:og": "python3.11 tools/build-og-assets.py"
   }
 }
