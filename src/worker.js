@@ -1010,6 +1010,17 @@ async function ensureSpaceElementsTables(env) {
     updated_at TEXT NOT NULL
   )`);
   await run(env, `CREATE INDEX IF NOT EXISTS idx_member_shortlinks_user ON member_shortlinks(user_id, created_at)`);
+  await run(env, `CREATE TABLE IF NOT EXISTS link_reports (
+    id TEXT PRIMARY KEY,
+    slug TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '',
+    reporter_hash TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT NOT NULL
+  )`);
+  await run(env, `CREATE INDEX IF NOT EXISTS idx_link_reports_slug ON link_reports(slug, created_at)`);
 }
 
 const RESERVED_SHORTLINKS = new Set([
@@ -1017,6 +1028,19 @@ const RESERVED_SHORTLINKS = new Set([
   "blog", "docs", "discord", "download", "github", "hearth", "help", "login", "logout",
   "nixmas", "openaw", "privacy", "receipts", "register", "s", "settings", "status", "support", "terms", "www"
 ]);
+
+async function checkIndexTrust(targetUrl) {
+  try {
+    const u = `https://index.aitherium.com/api/trust/check?url=${encodeURIComponent(targetUrl)}`;
+    const r = await fetch(u, { headers: { "User-Agent": "openaw-trust-gate/1.0" }, signal: AbortSignal.timeout(2500) });
+    if (r.ok) {
+      const d = await r.json().catch(() => ({}));
+      const verdict = String(d.verdict || d.status || "ok").toLowerCase();
+      return { checked: true, verdict, score: d.score ?? null, blocked: ["malicious", "phishing", "blocked", "malware"].includes(verdict) };
+    }
+  } catch {}
+  return { checked: false, verdict: "pending_index", score: null, blocked: false };
+}
 
 async function fetchGitHubRepoHtml(env, repoSpec, filePath, ref = "main") {
   const cleanRepo = String(repoSpec || "").trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "");
@@ -3393,6 +3417,68 @@ var ROUTES = [
     await run(env, "UPDATE space_custom_pages SET html_body = ?, updated_at = ? WHERE id = ?", synced.html, nowIso, row.id);
     return json({ ok: true, page_slug: pageSlug, bytes: synced.html.length, updated_at: nowIso });
   }],
+  ["GET", /^\/api\/shortlinks\/([\w-]+)\/trust$/, async ({ env }, slug) => {
+    await ensureSpaceElementsTables(env);
+    const clean = String(slug || "").toLowerCase();
+    const row = await one(env, "SELECT slug, owner_login, space_slug, space_url, target_url, created_at FROM member_shortlinks WHERE slug = ?", clean);
+    const rep = await one(env, "SELECT COUNT(DISTINCT reporter_hash) AS n FROM link_reports WHERE slug = ?", clean);
+    const reportCount = Number(rep && rep.n || 0);
+    return json({
+      ok: true,
+      slug: clean,
+      found: !!row,
+      short_url: `https://a30.link/${clean}`,
+      report_url: `https://a30.report/?slug=${encodeURIComponent(clean)}`,
+      trust_portal: "https://index.aitherium.com",
+      report_count: reportCount,
+      quarantined: reportCount >= 3,
+      attribution: row ? {
+        owner_login: row.owner_login,
+        space_slug: row.space_slug,
+        space_url: row.space_url,
+        target_url: row.target_url,
+        created_at: row.created_at,
+      } : null,
+    });
+  }],
+  ["POST", /^\/api\/report-link$/, async ({ req, env }) => {
+    await ensureSpaceElementsTables(env);
+    const body = await readJson(req);
+    const slug = str(body.slug || "", 60, { min: 0, name: "slug" }).toLowerCase().replace(/[^a-z0-9-]/g, "");
+    const url = str(body.url || "", 500, { min: 0, name: "url" });
+    if (!slug && !url) fail(400, "invalid", "Provide slug or url to report");
+    const reason = str(body.reason || "suspicious", 40, { min: 2, name: "reason" });
+    const details = str(body.details || "", 500, { min: 0, name: "details" });
+    const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "anon";
+    const hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("a30report:" + ip));
+    const reporterHash = Array.from(new Uint8Array(hashBuf)).slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const id = "rpt_" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    const nowIso = new Date().toISOString();
+    await run(
+      env,
+      "INSERT INTO link_reports (id, slug, url, reason, details, reporter_hash, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'open', ?)",
+      id, slug, url, reason, details, reporterHash, nowIso
+    );
+    let quarantined = false;
+    if (slug) {
+      const cnt = await one(env, "SELECT COUNT(DISTINCT reporter_hash) AS n FROM link_reports WHERE slug = ?", slug);
+      if (Number(cnt && cnt.n || 0) >= 3) {
+        quarantined = true;
+        if (env.A30LINK_DB) {
+          await env.A30LINK_DB.prepare("DELETE FROM links WHERE slug = ?").bind(slug).run().catch(() => {});
+        }
+      }
+    }
+    return json({
+      ok: true,
+      report_id: id,
+      slug,
+      url,
+      quarantined,
+      report_portal: "https://a30.report",
+      trust_portal: "https://index.aitherium.com",
+    }, 201);
+  }],
   ["GET", /^\/api\/me\/shortlinks$/, async ({ env, user }) => {
     if (!user) fail(401, "unauthorized", "Sign in required");
     await ensureSpaceElementsTables(env);
@@ -3432,11 +3518,16 @@ var ROUTES = [
     const nowIso = new Date().toISOString();
     const ownerLogin = user.login || user.id;
     const note = str(body.note || (spaceSlug ? `s/${spaceSlug} by @${ownerLogin} (${spaceUrl})` : `openAW member @${ownerLogin} (${spaceUrl})`), 240, { min: 0, name: "note" });
+    const trust = await checkIndexTrust(targetUrl);
+    if (trust.blocked) fail(403, "trust_blocked", `URL blocked by index.aitherium.com Trust & Reputation (${trust.verdict})`);
     const specJson = JSON.stringify({
       source: "openaw-member",
       owner_login: ownerLogin,
       space_slug: spaceSlug,
       space_url: spaceUrl,
+      trust_verdict: trust.verdict,
+      trust_portal: "https://index.aitherium.com",
+      report_url: `https://a30.report/?slug=${encodeURIComponent(rawSlug)}`,
     });
     if (env.A30LINK_DB) {
       const takenGlobal = await env.A30LINK_DB.prepare("SELECT slug, spec FROM links WHERE slug = ?").bind(rawSlug).first();
