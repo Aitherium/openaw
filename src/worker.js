@@ -236,15 +236,130 @@ async function ensurePrivateOverridesTable(env) {
   privateOverridesReady.add(env.DB);
 }
 __name(ensurePrivateOverridesTable, "ensurePrivateOverridesTable");
+var VALID_GROUP_KINDS = /* @__PURE__ */ new Set(["community", "team", "family"]);
+var worldMetaTableReady = new WeakSet();
+async function ensureProjectWorldMetaTable(env) {
+  if (!env || !env.DB) return;
+  if (worldMetaTableReady.has(env.DB)) return;
+  await run(
+    env,
+    `CREATE TABLE IF NOT EXISTS project_world_meta (
+      project_id TEXT PRIMARY KEY,
+      group_kind TEXT NOT NULL DEFAULT 'community',
+      world_link_json TEXT,
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    )`
+  );
+  let altered = false;
+  for (const [col, def] of [
+    ["group_kind", "TEXT NOT NULL DEFAULT 'community'"],
+    ["world_link_json", "TEXT"]
+  ]) {
+    try {
+      await run(env, `ALTER TABLE projects ADD COLUMN ${col} ${def}`);
+      altered = true;
+    } catch (_) {
+      // column already exists
+    }
+  }
+  if (altered) projectSchemaCache.delete(env.DB);
+  worldMetaTableReady.add(env.DB);
+}
+__name(ensureProjectWorldMetaTable, "ensureProjectWorldMetaTable");
+async function upsertWorldMeta(env, projectId, { group_kind = "community", world_link = null } = {}) {
+  if (!env || !env.DB || !projectId) return;
+  await ensureProjectWorldMetaTable(env);
+  const gk = VALID_GROUP_KINDS.has(String(group_kind || "").toLowerCase()) ? String(group_kind).toLowerCase() : "community";
+  const wlJson = world_link ? (typeof world_link === "string" ? world_link : JSON.stringify(world_link)) : null;
+  await run(
+    env,
+    "INSERT OR REPLACE INTO project_world_meta (project_id, group_kind, world_link_json, updated_at) VALUES (?,?,?,?)",
+    projectId,
+    gk,
+    wlJson,
+    nowIso()
+  );
+}
+__name(upsertWorldMeta, "upsertWorldMeta");
+function normalizeGroupKind(raw, fallback = "community") {
+  if (raw === void 0) return fallback;
+  if (typeof raw !== "string") fail(400, "invalid", "group_kind must be community, team, or family");
+  const gk = raw.trim().toLowerCase();
+  if (!VALID_GROUP_KINDS.has(gk)) fail(400, "invalid", "group_kind must be community, team, or family");
+  return gk;
+}
+__name(normalizeGroupKind, "normalizeGroupKind");
+function normalizeWorldLink(raw, existing = null) {
+  if (raw === void 0) return existing || null;
+  if (raw === null) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) fail(400, "invalid", "world_link must be an object or null");
+  const base = existing && typeof existing === "object" ? { ...existing } : {};
+  const setSlugField = (key, re, label) => {
+    if (!(key in raw)) return;
+    const v = raw[key];
+    if (v === null || v === "") {
+      delete base[key];
+      return;
+    }
+    if (typeof v !== "string") fail(400, "invalid", `world_link.${key} must be text`);
+    let s = v.trim();
+    if (!s) {
+      delete base[key];
+      return;
+    }
+    if (key === "relay_channel") {
+      if (!s.startsWith("#")) s = "#" + s;
+      s = s.toLowerCase();
+    } else {
+      s = s.toLowerCase();
+    }
+    if (!re.test(s)) fail(400, "invalid", `Invalid world_link.${label}`);
+    base[key] = s;
+  };
+  setSlugField("workspace_slug", /^[a-z0-9][a-z0-9._-]{0,63}$/, "workspace_slug");
+  setSlugField("town_parcel", /^[a-z0-9][a-z0-9:._-]{0,79}$/, "town_parcel");
+  setSlugField("relay_channel", /^#[a-z0-9][a-z0-9._-]{0,62}$/, "relay_channel");
+  const out = {};
+  if (base.workspace_slug) out.workspace_slug = base.workspace_slug;
+  if (base.town_parcel) out.town_parcel = base.town_parcel;
+  if (base.relay_channel) out.relay_channel = base.relay_channel;
+  return Object.keys(out).length ? out : null;
+}
+__name(normalizeWorldLink, "normalizeWorldLink");
 async function effectiveProject(env, p) {
   if (!p) return null;
-  if (p.visibility === "private" || p.visibility === "hidden") return { ...p, visibility: "private" };
-  if (!env || !env.DB) return p;
-  const info = await getProjectSchemaInfo(env);
-  if (info.allowsPrivate) return p;
-  await ensurePrivateOverridesTable(env);
-  const ov = await one(env, "SELECT visibility FROM project_privacy WHERE project_id = ?", p.id);
-  return ov && ov.visibility ? { ...p, visibility: ov.visibility } : p;
+  let out = p;
+  if (p.visibility === "hidden") out = { ...out, visibility: "private" };
+  if (env && env.DB) {
+    await ensureProjectWorldMetaTable(env);
+    const wm = await one(env, "SELECT group_kind, world_link_json FROM project_world_meta WHERE project_id = ?", p.id);
+    const wmGk = String((wm && wm.group_kind) || "").toLowerCase();
+    const pGk = String(p.group_kind || "").toLowerCase();
+    const rawGk = (wmGk === "family" || pGk === "family") ? "family" : (wmGk || pGk || "community");
+    const groupKind = VALID_GROUP_KINDS.has(rawGk) ? rawGk : "community";
+    const worldLink = parseJson((wm && wm.world_link_json) || p.world_link_json || null, null);
+    out = { ...out, group_kind: groupKind, world_link: worldLink };
+    if (groupKind === "family") {
+      return { ...out, visibility: "private", join_policy: "invite" };
+    }
+    if (out.visibility !== "private") {
+      const info = await getProjectSchemaInfo(env);
+      if (!info.allowsPrivate) {
+        await ensurePrivateOverridesTable(env);
+        const ov = await one(env, "SELECT visibility FROM project_privacy WHERE project_id = ?", p.id);
+        if (ov && ov.visibility) out = { ...out, visibility: ov.visibility === "hidden" ? "private" : ov.visibility };
+      }
+    }
+    return out;
+  }
+  const gk = VALID_GROUP_KINDS.has(String(out.group_kind || "").toLowerCase()) ? String(out.group_kind).toLowerCase() : "community";
+  const wl = out.world_link || parseJson(out.world_link_json || null, null);
+  return {
+    ...out,
+    group_kind: gk,
+    world_link: wl,
+    ...(gk === "family" ? { visibility: "private", join_policy: "invite" } : {})
+  };
 }
 __name(effectiveProject, "effectiveProject");
 var projectBySlug = /* @__PURE__ */ __name(async (env, slug) => effectiveProject(env, await one(env, "SELECT * FROM projects WHERE slug = ?", String(slug || "").toLowerCase())), "projectBySlug");
@@ -252,15 +367,21 @@ var projectById = /* @__PURE__ */ __name(async (env, id) => effectiveProject(env
 var hubProject = /* @__PURE__ */ __name((env) => one(env, "SELECT * FROM projects WHERE is_hub = 1 LIMIT 1"), "hubProject");
 var membershipOf = /* @__PURE__ */ __name((env, projectId, userId) => userId ? one(env, "SELECT * FROM memberships WHERE project_id = ? AND user_id = ?", projectId, userId) : null, "membershipOf");
 async function listProjects(env, user) {
+  await ensureProjectWorldMetaTable(env);
   const info = await getProjectSchemaInfo(env);
   let rows;
   if (info.allowsPrivate) {
     rows = await all(
       env,
       `SELECT p.id, p.slug, p.name, p.description, p.repo_full_name, p.is_hub, p.visibility, p.join_policy, p.discussion_policy,
+              CASE WHEN LOWER(COALESCE(wm.group_kind, '')) = 'family' OR LOWER(COALESCE(p.group_kind, '')) = 'family' THEN 'family' ELSE COALESCE(wm.group_kind, p.group_kind, 'community') END AS group_kind,
+              COALESCE(wm.world_link_json, p.world_link_json) AS world_link_json,
               m.role, m.banned_at AS member_banned
-         FROM projects p LEFT JOIN memberships m ON m.project_id = p.id AND m.user_id = ?
-        WHERE p.visibility = 'public' OR (m.role IS NOT NULL AND m.banned_at IS NULL)
+         FROM projects p
+         LEFT JOIN project_world_meta wm ON wm.project_id = p.id
+         LEFT JOIN memberships m ON m.project_id = p.id AND m.user_id = ?
+        WHERE (p.visibility = 'public' AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family')
+           OR (m.role IS NOT NULL AND m.banned_at IS NULL)
         ORDER BY p.is_hub DESC, p.position, p.name`,
       user ? user.id : null
     );
@@ -270,27 +391,34 @@ async function listProjects(env, user) {
       env,
       `SELECT p.id, p.slug, p.name, p.description, p.repo_full_name, p.is_hub,
               COALESCE(pp.visibility, p.visibility) AS visibility, p.join_policy, p.discussion_policy,
+              CASE WHEN LOWER(COALESCE(wm.group_kind, '')) = 'family' OR LOWER(COALESCE(p.group_kind, '')) = 'family' THEN 'family' ELSE COALESCE(wm.group_kind, p.group_kind, 'community') END AS group_kind,
+              COALESCE(wm.world_link_json, p.world_link_json) AS world_link_json,
               m.role, m.banned_at AS member_banned
          FROM projects p
          LEFT JOIN project_privacy pp ON pp.project_id = p.id
+         LEFT JOIN project_world_meta wm ON wm.project_id = p.id
          LEFT JOIN memberships m ON m.project_id = p.id AND m.user_id = ?
-        WHERE COALESCE(pp.visibility, p.visibility) = 'public' OR (m.role IS NOT NULL AND m.banned_at IS NULL)
+        WHERE (COALESCE(pp.visibility, p.visibility) = 'public' AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family')
+           OR (m.role IS NOT NULL AND m.banned_at IS NULL)
         ORDER BY p.is_hub DESC, p.position, p.name`,
       user ? user.id : null
     );
   }
   await ensureSpaceLinksTable(env);
   await ensureWikiLinksTable(env);
-  const linkRows = await all(env, "SELECT project_id, space_handle, space_url, display_name, entity_type, mood_emoji, mood_text, bio_excerpt, visitors, synced_at FROM project_space_links");
+  const linkRows = await all(env, "SELECT project_id, space_handle, space_url, display_name, entity_type, mood_emoji, mood_text, bio_excerpt, visitors, readme_card_json, aionyn_verified, synced_at FROM project_space_links");
   const linkByPid = new Map(linkRows.map((l) => [l.project_id, {
     handle: l.space_handle,
     space_url: l.space_url,
     edit_url: "https://aitherium.com/spaces/edit/",
+    aionyn_url: "https://aionyn.aitherium.com/",
     display_name: l.display_name || l.space_handle,
     entity_type: l.entity_type || "member",
     mood: { emoji: l.mood_emoji || "", text: l.mood_text || "" },
     bio_excerpt: l.bio_excerpt || "",
     visitors: Number(l.visitors || 0),
+    readme_card: sanitizeReadmeCard(parseJson(l.readme_card_json, null)),
+    aionyn_verified: Boolean(Number(l.aionyn_verified || 0)),
     synced_at: l.synced_at || null
   }]));
   const wikiRows = await all(env, "SELECT project_id, wiki_type, base_url, api_url, site_name, main_page, page_count, synced_at FROM project_wiki_links");
@@ -303,20 +431,27 @@ async function listProjects(env, user) {
     page_count: Number(w.page_count || 0),
     synced_at: w.synced_at || null
   }]));
-  return rows.map((p) => ({
-    slug: p.slug,
-    name: p.name,
-    description: p.description,
-    repo: p.repo_full_name,
-    is_hub: !!p.is_hub,
-    visibility: (p.visibility === "hidden" ? "private" : p.visibility) || "public",
-    join_policy: p.join_policy === "open" ? "open" : "invite",
-    discussion_policy: p.discussion_policy,
-    joined: !!p.role && !p.member_banned,
-    role: p.member_banned ? "visitor" : p.role || null,
-    space_link: linkByPid.get(p.id) || null,
-    wiki_link: wikiByPid.get(p.id) || null
-  }));
+  return rows.map((p) => {
+    const gk = VALID_GROUP_KINDS.has(String(p.group_kind || "").toLowerCase()) ? String(p.group_kind).toLowerCase() : "community";
+    const vis = gk === "family" ? "private" : ((p.visibility === "hidden" ? "private" : p.visibility) || "public");
+    const jp = gk === "family" ? "invite" : (p.join_policy === "open" ? "open" : "invite");
+    return {
+      slug: p.slug,
+      name: p.name,
+      description: p.description,
+      repo: p.repo_full_name,
+      is_hub: !!p.is_hub,
+      visibility: vis,
+      group_kind: gk,
+      world_link: parseJson(p.world_link_json, null),
+      join_policy: jp,
+      discussion_policy: p.discussion_policy,
+      joined: !!p.role && !p.member_banned,
+      role: p.member_banned ? "visitor" : p.role || null,
+      space_link: linkByPid.get(p.id) || null,
+      wiki_link: wikiByPid.get(p.id) || null
+    };
+  });
 }
 __name(listProjects, "listProjects");
 var RESERVED_PROJECT_SLUGS = /* @__PURE__ */ new Set([
@@ -385,12 +520,24 @@ async function ensureSpaceLinksTable(env) {
       theme_json TEXT,
       standing_json TEXT,
       guestbook_count INTEGER NOT NULL DEFAULT 0,
+      readme_card_json TEXT,
+      aionyn_verified INTEGER NOT NULL DEFAULT 0,
       sync_mode TEXT NOT NULL DEFAULT 'bidirectional',
       synced_at TEXT,
       linked_by TEXT,
       updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )`
   );
+  for (const [col, def] of [
+    ["readme_card_json", "TEXT"],
+    ["aionyn_verified", "INTEGER NOT NULL DEFAULT 0"]
+  ]) {
+    try {
+      await run(env, `ALTER TABLE project_space_links ADD COLUMN ${col} ${def}`);
+    } catch (_) {
+      // column already exists
+    }
+  }
   spaceLinksTableReady.add(env.DB);
 }
 __name(ensureSpaceLinksTable, "ensureSpaceLinksTable");
@@ -408,6 +555,110 @@ function stripHtmlToText(htmlStr, maxLen = 360) {
   return String(htmlStr || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/\s+/g, " ").trim().slice(0, maxLen);
 }
 __name(stripHtmlToText, "stripHtmlToText");
+function stripMarkdownToText(mdStr, maxLen = 360) {
+  return String(mdStr || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/[*_~>]+/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+__name(stripMarkdownToText, "stripMarkdownToText");
+var RESTRICTED_RELAY_EXACT = /* @__PURE__ */ new Set([
+  "ops", "decisions", "agents", "family", "internal", "private", "admin",
+  "security-ops", "incidents", "secrets", "enclave", "hearth", "audit", "modqueue"
+]);
+var RESTRICTED_RELAY_PREFIXES = [
+  "session-", "ops-", "decisions-", "agents-", "family-", "internal-", "private-", "admin-", "enclave-", "hearth-"
+];
+function isRestrictedRelayChannel(ch) {
+  const bare = String(ch || "").trim().toLowerCase().replace(/^#+/, "");
+  if (!bare || !/^[a-z0-9][a-z0-9._-]{0,61}$/.test(bare)) return true;
+  if (RESTRICTED_RELAY_EXACT.has(bare)) return true;
+  return RESTRICTED_RELAY_PREFIXES.some((pfx) => bare.startsWith(pfx));
+}
+__name(isRestrictedRelayChannel, "isRestrictedRelayChannel");
+function sanitizeReadmeCard(rawBlock) {
+  if (!rawBlock || typeof rawBlock !== "object") return null;
+  const rc = (rawBlock.config && typeof rawBlock.config === "object") ? rawBlock.config : rawBlock;
+  if (!rc || typeof rc !== "object") return null;
+  const title = String(rc.title || "").trim().slice(0, 120);
+  const tagline = String(rc.tagline || "").trim().slice(0, 240);
+  const rawColor = String(rc.accent_color || rc.accentColor || "").trim();
+  const accentColor = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(rawColor) ? rawColor.toLowerCase() : "";
+  const excerpt = stripMarkdownToText(rc.excerpt || rc.markdown || "", 360);
+  const badges = [];
+  const seenBadges = new Set();
+  if (Array.isArray(rc.badges)) {
+    for (const item of rc.badges) {
+      let rawBadge = "";
+      if (typeof item === "string") {
+        rawBadge = item;
+      } else if (item && typeof item === "object") {
+        const candidate = item.alt ?? item.label ?? item.title ?? item.name ?? item.text ?? "";
+        if (typeof candidate === "string") rawBadge = candidate;
+      }
+      const b = rawBadge.trim().slice(0, 40);
+      const k = b.toLowerCase();
+      if (!b || seenBadges.has(k)) continue;
+      seenBadges.add(k);
+      badges.push(b);
+      if (badges.length >= 8) break;
+    }
+  }
+  const rawConst = (rc.constellation && typeof rc.constellation === "object") ? rc.constellation : {};
+  const cleanStr = (v, max = 80) => String(v || "").trim().slice(0, max);
+  const cleanList = (arr, { lower = false, hashPrefix = false, maxLen = 40, filterFn = null } = {}) => {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    const seen = new Set();
+    for (const it of arr) {
+      if (typeof it !== "string" && typeof it !== "number") continue;
+      let s = String(it || "").trim().slice(0, maxLen);
+      if (!s) continue;
+      if (lower) s = s.toLowerCase();
+      if (hashPrefix && !s.startsWith("#")) s = "#" + s;
+      if (filterFn && !filterFn(s)) continue;
+      const k = s.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(s);
+      if (out.length >= 8) break;
+    }
+    return out;
+  };
+  const constellation = {
+    audience: cleanStr(rawConst.audience, 24).toLowerCase(),
+    town_parcel: cleanStr(rawConst.town_parcel, 80),
+    openaw_project: cleanStr(rawConst.openaw_project, 80),
+    shadowbroker_topics: cleanList(rawConst.shadowbroker_topics, { lower: true, maxLen: 32 }),
+    relay_channels: cleanList(rawConst.relay_channels, {
+      lower: true,
+      hashPrefix: true,
+      maxLen: 64,
+      filterFn: (ch) => !isRestrictedRelayChannel(ch)
+    }),
+    aionyn_feed: Boolean(rawConst.aionyn_feed),
+    workspace_id: cleanStr(rawConst.workspace_id, 80),
+    academy_id: cleanStr(rawConst.academy_id, 80),
+    classroom_id: cleanStr(rawConst.classroom_id, 80),
+    enclave_id: cleanStr(rawConst.enclave_id, 80)
+  };
+  return {
+    title,
+    tagline,
+    accent_color: accentColor,
+    excerpt,
+    badges,
+    constellation
+  };
+}
+__name(sanitizeReadmeCard, "sanitizeReadmeCard");
 function suggestedSpaceHandle(project) {
   const sl = String((project && project.slug) || "").toLowerCase();
   if (sl === "aitherium" || sl === "aither-core-sovereign-enterprise-in-a-box") return "aither";
@@ -435,6 +686,8 @@ function serializeSpaceLink(row) {
     theme: parseJson(row.theme_json, null),
     standing: parseJson(row.standing_json, null),
     guestbook_count: Number(row.guestbook_count || 0),
+    readme_card: sanitizeReadmeCard(parseJson(row.readme_card_json, null)),
+    aionyn_verified: Boolean(Number(row.aionyn_verified || 0)),
     sync_mode: row.sync_mode || "bidirectional",
     synced_at: row.synced_at || null,
     updated_at: row.updated_at || null
@@ -490,13 +743,18 @@ async function fetchLiveAitherSpace(env, rawHandle, fetchFn = fetch) {
   const cfg = (detail.config && typeof detail.config === "object") ? detail.config : {};
   const blocks = Array.isArray(cfg.blocks) ? cfg.blocks : [];
   const bioBlock = blocks.find((b) => b && b.type === "bio" && b.config && b.config.html);
-  const bioExcerpt = stripHtmlToText((bioBlock && bioBlock.config.html) || cfg.about_text || (cfg.mood && cfg.mood.text) || "", 360);
+  const readmeBlock = blocks.find((b) => b && b.type === "readme_card");
+  const readmeCard = sanitizeReadmeCard(readmeBlock);
+  const bioExcerpt = stripHtmlToText((bioBlock && bioBlock.config.html) || cfg.about_text || (readmeCard && (readmeCard.excerpt || readmeCard.tagline)) || (cfg.mood && cfg.mood.text) || "", 360);
   const moodObj = (cfg.mood && typeof cfg.mood === "object") ? cfg.mood : {};
-  const displayName = (standing && standing.display_name) || detail.display_name || canonical;
+  const displayName = (standing && standing.display_name) || detail.display_name || (readmeCard && readmeCard.title) || canonical;
   const entityType = detail.entity_type || (standing && standing.entity_type) || (detail.source === "agent" ? "agent" : "space");
   const visitors = Number(detail.visitors && typeof detail.visitors === "object" ? (detail.visitors.total || detail.visitors.count || 0) : (detail.visitors || 0));
   const gbEntries = Array.isArray(guestbook && guestbook.entries) ? guestbook.entries : [];
   const gbCount = Number((guestbook && guestbook.total) || gbEntries.length || 0);
+  const aionynVerified = typeof detail.aionyn_verified === "boolean"
+    ? detail.aionyn_verified
+    : Boolean(detail.envelope && detail.envelope.sig && detail.envelope.pubkey && detail.source && detail.source !== "platform" && detail.live !== false);
   return {
     handle: canonical,
     space_url: spaceViewUrl(canonical),
@@ -517,6 +775,8 @@ async function fetchLiveAitherSpace(env, rawHandle, fetchFn = fetch) {
     } : null,
     guestbook_count: gbCount,
     guestbook: gbEntries.slice(0, 10),
+    readme_card: readmeCard,
+    aionyn_verified: aionynVerified,
     live: detail.live !== false,
     synced_at: nowIso()
   };
@@ -539,28 +799,46 @@ async function fetchAitherSpacesDirectory(env, { q = "", limit = 65 } = {}, fetc
     source = "d1-cache";
   }
   await ensureSpaceLinksTable(env);
+  await ensureProjectWorldMetaTable(env);
   const linkedRows = env && env.DB
-    ? await all(env, `SELECT l.space_handle, l.display_name, l.entity_type, l.mood_emoji, l.mood_text, l.visitors, p.slug AS project_slug, p.name AS project_name, p.visibility
-        FROM project_space_links l JOIN projects p ON p.id = l.project_id`)
+    ? await all(env, `SELECT l.space_handle, l.display_name, l.entity_type, l.mood_emoji, l.mood_text, l.visitors, l.readme_card_json, l.aionyn_verified,
+                             p.slug AS project_slug, p.name AS project_name, p.visibility,
+                             CASE WHEN LOWER(COALESCE(wm.group_kind, '')) = 'family' OR LOWER(COALESCE(p.group_kind, '')) = 'family' THEN 'family' ELSE COALESCE(wm.group_kind, p.group_kind, 'community') END AS group_kind
+                        FROM project_space_links l
+                        JOIN projects p ON p.id = l.project_id
+                        LEFT JOIN project_world_meta wm ON wm.project_id = p.id`)
     : [];
   const linkedByHandle = new Map();
+  const cachedByHandle = new Map();
   for (const r of linkedRows) {
-    if (r.visibility === "public") {
-      linkedByHandle.set(String(r.space_handle).toLowerCase(), { slug: r.project_slug, name: r.project_name });
+    const hKey = String(r.space_handle).toLowerCase();
+    if (r.visibility === "public" && r.group_kind !== "family") {
+      linkedByHandle.set(hKey, { slug: r.project_slug, name: r.project_name });
+      cachedByHandle.set(hKey, {
+        readme_card: sanitizeReadmeCard(parseJson(r.readme_card_json, null)),
+        aionyn_verified: Boolean(Number(r.aionyn_verified || 0))
+      });
     }
   }
   if (!rawSpaces.length && linkedRows.length) {
-    rawSpaces = linkedRows.map((r) => ({
+    rawSpaces = linkedRows.filter((r) => r.visibility === "public" && r.group_kind !== "family").map((r) => ({
       username: r.space_handle,
       display_name: r.display_name || r.space_handle,
       entity_type: r.entity_type || "space",
-      mood: { emoji: r.mood_emoji || "", text: r.mood_text || "" }
+      mood: { emoji: r.mood_emoji || "", text: r.mood_text || "" },
+      readme_card: sanitizeReadmeCard(parseJson(r.readme_card_json, null)),
+      aionyn_verified: Boolean(Number(r.aionyn_verified || 0))
     }));
   }
   const needle = String(q || "").trim().toLowerCase();
   const normalized = rawSpaces.map((s) => {
     const handle = String(s.username || s.handle || "").trim().toLowerCase();
     const mood = (s.mood && typeof s.mood === "object") ? s.mood : {};
+    const cached = cachedByHandle.get(handle) || null;
+    const rc = (s.readme_card ? sanitizeReadmeCard(s.readme_card) : null) || (cached && cached.readme_card) || null;
+    const av = typeof s.aionyn_verified === "boolean"
+      ? s.aionyn_verified
+      : Boolean(cached && cached.aionyn_verified);
     return {
       handle,
       display_name: String(s.display_name || handle),
@@ -569,6 +847,8 @@ async function fetchAitherSpacesDirectory(env, { q = "", limit = 65 } = {}, fetc
       mood: { emoji: String(mood.emoji || ""), text: String(mood.text || "") },
       theme_preview: s.theme_preview || null,
       space_url: spaceViewUrl(handle),
+      readme_card: rc,
+      aionyn_verified: av,
       linked_project: linkedByHandle.get(handle) || null
     };
   }).filter((s) => s.handle && (!needle || `${s.handle} ${s.display_name} ${s.alias || ""} ${s.entity_type} ${s.mood.text}`.toLowerCase().includes(needle)));
@@ -583,8 +863,8 @@ async function linkAndSyncProjectSpace({ env, ctx, user, project, handle, syncDe
   await run(
     env,
     `INSERT INTO project_space_links
-      (project_id, space_handle, space_url, display_name, entity_type, mood_emoji, mood_text, bio_excerpt, visitors, theme_json, standing_json, guestbook_count, sync_mode, synced_at, linked_by, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      (project_id, space_handle, space_url, display_name, entity_type, mood_emoji, mood_text, bio_excerpt, visitors, theme_json, standing_json, guestbook_count, readme_card_json, aionyn_verified, sync_mode, synced_at, linked_by, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
      ON CONFLICT(project_id) DO UPDATE SET
       space_handle=excluded.space_handle,
       space_url=excluded.space_url,
@@ -597,6 +877,8 @@ async function linkAndSyncProjectSpace({ env, ctx, user, project, handle, syncDe
       theme_json=excluded.theme_json,
       standing_json=excluded.standing_json,
       guestbook_count=excluded.guestbook_count,
+      readme_card_json=excluded.readme_card_json,
+      aionyn_verified=excluded.aionyn_verified,
       synced_at=excluded.synced_at,
       linked_by=excluded.linked_by,
       updated_at=excluded.updated_at`,
@@ -612,6 +894,8 @@ async function linkAndSyncProjectSpace({ env, ctx, user, project, handle, syncDe
     snap.theme ? JSON.stringify(snap.theme) : null,
     snap.standing ? JSON.stringify(snap.standing) : null,
     snap.guestbook_count,
+    snap.readme_card ? JSON.stringify(snap.readme_card) : null,
+    snap.aionyn_verified ? 1 : 0,
     "bidirectional",
     now,
     user ? user.id : null,
@@ -2062,13 +2346,14 @@ function can(action, { user, membership, project, channel, thread }) {
   const role = effectiveRole(user, membership);
   const r = RANK[role];
   if (action === "read") {
+    if (project && project.group_kind === "family") return r >= 1;
     if (project.visibility === "public" || project.visibility === "unlisted") return true;
     return r >= 1;
   }
   if (!user || user.banned_at) return false;
   switch (action) {
     case "join":
-      return !membership && project.visibility !== "private" && project.join_policy === "open";
+      return !membership && (!project || project.group_kind !== "family") && project.visibility !== "private" && project.join_policy === "open";
     case "report":
       return true;
     case "react":
@@ -2548,7 +2833,8 @@ var ROUTES = [
     );
     const commSlug = String(body.community_slug || "").trim().toLowerCase();
     if (commSlug) {
-      const proj = await one(env, "SELECT id FROM projects WHERE slug = ? AND visibility = 'public'", commSlug);
+      await ensureProjectWorldMetaTable(env);
+      const proj = await one(env, "SELECT p.id FROM projects p LEFT JOIN project_world_meta wm ON wm.project_id = p.id WHERE p.slug = ? AND p.visibility = 'public' AND COALESCE(wm.group_kind, p.group_kind, 'community') != 'family'", commSlug);
       if (proj) {
         try {
           await run(env, "INSERT OR IGNORE INTO memberships (project_id, user_id, role) VALUES (?, ?, 'contributor')", proj.id, target.id);
@@ -2571,6 +2857,7 @@ var ROUTES = [
     const membership = await membershipOf(env, project.id, user && user.id);
     if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
     const channels = (await channelsOf(env, project.id)).map(serializeChannel);
+    const spaceLink = await getProjectSpaceLink(env, project.id);
     return json({
       project: {
         slug: project.slug,
@@ -2579,25 +2866,37 @@ var ROUTES = [
         repo: project.repo_full_name,
         is_hub: !!project.is_hub,
         visibility: project.visibility || "public",
+        group_kind: project.group_kind || "community",
+        world_link: project.world_link || null,
         join_policy: project.join_policy === "open" ? "open" : "invite",
         discussion_policy: project.discussion_policy,
         joined: !!membership && !membership.banned_at,
-        role: membership && !membership.banned_at ? membership.role : null
+        role: membership && !membership.banned_at ? membership.role : null,
+        space_link: spaceLink
       },
       channels
     });
   }],
   ["POST", /^\/api\/projects$/, async ({ req, env, user }) => {
     requireAccountAge(env, user);
+    await ensureProjectWorldMetaTable(env);
     const body = await readJson(req);
     const name = str(body.name, 60, { min: 2, name: "name" });
     const rawSlug = body.slug ? str(body.slug, 48, { min: 2, name: "slug" }) : name;
     const slug = slugify(rawSlug).slice(0, 48);
     if (slug.length < 2 || RESERVED_PROJECT_SLUGS.has(slug)) fail(400, "invalid", "Choose a different project slug");
     if (await projectBySlug(env, slug)) fail(409, "exists", "A project with that slug already exists");
+    const groupKind = normalizeGroupKind(body.group_kind, "community");
     const visibility = body.visibility === void 0 ? "private" : String(body.visibility).toLowerCase();
     if (!VALID_VISIBILITIES.has(visibility)) fail(400, "invalid", "visibility must be private, unlisted, or public");
-    const joinPolicy = visibility === "private" ? "invite" : (VALID_JOIN_POLICIES.has(body.join_policy) ? body.join_policy : "open");
+    if (groupKind === "family" && visibility !== "private") {
+      fail(400, "invalid", "Family groups must have private visibility");
+    }
+    if (groupKind === "family" && body.join_policy !== void 0 && String(body.join_policy).toLowerCase() !== "invite") {
+      fail(400, "invalid", "Family groups must be invite-only");
+    }
+    const worldLink = normalizeWorldLink(body.world_link, null);
+    const joinPolicy = (groupKind === "family" || visibility === "private") ? "invite" : (VALID_JOIN_POLICIES.has(body.join_policy) ? body.join_policy : "open");
     const discussionPolicy = body.discussion_policy === "contributors" ? "contributors" : "members";
     const description = typeof body.description === "string" ? str(body.description, 400, { name: "description" }) : "";
     const repo = normalizeRepo(body.repo);
@@ -2609,6 +2908,7 @@ var ROUTES = [
     const pos = await one(env, "SELECT COALESCE(MAX(position), 0) + 1 AS p FROM projects");
     const id = newId("prj");
     const now = nowIso();
+    const worldLinkJson = worldLink ? JSON.stringify(worldLink) : null;
     const colMap = {
       id,
       slug,
@@ -2619,6 +2919,8 @@ var ROUTES = [
       visibility: dbVisibility,
       join_policy: dbJoinPolicy,
       discussion_policy: discussionPolicy,
+      group_kind: groupKind,
+      world_link_json: worldLinkJson,
       position: (pos && pos.p) || 1
     };
     for (const reqCol of info.notNullNoDef) {
@@ -2636,21 +2938,24 @@ var ROUTES = [
         env.DB.prepare(`INSERT INTO projects (${insertCols.join(", ")}) VALUES (${placeholders})`).bind(...insertVals),
         env.DB.prepare(
           "INSERT INTO memberships (project_id, user_id, role, coc_accepted_at) VALUES (?,?,'owner',?)"
-        ).bind(id, user.id, now)
+        ).bind(id, user.id, now),
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO project_world_meta (project_id, group_kind, world_link_json, updated_at) VALUES (?,?,?,?)"
+        ).bind(id, groupKind, worldLinkJson, now)
       ]);
       if (!info.allowsPrivate && visibility === "private") {
         await ensurePrivateOverridesTable(env);
         await run(env, "INSERT OR REPLACE INTO project_privacy (project_id, visibility, updated_at) VALUES (?,?,?)", id, "private", now);
       }
       await seedProjectChannels(env, id, { visibility, repo });
-      await audit(env, { projectId: id, actorId: user.id, action: "project.create", target: slug, detail: { visibility, join_policy: joinPolicy } });
+      await audit(env, { projectId: id, actorId: user.id, action: "project.create", target: slug, detail: { visibility, join_policy: joinPolicy, group_kind: groupKind, world_link: worldLink } });
     } catch (err) {
       console.error("project.create failed", err && err.message);
       fail(400, "create_failed", `Could not create project: ${String((err && err.message) || "database error").slice(0, 160)}`);
     }
     const channels = (await channelsOf(env, id)).map(serializeChannel);
     return json({
-      project: { slug, name, description, repo, is_hub: false, visibility, join_policy: joinPolicy, discussion_policy: discussionPolicy, joined: true, role: "owner" },
+      project: { slug, name, description, repo, is_hub: false, visibility, group_kind: groupKind, world_link: worldLink, join_policy: joinPolicy, discussion_policy: discussionPolicy, joined: true, role: "owner" },
       channels
     }, 201);
   }],
@@ -2658,7 +2963,7 @@ var ROUTES = [
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
     if (membership && !membership.banned_at) return json({ ok: true, role: membership.role });
-    if (project.visibility === "private") fail(404, "not_found", "Project not found");
+    if (project.visibility === "private" || project.group_kind === "family") fail(404, "not_found", "Project not found");
     if (!can("join", { user, membership, project })) deny("This project is invite-only");
     const body = await readJson(req);
     if (body.coc !== true) fail(400, "coc_required", "Accept the project's Code of Conduct to join");
@@ -2679,6 +2984,7 @@ var ROUTES = [
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
     if (!can("lead", { user, membership, project })) deny("Leads only");
+    await ensureProjectWorldMetaTable(env);
     const body = await readJson(req);
     const sets = [], args = [], detail = {};
     if (body.discussion_policy !== void 0) {
@@ -2693,6 +2999,7 @@ var ROUTES = [
       const repo = normalizeRepo(body.repo);
       sets.push("repo_full_name = ?"); args.push(repo); detail.repo = repo;
     }
+    const nextGroupKind = body.group_kind !== void 0 ? normalizeGroupKind(body.group_kind, project.group_kind || "community") : (project.group_kind || "community");
     let nextVisibility = project.visibility;
     const schemaInfo = await getProjectSchemaInfo(env);
     if (body.visibility !== void 0) {
@@ -2701,17 +3008,49 @@ var ROUTES = [
       const v = String(body.visibility).toLowerCase();
       if (!VALID_VISIBILITIES.has(v)) fail(400, "invalid", "visibility must be private, unlisted, or public");
       nextVisibility = v;
-      const dbVis = v === "private" ? schemaInfo.privateValue : v;
-      sets.push("visibility = ?"); args.push(dbVis); detail.visibility = v;
-      if (v === "private") { sets.push("join_policy = ?"); args.push(schemaInfo.invitePolicy); detail.join_policy = "invite"; }
     }
-    if (body.join_policy !== void 0 && nextVisibility !== "private") {
+    if (nextGroupKind === "family" && nextVisibility !== "private") {
+      fail(400, "invalid", "Family groups must remain private");
+    }
+    if (body.visibility !== void 0) {
+      const dbVis = nextVisibility === "private" ? schemaInfo.privateValue : nextVisibility;
+      sets.push("visibility = ?"); args.push(dbVis); detail.visibility = nextVisibility;
+      if (nextVisibility === "private") { sets.push("join_policy = ?"); args.push(schemaInfo.invitePolicy); detail.join_policy = "invite"; }
+    }
+    if (body.join_policy !== void 0 && nextVisibility !== "private" && nextGroupKind !== "family") {
       if (!can("owner", { user, membership, project })) deny("Only the project owner can change join policy");
       if (!VALID_JOIN_POLICIES.has(body.join_policy)) fail(400, "invalid", "join_policy must be open or invite");
       sets.push("join_policy = ?"); args.push(body.join_policy === "open" ? "open" : schemaInfo.invitePolicy); detail.join_policy = body.join_policy;
     }
-    if (!sets.length) fail(400, "invalid", "Nothing to update");
-    await run(env, `UPDATE projects SET ${sets.join(", ")} WHERE id = ?`, ...args, project.id);
+    let metaChanged = false;
+    let nextWorldLink = project.world_link || null;
+    if (body.group_kind !== void 0) {
+      if (!can("owner", { user, membership, project })) deny("Only the project owner can change group_kind");
+      if (project.is_hub && nextGroupKind !== "community") fail(400, "invalid", "The openAW hub must remain a community");
+      metaChanged = true;
+      detail.group_kind = nextGroupKind;
+      if (schemaInfo.cols.has("group_kind")) { sets.push("group_kind = ?"); args.push(nextGroupKind); }
+    }
+    if (body.world_link !== void 0) {
+      nextWorldLink = normalizeWorldLink(body.world_link, project.world_link || null);
+      metaChanged = true;
+      detail.world_link = nextWorldLink;
+      if (schemaInfo.cols.has("world_link_json")) { sets.push("world_link_json = ?"); args.push(nextWorldLink ? JSON.stringify(nextWorldLink) : null); }
+    }
+    if (!sets.length && !metaChanged) fail(400, "invalid", "Nothing to update");
+    if (sets.length) {
+      await run(env, `UPDATE projects SET ${sets.join(", ")} WHERE id = ?`, ...args, project.id);
+    }
+    if (metaChanged) {
+      await run(
+        env,
+        "INSERT OR REPLACE INTO project_world_meta (project_id, group_kind, world_link_json, updated_at) VALUES (?,?,?,?)",
+        project.id,
+        nextGroupKind,
+        nextWorldLink ? JSON.stringify(nextWorldLink) : null,
+        nowIso()
+      );
+    }
     if (body.visibility !== void 0 && !schemaInfo.allowsPrivate) {
       await ensurePrivateOverridesTable(env);
       if (nextVisibility === "private") {
@@ -2725,7 +3064,20 @@ var ROUTES = [
     }
     await audit(env, { projectId: project.id, actorId: user.id, action: "project.update", detail });
     const updated = await projectById(env, project.id);
-    return json({ ok: true, project: { slug: updated.slug, name: updated.name, description: updated.description, repo: updated.repo_full_name, visibility: updated.visibility, join_policy: updated.join_policy, discussion_policy: updated.discussion_policy } });
+    return json({
+      ok: true,
+      project: {
+        slug: updated.slug,
+        name: updated.name,
+        description: updated.description,
+        repo: updated.repo_full_name,
+        visibility: updated.visibility,
+        group_kind: updated.group_kind || "community",
+        world_link: updated.world_link || null,
+        join_policy: updated.join_policy,
+        discussion_policy: updated.discussion_policy
+      }
+    });
   }],
   ["DELETE", /^\/api\/projects\/([\w-]+)$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
@@ -2745,6 +3097,7 @@ var ROUTES = [
     await safeRun("DELETE FROM channels WHERE project_id = ?", project.id);
     await safeRun("DELETE FROM project_invites WHERE project_id = ?", project.id);
     await safeRun("DELETE FROM project_privacy WHERE project_id = ?", project.id);
+    await safeRun("DELETE FROM project_world_meta WHERE project_id = ?", project.id);
     await safeRun("DELETE FROM project_integrations WHERE project_id = ?", project.id);
     await safeRun("DELETE FROM project_space_links WHERE project_id = ?", project.id);
     await safeRun("DELETE FROM project_wiki_links WHERE project_id = ?", project.id);
@@ -2771,7 +3124,19 @@ var ROUTES = [
     const spaceLink = await getProjectSpaceLink(env, project.id);
     const wikiLink = await getProjectWikiLink(env, project.id, false);
     return json({
-      project: { slug: project.slug, name: project.name, description: project.description, repo: project.repo_full_name, visibility: project.visibility || "public", join_policy: project.join_policy, discussion_policy: project.discussion_policy, space_link: spaceLink, wiki_link: wikiLink },
+      project: {
+        slug: project.slug,
+        name: project.name,
+        description: project.description,
+        repo: project.repo_full_name,
+        visibility: project.visibility || "public",
+        group_kind: project.group_kind || "community",
+        world_link: project.world_link || null,
+        join_policy: project.join_policy,
+        discussion_policy: project.discussion_policy,
+        space_link: spaceLink,
+        wiki_link: wikiLink
+      },
       role: effectiveRole(user, membership),
       joined: !!membership && !membership.banned_at,
       channels
@@ -2933,7 +3298,17 @@ var ROUTES = [
       await run(env, "INSERT INTO memberships (project_id, user_id, role, coc_accepted_at) VALUES (?,?,?,?)", project.id, user.id, grantedRole, nowIso());
     }
     await audit(env, { projectId: project.id, actorId: user.id, action: "invite.accept", target: inv.id, detail: { role: grantedRole } });
-    return json({ ok: true, project: { slug: project.slug, name: project.name, visibility: project.visibility || "public" }, role: grantedRole });
+    return json({
+      ok: true,
+      project: {
+        slug: project.slug,
+        name: project.name,
+        visibility: project.visibility || "public",
+        group_kind: project.group_kind || "community",
+        world_link: project.world_link || null
+      },
+      role: grantedRole
+    });
   }],
   ["POST", /^\/api\/projects\/([\w-]+)\/channels$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
@@ -3204,21 +3579,30 @@ var ROUTES = [
   ["GET", /^\/api\/search$/, async ({ env, user, url }) => {
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
     if (q.length < 2) return json({ threads: [], messages: [] });
+    await ensureProjectWorldMetaTable(env);
+    const info = await getProjectSchemaInfo(env);
+    if (!info.allowsPrivate) await ensurePrivateOverridesTable(env);
     const like = "%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%";
     const slug = url.searchParams.get("project");
     const uid = user && !user.banned_at ? user.id : null;
+    const pubExpr = info.allowsPrivate
+      ? "(p.visibility = 'public' AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family')"
+      : "(COALESCE(pp.visibility, p.visibility) = 'public' AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family')";
+    const ppJoin = info.allowsPrivate ? "" : "LEFT JOIN project_privacy pp ON pp.project_id = p.id";
     const visClause = uid
-      ? "(p.visibility = 'public' OR EXISTS (SELECT 1 FROM memberships sm WHERE sm.project_id = p.id AND sm.user_id = ? AND sm.banned_at IS NULL))"
-      : "p.visibility = 'public'";
+      ? `(${pubExpr} OR EXISTS (SELECT 1 FROM memberships sm WHERE sm.project_id = p.id AND sm.user_id = ? AND sm.banned_at IS NULL))`
+      : pubExpr;
     const tArgs = uid ? [uid, slug, slug, like, like, q] : [slug, slug, like, like, q];
     const mArgs = uid ? [uid, slug, slug, like] : [slug, slug, like];
     const threads = await all(env, `SELECT t.id, t.title, t.kind, c.key AS channel_key, c.name AS channel_name, p.slug, p.name AS project_name
       FROM threads t JOIN channels c ON c.id = t.channel_id JOIN projects p ON p.id = t.project_id
+      LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin}
       WHERE ${visClause} AND t.deleted_at IS NULL AND (? IS NULL OR p.slug = ?)
         AND (t.title LIKE ? ESCAPE '\\' OR t.body LIKE ? ESCAPE '\\' OR ('#' || t.external_number) = ?)
       ORDER BY t.last_activity_at DESC LIMIT 10`, ...tArgs);
     const messages = await all(env, `SELECT m.id, substr(m.body, 1, 160) AS body, u.login, c.key AS channel_key, c.name AS channel_name, p.slug, p.name AS project_name
       FROM messages m JOIN channels c ON c.id = m.channel_id JOIN projects p ON p.id = c.project_id JOIN users u ON u.id = m.author_id
+      LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin}
       WHERE ${visClause} AND m.deleted_at IS NULL AND m.thread_id IS NULL AND c.type IN ('text','info') AND (? IS NULL OR p.slug = ?)
         AND m.body LIKE ? ESCAPE '\\' ORDER BY m.id DESC LIMIT 10`, ...mArgs);
     return json({ threads, messages });
@@ -3452,8 +3836,9 @@ var ROUTES = [
   ["GET", /^\/api\/spaces\/([a-zA-Z0-9._-]+)$/, async ({ env }, handle) => {
     const snap = await fetchLiveAitherSpace(env, handle, env.__SPACE_FETCH || fetch);
     await ensureSpaceLinksTable(env);
+    await ensureProjectWorldMetaTable(env);
     const linked = env && env.DB
-      ? await one(env, "SELECT p.slug, p.name, p.visibility FROM project_space_links l JOIN projects p ON p.id = l.project_id WHERE lower(l.space_handle) = lower(?) AND p.visibility = 'public' LIMIT 1", snap.handle)
+      ? await one(env, "SELECT p.slug, p.name, p.visibility FROM project_space_links l JOIN projects p ON p.id = l.project_id LEFT JOIN project_world_meta wm ON wm.project_id = p.id WHERE lower(l.space_handle) = lower(?) AND p.visibility = 'public' AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family' LIMIT 1", snap.handle)
       : null;
     return json({ space: snap, linked_project: linked ? { slug: linked.slug, name: linked.name } : null }, 200, { "cache-control": "public, max-age=30" });
   }],
@@ -3520,16 +3905,25 @@ var ROUTES = [
   }],
   // ----- Automated Collective News Wire -----
   ["GET", /^\/api\/news$/, async ({ env, url }) => {
+    await ensureProjectWorldMetaTable(env);
+    const info = await getProjectSchemaInfo(env);
+    if (!info.allowsPrivate) await ensurePrivateOverridesTable(env);
     const limit = Math.max(1, Math.min(50, Number(url.searchParams.get("limit") || 25)));
+    const visExpr = info.allowsPrivate
+      ? "p.visibility = 'public'"
+      : "COALESCE(pp.visibility, p.visibility) = 'public'";
+    const ppJoin = info.allowsPrivate ? "" : "LEFT JOIN project_privacy pp ON pp.project_id = p.id";
     const rows = await all(
       env,
       `SELECT t.id, t.title, t.body, t.tags, t.created_at, t.updated_at,
               p.slug AS project_slug, p.name AS project_name, c.key AS channel_key, u.login AS author
          FROM threads t
          JOIN projects p ON p.id = t.project_id
+         LEFT JOIN project_world_meta wm ON wm.project_id = p.id
+         ${ppJoin}
          JOIN channels c ON c.id = t.channel_id
          JOIN users u ON u.id = t.author_id
-        WHERE t.deleted_at IS NULL AND p.visibility = 'public'
+        WHERE t.deleted_at IS NULL AND ${visExpr} AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family'
           AND (LOWER(t.title) LIKE '%news roundup%' OR LOWER(t.title) LIKE '%breaking%' OR LOWER(t.title) LIKE '%news wire%' OR LOWER(t.title) LIKE '%news:%' OR LOWER(c.key) = 'news')
         ORDER BY t.created_at DESC
         LIMIT ?`,
@@ -3607,12 +4001,14 @@ var ROUTES = [
     const uids = rows.map((r) => r.id);
     const spacesByUser = new Map();
     if (uids.length) {
+      await ensureProjectWorldMetaTable(env);
       const ph = uids.map(() => "?").join(",");
       const mRows = await all(
         env,
         `SELECT m.user_id, m.role, p.slug, p.name
            FROM memberships m JOIN projects p ON p.id = m.project_id
-          WHERE m.user_id IN (${ph}) AND m.banned_at IS NULL AND p.visibility = 'public'
+           LEFT JOIN project_world_meta wm ON wm.project_id = p.id
+          WHERE m.user_id IN (${ph}) AND m.banned_at IS NULL AND p.visibility = 'public' AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family'
           ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'lead' THEN 1 WHEN 'contributor' THEN 2 ELSE 3 END, p.name`,
         ...uids
       );
@@ -3627,6 +4023,7 @@ var ROUTES = [
   ["GET", /^\/api\/profiles\/([\w.-]+)$/, async ({ env, user }, login) => {
     await ensureMemberProfilesTable(env);
     await ensureGithubLinksTable(env);
+    await ensureProjectWorldMetaTable(env);
     const row = await one(
       env,
       `SELECT u.id, u.login, u.name, u.avatar_url, u.github_id,
@@ -3648,15 +4045,17 @@ var ROUTES = [
     const visibleSlugs = new Set(visible.map((p) => p.slug));
     const mRows = await all(
       env,
-      `SELECT m.role, p.slug, p.name, p.visibility
+      `SELECT m.role, p.slug, p.name, p.visibility,
+              CASE WHEN LOWER(COALESCE(wm.group_kind, '')) = 'family' OR LOWER(COALESCE(p.group_kind, '')) = 'family' THEN 'family' ELSE COALESCE(wm.group_kind, p.group_kind, 'community') END AS group_kind
          FROM memberships m JOIN projects p ON p.id = m.project_id
+         LEFT JOIN project_world_meta wm ON wm.project_id = p.id
         WHERE m.user_id = ? AND m.banned_at IS NULL
         ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'lead' THEN 1 WHEN 'contributor' THEN 2 ELSE 3 END, p.name`,
       row.id
     );
-    const spaces = mRows.filter((r) => r.visibility === "public" || visibleSlugs.has(r.slug)).map((r) => ({ slug: r.slug, name: r.name, role: r.role }));
-    const tCount = await one(env, "SELECT COUNT(*) AS n FROM threads t JOIN projects p ON p.id = t.project_id WHERE t.author_id = ? AND t.deleted_at IS NULL AND p.visibility = 'public'", row.id);
-    const msgCount = await one(env, "SELECT COUNT(*) AS n FROM messages m JOIN channels c ON c.id = m.channel_id JOIN projects p ON p.id = c.project_id WHERE m.author_id = ? AND m.deleted_at IS NULL AND p.visibility = 'public'", row.id);
+    const spaces = mRows.filter((r) => visibleSlugs.has(r.slug) && r.group_kind !== "family").map((r) => ({ slug: r.slug, name: r.name, role: r.role }));
+    const tCount = await one(env, "SELECT COUNT(*) AS n FROM threads t JOIN projects p ON p.id = t.project_id LEFT JOIN project_world_meta wm ON wm.project_id = p.id WHERE t.author_id = ? AND t.deleted_at IS NULL AND p.visibility = 'public' AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family'", row.id);
+    const msgCount = await one(env, "SELECT COUNT(*) AS n FROM messages m JOIN channels c ON c.id = m.channel_id JOIN projects p ON p.id = c.project_id LEFT JOIN project_world_meta wm ON wm.project_id = p.id WHERE m.author_id = ? AND m.deleted_at IS NULL AND p.visibility = 'public' AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family'", row.id);
     return json({
       profile: {
         ...serializeMemberProfile(row),
@@ -3830,6 +4229,8 @@ var socialDeps = {
   html, esc, appOrigin, audit, ensureMemberProfilesTable, getMemberProfile, projectBySlug, projectById
 };
 ROUTES.push(...createSocialRoutes(socialDeps));
+const socialFeedAlias = ROUTES.find(([m, re]) => m === "GET" && re.test("/api/feed"));
+if (socialFeedAlias) ROUTES.push(["GET", /^\/api\/social\/feed$/, socialFeedAlias[2]]);
 ROUTES.push(...createTaskRoutes({ ...socialDeps, projectGithubToken }));
 ROUTES.push(...createDocRoutes({ ...socialDeps, projectGithubToken }));
 ROUTES.push(...createRealtimeRoutes(socialDeps));
@@ -3844,6 +4245,8 @@ var crosslinkDeps = {
   RESERVED_PROJECT_SLUGS,
   getProjectSchemaInfo,
   ensurePrivateOverridesTable,
+  ensureProjectWorldMetaTable,
+  upsertWorldMeta,
   seedProjectChannels,
   VALID_VISIBILITIES,
   requireAccountAge
@@ -3946,6 +4349,16 @@ var TOOLS = [
       slug: { type: "string", minLength: 2, maxLength: 48 },
       description: { type: "string", maxLength: 400 },
       visibility: { type: "string", enum: ["private", "unlisted", "public"], default: "private" },
+      group_kind: { type: "string", enum: ["community", "team", "family"], default: "community" },
+      world_link: {
+        type: ["object", "null"],
+        properties: {
+          workspace_slug: { type: ["string", "null"] },
+          town_parcel: { type: ["string", "null"] },
+          relay_channel: { type: ["string", "null"] }
+        },
+        additionalProperties: false
+      },
       repo: { type: "string", description: "Optional GitHub repo owner/name" }
     }, required: ["name"], additionalProperties: false },
     annotations: wr
@@ -3953,12 +4366,22 @@ var TOOLS = [
   {
     name: "update_project",
     title: "Update project settings",
-    description: "Update a project's description, repo, visibility, join_policy, or discussion_policy (leads/owners). Requires write scope.",
+    description: "Update a project's description, repo, visibility, group_kind, world_link, join_policy, or discussion_policy (leads/owners). Requires write scope.",
     inputSchema: { type: "object", properties: {
       project: { type: "string" },
       description: { type: "string", maxLength: 400 },
       repo: { type: "string" },
       visibility: { type: "string", enum: ["private", "unlisted", "public"] },
+      group_kind: { type: "string", enum: ["community", "team", "family"] },
+      world_link: {
+        type: ["object", "null"],
+        properties: {
+          workspace_slug: { type: ["string", "null"] },
+          town_parcel: { type: ["string", "null"] },
+          relay_channel: { type: ["string", "null"] }
+        },
+        additionalProperties: false
+      },
       join_policy: { type: "string", enum: ["open", "invite"] },
       discussion_policy: { type: "string", enum: ["members", "contributors"] }
     }, required: ["project"], additionalProperties: false },
@@ -4291,38 +4714,42 @@ async function callTool(name, args, { env, ctx, user }) {
     const t = await threadById(env, need(args.thread_id, "thread_id"), user.id);
     if (!t) throw new ToolError("Thread not found");
     const channel = await one(env, "SELECT * FROM channels WHERE id = ?", t.channel_id);
-    const project = await one(env, "SELECT * FROM projects WHERE id = ?", t.project_id);
+    const project = await projectById(env, t.project_id);
     const membership = await membershipOf(env, project.id, user.id);
     if (!can("read", { user, membership, project })) throw new ToolError("Thread not found");
     return { thread: serializeThread(t), messages: await listMessages(env, { channel, threadId: t.id, limit: 100, viewerId: user.id }) };
   }
   if (name === "search") {
+    await ensureProjectWorldMetaTable(env);
     const q = need(args.query, "query").slice(0, 100);
     const like = "%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%";
     const slug = typeof args.project === "string" ? args.project : null;
-    const visClause = "(p.visibility = 'public' OR EXISTS (SELECT 1 FROM memberships sm WHERE sm.project_id = p.id AND sm.user_id = ? AND sm.banned_at IS NULL))";
+    const visClause = "((p.visibility = 'public' AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family') OR EXISTS (SELECT 1 FROM memberships sm WHERE sm.project_id = p.id AND sm.user_id = ? AND sm.banned_at IS NULL))";
     const threads = await all(env, `SELECT t.id, t.title, c.key AS channel, p.slug AS project FROM threads t
-      JOIN channels c ON c.id = t.channel_id JOIN projects p ON p.id = t.project_id
+      JOIN channels c ON c.id = t.channel_id JOIN projects p ON p.id = t.project_id LEFT JOIN project_world_meta wm ON wm.project_id = p.id
       WHERE ${visClause} AND t.deleted_at IS NULL AND (? IS NULL OR p.slug = ?) AND (t.title LIKE ? ESCAPE '\\' OR t.body LIKE ? ESCAPE '\\')
       ORDER BY t.last_activity_at DESC LIMIT 10`, user.id, slug, slug, like, like);
     const messages = await all(env, `SELECT m.id, substr(m.body,1,200) AS body, u.login AS author, c.key AS channel, p.slug AS project FROM messages m
-      JOIN channels c ON c.id = m.channel_id JOIN projects p ON p.id = c.project_id JOIN users u ON u.id = m.author_id
+      JOIN channels c ON c.id = m.channel_id JOIN projects p ON p.id = c.project_id LEFT JOIN project_world_meta wm ON wm.project_id = p.id JOIN users u ON u.id = m.author_id
       WHERE ${visClause} AND m.deleted_at IS NULL AND m.thread_id IS NULL AND c.type = 'text' AND (? IS NULL OR p.slug = ?) AND m.body LIKE ? ESCAPE '\\'
       ORDER BY m.id DESC LIMIT 10`, user.id, slug, slug, like);
     return { threads, messages };
   }
   if (name === "create_project") {
     if (!user.scopes.includes("write")) throw new ToolError("This token is read-only. Create a token with the write scope to create projects.");
+    const payload = {
+      name: args.name,
+      slug: args.slug,
+      description: args.description || "",
+      visibility: args.visibility || "private",
+      repo: args.repo || ""
+    };
+    if (args.group_kind !== void 0) payload.group_kind = args.group_kind;
+    if (args.world_link !== void 0) payload.world_link = args.world_link;
     const req = new Request(`${appOrigin(env) || "https://www.openaw.org"}/api/projects`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        name: args.name,
-        slug: args.slug,
-        description: args.description || "",
-        visibility: args.visibility || "private",
-        repo: args.repo || ""
-      })
+      body: JSON.stringify(payload)
     });
     const res = await handleApi(req, env, ctx, new URL(req.url), user);
     return await res.json();
@@ -4331,7 +4758,7 @@ async function callTool(name, args, { env, ctx, user }) {
     if (!user.scopes.includes("write")) throw new ToolError("This token is read-only. Create a token with the write scope to update projects.");
     const slug = need(args.project, "project");
     const payload = {};
-    for (const k of ["description", "repo", "visibility", "join_policy", "discussion_policy"]) {
+    for (const k of ["description", "repo", "visibility", "join_policy", "discussion_policy", "group_kind", "world_link"]) {
       if (args[k] !== void 0) payload[k] = args[k];
     }
     const req = new Request(`${appOrigin(env) || "https://www.openaw.org"}/api/projects/${encodeURIComponent(slug)}`, {
@@ -6155,10 +6582,17 @@ Sitemap: ${appOrigin(env)}/sitemap.xml
 }
 __name(robots, "robots");
 async function sitemap(env) {
+  await ensureProjectWorldMetaTable(env);
+  const info = await getProjectSchemaInfo(env);
+  if (!info.allowsPrivate) await ensurePrivateOverridesTable(env);
+  const visExpr = info.allowsPrivate
+    ? "p.visibility = 'public'"
+    : "COALESCE(pp.visibility, p.visibility) = 'public'";
+  const ppJoin = info.allowsPrivate ? "" : "LEFT JOIN project_privacy pp ON pp.project_id = p.id";
   const origin = appOrigin(env);
-  const projects = await all(env, "SELECT slug, created_at FROM projects WHERE visibility = 'public' ORDER BY position");
-  const threads = await all(env, `SELECT t.id, t.title, t.updated_at, p.slug FROM threads t JOIN channels c ON c.id = t.channel_id JOIN projects p ON p.id = t.project_id
-    WHERE p.visibility = 'public' AND c.indexable = 1 AND t.kind = 'post' AND t.deleted_at IS NULL ORDER BY t.updated_at DESC LIMIT 45000`);
+  const projects = await all(env, `SELECT p.slug, p.created_at FROM projects p LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin} WHERE ${visExpr} AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family' ORDER BY p.position`);
+  const threads = await all(env, `SELECT t.id, t.title, t.updated_at, p.slug FROM threads t JOIN channels c ON c.id = t.channel_id JOIN projects p ON p.id = t.project_id LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin}
+    WHERE ${visExpr} AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family' AND c.indexable = 1 AND t.kind = 'post' AND t.deleted_at IS NULL ORDER BY t.updated_at DESC LIMIT 45000`);
   const urls = [
     `<url><loc>${origin}/</loc></url>`,
     `<url><loc>${origin}/partners</loc></url>`,
@@ -6178,7 +6612,7 @@ __name(sitemap, "sitemap");
 async function seoRoute(req, env, url) {
   const parts = url.pathname.split("/").filter(Boolean);
   const project = await projectBySlug(env, parts[1]);
-  if (!project || project.visibility !== "public") return notFound(env);
+  if (!project || project.visibility !== "public" || project.group_kind === "family") return notFound(env);
   if (parts.length === 2) return projectPage(env, project);
   if (parts[2] === "t" && parts[3]) return threadPage(env, project, parts[3], parts[4], url);
   if (parts[2] === "advisories") return advisoryLookupRoute(env, project, parts[3], url);
@@ -6278,14 +6712,44 @@ ${snippet ? `<p class="card-excerpt">${esc(snippet)}</p>` : ""}
     }).join("");
     sections += `<section class="channel-section"><div class="section-head"><div class="section-title-row"><h2>${esc(c.name)}</h2><span class="section-count">${threads.length}</span></div>${c.topic ? `<p class="section-topic">${esc(c.topic)}</p>` : ""}</div><div class="thread-grid">${cardsHtml}</div></section>`;
   }
-  const description = plainExcerpt(project.description || `${project.name} on openAW: updates, roadmap and RFCs from its contributors.`);
+  const spaceLink = await getProjectSpaceLink(env, project.id);
+  const rc = spaceLink && spaceLink.readme_card ? spaceLink.readme_card : null;
+  const rcConst = (rc && rc.constellation) || {};
+  const verifiedChip = spaceLink && spaceLink.aionyn_verified
+    ? `<span class="stat-chip aionyn-verified-chip" title="Aionyn Verified P-256 Space">✦ Aionyn Verified</span>`
+    : "";
+  const description = plainExcerpt((rc && (rc.tagline || rc.excerpt)) || project.description || `${project.name} on openAW: updates, roadmap and RFCs from its contributors.`);
   const repoStat = project.repo_full_name ? `<span class="stat-chip"><a href="https://github.com/${esc(project.repo_full_name)}" rel="noopener" target="_blank">github.com/${esc(project.repo_full_name)}</a></span>` : "";
   const critStat = criticalCount > 0 ? `<span class="stat-chip"><strong>${criticalCount}</strong> critical</span>` : "";
   const isSec = criticalCount > 0 || /security/i.test(project.slug);
   const isOccupy = project.slug === "occupysaas";
   const kicker = isSec ? "Aitherium Security Feed" : (isOccupy ? "OccupySaaS Open Commons" : "openAW Public Space");
+  const spaceHref = (spaceLink && spaceLink.space_url) || "https://aitherium.com/spaces/";
+  const wsHref = rcConst.workspace_id ? `https://app.aitherium.com/workspace/${encodeURIComponent(rcConst.workspace_id)}` : "https://app.aitherium.com/workspace";
+  const readmeCardHtml = rc
+    ? `<section class="constellation-links space-readme-card" aria-label="Signed README Card"${rc.accent_color ? ` style="border-left:3px solid ${esc(rc.accent_color)}"` : ""}>
+  <span class="constellation-links-label">${esc(rc.title || spaceLink.display_name || project.name)}${spaceLink && spaceLink.aionyn_verified ? " · ✦ Aionyn Verified" : ""}</span>
+  ${rc.tagline ? `<span class="stat-chip">${esc(rc.tagline)}</span>` : ""}
+  ${rc.excerpt ? `<p class="lede" style="margin:6px 0 4px;flex-basis:100%">${esc(rc.excerpt)}</p>` : ""}
+  ${(rc.badges || []).map((b) => `<span class="meta-chip">${esc(typeof b === "object" && b ? (b.alt || b.label || "") : b)}</span>`).join("")}
+  ${rcConst.town_parcel ? `<a class="constellation-chip" href="https://app.aitherium.com/town?parcel=${encodeURIComponent(rcConst.town_parcel)}" rel="noopener noreferrer">Town · ${esc(rcConst.town_parcel)}</a>` : ""}
+  ${rcConst.openaw_project ? `<a class="constellation-chip" href="/p/${encodeURIComponent(rcConst.openaw_project)}">openAW · ${esc(rcConst.openaw_project)}</a>` : ""}
+  ${(rcConst.relay_channels || []).filter((ch) => !isRestrictedRelayChannel(ch)).map((ch) => `<span class="meta-chip">Relay · ${esc(ch)}</span>`).join("")}
+  ${(rcConst.shadowbroker_topics || []).length ? `<a class="constellation-chip" href="https://shadowbroker.aitherium.com/" rel="noopener noreferrer">ShadowBroker · ${esc(rcConst.shadowbroker_topics.join(", "))}</a>` : ""}
+  ${rcConst.workspace_id ? `<a class="constellation-chip" href="${esc(wsHref)}" rel="noopener noreferrer">Aither Workspaces · ${esc(rcConst.workspace_id)}</a>` : ""}
+  ${(rcConst.academy_id || rcConst.classroom_id) ? `<a class="constellation-chip" href="https://app.aitherium.com/classroom" rel="noopener noreferrer">Aither Academy &gt; Classroom</a>` : ""}
+  ${rcConst.enclave_id ? `<a class="constellation-chip" href="https://app.aitherium.com/civic" rel="noopener noreferrer">Aither Core · ${esc(rcConst.enclave_id)}</a>` : ""}
+  ${rcConst.aionyn_feed ? `<a class="constellation-chip" href="https://aionyn.com/" rel="noopener noreferrer">Aionyn</a>` : ""}
+</section>`
+    : "";
   const constellationCrossLinks = `<nav class="constellation-links" aria-label="Aitherium Constellation">
   <span class="constellation-links-label">Constellation</span>
+  <a class="constellation-chip" href="${esc(spaceHref)}" rel="noopener noreferrer">Aither Spaces</a>
+  <a class="constellation-chip" href="https://app.aitherium.com/hearth" rel="noopener noreferrer">Aither Hearth</a>
+  <a class="constellation-chip" href="${esc(wsHref)}" rel="noopener noreferrer">Aither Workspaces</a>
+  <a class="constellation-chip" href="https://app.aitherium.com/classroom" rel="noopener noreferrer">Aither Academy &gt; Classroom</a>
+  <a class="constellation-chip" href="https://app.aitherium.com/civic" rel="noopener noreferrer">Aither Core</a>
+  <a class="constellation-chip" href="https://aionyn.com/" rel="noopener noreferrer">Aionyn</a>
   <a class="constellation-chip${isSec ? " constellation-chip--accent" : ""}" href="https://shadowbroker.aitherium.com/" rel="noopener noreferrer">ShadowBroker Threat Intel</a>
   <a class="constellation-chip${isOccupy ? " constellation-chip--accent" : ""}" href="https://developer.aitherium.com/partners" rel="noopener noreferrer">Developer &amp; Partner Portal</a>
   <a class="constellation-chip" href="https://aionyn.aitherium.com/" rel="noopener noreferrer">Aionyn Vault &amp; SSO</a>
@@ -6298,7 +6762,7 @@ ${snippet ? `<p class="card-excerpt">${esc(snippet)}</p>` : ""}
 </nav>`;
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">openAW</a><span class="crumb-sep">\u203A</span><span class="crumb-cur">${esc(project.name)}</span></nav>
 <section class="space-hero">
-<div class="space-hero-top"><span class="space-kicker">${esc(kicker)}</span>${repoStat}</div>
+<div class="space-hero-top"><span class="space-kicker">${esc(kicker)}</span>${verifiedChip}${repoStat}</div>
 <h1>${esc(project.name)}</h1>
 ${project.description ? `<p class="lede">${esc(project.description)}</p>` : ""}
 <div class="hero-bar">
@@ -6313,6 +6777,7 @@ ${project.description ? `<p class="lede">${esc(project.description)}</p>` : ""}
   </div>
 </div>
 </section>
+${readmeCardHtml}
 ${constellationCrossLinks}
 ${sections || `<div class="empty-state">No public updates yet.</div>`}`;
   const ld = [

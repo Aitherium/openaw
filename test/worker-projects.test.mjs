@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import test, { after } from 'node:test'
 import worker, { githubCallback } from '../src/worker.js'
 
@@ -1539,5 +1540,461 @@ test('GitHub + LinkedIn Profile Importer, Socials (Discord/X/Bluesky/Substack), 
     assert.equal(pubJson.profile.linkedin_url, 'https://www.linkedin.com/in/ne0codex')
   } finally {
     db.close()
+  }
+})
+
+test('Aither Space readme_card sync, legacy D1 table migration, aionyn_verified, and SSR/Org card links', async () => {
+  const migDb = createSqliteD1()
+  try {
+    await migDb.exec(SCHEMA_SQL)
+    // Simulate a legacy project_space_links table lacking readme_card_json and aionyn_verified
+    await migDb.exec(`
+      CREATE TABLE project_space_links (
+        project_id TEXT PRIMARY KEY,
+        space_handle TEXT NOT NULL,
+        space_url TEXT NOT NULL,
+        display_name TEXT,
+        entity_type TEXT,
+        mood_emoji TEXT,
+        mood_text TEXT,
+        bio_excerpt TEXT,
+        visitors INTEGER NOT NULL DEFAULT 0,
+        theme_json TEXT,
+        standing_json TEXT,
+        guestbook_count INTEGER NOT NULL DEFAULT 0,
+        sync_mode TEXT NOT NULL DEFAULT 'bidirectional',
+        synced_at TEXT,
+        linked_by TEXT,
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      );
+    `)
+    const old = '2024-01-01T00:00:00.000Z'
+    const future = '2029-01-01T00:00:00.000Z'
+    await migDb.batch([
+      migDb.prepare('INSERT INTO users (id, github_id, login, name, gh_created_at) VALUES (?,?,?,?,?)').bind('u_m3', 950, 'm3lead', 'M3 Lead', old),
+      migDb.prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?,?,?)').bind(sha256('s_m3'), 'u_m3', future),
+      migDb.prepare("INSERT INTO projects (id, slug, name, description, is_hub, visibility, join_policy, position) VALUES ('prj_hub','openaw','openAW','Hub',1,'public','open',0)"),
+    ])
+
+    let syncRound = 1
+    const mockSpaceFetch = async (urlStr) => {
+      const u = String(urlStr)
+      if (u.includes('/api/myspace/resolve/')) {
+        const h = decodeURIComponent(u.split('/').pop() || '')
+        return new Response(JSON.stringify({ handle: h, username: h }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.endsWith('/standing')) {
+        return new Response(JSON.stringify({ display_name: 'M3 Sovereign', connections: { count: 4 } }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.includes('/guestbook')) {
+        return new Response(JSON.stringify({ entries: [], total: 0 }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.endsWith('/api/myspace/m3_envelope')) {
+        return new Response(JSON.stringify({
+          username: 'm3_envelope',
+          display_name: 'M3 Sovereign',
+          source: 'local',
+          live: true,
+          envelope: { v: 1, payload: 'e30=', sig: 'AAAA', pubkey: 'BBBB' },
+          visitors: 17 + syncRound,
+          config: {
+            mood: { emoji: '✦', text: 'Signed README live' },
+            blocks: [
+              {
+                id: 'readme-card-1',
+                type: 'readme_card',
+                order: 0,
+                config: {
+                  title: syncRound === 1 ? 'Sovereign Node v1' : 'Sovereign Node v2',
+                  tagline: 'One signed README across 6 surfaces',
+                  accent_color: syncRound === 1 ? '#5AD1FF' : 'not-a-color',
+                  markdown: '# Heading\n\nBuilt with **awspace** and [AitherOS](https://aitherium.com).',
+                  badges: ['P-256', 'OSS', 'p-256', 'Edge'],
+                  constellation: {
+                    audience: 'Developer',
+                    town_parcel: 'north-ridge',
+                    openaw_project: 'm3-card-proj',
+                    shadowbroker_topics: ['Cyber', 'AI', 'cyber'],
+                    relay_channels: ['space-m3', '#Core-Ops'],
+                    aionyn_feed: true,
+                    workspace_id: 'ws_core',
+                    academy_id: 'acad_1',
+                    classroom_id: 'cls_2',
+                    enclave_id: 'enc_9',
+                  },
+                },
+              },
+            ],
+          },
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.endsWith('/api/myspace/m3_platform')) {
+        return new Response(JSON.stringify({
+          username: 'm3_platform',
+          display_name: 'Platform Only',
+          source: 'platform',
+          live: true,
+          envelope: { v: 1 },
+          config: {
+            blocks: [
+              {
+                id: 'readme-card-1',
+                type: 'readme_card',
+                config: {
+                  title: 'Platform Draft',
+                  tagline: 'Hosted on platform without external P-256 origin',
+                  badges: ['Draft'],
+                  constellation: { audience: 'casual' },
+                },
+              },
+            ],
+          },
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response('{}', { status: 404 })
+    }
+
+    const tEnv = { ...ENV, DB: migDb, __SPACE_FETCH: mockSpaceFetch }
+    const req = (method, path, cookie, body) => worker.fetch(new Request(`${ORIGIN}${path}`, {
+      method,
+      headers: {
+        origin: ORIGIN,
+        'x-openaw-csrf': '1',
+        ...(cookie ? { cookie: `__Host-oaw_s=${cookie}` } : {}),
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }), tEnv, CTX)
+
+    // 1. Legacy project_space_links table migrates idempotently on first read
+    const listBefore = await req('GET', '/api/projects')
+    assert.equal(listBefore.status, 200)
+    const pragmaCols = await migDb.prepare('PRAGMA table_info(project_space_links)').all()
+    const colNames = new Set(pragmaCols.results.map((c) => c.name))
+    assert.ok(colNames.has('readme_card_json'), 'ensureSpaceLinksTable must add readme_card_json')
+    assert.ok(colNames.has('aionyn_verified'), 'ensureSpaceLinksTable must add aionyn_verified')
+
+    // 2. Create project & link envelope-verified Space (source='local', envelope present, live=true)
+    const cr = await req('POST', '/api/projects', 's_m3', {
+      name: 'M3 Card Proj',
+      slug: 'm3-card-proj',
+      visibility: 'public',
+      group_kind: 'community',
+      world_link: { workspace_slug: 'ws-core', town_parcel: 'north-ridge', relay_channel: '#space-m3' },
+    })
+    assert.equal(cr.status, 201)
+
+    const putRes = await req('PUT', '/api/projects/m3-card-proj/space', 's_m3', { handle: 'm3_envelope' })
+    assert.equal(putRes.status, 200, await putRes.clone().text())
+    const putBody = await putRes.json()
+    assert.equal(putBody.space.aionyn_verified, true)
+    assert.deepEqual(putBody.space.readme_card, {
+      title: 'Sovereign Node v1',
+      tagline: 'One signed README across 6 surfaces',
+      accent_color: '#5ad1ff',
+      excerpt: 'Heading Built with awspace and AitherOS.',
+      badges: ['P-256', 'OSS', 'Edge'],
+      constellation: {
+        audience: 'developer',
+        town_parcel: 'north-ridge',
+        openaw_project: 'm3-card-proj',
+        shadowbroker_topics: ['cyber', 'ai'],
+        relay_channels: ['#space-m3', '#core-ops'],
+        aionyn_feed: true,
+        workspace_id: 'ws_core',
+        academy_id: 'acad_1',
+        classroom_id: 'cls_2',
+        enclave_id: 'enc_9',
+      },
+    })
+
+    // 3. Verify GET /api/projects, GET /api/projects/:slug, GET /api/projects/:slug/channels expose readme_card & aionyn_verified
+    const listAfter = await (await req('GET', '/api/projects')).json()
+    const cardProj = listAfter.projects.find((p) => p.slug === 'm3-card-proj')
+    assert.ok(cardProj)
+    assert.equal(cardProj.space_link.aionyn_verified, true)
+    assert.equal(cardProj.space_link.readme_card.title, 'Sovereign Node v1')
+    assert.deepEqual(cardProj.space_link.readme_card.constellation.shadowbroker_topics, ['cyber', 'ai'])
+
+    const getSingle = await (await req('GET', '/api/projects/m3-card-proj')).json()
+    assert.equal(getSingle.project.group_kind, 'community')
+    assert.equal(getSingle.project.world_link.workspace_slug, 'ws-core')
+    assert.equal(getSingle.project.space_link.aionyn_verified, true)
+    assert.equal(getSingle.project.space_link.readme_card.title, 'Sovereign Node v1')
+
+    const getChans = await (await req('GET', '/api/projects/m3-card-proj/channels')).json()
+    assert.equal(getChans.project.space_link.aionyn_verified, true)
+    assert.equal(getChans.project.space_link.readme_card.constellation.enclave_id, 'enc_9')
+
+    // 4. Re-sync updates readme_card_json & sanitizes invalid accent_color
+    syncRound = 2
+    const syncRes = await req('POST', '/api/projects/m3-card-proj/space/sync', 's_m3', {})
+    assert.equal(syncRes.status, 200)
+    const syncJson = await syncRes.json()
+    assert.equal(syncJson.space.readme_card.title, 'Sovereign Node v2')
+    assert.equal(syncJson.space.readme_card.accent_color, '')
+
+    // 5. SSR /p/m3-card-proj renders readme_card, Aionyn Verified, and all 5 Rooms
+    const ssrRes = await req('GET', '/p/m3-card-proj')
+    assert.equal(ssrRes.status, 200)
+    const ssrHtml = await ssrRes.text()
+    for (const needle of [
+      'Aionyn Verified',
+      'Sovereign Node v2',
+      'One signed README across 6 surfaces',
+      'ShadowBroker · cyber, ai',
+      'Town · north-ridge',
+      'Aither Spaces',
+      'Aither Hearth',
+      'Aither Workspaces',
+      'Aither Academy &gt; Classroom',
+      'Aither Core',
+    ]) {
+      assert.ok(ssrHtml.includes(needle), `SSR /p/m3-card-proj missing: ${needle}`)
+    }
+
+    // 6. Platform source without aionyn_verified remains aionyn_verified === false
+    const cr2 = await req('POST', '/api/projects', 's_m3', { name: 'Plain Platform', slug: 'plain-platform', visibility: 'public' })
+    assert.equal(cr2.status, 201)
+    const put2 = await (await req('PUT', '/api/projects/plain-platform/space', 's_m3', { handle: 'm3_platform' })).json()
+    assert.equal(put2.space.aionyn_verified, false)
+    assert.equal(put2.space.readme_card.title, 'Platform Draft')
+  } finally {
+    migDb.close()
+  }
+
+  // 7. Verify public/app.js & public/app.css render readme_card, aionyn_verified, and 3-Door / 5-Room links cleanly
+  const appJs = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8')
+  const appCss = readFileSync(new URL('../public/app.css', import.meta.url), 'utf8')
+  new Function(appJs) // syntax check
+  for (const needle of [
+    'renderSpaceReadmeAndVerified',
+    'renderOrgRoomLinks',
+    'aionyn_verified',
+    'Aionyn Verified',
+    'Aither Spaces',
+    'Aither Hearth',
+    'Aither Workspaces',
+    'Aither Academy > Classroom',
+    'Aither Core',
+    'aionyn.com',
+    'openaw.org',
+    'aitherium.com',
+  ]) {
+    assert.ok(appJs.includes(needle), `public/app.js missing: ${needle}`)
+  }
+  for (const cssNeedle of ['.hub-card-hit', '.hub-card-readme', '.hub-card-doors', '.door-chip']) {
+    assert.ok(appCss.includes(cssNeedle), `public/app.css missing: ${cssNeedle}`)
+  }
+})
+
+test('Gate 2 regressions: restricted relay channel stripping, badge dict normalization, explicit aionyn_verified:false, MCP schemas, and cross-module family isolation', async () => {
+  const regDb = createSqliteD1()
+  try {
+    await regDb.exec(SCHEMA_SQL)
+    const old = '2024-01-01T00:00:00.000Z'
+    const future = '2029-01-01T00:00:00.000Z'
+    await regDb.batch([
+      regDb.prepare('INSERT INTO users (id, github_id, login, name, gh_created_at) VALUES (?,?,?,?,?)').bind('u_alice', 960, 'alice', 'Alice', old),
+      regDb.prepare('INSERT INTO users (id, github_id, login, name, gh_created_at) VALUES (?,?,?,?,?)').bind('u_eve', 961, 'eve', 'Eve', old),
+      regDb.prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?,?,?)').bind(sha256('s_alice'), 'u_alice', future),
+      regDb.prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?,?,?)').bind(sha256('s_eve'), 'u_eve', future),
+      regDb.prepare('INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, expires_at) VALUES (?,?,?,?,?,?)').bind('t_alice', 'u_alice', 'MCP', sha256('oaw_pat_reg_alice_rw_token_000001'), 'read write', future),
+      regDb.prepare("INSERT INTO projects (id, slug, name, description, is_hub, visibility, join_policy, position) VALUES ('prj_hub','openaw','openAW','Hub',1,'public','open',0)"),
+    ])
+
+    const mockSpaceFetch = async (urlStr) => {
+      const u = String(urlStr)
+      if (u.includes('/api/myspace/browse')) {
+        return new Response(JSON.stringify({
+          spaces: [
+            {
+              username: 'alice_sanitized',
+              display_name: 'Alice Sanitized',
+              aionyn_verified: false,
+              readme_card: {
+                title: 'Sanitized Browse Card',
+                badges: ['OSS', { alt: 'Signed P-256', src: 'https://img.shields.io/badge/p256-ok-blue' }],
+                constellation: {
+                  relay_channels: ['#ops', '#decisions', '#agents', '#session-123', '#family', '#internal', '#space-alice'],
+                },
+              },
+            },
+          ],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.includes('/api/myspace/resolve/')) {
+        const h = decodeURIComponent(u.split('/').pop() || '')
+        return new Response(JSON.stringify({ handle: h, username: h }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.endsWith('/standing')) {
+        return new Response(JSON.stringify({ display_name: 'Alice', connections: { count: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.includes('/guestbook')) {
+        return new Response(JSON.stringify({ entries: [], total: 0 }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.endsWith('/api/myspace/alice_sanitized')) {
+        return new Response(JSON.stringify({
+          username: 'alice_sanitized',
+          display_name: 'Alice Sanitized',
+          source: 'pages',
+          live: true,
+          aionyn_verified: false,
+          envelope: { v: 1, payload: 'e30=', sig: 'AAAA', pubkey: 'BBBB' },
+          config: {
+            blocks: [
+              {
+                id: 'readme-card-1',
+                type: 'readme_card',
+                config: {
+                  title: 'Sanitized Card',
+                  tagline: 'Restricted channels must be stripped',
+                  badges: [
+                    'Verified',
+                    { alt: 'CI Passing', src: 'https://img.shields.io/badge/ci-green' },
+                    { label: 'Apache-2.0' },
+                    { alt: '', src: 'https://example.com/empty.svg' },
+                    { unrelated: 123 },
+                  ],
+                  constellation: {
+                    relay_channels: ['#ops', '#decisions', '#agents', '#session-999', '#family', '#internal', '#space-alice', '#core-ops'],
+                  },
+                },
+              },
+            ],
+          },
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.endsWith('/api/myspace/fam_handle')) {
+        return new Response(JSON.stringify({
+          username: 'fam_handle',
+          display_name: 'Family Handle',
+          source: 'pages',
+          live: true,
+          aionyn_verified: true,
+          config: { blocks: [] },
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response('{}', { status: 404 })
+    }
+
+    const tEnv = { ...ENV, DB: regDb, __SPACE_FETCH: mockSpaceFetch }
+    const req = (method, path, cookie, body) => worker.fetch(new Request(`${ORIGIN}${path}`, {
+      method,
+      headers: {
+        origin: ORIGIN,
+        'x-openaw-csrf': '1',
+        ...(cookie ? { cookie: `__Host-oaw_s=${cookie}` } : {}),
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }), tEnv, CTX)
+
+    // 1. Public project + space link: strips #ops/#decisions/#agents/#session-*/#family/#internal, normalizes object badges, preserves explicit aionyn_verified:false
+    assert.equal((await req('POST', '/api/projects', 's_alice', { name: 'Sanitized Pub', slug: 'sanitized-pub', visibility: 'public' })).status, 201)
+    const linkRes = await req('PUT', '/api/projects/sanitized-pub/space', 's_alice', { handle: 'alice_sanitized' })
+    assert.equal(linkRes.status, 200, await linkRes.clone().text())
+    const linkBody = await linkRes.json()
+    assert.equal(linkBody.space.aionyn_verified, false, 'explicit server-attested aionyn_verified:false must not be overridden by envelope')
+    assert.deepEqual(linkBody.space.readme_card.badges, ['Verified', 'CI Passing', 'Apache-2.0'])
+    assert.ok(!JSON.stringify(linkBody.space.readme_card.badges).includes('[object Object]'))
+    assert.deepEqual(linkBody.space.readme_card.constellation.relay_channels, ['#space-alice', '#core-ops'])
+
+    const ssrRes = await req('GET', '/p/sanitized-pub')
+    assert.equal(ssrRes.status, 200)
+    const ssrHtml = await ssrRes.text()
+    assert.ok(!ssrHtml.includes('Relay · #ops'))
+    assert.ok(!ssrHtml.includes('Relay · #decisions'))
+    assert.ok(!ssrHtml.includes('[object Object]'))
+    assert.ok(ssrHtml.includes('Relay · #space-alice'))
+    assert.ok(ssrHtml.includes('CI Passing'))
+
+    // GET /api/spaces browse also sanitizes readme_card & preserves explicit aionyn_verified:false
+    const browseRes = await req('GET', '/api/spaces?q=alice_sanitized')
+    assert.equal(browseRes.status, 200)
+    const browseBody = await browseRes.json()
+    assert.equal(browseBody.spaces.length, 1)
+    assert.equal(browseBody.spaces[0].aionyn_verified, false)
+    assert.deepEqual(browseBody.spaces[0].readme_card.badges, ['OSS', 'Signed P-256'])
+    assert.deepEqual(browseBody.spaces[0].readme_card.constellation.relay_channels, ['#space-alice'])
+
+    // 2. Hearth created via POST /api/surfaces/create-and-link persists group_kind = 'family' in BOTH projects & project_world_meta
+    const hearthRes = await req('POST', '/api/surfaces/create-and-link', 's_alice', {
+      surface_kind: 'hearth',
+      surface_id: 'hearth-reg-1',
+      name: 'Alice Hearth Reg',
+      slug: 'alice-hearth-reg',
+    })
+    assert.equal(hearthRes.status, 201, await hearthRes.clone().text())
+    const hearthBody = await hearthRes.json()
+    assert.equal(hearthBody.project.group_kind, 'family')
+    assert.equal(hearthBody.project.visibility, 'private')
+    const pRow = await regDb.prepare('SELECT id, group_kind, visibility FROM projects WHERE slug = ?').bind('alice-hearth-reg').first()
+    const wmRow = await regDb.prepare('SELECT group_kind FROM project_world_meta WHERE project_id = ?').bind(pRow.id).first()
+    assert.equal(pRow.group_kind, 'family')
+    assert.equal(wmRow.group_kind, 'family')
+
+    // Link a space to Hearth and cross-link from Hearth -> sanitized-pub so we can verify crosslink/crosstalk/surfaces isolation
+    assert.equal((await req('PUT', '/api/projects/alice-hearth-reg/space', 's_alice', { handle: 'fam_handle' })).status, 200)
+    assert.equal((await req('POST', '/api/spaces/alice-hearth-reg/links', 's_alice', { target_slug: 'sanitized-pub', note: 'SecretHearthLink999' })).status, 201)
+
+    // Create a second family project where ONLY projects.group_kind = 'family' (project_world_meta corrupted/set to 'community' and projects.visibility = 'public')
+    await regDb.prepare("INSERT INTO projects (id, slug, name, description, is_hub, visibility, join_policy, group_kind, position) VALUES ('prj_fam_col','fam-col-only','Fam Col Only','SecretFamilyColOnly',0,'public','open','family',9)").run()
+    await regDb.prepare("INSERT INTO memberships (project_id, user_id, role) VALUES ('prj_fam_col','u_alice','owner')").run()
+    await regDb.prepare("INSERT INTO channels (id, project_id, key, name, type, indexable, position) VALUES ('ch_fam_col','prj_fam_col','updates','updates','forum',1,1)").run()
+    await regDb.prepare("INSERT INTO threads (id, channel_id, project_id, kind, title, body, author_id) VALUES ('thr_fam_col','ch_fam_col','prj_fam_col','post','SecretFamilyColThread mentions s/sanitized-pub','SecretFamilyColBody', 'u_alice')").run()
+    // Also corrupt alice-hearth-reg visibility='public' & delete its project_world_meta row to test projects.group_kind fallback alone!
+    await regDb.prepare("UPDATE projects SET visibility = 'public' WHERE slug = 'alice-hearth-reg'").run()
+    await regDb.prepare("DELETE FROM project_world_meta WHERE project_id = ?").bind(pRow.id).run()
+
+    // 3. Cross-module fail-closed isolation for eve / anonymous when ONLY projects.group_kind = 'family' & visibility = 'public'
+    assert.equal((await req('GET', '/api/projects/alice-hearth-reg', 's_eve')).status, 404)
+    assert.equal((await req('GET', '/api/projects/fam-col-only', 's_eve')).status, 404)
+
+    // fetchAitherSpacesDirectory must NOT expose alice-hearth-reg as linked_project
+    const dirFam = await (await req('GET', '/api/spaces?q=fam_handle')).json()
+    assert.equal(dirFam.spaces.length, 0, 'family space must not appear in /api/spaces d1/linked directory')
+    const spaceFam = await (await req('GET', '/api/spaces/fam_handle')).json()
+    assert.equal(spaceFam.linked_project, null, 'family space must not leak as linked_project')
+
+    // workspace-crosslink.js: GET /api/surfaces/links, /api/spaces/:slug/surfaces, /api/spaces/:slug/links, /api/spaces/:slug/crosstalk
+    const surfLinksEve = await (await req('GET', '/api/surfaces/links', 's_eve')).json()
+    assert.equal(surfLinksEve.links.some((l) => l.project_slug === 'alice-hearth-reg'), false)
+    assert.equal((await req('GET', '/api/spaces/alice-hearth-reg/surfaces', 's_eve')).status, 404)
+    assert.equal((await req('GET', '/api/spaces/alice-hearth-reg/links', 's_eve')).status, 404)
+    const pubLinksEve = await (await req('GET', '/api/spaces/sanitized-pub/links', 's_eve')).json()
+    assert.equal(pubLinksEve.links.some((l) => l.source_slug === 'alice-hearth-reg'), false, 'public space links must hide family source')
+    const pubXtEve = await (await req('GET', '/api/spaces/sanitized-pub/crosstalk', 's_eve')).json()
+    assert.equal(JSON.stringify(pubXtEve).includes('alice-hearth-reg'), false, 'public crosstalk must hide family cross-links')
+    assert.equal(JSON.stringify(pubXtEve).includes('SecretFamilyColThread'), false, 'public crosstalk must hide family mentions')
+
+    // workspace-aitherone.js: resolveProjectAccess must fail-closed 404 for anonymous/outsider on family workspace
+    const oneAnon = await req('GET', '/api/one/docs?project=fam-col-only')
+    assert.equal(oneAnon.status, 404)
+    const oneEve = await req('GET', '/api/one/docs?project=alice-hearth-reg', 's_eve')
+    assert.equal(oneEve.status, 404)
+
+    // social-api.js: GET /api/feed and GET /s/:slug must never leak family threads/projects
+    const feedEve = await (await req('GET', '/api/feed', 's_eve')).json()
+    assert.equal(JSON.stringify(feedEve).includes('SecretFamilyColThread'), false)
+    assert.equal((await req('GET', '/s/fam-col-only')).status, 404)
+    assert.equal((await req('GET', '/s/alice-hearth-reg')).status, 404)
+
+    // 4. MCP tools/list exposes group_kind and world_link on create_project and update_project
+    const mcpListRes = await worker.fetch(new Request(`${ORIGIN}/mcp`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer oaw_pat_reg_alice_rw_token_000001', 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 42, method: 'tools/list', params: {} }),
+    }), tEnv, CTX)
+    assert.equal(mcpListRes.status, 200)
+    const mcpList = await mcpListRes.json()
+    const cpTool = mcpList.result.tools.find((t) => t.name === 'create_project')
+    const upTool = mcpList.result.tools.find((t) => t.name === 'update_project')
+    assert.ok(cpTool.inputSchema.properties.group_kind, 'create_project schema must include group_kind')
+    assert.ok(cpTool.inputSchema.properties.world_link, 'create_project schema must include world_link')
+    assert.ok(upTool.inputSchema.properties.group_kind, 'update_project schema must include group_kind')
+    assert.ok(upTool.inputSchema.properties.world_link, 'update_project schema must include world_link')
+  } finally {
+    regDb.close()
   }
 })

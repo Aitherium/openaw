@@ -13,6 +13,78 @@ let PROJECTS = [
 ];
 const COMMUNITY_SLUGS = ["openaw", "aitherium", "wesyn", "occupysaas"];
 const COLLECTIVE_DISCORD_GUILD_ID = "1470279244113510466";
+const AITHER_DOORS = [
+  { id: "openaw", label: "openaw.org", title: "openAW · Public Forge", url: "https://www.openaw.org" },
+  { id: "aitherium", label: "aitherium.com", title: "Aitherium · World & Rooms", url: "https://aitherium.com" },
+  { id: "aionyn", label: "aionyn.com", title: "Aionyn · Identity & Reputation", url: "https://aionyn.com" },
+];
+const AITHER_ROOMS = [
+  { id: "spaces", label: "Aither Spaces", url: "https://aitherium.com/spaces/" },
+  { id: "hearth", label: "Aither Hearth", url: "https://aitherium.com/hearth/" },
+  { id: "workspaces", label: "Aither Workspaces", url: "https://aitherium.com/workspaces/" },
+  { id: "classroom", label: "Aither Academy > Classroom", url: "https://aitherium.com/academy/classroom/" },
+  { id: "core", label: "Aither Core", url: "https://aitherium.com/core/" },
+];
+
+function renderSpaceReadmeAndVerified(sl, opts) {
+  if (!sl) return "";
+  const compact = Boolean(opts && opts.compact);
+  const rc = sl.readme_card && typeof sl.readme_card === "object" ? sl.readme_card : null;
+  const parts = [];
+  if (sl.aionyn_verified) {
+    parts.push('<span class="aionyn-verified-chip" title="Verified via Aionyn signed space envelope (aionyn.com)">✦ Aionyn Verified</span>');
+  }
+  if (rc) {
+    const titleStr = rc.title ? String(rc.title).trim() : "";
+    const tagStr = rc.tagline ? String(rc.tagline).trim() : "";
+    const excerptStr = rc.excerpt ? String(rc.excerpt).trim() : "";
+    const badges = Array.isArray(rc.badges) ? rc.badges.slice(0, compact ? 3 : 6) : [];
+    const constellation = Array.isArray(rc.constellation) ? rc.constellation.slice(0, compact ? 4 : 8) : [];
+    const accent = rc.accent_color && /^#[0-9a-f]{3,8}$/i.test(String(rc.accent_color).trim()) ? String(rc.accent_color).trim() : "";
+    const inner = [];
+    if (titleStr || tagStr) {
+      inner.push('<span class="hub-card-readme-head">' +
+        (titleStr ? '<span class="hub-card-readme-title">' + esc(titleStr) + '</span>' : '') +
+        (tagStr ? '<span class="hub-card-readme-tag">' + esc(tagStr) + '</span>' : '') +
+        '</span>');
+    }
+    if (!compact && excerptStr) {
+      inner.push('<span class="hub-card-readme-excerpt">' + esc(excerptStr) + '</span>');
+    }
+    if (badges.length || constellation.length) {
+      const chips = badges.map((b) => {
+        const label = typeof b === "string" ? b : (b && typeof b === "object" ? (b.alt || b.label || b.title || b.name || "") : "");
+        return label ? '<span class="chip i">' + esc(String(label)) + '</span>' : "";
+      }).filter(Boolean).concat(
+        constellation.map((c) => '<span class="chip">✦ ' + esc(String(c)) + '</span>')
+      ).join("");
+      if (chips) inner.push('<span class="hub-card-readme-chips">' + chips + '</span>');
+    }
+    if (inner.length) {
+      parts.push('<span class="hub-card-readme"' + (accent ? ' style="border-left-color:' + esc(accent) + '"' : '') + '>' + inner.join("") + '</span>');
+    }
+  }
+  return parts.join("");
+}
+
+function renderOrgRoomLinks(item) {
+  const sl = item && item.space_link ? item.space_link : null;
+  const wl = item && item.world_link ? item.world_link : null;
+  const isFamily = item && item.group_kind === "family";
+  const spacesHref = (sl && sl.space_url) || (sl && sl.handle ? "https://aitherium.com/spaces/view/?h=" + encodeURIComponent(sl.handle) : AITHER_ROOMS[0].url);
+  const wsHref = (wl && wl.workspace_url) || (wl && wl.workspace_slug ? "https://aitherium.com/workspaces/?ws=" + encodeURIComponent(wl.workspace_slug) : AITHER_ROOMS[2].url);
+  const hearthHref = (wl && wl.hearth_url) || AITHER_ROOMS[1].url;
+  const links = [
+    { label: sl && sl.handle ? "Aither Spaces · @" + sl.handle : "Aither Spaces", url: spacesHref },
+    { label: isFamily ? "Aither Hearth (Family)" : "Aither Hearth", url: hearthHref },
+    { label: wl && wl.workspace_slug ? "Aither Workspaces · " + wl.workspace_slug : "Aither Workspaces", url: wsHref },
+    { label: AITHER_ROOMS[3].label, url: AITHER_ROOMS[3].url },
+    { label: AITHER_ROOMS[4].label, url: AITHER_ROOMS[4].url },
+  ];
+  return '<div class="hub-card-doors" aria-label="Aitherium 5 Rooms">' +
+    links.map((r) => '<a class="door-chip" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.label) + ' ↗</a>').join("") +
+    '</div>';
+}
 const COLLECTIVE_DISCORD_INVITE = "https://aitherium.com/discord/";
 const COMMUNITY_DISCORD = {
   occupysaas: {
@@ -674,6 +746,7 @@ function renderSpaceBanner(s){
     visBadge +
     (dl ? '<a class="chip g" href="' + esc(dl.invite) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="' + esc(dl.name + ' — live Aither Discord sync') + '">💬 Discord' + (dl.synced ? ' · Synced' : '') + ' ↗</a>' : '') +
     (p && p.space_link && p.space_link.handle ? '<a class="chip g" href="' + esc(p.space_link.space_url || ('https://aitherium.com/spaces/view/?h=' + encodeURIComponent(p.space_link.handle))) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none" title="Synced Aither Space">✦ @' + esc(p.space_link.handle) + ' ↗</a>' : '') +
+    (p && p.space_link && p.space_link.aionyn_verified ? '<span class="aionyn-verified-chip" title="Aionyn verified identity">✦ Aionyn Verified</span>' : '') +
     (p && p.repo ? '<a class="chip" href="https://github.com/' + esc(p.repo) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">github/' + esc(p.repo) + ' ↗</a>' : '') +
     '</span>';
   const deskSecIds = new Set(["welcome", "general", "dev"]);
@@ -821,10 +894,12 @@ function renderSpaceAside(s){
   if (p && p.space_link && p.space_link.handle) {
     const sl = p.space_link;
     const moodStr = [sl.mood && sl.mood.emoji, sl.mood && sl.mood.text].filter(Boolean).join(" ");
-    h += '<div class="row" style="gap:6px;align-items:center"><b>@' + esc(sl.handle) + '</b>' +
+    h += '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><b>@' + esc(sl.handle) + '</b>' +
       (sl.display_name && sl.display_name.toLowerCase() !== sl.handle.toLowerCase() ? '<span class="fine">(' + esc(sl.display_name) + ')</span>' : '') +
-      '<span class="chip i">' + esc(sl.entity_type || "space") + '</span></div>' +
+      '<span class="chip i">' + esc(sl.entity_type || "space") + '</span>' +
+      (sl.aionyn_verified ? '<span class="aionyn-verified-chip">✦ Aionyn Verified</span>' : '') + '</div>' +
       (moodStr ? '<p style="font-size:12.5px;color:var(--muted)">' + esc(moodStr) + '</p>' : '') +
+      renderSpaceReadmeAndVerified({ readme_card: sl.readme_card, aionyn_verified: false }, { compact: false }) +
       '<div class="aside-meta"><span>' + Number(sl.visitors || 0).toLocaleString() + ' visitors</span>' +
       (sl.synced_at ? '<span>· synced ' + esc(ago(sl.synced_at)) + '</span>' : '') + '</div>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap">' +
@@ -842,6 +917,12 @@ function renderSpaceAside(s){
       '</div>';
   }
   h += '</section>';
+  h += '<section class="aside-card"><h4><span>3 Doors &amp; 5 Rooms</span><span class="chip">Aitherium</span></h4>' +
+    '<div class="hub-card-doors">' +
+    AITHER_DOORS.map((d) => '<a class="door-chip door-chip--door" href="' + esc(d.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(d.title) + '">' + esc(d.label) + ' ↗</a>').join("") +
+    '</div>' +
+    renderOrgRoomLinks(p || { slug }) +
+    '</section>';
 
   h += '<section class="aside-card"><h4><span>Wiki &amp; Knowledge</span>' +
     (p && p.wiki_link && p.wiki_link.base_url ? '<span class="chip i">' + Number(p.wiki_link.page_count || 0) + ' pages</span>' : '<span class="chip">Optional</span>') + '</h4>';
@@ -2216,6 +2297,8 @@ function renderWorldProjectsView(s, pm) {
       '<button type="button" class="btn sm" data-act="opengitstudio">⇄ Git &amp; awflow Studio</button>' +
       '<button type="button" class="btn sm" data-act="openopps">💼 Bounties</button>' +
     '</div></div>' +
+    (pm.space_link ? '<div style="margin-bottom:10px">' + renderSpaceReadmeAndVerified(pm.space_link, { compact: false }) + '</div>' : '') +
+    renderOrgRoomLinks(pm) +
     ((slug === "aitherium" || slug === "openaw") ? renderDevContributorLadder() : '');
   if (items.length) {
     h += '<div class="hub-grid">' + items.map((it) =>
@@ -5375,15 +5458,24 @@ function renderProjectsHub(eco) {
       '<div class="hub-grid">' +
       extraSpaces.map((sp) => {
         const sl = String(sp.slug || sp.n || "").toLowerCase();
-        return '<button type="button" class="hub-card" data-act="project" data-p="' + esc(sp.n) + '">' +
-          '<div class="hub-card-top"><span class="snav-emblem">' + esc((sp.ab || sp.n.slice(0, 2)).toUpperCase()) + '</span><b>' + esc(sp.n) + '</b></div>' +
-          '<div class="hub-card-slug"><span class="chip" title="s/' + esc(sl) + '">s/' + esc(sl) + '</span></div>' +
-          '<div class="hub-card-desc">' + esc(sp.blurb || sp.description || "Community project workspace.") + '</div>' +
-          (sp.repo ? '<div class="hub-card-meta"><span title="github/' + esc(sp.repo) + '">github/' + esc(sp.repo) + '</span></div>' : '') +
-          '</button>';
+        return '<article class="hub-card hub-card--org">' +
+          '<button type="button" class="hub-card-hit" data-act="project" data-p="' + esc(sp.n) + '">' +
+          '<span class="hub-card-top"><span class="snav-emblem">' + esc((sp.ab || sp.n.slice(0, 2)).toUpperCase()) + '</span><b>' + esc(sp.n) + '</b></span>' +
+          '<span class="hub-card-slug"><span class="chip" title="s/' + esc(sl) + '">s/' + esc(sl) + '</span></span>' +
+          '<span class="hub-card-desc">' + esc(sp.blurb || sp.description || "Community project workspace.") + '</span>' +
+          renderSpaceReadmeAndVerified(sp.space_link, { compact: true }) +
+          (sp.repo ? '<span class="hub-card-meta"><span title="github/' + esc(sp.repo) + '">github/' + esc(sp.repo) + '</span></span>' : '') +
+          '</button>' +
+          renderOrgRoomLinks(sp) +
+          '</article>';
       }).join("") +
       '</div></section>'
     ) : '') +
+    '<section class="hub-section"><div class="hub-section-head"><h2>Aitherium 3 Doors &amp; 5 Rooms</h2><span class="fine">Open-source forge, sovereign rooms &amp; identity</span></div>' +
+    '<div class="hub-card-doors">' +
+    AITHER_DOORS.map((d) => '<a class="door-chip door-chip--door" href="' + esc(d.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(d.title) + '">' + esc(d.label) + ' ↗</a>').join("") +
+    AITHER_ROOMS.map((r) => '<a class="door-chip" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.label) + ' ↗</a>').join("") +
+    '</div></section>' +
     '</div></div>';
   $("#main").innerHTML = h;
 }
@@ -5477,11 +5569,15 @@ function renderWorldCardsGrid(worldCards) {
       const pc = worldProjectsFor(sl).length;
       const ac = worldAppsFor(sl).length;
       const vis = w.group_kind === "family" ? "🏡 Private Family" : (w.visibility === "private" ? (w.group_kind === "team" ? "🔒 Private Team" : "🔒 Private Tenant") : (w.visibility === "unlisted" ? "🔗 Unlisted" : "Public World"));
-      return '<button type="button" class="hub-card" data-act="project" data-p="' + esc(w.n) + '">' +
-        '<div class="hub-card-top">' + brandIcon(sl, '<span class="snav-emblem">' + esc((w.ab || w.n.slice(0, 2)).toUpperCase()) + '</span>') + '<b>' + esc(w.n) + '</b><span class="sp"></span><span class="chip' + (w.visibility === "private" ? " y" : " g") + '">' + esc(vis) + '</span></div>' +
-        '<div class="hub-card-desc">' + esc(w.blurb || w.description || "Sovereign openAW World & Workspace.") + '</div>' +
-        '<div class="hub-card-meta"><span>s/' + esc(sl) + '</span><span>· ' + pc + ' projects</span><span>· ' + ac + ' apps</span>' + (w.world_link && w.world_link.workspace_slug ? '<span>· ✦ ws/' + esc(w.world_link.workspace_slug) + '</span>' : '<span>· Tasks &amp; Roadmap</span>') + '</div>' +
-        '</button>';
+      return '<article class="hub-card hub-card--org">' +
+        '<button type="button" class="hub-card-hit" data-act="project" data-p="' + esc(w.n) + '">' +
+        '<span class="hub-card-top">' + brandIcon(sl, '<span class="snav-emblem">' + esc((w.ab || w.n.slice(0, 2)).toUpperCase()) + '</span>') + '<b>' + esc(w.n) + '</b><span class="sp"></span><span class="chip' + (w.visibility === "private" ? " y" : " g") + '">' + esc(vis) + '</span></span>' +
+        '<span class="hub-card-desc">' + esc(w.blurb || w.description || "Sovereign openAW World & Workspace.") + '</span>' +
+        renderSpaceReadmeAndVerified(w.space_link, { compact: true }) +
+        '<span class="hub-card-meta"><span>s/' + esc(sl) + '</span><span>· ' + pc + ' projects</span><span>· ' + ac + ' apps</span>' + (w.world_link && w.world_link.workspace_slug ? '<span>· ✦ ws/' + esc(w.world_link.workspace_slug) + '</span>' : '<span>· Tasks &amp; Roadmap</span>') + '</span>' +
+        '</button>' +
+        renderOrgRoomLinks(w) +
+        '</article>';
     }).join("") +
     (ME ? '<button type="button" class="hub-card" data-act="newproject" style="border-style:dashed"><div class="hub-card-top"><span class="snav-emblem">＋</span><b>Create Private World / Group</b></div><div class="hub-card-desc">Launch a Private Team World, Private Family Group, or Public Project with optional Aitherium Workspace &amp; Tagalong Town links and invite links.</div></button>' : '') +
     '</div>';
@@ -5831,6 +5927,9 @@ function renderEntryHome() {
       const quickWorlds = [bySlug("openaw"), bySlug("occupysaas"), bySlug("aitherium"), bySlug("aitherium-security")].filter(Boolean);
       h += '<div class="entry-quick"><div class="entry-sec-head"><p class="entry-sec-label">Worlds</p><span class="entry-sec-sub">Open-source communities &amp; spaces</span></div><div class="entry-quick-grid">' +
         quickWorlds.map((p) => '<button type="button" class="entry-pill" data-act="project" data-p="' + esc(p.n) + '">' + brandIcon(p.slug || p.n, '<span class="ab">' + esc(p.ab) + '</span>') + esc(p.n) + '</button>').join("") +
+        '</div><div class="hub-card-doors" style="margin-top:8px">' +
+        AITHER_DOORS.map((d) => '<a class="door-chip door-chip--door" href="' + esc(d.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(d.title) + '">' + esc(d.label) + ' ↗</a>').join("") +
+        AITHER_ROOMS.map((r) => '<a class="door-chip" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.label) + ' ↗</a>').join("") +
         '</div></div>';
 
       h += '<div class="entry-quick"><div class="entry-sec-head"><p class="entry-sec-label">Live Community</p><span class="entry-sec-sub">Builders, operators &amp; live Aither agents</span></div>' +

@@ -531,6 +531,17 @@ export function createSocialRoutes(deps) {
     }
     const p = await one(env, "SELECT * FROM projects WHERE id = ?", id);
     if (!p) return null;
+    if (String(p.group_kind || "").toLowerCase() === "family") {
+      return { ...p, group_kind: "family", visibility: "private" };
+    }
+    try {
+      const wm = await one(env, "SELECT group_kind FROM project_world_meta WHERE project_id = ?", p.id);
+      if (wm && String(wm.group_kind || "").toLowerCase() === "family") {
+        return { ...p, group_kind: "family", visibility: "private" };
+      }
+    } catch {
+      // table not created yet
+    }
     if (p.visibility === "hidden") return { ...p, visibility: "private" };
     const ov = await getProjectPrivacyOverride(env, p.id);
     return ov ? { ...p, visibility: ov === "hidden" ? "private" : ov } : p;
@@ -654,8 +665,25 @@ export function createSocialRoutes(deps) {
 
   async function getPrivateSlugSet(env) {
     const rows = await all(env, "SELECT id, slug, visibility FROM projects");
+    const familyIds = new Set();
+    try {
+      const famRows = await all(env, "SELECT project_id FROM project_world_meta WHERE LOWER(group_kind) = 'family'");
+      for (const fr of famRows) familyIds.add(fr.project_id);
+    } catch {
+      // table not created yet on legacy DB
+    }
+    try {
+      const pFamRows = await all(env, "SELECT id FROM projects WHERE LOWER(group_kind) = 'family'");
+      for (const fr of pFamRows) familyIds.add(fr.id);
+    } catch {
+      // group_kind column not created yet on legacy DB
+    }
     const priv = new Set();
     for (const r of rows) {
+      if (familyIds.has(r.id)) {
+        priv.add(String(r.slug || "").toLowerCase());
+        continue;
+      }
       let vis = r.visibility;
       if (vis !== "private" && vis !== "hidden") {
         const ov = await getProjectPrivacyOverride(env, r.id);
@@ -1921,6 +1949,7 @@ export function createSocialRoutes(deps) {
     ["GET", /^\/api\/events$/, async ({ env, user, url }) => {
       await ensureSocialTables(env);
       const projectFilter = String(url.searchParams.get("project") || "").trim().toLowerCase();
+      const sourceFilter = String(url.searchParams.get("source") || "").trim().toLowerCase();
       const limit = Math.max(1, Math.min(100, Number(url.searchParams.get("limit")) || 50));
 
       const where = ["u.banned_at IS NULL"];
@@ -1928,6 +1957,10 @@ export function createSocialRoutes(deps) {
       if (projectFilter) {
         where.push("LOWER(e.project_slug) = ?");
         args.push(projectFilter);
+      }
+      if (sourceFilter) {
+        where.push("LOWER(e.source) = ?");
+        args.push(sourceFilter);
       }
       args.push(limit);
 

@@ -3011,6 +3011,8 @@ export async function ensureAitherOneTables(env) {
 async function resolveProjectAccess(env, rawSlug, user, { requireWrite = false, isSiteAdmin } = {}) {
   const slug = slugify(rawSlug || "openaw");
   let project = null;
+  let effectiveVis = "public";
+  let groupKind = "community";
   try {
     project = await env.DB.prepare(`SELECT id, slug, name, visibility FROM projects WHERE slug = ? LIMIT 1`)
       .bind(slug)
@@ -3019,7 +3021,29 @@ async function resolveProjectAccess(env, rawSlug, user, { requireWrite = false, 
     project = null;
   }
 
-  if (project && project.visibility === "private") {
+  if (project) {
+    effectiveVis = project.visibility === "hidden" ? "private" : (project.visibility || "public");
+    try {
+      const pMeta = await env.DB.prepare(`SELECT group_kind FROM projects WHERE id = ? LIMIT 1`).bind(project.id).first();
+      if (pMeta && pMeta.group_kind) groupKind = String(pMeta.group_kind).toLowerCase();
+    } catch {}
+    if (groupKind !== "family") {
+      try {
+        const wm = await env.DB.prepare(`SELECT group_kind FROM project_world_meta WHERE project_id = ? LIMIT 1`).bind(project.id).first();
+        if (wm && wm.group_kind) groupKind = String(wm.group_kind).toLowerCase();
+      } catch {}
+    }
+    if (groupKind === "family") {
+      effectiveVis = "private";
+    } else if (effectiveVis !== "private") {
+      try {
+        const pp = await env.DB.prepare(`SELECT visibility FROM project_privacy WHERE project_id = ? LIMIT 1`).bind(project.id).first();
+        if (pp && (pp.visibility === "private" || pp.visibility === "hidden")) effectiveVis = "private";
+      } catch {}
+    }
+  }
+
+  if (project && effectiveVis === "private") {
     if (!user) return { ok: false, status: 404, code: "not_found", message: "Workspace not found" };
     const admin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
     if (!admin) {
@@ -3046,7 +3070,7 @@ async function resolveProjectAccess(env, rawSlug, user, { requireWrite = false, 
     slug,
     projectId: (project && project.id) || slug,
     projectName: (project && project.name) || slug,
-    visibility: (project && project.visibility) || "public"
+    visibility: effectiveVis
   };
 }
 

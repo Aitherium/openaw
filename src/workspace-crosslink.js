@@ -524,10 +524,32 @@ function mentionsSpaceSlug(text, slug) {
 
 async function canViewProject(env, project, user, deps) {
   if (!project) return false;
-  if (project.visibility !== "private") return true;
+  let eff = project;
+  if (env && env.DB && project.id) {
+    if (deps && typeof deps.projectById === "function" && eff.group_kind === void 0) {
+      eff = (await deps.projectById(env, project.id)) || project;
+    } else if (eff.group_kind === void 0) {
+      let gk = "";
+      try {
+        const wm = await env.DB.prepare("SELECT group_kind FROM project_world_meta WHERE project_id = ?").bind(project.id).first();
+        if (wm && wm.group_kind) gk = String(wm.group_kind).toLowerCase();
+      } catch (_) {}
+      if (gk !== "family") {
+        try {
+          const pr = await env.DB.prepare("SELECT group_kind, visibility FROM projects WHERE id = ?").bind(project.id).first();
+          if (pr && pr.group_kind && String(pr.group_kind).toLowerCase() === "family") gk = "family";
+          else if (!gk && pr && pr.group_kind) gk = String(pr.group_kind).toLowerCase();
+          if (pr && (pr.visibility === "private" || pr.visibility === "hidden")) eff = { ...eff, visibility: "private" };
+        } catch (_) {}
+      }
+      if (gk) eff = { ...eff, group_kind: gk };
+    }
+  }
+  const isFamily = String(eff.group_kind || "").toLowerCase() === "family";
+  if (!isFamily && eff.visibility !== "private" && eff.visibility !== "hidden") return true;
   if (!user) return false;
-  if (deps.isSiteAdmin && deps.isSiteAdmin(env, user)) return true;
-  const m = await deps.membershipOf(env, project.id, user.id);
+  if (deps && deps.isSiteAdmin && deps.isSiteAdmin(env, user)) return true;
+  const m = await deps.membershipOf(env, eff.id, user.id);
   return Boolean(m && !m.banned_at);
 }
 
@@ -1941,6 +1963,9 @@ export function createCrosslinkRoutes(deps) {
       const owned = await one(env, "SELECT COUNT(*) AS n FROM memberships WHERE user_id = ? AND role = 'owner' AND banned_at IS NULL", user.id);
       if (owned && Number(owned.n) >= 25) fail(400, "limit", "You can own at most 25 spaces");
 
+      if (deps.ensureProjectWorldMetaTable) {
+        await deps.ensureProjectWorldMetaTable(env);
+      }
       const info = deps.getProjectSchemaInfo
         ? await deps.getProjectSchemaInfo(env)
         : { cols: new Set(), notNullNoDef: [], allowsPrivate: true, privateValue: "private", invitePolicy: "invite" };
@@ -1959,6 +1984,7 @@ export function createCrosslinkRoutes(deps) {
         visibility: dbVisibility,
         join_policy: dbJoinPolicy,
         discussion_policy: "members",
+        group_kind: groupKind,
         position: (pos && pos.p) || 1
       };
       for (const reqCol of info.notNullNoDef) {
@@ -2027,7 +2053,7 @@ export function createCrosslinkRoutes(deps) {
       );
       await audit(env, { projectId, actorId: user.id, action: "surface.create_and_link", target: `${surfaceKind}:${surfaceId}` });
       return json({
-        project: { id: projectId, slug, name, visibility, url: `https://www.openaw.org/s/${encodeURIComponent(slug)}` },
+        project: { id: projectId, slug, name, visibility, group_kind: groupKind, url: `https://www.openaw.org/s/${encodeURIComponent(slug)}` },
         link: serializeSurfaceBinding(saved)
       }, 201);
     }],
