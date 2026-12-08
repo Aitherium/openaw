@@ -595,6 +595,284 @@ export const NIXMAS_DAYS = [
   }
 ];
 
+// Full Periodic Table of aw* Bricks (75/75) + Free aw* Packs (11/11) daily education series
+// Starting Day 4 (Dec 10 — day after tomorrow) through Day 25 (Dec 31).
+export const NIXMAS_PERIODIC_SCHEDULE = {
+  "4": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 1,
+    "total_episodes": 22,
+    "bricks": [
+      "awask",
+      "awavatar",
+      "awbac",
+      "awbench"
+    ],
+    "free_pack": "awdesk",
+    "install_cmd": "pip install awask awavatar awbac awbench && adk pack enable awdesk"
+  },
+  "5": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 2,
+    "total_episodes": 22,
+    "bricks": [
+      "awboot",
+      "awbrain",
+      "awbrowse",
+      "awcams"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awboot awbrain awbrowse awcams"
+  },
+  "6": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 3,
+    "total_episodes": 22,
+    "bricks": [
+      "awcap",
+      "awclassify",
+      "awcrowd",
+      "awdecide"
+    ],
+    "free_pack": "openaw",
+    "install_cmd": "pip install awcap awclassify awcrowd awdecide && adk pack enable openaw"
+  },
+  "7": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 4,
+    "total_episodes": 22,
+    "bricks": [
+      "awdeck",
+      "awdelphi",
+      "awdiscord",
+      "awdit"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awdeck awdelphi awdiscord awdit"
+  },
+  "8": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 5,
+    "total_episodes": 22,
+    "bricks": [
+      "awedgerunner",
+      "awembed",
+      "awevolve",
+      "awexpress"
+    ],
+    "free_pack": "zeroauthy",
+    "install_cmd": "pip install awedgerunner awembed awevolve awexpress && adk pack enable zeroauthy"
+  },
+  "9": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 6,
+    "total_episodes": 22,
+    "bricks": [
+      "awfind",
+      "awflow",
+      "awfocus",
+      "awgather"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awfind awflow awfocus awgather"
+  },
+  "10": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 7,
+    "total_episodes": 22,
+    "bricks": [
+      "awgit",
+      "awgov",
+      "awgraph",
+      "awgym"
+    ],
+    "free_pack": "salescompel",
+    "install_cmd": "pip install awgit awgov awgraph awgym && adk pack enable salescompel"
+  },
+  "11": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 8,
+    "total_episodes": 22,
+    "bricks": [
+      "awiam",
+      "awindex",
+      "awkno",
+      "awlert"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awiam awindex awkno awlert"
+  },
+  "12": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 9,
+    "total_episodes": 22,
+    "bricks": [
+      "awm",
+      "awmail",
+      "awmine",
+      "awnboard"
+    ],
+    "free_pack": "awconnect",
+    "install_cmd": "pip install awm awmail awmine awnboard && adk pack enable awconnect"
+  },
+  "13": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 10,
+    "total_episodes": 22,
+    "bricks": [
+      "awnest",
+      "awnet",
+      "awpatch"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awnest awnet awpatch"
+  },
+  "14": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 11,
+    "total_episodes": 22,
+    "bricks": [
+      "awpermit",
+      "awplay",
+      "awpool"
+    ],
+    "free_pack": "awnode",
+    "install_cmd": "pip install awpermit awplay awpool && adk pack enable awnode"
+  },
+  "15": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 12,
+    "total_episodes": 22,
+    "bricks": [
+      "awport",
+      "awpredict",
+      "awprism"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awport awpredict awprism"
+  },
+  "16": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 13,
+    "total_episodes": 22,
+    "bricks": [
+      "awprove",
+      "awreason",
+      "awrecover"
+    ],
+    "free_pack": "bead-space",
+    "install_cmd": "pip install awprove awreason awrecover && adk pack enable bead-space"
+  },
+  "17": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 14,
+    "total_episodes": 22,
+    "bricks": [
+      "awrecurse",
+      "awrelay",
+      "awrena"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awrecurse awrelay awrena"
+  },
+  "18": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 15,
+    "total_episodes": 22,
+    "bricks": [
+      "awrepl",
+      "awreport",
+      "awresearch"
+    ],
+    "free_pack": "gobbonet",
+    "install_cmd": "pip install awrepl awreport awresearch && adk pack enable gobbonet"
+  },
+  "19": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 16,
+    "total_episodes": 22,
+    "bricks": [
+      "awrise",
+      "awrouter",
+      "awrtifact"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awrise awrouter awrtifact"
+  },
+  "20": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 17,
+    "total_episodes": 22,
+    "bricks": [
+      "awrun",
+      "awscope",
+      "awscreen"
+    ],
+    "free_pack": "persona",
+    "install_cmd": "pip install awrun awscope awscreen && adk pack enable persona"
+  },
+  "21": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 18,
+    "total_episodes": 22,
+    "bricks": [
+      "awseal",
+      "awsettings",
+      "awshare"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awseal awsettings awshare"
+  },
+  "22": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 19,
+    "total_episodes": 22,
+    "bricks": [
+      "awspace",
+      "awsprite",
+      "awstorage"
+    ],
+    "free_pack": "app-factory",
+    "install_cmd": "pip install awspace awsprite awstorage && adk pack enable app-factory"
+  },
+  "23": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 20,
+    "total_episodes": 22,
+    "bricks": [
+      "awstream",
+      "awsuite",
+      "awswarm"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awstream awsuite awswarm"
+  },
+  "24": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 21,
+    "total_episodes": 22,
+    "bricks": [
+      "awtax",
+      "awtoll",
+      "awtunnel"
+    ],
+    "free_pack": "math-swarm",
+    "install_cmd": "pip install awtax awtoll awtunnel && adk pack enable math-swarm"
+  },
+  "25": {
+    "series": "Periodic Table of aw* Bricks",
+    "episode": 22,
+    "total_episodes": 22,
+    "bricks": [
+      "awvision",
+      "awvoice",
+      "awwall"
+    ],
+    "free_pack": null,
+    "install_cmd": "pip install awvision awvoice awwall"
+  }
+};
+
 export function getNixmasDay(dayNumber) {
   const n = Number(dayNumber);
   if (!Number.isInteger(n) || n < 1 || n > NIXMAS_DAYS.length) return null;
@@ -678,6 +956,7 @@ export function buildNixmasPayload({ nowMs = Date.now(), dbByExternalId = new Ma
         cta_label: day.cta_label,
         specs: Array.isArray(day.specs) ? day.specs : [],
         links: Array.isArray(day.links) ? day.links : [],
+        periodic_drop: NIXMAS_PERIODIC_SCHEDULE[String(day.day)] || null,
         bonus_drop: day.bonus_title
           ? {
               status: day.bonus_status || "bonus",
@@ -705,6 +984,7 @@ export function buildNixmasPayload({ nowMs = Date.now(), dbByExternalId = new Ma
       cta_label: "",
       specs: [],
       links: [],
+      periodic_drop: null,
       bonus_drop: null
     };
   });
@@ -731,6 +1011,7 @@ export function buildNixmasPayload({ nowMs = Date.now(), dbByExternalId = new Ma
     unlocked_count: unlockedCount,
     next_unlock_at: nextUnlockAt,
     featured_drop: NIXMAS_FEATURED_DROP,
+    periodic_table: { total_bricks: 75, total_free_packs: 11, start_day: 4, end_day: 25, days_scheduled: 22 },
     launch,
     days
   };
