@@ -371,8 +371,11 @@ test('Day 2 (Dec 8) carries Swarm10K Bonus Drop without breaking awnix primary, 
   assert.ok(day2Live.links.some((l) => l.url === 'https://github.com/Aitherium/awrun/actions/runs/47960898340'))
   assert.ok(day2Live.links.some((l) => l.url.includes('/blog/11068-zero-libc-security-agents-23-seconds-zero-dollars')))
   // Top 6 links rendered by nixmas-daily-discord carry primary awnix + all 5 full-stack Swarm10K links
+  assert.equal(day2Live.location_url, 'https://aitherium.github.io/awnix/')
+  assert.equal(day2Live.links.some((l) => l.url === 'https://aitherium.com/'), false)
+  assert.ok(day2Live.links.some((l) => l.url === 'https://github.com/Aitherium/awnix'))
   const top6Urls = day2Live.links.slice(0, 6).map((l) => l.url)
-  assert.ok(top6Urls.includes('https://aitherium.com/'))
+  assert.ok(top6Urls.includes('https://aitherium.github.io/awnix/'))
   assert.ok(top6Urls.includes('https://swarm10k.agentvs.ai/'))
   assert.ok(top6Urls.includes('https://blog.aitherium.com/blog/from-11068-zero-libc-agents-to-autonomous-soc-and-shadowbroker'))
   assert.ok(top6Urls.includes('https://shadowbroker.aitherium.com/'))

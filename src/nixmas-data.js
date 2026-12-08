@@ -138,16 +138,17 @@ export const NIXMAS_DAYS = [
     description: "Drop into awnix in one line via Windows Goodbye (WSL2 import or bare-metal bootc ISO) — no reboot required for WSL2, SHA-256 verified, and cleanly reversible. Dec 8 Bonus Drop (Swarm10K -> Autonomous SOC, awpatch & ShadowBroker): 11,068 isolated zero-libc security agents (13,466 B WASM / 14,856 B static ELF, 0 shared libs) swept 100% of live AitherThreatFeed in 23s E2E across Cloudflare Workers, 20 parallel GitHub Actions runners (21/21 green), and local DGX Spark silicon for $0.00 cloud spend — proving 10.04s mean MTTP live RED->PATCH->GREEN (+ rotated-IP blocked + benign 200 OK @ 42.5 tok/s B=1), Ed25519 awseal signed endpoint patch rollout (:8240 -> DGX Spark :8213 + rtx5070-awnix0 with garg-jason prod gate), awpatch/awpack ToolPack, 30fps MapLibre WebGL ShadowBroker globe (12Z · 30 ELF · 293.4 GW), 60fps live.agentvs.ai swarm stage, Decision Card d-zdby, and live browser Agent #11,069.",
     deliverable: "45s Short + 1-liner WSL2/ISO Teaser + Bonus Drop: Swarm10K, Autonomous SOC, awpatch/awpack & ShadowBroker WebGL",
     media_url: "https://www.openaw.org/nixmas/day/2",
-    location_url: "https://aitherium.com/",
+    location_url: "https://aitherium.github.io/awnix/",
     cta_label: "Meet awnix",
     specs: ["WSL2 1-Liner + bootc ISO", "Bonus: 11,068 Zero-Libc Agents · 23s · $0.00", "10.04s MTTP · Signed Endpoint Rollout", "awpatch/awpack ToolPack · Ed25519 awseal", "ShadowBroker 30fps WebGL · live.agentvs.ai 60fps"],
     links: [
-      { label: "Meet awnix", url: "https://aitherium.com/" },
+      { label: "Meet awnix", url: "https://aitherium.github.io/awnix/" },
       { label: "Bonus Drop: Swarm10K Visualizer & Agent #11,069", url: "https://swarm10k.agentvs.ai/" },
       { label: "Full-Stack Blog: 11,068 Agents -> Autonomous SOC & ShadowBroker", url: "https://blog.aitherium.com/blog/from-11068-zero-libc-agents-to-autonomous-soc-and-shadowbroker" },
       { label: "ShadowBroker 30fps WebGL Globe (12Z · 30 ELF · 293.4 GW)", url: "https://shadowbroker.aitherium.com/" },
       { label: "Live 60fps Global Swarm (live.agentvs.ai)", url: "https://live.agentvs.ai/?stage=swarm" },
       { label: "Public 21/21 GREEN GHA Run (#47960898340)", url: "https://github.com/Aitherium/awrun/actions/runs/47960898340" },
+      { label: "awnix Source Repo (GitHub)", url: "https://github.com/Aitherium/awnix" },
       { label: "Original 11,068-Agent Launch Breakdown", url: "https://blog.aitherium.com/blog/11068-zero-libc-security-agents-23-seconds-zero-dollars" },
       { label: "Swarm10K Engineering Blog (Worker)", url: "https://swarm10k.agentvs.ai/blog" }
     ]
