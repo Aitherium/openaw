@@ -150,6 +150,11 @@ export const NIXMAS_DAYS = [
       { label: "ShadowBroker 30fps WebGL Globe (12Z · 30 ELF · 293.4 GW)", url: "https://shadowbroker.aitherium.com/" },
       { label: "Live 60fps Global Swarm (live.agentvs.ai)", url: "https://live.agentvs.ai/?stage=swarm" },
       { label: "Public 21/21 GREEN GHA Run (#47960898340)", url: "https://github.com/Aitherium/awrun/actions/runs/47960898340" },
+      { label: "Windows Goodbye (a30.run/goodbye)", url: "https://a30.run/goodbye" },
+      { label: "Safe Windows Debloat (a30.run/debloat)", url: "https://a30.run/debloat" },
+      { label: "AI Disk Prospector (a30.run/prospect · a30.sh/prospect)", url: "https://a30.run/prospect" },
+      { label: "AWDK 1-Liner (a30.run/awdk · a30.sh/awdk)", url: "https://a30.run/awdk" },
+      { label: "Public One-Liner Catalog (index.aitherium.com/catalog)", url: "https://index.aitherium.com/catalog/" },
       { label: "awnix Source Repo (GitHub)", url: "https://github.com/Aitherium/awnix" },
       { label: "Original 11,068-Agent Launch Breakdown", url: "https://blog.aitherium.com/blog/11068-zero-libc-security-agents-23-seconds-zero-dollars" },
       { label: "Swarm10K Engineering Blog (Worker)", url: "https://swarm10k.agentvs.ai/blog" }
@@ -170,9 +175,10 @@ export const NIXMAS_DAYS = [
     media_url: "https://www.openaw.org/nixmas/day/3",
     location_url: "https://github.com/Aitherium/awdk/releases/tag/awzeal-v0.1.0",
     cta_label: "Download awzeal v0.1.0",
-    specs: ["2.5 MB Linux CUDA · 0 Telemetry", "7.76 GiB Laptop Mode (--laptop-8gb)", "168-179 tok/s Lossless 1207 MTP", "1M Context · 1.58-Bit KV"],
+    specs: ["2.5 MB Linux CUDA · 0 Telemetry", "7.76 GiB Laptop Mode (--laptop-8gb)", "168-179 tok/s Lossless 1207 MTP + Pure-CUDA DFlash2", "1M Context · 1.58-Bit KV · 1-Line AWDK (a30.sh/awdk)"],
     links: [
       { label: "Download awzeal v0.1.0 (x86_64 + aarch64)", url: "https://github.com/Aitherium/awdk/releases/tag/awzeal-v0.1.0" },
+      { label: "Install AWDK in 1 Line (a30.sh/awdk · a30.run/awdk)", url: "https://a30.sh/awdk" },
       { label: "AitherZeal 35B v2 Weights · HF", url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE" },
       { label: "236 MiB 1207 MTP Drafter Weights", url: "https://github.com/Aitherium/aitherkvcache/releases/tag/aitherzeal-35b-v2-mtp-1207" },
       { label: "Local AI Stack Ranked Benchmark", url: "https://blog.aitherium.com/blog/local-ai-stack-ranked-aitherzeal-vs-looped-qwen4-omlx-inkling-bonsai" },
@@ -289,13 +295,18 @@ export const NIXMAS_DAYS = [
     ends_at: "2026-12-15T17:00:00Z",
     project_slug: "aitherium",
     category: "Swarm",
-    teaser: "Small specialist vision agents collaborating on live compute.",
-    title: "Vision Swarm: Small Pieces, Big Compute",
-    description: "See how lightweight parallel vision workers divide screen, document, and camera analysis across consumer hardware without saturating a single monolithic model.",
-    deliverable: "9:16 Demo Reel",
+    teaser: "Small specialist vision agents collaborating on live compute — plus Nano Banana 3 (layered 8K/SVG/alpha) & Genie 4 Live World.",
+    title: "Vision Swarm: Small Pieces, Big Compute + Nano Banana 3 & Genie 4",
+    description: "See how lightweight parallel vision workers divide screen, document, and camera analysis across consumer hardware without saturating a single monolithic model — paired with our Nano Banana 3 integration (layers, masks, alpha, hex/font, SVG, 8K) and Genie 4 Live World inside Iris & Eusyra Studio.",
+    deliverable: "9:16 Demo Reel + Nano Banana 3 & Genie 4 Showcase",
     media_url: "https://www.openaw.org/nixmas/day/9",
     location_url: "https://www.openaw.org/s/aitherium",
-    cta_label: "View Vision Swarm"
+    cta_label: "View Vision Swarm",
+    specs: ["Parallel Local Vision Workers", "Nano Banana 3 (Layers · Masks · Alpha · SVG · 8K)", "Genie 4 Live World in Iris & Eusyra"],
+    links: [
+      { label: "Explore s/aitherium", url: "https://www.openaw.org/s/aitherium" },
+      { label: "Browse Vision Tools & Packs (index.aitherium.com/catalog)", url: "https://index.aitherium.com/catalog/" }
+    ]
   },
   {
     day: 10,
@@ -320,14 +331,28 @@ export const NIXMAS_DAYS = [
     starts_at: "2026-12-17T16:00:00Z",
     ends_at: "2026-12-17T17:00:00Z",
     project_slug: "aitherium",
-    category: "Memory",
-    teaser: "Keep agent context razor-sharp with surgical eviction.",
-    title: "Context Accelerator & Surgical Memory",
-    description: "How AitherOS Pillar 2 manages layered context budgets, graph-backed recall, and surgical eviction so long-horizon agents never drown in stale logs.",
-    deliverable: "45s Technical Short",
+    category: "Memory · Catalog",
+    bonus_badge: "BONUS DROP · A30.RUN + A30.SH + A30.REPORT",
+    bonus_status: "bonus",
+    bonus_title: "Bonus Drop: 339-Item Public One-Liner Catalog (a30.run · a30.sh · index.aitherium.com) + a30.report Trust Gate",
+    bonus_summary: "Every public Aitherium launcher, service, agent, pack, brick/tool, skill, and shop item is now auto-generated into one searchable directory at index.aitherium.com/catalog/ with live cross-platform one-liners — `irm a30.run/<slug> | iex` on Windows PowerShell and `curl -fsSL a30.sh/<slug> | sh` on Linux/macOS/WSL2 — protected by our public link-reputation & auto-quarantine trust portal at a30.report.",
+    bonus_url: "https://index.aitherium.com/catalog/",
+    bonus_cta: "Browse 339-Item Catalog",
+    teaser: "Keep agent context razor-sharp with surgical eviction — plus Bonus Drop: 339-item a30.run / a30.sh public one-liner catalog & a30.report trust gate.",
+    title: "Context Accelerator & Surgical Memory + a30.run / a30.sh Public Catalog",
+    description: "How AitherOS Pillar 2 manages layered context budgets, graph-backed recall, and surgical eviction so long-horizon agents never drown in stale logs — paired with our auto-generated 339-item Service/Agent/Tool/Pack/Skill/Shop directory (index.aitherium.com/catalog/), cross-platform a30.run (PowerShell) & a30.sh (POSIX sh) one-liners, and public link-reputation trust gate at a30.report.",
+    deliverable: "45s Technical Short + Live 339-Item a30.run / a30.sh Catalog & a30.report Trust Portal",
     media_url: "https://www.openaw.org/nixmas/day/11",
-    location_url: "https://developer.aitherium.com/",
-    cta_label: "Explore Context Engine"
+    location_url: "https://index.aitherium.com/catalog/",
+    cta_label: "Explore Public Catalog",
+    specs: ["Pillar 2 Surgical Memory", "339 Public Items · 486 Routes", "a30.run (PS1) + a30.sh (POSIX sh)", "a30.report Trust & Abuse Gate"],
+    links: [
+      { label: "Browse Full Catalog (index.aitherium.com/catalog)", url: "https://index.aitherium.com/catalog/" },
+      { label: "Machine-Readable JSON (a30.run/catalog.json)", url: "https://a30.run/catalog.json" },
+      { label: "POSIX Shell Launchers (a30.sh)", url: "https://a30.sh/" },
+      { label: "Link Reputation & Trust Portal (a30.report)", url: "https://a30.report/" },
+      { label: "Explore Context Engine Docs", url: "https://developer.aitherium.com/" }
+    ]
   },
   {
     day: 12,
@@ -510,14 +535,26 @@ export const NIXMAS_DAYS = [
     starts_at: "2026-12-27T16:00:00Z",
     ends_at: "2026-12-27T17:00:00Z",
     project_slug: "occupysaas",
-    category: "Suite",
-    teaser: "Four open-sovereign replacements for bloated SaaS subscriptions.",
-    title: "OccupySaaS: SalesCompel, ZeroAuthy, SignXLine, GrantDesk",
-    description: "A rapid montage of the OccupySaaS open-sovereign business suite — CRM, identity, e-signatures, and grant workflows running on your own infrastructure.",
-    deliverable: "Sovereign Suite Montage",
+    category: "Suite · Ontology",
+    bonus_badge: "BONUS DROP · AUTO-ONTOLOGY",
+    bonus_status: "bonus",
+    bonus_title: "Bonus Drop: Aither Auto-Ontology — Zero-Hallucination Local Semantic Data Warehouse & Text-to-SQL",
+    bonus_summary: "Apache Ossie YAML semantic modeling running locally over PostgreSQL so agents answer ops, CRM, and storage questions via verified Text-to-SQL with zero schema hallucination — powering both OccupySaaS tenants and local AI Disk Prospector (`storage_ontology`).",
+    bonus_url: "https://index.aitherium.com/catalog/#service:aither-auto-ontology",
+    bonus_cta: "Inspect Auto-Ontology",
+    teaser: "Four open-sovereign replacements for bloated SaaS subscriptions — plus Bonus Drop: Aither Auto-Ontology (Apache Ossie local semantic Text-to-SQL).",
+    title: "OccupySaaS: SalesCompel, ZeroAuthy, SignXLine, GrantDesk + Auto-Ontology",
+    description: "A rapid montage of the OccupySaaS open-sovereign business suite — CRM, identity, e-signatures, and grant workflows running on your own infrastructure — paired with local Aither Auto-Ontology for data-model-grounded codegen and zero-hallucination Text-to-SQL over PostgreSQL, plus public link-trust verification via a30.report.",
+    deliverable: "Sovereign Suite Montage + Apache Ossie Auto-Ontology Blueprint",
     media_url: "https://www.openaw.org/nixmas/day/21",
     location_url: "https://www.openaw.org/s/occupysaas",
-    cta_label: "Explore s/occupysaas"
+    cta_label: "Explore s/occupysaas",
+    specs: ["SalesCompel · ZeroAuthy · SignXLine · GrantDesk", "Apache Ossie Semantic YAML", "Zero-Hallucination Local Text-to-SQL", "a30.report Trust Portal"],
+    links: [
+      { label: "Explore s/occupysaas", url: "https://www.openaw.org/s/occupysaas" },
+      { label: "Aither Auto-Ontology in Catalog", url: "https://index.aitherium.com/catalog/#service:aither-auto-ontology" },
+      { label: "AitherTrust / a30.report", url: "https://a30.report/" }
+    ]
   },
   {
     day: 22,
@@ -530,19 +567,21 @@ export const NIXMAS_DAYS = [
     bonus_badge: "FREE DROP · AW* PACKS",
     bonus_status: "bonus",
     bonus_title: "Bonus Drop: Free Open-Source aw* Packs + Build-Your-Own Pack Workshop",
-    bonus_summary: "Every community and OSS integration pack in awpack ships 100% FREE (tier: free, $0, zero paywall) — including BeadSpace, GobboNet, Persona (VRChat/VRoid avatars), Math-Swarm (Lean 4 + Z3 + 3.6 KB zero-libc WASM), GraphRAG, openAW, and AitherBrowser — plus a 5-minute hands-on workshop (`adk pack new` -> `validate` -> `dev` -> `build` -> `install`) to package any tool for your local agent.",
-    bonus_url: "https://github.com/Aitherium/awdk",
-    bonus_cta: "Get Free aw* Packs",
-    teaser: "Stop polishing prompts; put the precision in the harness — plus Free Open-Source aw* Packs Drop (BeadSpace, GobboNet, VRoid Persona, Math-Swarm, GraphRAG) & Build-Your-Own Pack Workshop.",
+    bonus_summary: "Every community and OSS integration pack in awpack ships 100% FREE (tier: free, $0, zero paywall) — including BeadSpace, GobboNet, Persona (VRChat/VRoid avatars), Math-Swarm (Lean 4 + Z3 + 3.6 KB zero-libc WASM), Storage Prospector (7-tool local disk triage + Auto-Ontology SQL + Strata archive + Nexus recall), GraphRAG, openAW, and AitherBrowser — plus a 5-minute hands-on workshop (`adk pack new` -> `validate` -> `dev` -> `build` -> `install`) to package any tool for your local agent.",
+    bonus_url: "https://index.aitherium.com/catalog/",
+    bonus_cta: "Browse Free aw* Packs",
+    teaser: "Stop polishing prompts; put the precision in the harness — plus Free Open-Source aw* Packs Drop (BeadSpace, GobboNet, VRoid Persona, Math-Swarm, Storage Prospector, GraphRAG) & Build-Your-Own Pack Workshop.",
     title: "Ramble-Driven Development + Free Open-Source aw* Packs Drop",
-    description: "The measured operating doctrine from 27,939 prompts — paired with our Free Open-Source aw* Packs Drop & Education Workshop. Install community and OSS integration packs for $0 with zero paywall (BeadSpace, GobboNet, VRChat/VRoid Persona avatars, Math-Swarm with Lean 4 + Z3 + zero-libc WASM, GraphRAG, openAW) and learn how to scaffold, validate, and ship your own agent tool pack in 5 minutes with `adk pack new`.",
+    description: "The measured operating doctrine from 27,939 prompts — paired with our Free Open-Source aw* Packs Drop & Education Workshop. Install community and OSS integration packs for $0 with zero paywall (BeadSpace, GobboNet, VRChat/VRoid Persona avatars, Math-Swarm with Lean 4 + Z3 + zero-libc WASM, Storage Prospector, GraphRAG, openAW) in one line via `a30.run/pack/<name>` or `a30.sh/pack/<name>`, and learn how to scaffold, validate, and ship your own agent tool pack in 5 minutes with `adk pack new`.",
     deliverable: "Dev Workflow Reel + Free aw* Packs Catalog + 5-Min Pack Authoring Guide",
     media_url: "https://www.openaw.org/nixmas/day/22",
     location_url: "https://www.openaw.org/s/openaw",
     cta_label: "Explore Free Packs",
-    specs: ["100% Free OSS Packs ($0)", "BeadSpace · GobboNet · VRoid Persona", "Math-Swarm (Lean 4 + Z3 + WASM)", "5-Min `adk pack new` Workshop"],
+    specs: ["100% Free OSS Packs ($0)", "BeadSpace · GobboNet · VRoid Persona", "Math-Swarm · Storage Prospector", "1-Line Install (a30.run · a30.sh)"],
     links: [
       { label: "Explore s/openaw", url: "https://www.openaw.org/s/openaw" },
+      { label: "Browse All Packs (index.aitherium.com/catalog)", url: "https://index.aitherium.com/catalog/" },
+      { label: "Storage Prospector Pack (a30.run/pack/storage-prospector)", url: "https://a30.run/pack/storage-prospector" },
       { label: "Get awdk & Free Packs on GitHub", url: "https://github.com/Aitherium/awdk" },
       { label: "Live Math-Swarm Stage", url: "https://live.agentvs.ai/bench/math" }
     ]
@@ -554,14 +593,27 @@ export const NIXMAS_DAYS = [
     starts_at: "2026-12-29T16:00:00Z",
     ends_at: "2026-12-29T17:00:00Z",
     project_slug: "aitherium",
-    category: "Hardware",
-    teaser: "Bare-metal Framework 13/16 laptop running polished awnix-hypr.",
-    title: "Framework Laptop First Look: awnix Polished on Bare Metal",
-    description: "Cold boot with LUKS2 + TPM2, HiDPI scaling, fingerprint unlock, s2idle power guards, USB4 docking, and local Vulkan inference running live on Framework hardware.",
-    deliverable: "Hardware Walkthrough Video",
+    category: "Hardware · Cleanup Kit",
+    bonus_badge: "BONUS DROP · DRIVE-RECLAIM KIT",
+    bonus_status: "bonus",
+    bonus_title: "Bonus Drop: AI Disk Prospector + Safe Minimal Windows Debloat & Ghost-App Purge (Nixmas Drive-Reclaim Challenge)",
+    bonus_summary: "Shrinking C: to dual-boot awnix — or keeping a clean Windows partition? Run `irm a30.run/prospect | iex` (or `curl -fsSL a30.sh/prospect | sh` on Linux/macOS) for a read-only, zero-cloud local AI disk audit that separates safe bloat from stale important files, plus `irm a30.run/debloat | iex` for a reversible Minimal/AwnixHost Windows debloat & ghost-game purge (System Restore + JSON -Revert; hard-protects WSL2, GPU drivers & Defender). Share your redacted GB reclaimed in #25-days-of-nixmas.",
+    bonus_url: "https://goodbyewindows.sh/?skip=1#prospector",
+    bonus_cta: "Try Disk Prospector & Debloat",
+    teaser: "Bare-metal Framework 13/16 laptop running polished awnix-hypr — plus Bonus Drop: AI Disk Prospector (a30.run/prospect · a30.sh/prospect) & Safe Minimal Windows Debloat (a30.run/debloat).",
+    title: "Framework Laptop First Look: awnix on Bare Metal + Drive-Reclaim Kit",
+    description: "Cold boot with LUKS2 + TPM2, HiDPI scaling, fingerprint unlock, s2idle power guards, USB4 docking, and local Vulkan inference running live on Framework hardware — paired with our reversible pre-dual-boot cleanup kit: AI Disk Prospector (awstorage prospect with free local Ollama/Bonsai AI, zero cloud upload) and Safe Minimal Windows Debloat + Ghost-App Purge (System Restore + JSON -Revert).",
+    deliverable: "Hardware Walkthrough Video + 1-Line Disk Prospector & Safe Windows Debloat Kit",
     media_url: "https://www.openaw.org/nixmas/day/23",
-    location_url: "https://aitherium.com/",
-    cta_label: "Watch Walkthrough"
+    location_url: "https://goodbyewindows.sh/?skip=1#prospector",
+    cta_label: "Open Drive-Reclaim Kit",
+    specs: ["Framework 13/16 · LUKS2 + TPM2", "irm a30.run/prospect | iex · a30.sh/prospect", "irm a30.run/debloat | iex (Reversible -Revert)", "Nixmas Drive-Reclaim Challenge ($0 Local AI)"],
+    links: [
+      { label: "AI Disk Prospector Guide (a30.run/prospect)", url: "https://a30.run/prospect" },
+      { label: "Safe Minimal Windows Debloat (a30.run/debloat)", url: "https://a30.run/debloat" },
+      { label: "awstorage Source (Apache-2.0)", url: "https://github.com/Aitherium/awstorage" },
+      { label: "Browse All 339 One-Liners", url: "https://index.aitherium.com/catalog/" }
+    ]
   },
   {
     day: 24,
@@ -571,13 +623,18 @@ export const NIXMAS_DAYS = [
     ends_at: "2026-12-30T17:00:00Z",
     project_slug: "eusyra",
     category: "Studio",
-    teaser: "Full product tour inside Eusyra Studio before launch.",
-    title: "Inside Eusyra Studio: From Prompt to Cinema",
-    description: "Walk through MixDesk, DarkMatter 3D staging, neural voiceover, and one-click pack publishing — everything shipping in Eusyra Studio on January 1.",
+    teaser: "Full product tour inside Eusyra Studio — MixDesk, DarkMatter 3D, Nano Banana 3 (8K/layers/SVG) & Genie 4 Live World.",
+    title: "Inside Eusyra Studio: From Prompt to Cinema (Nano Banana 3 + Genie 4)",
+    description: "Walk through MixDesk, DarkMatter 3D staging, Nano Banana 3 layered 8K/masks/alpha/SVG rendering, Genie 4 Live World, neural voiceover, and one-click pack publishing — everything shipping in Eusyra Studio on January 1.",
     deliverable: "Eusyra Studio Product Tour",
     media_url: "https://www.openaw.org/nixmas/day/24",
     location_url: "https://www.openaw.org/s/eusyra",
-    cta_label: "Tour Eusyra Studio"
+    cta_label: "Tour Eusyra Studio",
+    specs: ["MixDesk · DarkMatter 3D", "Nano Banana 3 (Layers · Masks · Alpha · SVG · 8K)", "Genie 4 Live World", "Neural Voiceover + 1-Click Packs"],
+    links: [
+      { label: "Tour Eusyra Studio (s/eusyra)", url: "https://www.openaw.org/s/eusyra" },
+      { label: "Explore Creative Packs in Catalog", url: "https://index.aitherium.com/catalog/" }
+    ]
   },
   {
     day: 25,
@@ -944,6 +1001,27 @@ export function buildNixmasPayload({ nowMs = Date.now(), dbByExternalId = new Ma
     };
 
     if (unlocked) {
+      const rawPeriodic = NIXMAS_PERIODIC_SCHEDULE[String(day.day)] || null;
+      const periodic_drop = rawPeriodic
+        ? {
+            ...rawPeriodic,
+            catalog_url: "https://index.aitherium.com/catalog/",
+            a30_run_cmds: [
+              ...rawPeriodic.bricks.map((b) => `irm a30.run/${b} | iex`),
+              ...(rawPeriodic.free_pack ? [`irm a30.run/pack/${rawPeriodic.free_pack} | iex`] : [])
+            ],
+            a30_sh_cmds: [
+              ...rawPeriodic.bricks.map((b) => `curl -fsSL a30.sh/${b} | sh`),
+              ...(rawPeriodic.free_pack ? [`curl -fsSL a30.sh/pack/${rawPeriodic.free_pack} | sh`] : [])
+            ],
+            brick_links: rawPeriodic.bricks.map((b) => ({
+              name: b,
+              run_url: `https://a30.run/${b}`,
+              sh_url: `https://a30.sh/${b}`,
+              catalog_url: `https://index.aitherium.com/catalog/#tool:${b}`
+            }))
+          }
+        : null;
       return {
         ...base,
         title: (dbRow && dbRow.title) || day.title,
@@ -958,7 +1036,7 @@ export function buildNixmasPayload({ nowMs = Date.now(), dbByExternalId = new Ma
         cta_label: day.cta_label,
         specs: Array.isArray(day.specs) ? day.specs : [],
         links: Array.isArray(day.links) ? day.links : [],
-        periodic_drop: NIXMAS_PERIODIC_SCHEDULE[String(day.day)] || null,
+        periodic_drop,
         bonus_drop: day.bonus_title
           ? {
               status: day.bonus_status || "bonus",

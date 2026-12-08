@@ -267,6 +267,28 @@ function openDayModal(dayNum, pushUrl = true) {
       }
       h += `</div>`;
     }
+    if (day.periodic_drop && Array.isArray(day.periodic_drop.bricks) && day.periodic_drop.bricks.length) {
+      const pd = day.periodic_drop;
+      h += `<div class="modal-bonus-card">`;
+      h += `<div class="modal-bonus-head"><span class="pill pill-emerald">${esc(pd.series || "Periodic Table of aw* Bricks")} · Ep ${Number(pd.episode || 0)}/${Number(pd.total_episodes || 22)}</span></div>`;
+      const bLinks = Array.isArray(pd.brick_links) ? pd.brick_links : pd.bricks.map((b) => ({ name: b, catalog_url: `https://index.aitherium.com/catalog/#tool:${b}` }));
+      h += `<div class="modal-links-list" style="margin:8px 0">`;
+      for (const bl of bLinks) {
+        const cu = safeHttps(bl.catalog_url);
+        if (cu) h += `<a class="modal-link-chip mono" href="${esc(cu)}" target="_blank" rel="noopener noreferrer">${esc(bl.name)} ↗</a>`;
+      }
+      if (pd.free_pack) {
+        h += `<a class="modal-link-chip mono" href="https://index.aitherium.com/catalog/#pack:${encodeURIComponent(pd.free_pack)}" target="_blank" rel="noopener noreferrer">FREE PACK: ${esc(pd.free_pack)} ↗</a>`;
+      }
+      h += `</div>`;
+      if (pd.install_cmd) {
+        h += `<p class="modal-bonus-summary mono" style="font-size:12px;word-break:break-word">pip: <code>${esc(pd.install_cmd)}</code></p>`;
+      }
+      if (Array.isArray(pd.a30_run_cmds) && pd.a30_run_cmds.length) {
+        h += `<p class="modal-bonus-summary mono" style="font-size:12px;word-break:break-word">ps1: <code>${esc(pd.a30_run_cmds[0])}</code> · sh: <code>${esc((pd.a30_sh_cmds && pd.a30_sh_cmds[0]) || "")}</code></p>`;
+      }
+      h += `</div>`;
+    }
     const specs = Array.isArray(day.specs) ? day.specs.filter(Boolean) : [];
     if (specs.length) {
       h += `<div class="modal-specs" aria-label="Highlights">`;
