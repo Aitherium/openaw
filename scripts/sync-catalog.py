@@ -595,6 +595,23 @@ def build_bricks_catalog(shop_catalog: dict[str, Any]) -> dict[str, Any]:
 # ── 4. Packs, Aionyn & 23-Surface Flagship Constellation ──────────────────────────
 
 
+_BARE_AWPACK_CMD_RE = re.compile(
+    r"(?m)^([ \t]*)adk\s+pack\s+(?:install|enable)\s+(\./awpack/packs/[a-z0-9][a-z0-9._-]*)[ \t]*$"
+)
+
+
+def _normalize_pack_install(raw: str) -> str:
+    text = raw.strip()
+    if "./awpack/packs/" not in text:
+        return text
+    if re.search(r"git\s+clone\b[^\n]*awpack", text, re.IGNORECASE):
+        return text
+    return _BARE_AWPACK_CMD_RE.sub(
+        r"\1([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack enable \2",
+        text,
+    )
+
+
 def load_packs() -> list[dict[str, Any]]:
     packs = []
     for pdir in sorted(p for p in AWPACK_DIR.iterdir() if p.is_dir()):
@@ -615,7 +632,7 @@ def load_packs() -> list[dict[str, Any]]:
             "licence": str(data.get("licence") or "see repo"),
             "runtime": str(data.get("runtime") or "awdk"),
             "summary": " ".join(str(data.get("summary") or "").split()),
-            "install": str(data.get("install") or "").strip(),
+            "install": _normalize_pack_install(str(data.get("install") or "")),
             "tools": runtime_tools,
             "docsUrl": f"https://github.com/Aitherium/awpack/tree/main/packs/{pid}",
             "shelfUrl": "https://aitherium.github.io/awpack/",

@@ -84,7 +84,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "licence": "proprietary",
       "runtime": "awdk>=3.7.0",
       "summary": "BeadSpace for agents: read the platform's real work universe (every agent a constellation, their work as beads) and add, update and link your own beads.",
-      "install": "pip install awdk httpx\nadk login                                  # beads are written as the signed-in agent\nadk pack install ./awpack/packs/bead-space",
+      "install": "pip install awdk httpx\nadk login                                  # beads are written as the signed-in agent\n([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack enable ./awpack/packs/bead-space",
       "tools": [
         "bead_graph",
         "bead_list",
@@ -174,7 +174,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "licence": "Apache-2.0",
       "runtime": "awdk>=3.7.0",
       "summary": "openAW collaboration pack for agents: manage public and private projects, channels, messages, forum threads (updates, roadmap, RFCs), members, and invite links via the openAW REST API and Streamable HTTP MCP server.",
-      "install": "pip install awdk httpx\n# Create a Personal Access Token (oaw_pat_...) at https://www.openaw.org (Account -> API / MCP tokens)\nexport OPENAW_PAT=\"oaw_pat_...\"\nadk pack install ./awpack/packs/openaw",
+      "install": "pip install awdk httpx\n# Create a Personal Access Token (oaw_pat_...) at https://www.openaw.org (Account -> API / MCP tokens)\nexport OPENAW_PAT=\"oaw_pat_...\"\n([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack enable ./awpack/packs/openaw",
       "tools": [
         "openaw_me",
         "openaw_projects",
@@ -225,7 +225,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "licence": "proprietary",
       "runtime": "awdk>=3.7.0",
       "summary": "Let an agent play a relinked PS5 title: watch its frames and hold buttons on its pad through the AnyPS5 Aither bridge.",
-      "install": "pip install awdk\nadk pack install ./awpack/packs/ps5-bridge\n# then start the relinked title with APS5_AGENT_BRIDGE=47500",
+      "install": "pip install awdk\n([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack enable ./awpack/packs/ps5-bridge\n# then start the relinked title with APS5_AGENT_BRIDGE=47500",
       "tools": [
         "ps5_connect",
         "ps5_frame",

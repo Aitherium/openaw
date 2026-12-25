@@ -301,3 +301,73 @@ test('OAW-02/05/06/07/08/09 & Contracts §§3-5: static portal, Turnstile wiring
     assert.equal(/&gt(?![;a-zA-Z0-9#])/.test(html), false, `public/${file} contains malformed &gt entity`)
   }
 })
+
+test('T1-OAW-04 regression: public/ awpack pack commands always include git clone prerequisite and Tier 1 portal hygiene holds', async () => {
+  const publicFiles = readdirSync(PUBLIC_DIR)
+    .filter((f) => f.endsWith('.html') || f.endsWith('.js'))
+    .sort()
+
+  for (const file of publicFiles) {
+    const content = readFileSync(join(PUBLIC_DIR, file), 'utf8')
+    const lines = content.split(/\r?\n/)
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i]
+      if (line.includes('./awpack/packs/')) {
+        assert.match(
+          line,
+          /git\s+clone\b[^\n]*awpack/i,
+          `public/${file}:${i + 1} references ./awpack/packs/ without git clone prerequisite`,
+        )
+      }
+    }
+  }
+
+  const { ECOSYSTEM_CATALOG } = await import('../public/ecosystem-catalog.js')
+  assert.ok(Array.isArray(ECOSYSTEM_CATALOG.packs) && ECOSYSTEM_CATALOG.packs.length > 0)
+
+  const packsById = new Map(ECOSYSTEM_CATALOG.packs.map((pack) => [pack.id, pack]))
+  for (const pack of ECOSYSTEM_CATALOG.packs) {
+    const install = String(pack.install || '')
+    if (!install.includes('./awpack/packs/')) continue
+    const cloneMatch = install.match(/git\s+clone\b[^\n]*Aitherium\/awpack/i)
+    assert.ok(cloneMatch, `pack ${pack.id} references ./awpack/packs/ without cloning Aitherium/awpack`)
+    assert.ok(
+      cloneMatch.index < install.indexOf('./awpack/packs/'),
+      `pack ${pack.id} must clone Aitherium/awpack before referencing ./awpack/packs/`,
+    )
+  }
+
+  for (const id of ['bead-space', 'openaw', 'ps5-bridge']) {
+    const pack = packsById.get(id)
+    assert.ok(pack, `expected pack ${id} in ECOSYSTEM_CATALOG.packs`)
+    assert.ok(
+      pack.install.includes('git clone --depth 1 https://github.com/Aitherium/awpack.git'),
+      `pack ${id} must include shallow Aitherium/awpack clone`,
+    )
+    assert.ok(
+      pack.install.includes(`adk pack enable ./awpack/packs/${id}`),
+      `pack ${id} must use canonical adk pack enable ./awpack/packs/${id}`,
+    )
+    assert.equal(
+      pack.install.includes(`adk pack install ./awpack/packs/${id}`),
+      false,
+      `pack ${id} must not use broken bare adk pack install ./awpack/packs/${id}`,
+    )
+  }
+
+  const portalFiles = [
+    ...readdirSync(PUBLIC_DIR)
+      .filter((f) => f.endsWith('.html'))
+      .sort(),
+    'ecosystem-catalog.js',
+  ]
+  for (const file of portalFiles) {
+    const content = readFileSync(join(PUBLIC_DIR, file), 'utf8')
+    assert.equal(/\badk\s+partner\b/.test(content), false, `public/${file} must not advertise phantom adk partner`)
+    assert.equal(content.includes('get.aitherium.com/start.sh'), false, `public/${file} must not reference get.aitherium.com/start.sh`)
+    assert.equal(content.includes('get.aitherium.com/awnix.ps1'), false, `public/${file} must not reference get.aitherium.com/awnix.ps1`)
+    assert.equal(content.includes('Aitherium/awdesk/releases'), false, `public/${file} must not reference Aitherium/awdesk/releases`)
+    assert.equal(content.includes('v1.9.16'), false, `public/${file} must not reference stale v1.9.16`)
+  }
+})
+
