@@ -15,7 +15,7 @@ WRANGLER_BIN="${WRANGLER_BIN:-wrangler}"
 if [ "${1:-}" = "--dry-run" ]; then
   shift
   cd "$HERE"
-  exec "$WRANGLER_BIN" deploy --dry-run "$@"
+  exec "$WRANGLER_BIN" deploy --env preview --dry-run "$@"
 fi
 
 if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
@@ -29,7 +29,11 @@ if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
     echo "ERROR: CF_TOKEN_FILE ($TOK_FILE) must have permissions 600 or 400 (got: ${PERMS:-unknown})." >&2
     exit 2
   fi
-  CLOUDFLARE_API_TOKEN="$(tr -d '\r\n' < "$TOK_FILE")"
+  CLOUDFLARE_API_TOKEN="$(tr -d '\r\n' < "$TOK_FILE" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+  if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+    echo "ERROR: CF_TOKEN_FILE ($TOK_FILE) is empty." >&2
+    exit 2
+  fi
   export CLOUDFLARE_API_TOKEN
 fi
 

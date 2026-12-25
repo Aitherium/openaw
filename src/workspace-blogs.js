@@ -78,7 +78,7 @@ const ENG_TAGS = new Set([
   "webgpu", "wasm", "benchmarks", "benchmark", "performance", "kernel",
   "security", "infrastructure", "infra", "deep-dive", "training",
   "fine-tuning", "world-model", "mcp", "dark-factory", "linux", "python",
-  "measured", "dgx-spark", "sub-1-bit", "ternary", "qat", "networking",
+  "measured", "sub-1-bit", "ternary", "qat", "networking",
   "docker", "podman", "systemd", "compiler", "rust", "c", "cpp", "simd",
   "debugging", "testing", "ci", "devops", "hardware", "autonomic",
   "distributed", "mesh", "llm", "local-inference", "rag", "graphrag",
@@ -99,7 +99,7 @@ const JOURNAL_TAGS = new Set([
 const HARD_ENG_TAGS = new Set([
   "cuda", "triton", "quantization", "kv-cache", "awzeal", "bonsai", "moe",
   "webgpu", "wasm", "benchmarks", "benchmark", "kernel", "fine-tuning",
-  "sub-1-bit", "ternary", "qat", "vram", "simd", "compiler", "dgx-spark",
+  "sub-1-bit", "ternary", "qat", "vram", "simd", "compiler",
   "inference", "training", "gpu", "measured", "deep-dive"
 ]);
 
@@ -2462,6 +2462,18 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
     const siteForResp = canManage ? await ensureSiteWebhookSecret(env, site) : site;
     const formattedSite = formatSiteRow(siteForResp, origin, canManage);
 
+    const feeds = {
+      all: site.import_rss_url || formattedSite.urls.rss_all,
+      engineering: (site.slug === DEFAULT_SITE_SLUG && isFirstPartyBlogOrigin(env)) ? DEFAULT_VEIL_ENG_FEED : formattedSite.urls.rss_engineering,
+      journal: (site.slug === DEFAULT_SITE_SLUG && isFirstPartyBlogOrigin(env)) ? DEFAULT_VEIL_JOURNAL_FEED : formattedSite.urls.rss_journal,
+      openaw_engineering: formattedSite.urls.rss_engineering,
+      openaw_journal: formattedSite.urls.rss_journal,
+      json_feed: formattedSite.urls.json_feed,
+      hosted_blog: formattedSite.urls.hosted_blog,
+      substack: site.substack_url || "",
+      substack_import_rss: formattedSite.urls.substack_import_rss
+    };
+
     return json({
       ok: true,
       site: formattedSite,
@@ -2470,20 +2482,10 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
       viewer: actor ? { login: actor.user.login, name: actor.user.name || actor.user.login } : null,
       counts,
       tracks: {
-        engineering: { ...BLOG_TRACK_INFO.engineering, label: site.eng_label || "Engineering" },
-        journal: { ...BLOG_TRACK_INFO.journal, label: site.journal_label || "Journal" }
+        engineering: { ...BLOG_TRACK_INFO.engineering, label: site.eng_label || "Engineering", canonical_feed: feeds.engineering },
+        journal: { ...BLOG_TRACK_INFO.journal, label: site.journal_label || "Journal", canonical_feed: feeds.journal }
       },
-      feeds: {
-        all: site.import_rss_url || formattedSite.urls.rss_all,
-        engineering: (site.slug === DEFAULT_SITE_SLUG && isFirstPartyBlogOrigin(env)) ? DEFAULT_VEIL_ENG_FEED : formattedSite.urls.rss_engineering,
-        journal: (site.slug === DEFAULT_SITE_SLUG && isFirstPartyBlogOrigin(env)) ? DEFAULT_VEIL_JOURNAL_FEED : formattedSite.urls.rss_journal,
-        openaw_engineering: formattedSite.urls.rss_engineering,
-        openaw_journal: formattedSite.urls.rss_journal,
-        json_feed: formattedSite.urls.json_feed,
-        hosted_blog: formattedSite.urls.hosted_blog,
-        substack: site.substack_url || "",
-        substack_import_rss: formattedSite.urls.substack_import_rss
-      },
+      feeds,
       last_sync: lastSync || null,
       posts: rows.map((r) => formatBlogRow(r, false, site, origin))
     });

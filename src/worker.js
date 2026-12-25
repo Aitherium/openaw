@@ -2228,9 +2228,9 @@ async function githubStart(req, env) {
   const form = await readForm(req);
   if (form.get("age18") !== "yes" || form.get("terms") !== "yes")
     return back("attestation_required");
-  if (!await verifyTurnstile(env, form.get("cf-turnstile-response"), clientIp(req)))
+  if ((env.TURNSTILE_SECRET || env.TURNSTILE_SITE_KEY) && !await verifyTurnstile(env, form.get("cf-turnstile-response"), clientIp(req)))
     return back("bot_check_failed");
-  if (!env.GITHUB_CLIENT_ID) return back("not_configured");
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return back("not_configured");
   const state = randomToken(24);
   const verifier = randomToken(48);
   const challenge = b64url(await sha256(verifier));
@@ -2413,7 +2413,14 @@ async function aitheriumStart(req, env) {
     const normHint = String(screenHint || "").trim().toLowerCase();
     const isSignup = normHint === "signup" || normHint === "register" || normHint === "create";
     const nextRaw = String(reqUrl.searchParams.get("next") || "").trim();
-    const safeNext = nextRaw.startsWith("/") && !nextRaw.startsWith("//") && !/[\r\n]/.test(nextRaw) ? nextRaw : "";
+    let safeNext = "";
+    if (nextRaw.startsWith("/") && !nextRaw.startsWith("//") && !/[\\\x00-\x1f\x7f]/.test(nextRaw)) {
+      try {
+        const parsedNext = new URL(nextRaw, reqUrl.origin);
+        if (parsedNext.origin === reqUrl.origin) safeNext = nextRaw;
+      } catch {
+      }
+    }
     const hashBase = isSignup ? "/#signup=1" : "/#signin=1";
     const target = safeNext ? `${hashBase}&next=${encodeURIComponent(safeNext)}` : hashBase;
     return redirect(target, 303);
@@ -2703,6 +2710,7 @@ var ROUTES = [
     aitherium: !!aitheriumClientId(env),
     aionyn_url: "https://aionyn.aitherium.com/",
     turnstile_site_key: env.TURNSTILE_SITE_KEY || null,
+    turnstile_action: env.TURNSTILE_ACTION || null,
     min_age: 18,
     version: env.APP_VERSION || "beta",
     edge_runtime: {

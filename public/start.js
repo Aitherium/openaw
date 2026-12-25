@@ -18,6 +18,7 @@ export function initialTrackFromUrl(win = typeof window !== 'undefined' ? window
 
 export function initStartHub(doc = document, win = window) {
   const tabs = Array.from(doc.querySelectorAll('.track-tab[data-track]'))
+    .filter((t) => t.dataset && TRACK_IDS.includes(t.dataset.track))
   const panels = Array.from(doc.querySelectorAll('.track-panel[data-track]'))
   const toastEl = doc.getElementById('toast')
   let toastTimer = null

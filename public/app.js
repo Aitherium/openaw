@@ -2960,7 +2960,27 @@ sendMessage = function (text) {
 // ---------- sign-in & create-account screen (static markup in index.html) ----------
 // Aionyn / AitherIdentity (Email & Passkey via OIDC + PKCE) is the single front door;
 // optional GitHub OAuth lives strictly inside Account Settings (/auth/github/link/start).
-function mountTurnstileIfVisible() {}
+let turnstileWidgetId = null;
+function mountTurnstileIfVisible(opts) {
+  const box = document.getElementById("turnstile");
+  if (!box) return;
+  if (!API.cfg || !API.cfg.turnstile_site_key || state.signedIn) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  if (!window.turnstile || typeof window.turnstile.render !== "function") return;
+  if (turnstileWidgetId === null) {
+    const renderOpts = {
+      sitekey: API.cfg.turnstile_site_key,
+      theme: box.getAttribute("data-theme") || "auto",
+      ...(API.cfg.turnstile_action ? { action: API.cfg.turnstile_action } : {})
+    };
+    turnstileWidgetId = window.turnstile.render(box, renderOpts);
+  } else if (opts && opts.reset && typeof window.turnstile.reset === "function") {
+    window.turnstile.reset(turnstileWidgetId);
+  }
+}
 window.__openawTurnstileReady = mountTurnstileIfVisible;
 
 renderSignin = function () {
@@ -2986,7 +3006,7 @@ renderSignin = function () {
   if (box) {
     const msgs = {
       attestation_required: "Please check both boxes below (18+ and Terms & Privacy Policy) to continue.",
-      bot_check_failed: "Please continue with Email / Passkey (Aionyn ID) above.",
+      bot_check_failed: "Human verification failed or expired. Please complete the verification check below and try again.",
       not_configured: "Sign-in is not configured on this server yet.",
       expired: "Your sign-in session expired. Please try again.",
       cancelled: "Sign-in was cancelled.",
@@ -3005,6 +3025,11 @@ renderSignin = function () {
         ? "Email / Passkey: not enabled yet"
         : (isSignup ? "Create free account with Email / Passkey" : "Sign in with Email / Passkey (Aionyn ID)");
     }
+  }
+  if (!state.signedIn) {
+    mountTurnstileIfVisible({ reset: err === "bot_check_failed" });
+  } else {
+    mountTurnstileIfVisible();
   }
 };
 
@@ -4070,6 +4095,18 @@ document.addEventListener("submit", function (e) {
       if (ageBox && !ageBox.checked) ageBox.focus();
       else if (termsBox && !termsBox.checked) termsBox.focus();
       return;
+    }
+    if (API.cfg && API.cfg.turnstile_site_key) {
+      const tsInput = form.querySelector('[name="cf-turnstile-response"]');
+      if (!tsInput || !String(tsInput.value || "").trim()) {
+        e.preventDefault();
+        mountTurnstileIfVisible();
+        if (errBox) {
+          errBox.textContent = "Please complete the human verification check below before continuing.";
+          errBox.hidden = false;
+        }
+        return;
+      }
     }
     if (errBox) errBox.hidden = true;
     form.action = "/auth/aitherium/start";

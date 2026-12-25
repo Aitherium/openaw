@@ -176,13 +176,32 @@ test('OAW-01: non-track .track-panel (#task-engineering-stack without data-track
       assert.equal(dom.doc.getElementById(`panel-${other}`).hidden, true)
     }
   }
+  // OAW-01 defense-in-depth: stray empty data-track="" tab must not enter arrow-key navigation
+  const strayTab = makeElement({ id: 'tab-stray', tag: 'button', classes: ['track-tab'], dataset: { track: '' } })
+  const domWithStray = makeStartHubDom({ includeNonTrackPanel: true })
+  const origQsa = domWithStray.doc.querySelectorAll
+  domWithStray.doc.querySelectorAll = (sel) => {
+    const res = origQsa(sel)
+    if (sel === '.track-tab[data-track]') return [...res, strayTab]
+    return res
+  }
+  const hubWithStray = initStartHub(domWithStray.doc, domWithStray.win)
+  assert.equal(hubWithStray.tabs.length, TRACK_IDS.length, 'stray empty data-track tab must be excluded from tabs')
+  domWithStray.tabs[0].dispatch('keydown', { key: 'ArrowLeft', preventDefault() {} })
+  assert.equal(domWithStray.doc.getElementById('panel-cto').hidden, false, 'ArrowLeft from zero-code must activate panel-cto, skipping empty data-track tab')
+  assert.equal(domWithStray.doc.getElementById('tab-cto').getAttribute('aria-selected'), 'true')
+  assert.equal(domWithStray.doc.getElementById('tab-cto').focused, true)
+  assert.equal(domWithStray.win.location.hash, '#track=cto')
 })
 
-test('OAW-02/05/07/08/09 & Contracts §§3-5: static portal, command, release, and entity hygiene across public/ and src/', () => {
+test('OAW-02/05/06/07/08/09 & Contracts §§3-5: static portal, Turnstile wiring, command, release, deploy-preview, and case-insensitive §5 hygiene', () => {
   const startHtml = readFileSync(join(PUBLIC_DIR, 'start.html'), 'utf8')
   const partnersHtml = readFileSync(join(PUBLIC_DIR, 'partners.html'), 'utf8')
   const copilotHtml = readFileSync(join(PUBLIC_DIR, 'copilot.html'), 'utf8')
   const copilotJs = readFileSync(join(SRC_DIR, 'workspace-copilot.js'), 'utf8')
+  const blogsJs = readFileSync(join(SRC_DIR, 'workspace-blogs.js'), 'utf8')
+  const grantdeskJs = readFileSync(join(SRC_DIR, 'workspace-grantdesk.js'), 'utf8')
+  const mcpCatalog = readFileSync(join(PUBLIC_DIR, 'data', 'mcp-catalog.json'), 'utf8')
   const appJs = readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8')
   const deployPreview = readFileSync(join(REPO_ROOT, 'scripts', 'deploy-preview.sh'), 'utf8')
   const workerJs = readFileSync(join(SRC_DIR, 'worker.js'), 'utf8')
@@ -214,12 +233,22 @@ test('OAW-02/05/07/08/09 & Contracts §§3-5: static portal, command, release, a
   assert.ok(copilotHtml.includes('adk pack install opencopilot-dev &amp;&amp; adk pack enable opencopilot-dev'))
   assert.equal(copilotHtml.includes('pip install aither-adk'), false)
 
+  // OAW-06: public/app.js must genuinely implement mountTurnstileIfVisible (never an empty stub),
+  //         unhide #turnstile, pass turnstile_action, and check cf-turnstile-response on #si-form submit
+  assert.equal(/function\s+mountTurnstileIfVisible\s*\(\s*\)\s*\{\s*\}/.test(appJs), false, 'mountTurnstileIfVisible must not be an empty stub')
+  assert.ok(appJs.includes('window.turnstile.render('), 'public/app.js must call window.turnstile.render')
+  assert.ok(appJs.includes('box.hidden = false'), 'public/app.js must unhide #turnstile when site key is configured')
+  assert.ok(appJs.includes('API.cfg.turnstile_action'), 'public/app.js must pass API.cfg.turnstile_action to turnstile.render')
+  assert.ok(appJs.includes('[name="cf-turnstile-response"]'), 'public/app.js must check cf-turnstile-response before submitting #si-form')
+
   // OAW-07: No mock permalink toast, no hardcoded production openaw.org GitHub guard
   assert.equal(appJs.includes('Permalink copied (mock URL)'), false)
   assert.equal(appJs.includes('bound to production <b>openaw.org</b>'), false)
 
-  // OAW-08: No private monorepo secret helper in deploy-preview.sh; python3 in package.json
+  // OAW-08: deploy-preview.sh has no private monorepo secret helper, uses --env preview on --dry-run, rejects empty token; python3 in package.json
   assert.equal(deployPreview.includes('AitherOS/dev/tools/aither_secret.py'), false)
+  assert.ok(deployPreview.includes('deploy --env preview --dry-run'))
+  assert.ok(deployPreview.includes('if [ -z "$CLOUDFLARE_API_TOKEN" ]'))
   assert.equal(pkgJson.includes('python3.11'), false)
 
   // OAW-09 & survey_1 #12: No Aitherium/awdesk/releases and no stale aither-android-v0.5.2
@@ -231,6 +260,40 @@ test('OAW-02/05/07/08/09 & Contracts §§3-5: static portal, command, release, a
     assert.equal(content.includes('Aitherium/awdesk/releases'), false, `${name} must use Aitherium/aitheros-ui/releases`)
   }
   assert.equal(appJs.includes('aither-android-v0.5.2'), false)
+
+  // Contract §5: case-insensitive forbidden owner-infrastructure token sweep across key runtime/data files
+  const forbiddenOwnerPatterns = [
+    /optiplex/i,
+    /\bwzns\b/i,
+    /\bgarg0\b/i,
+    /tnt_garg/i,
+    /\bawnix0\b/i,
+    /spark\.local/i,
+    /desktop-wsl/i,
+    /aitheros-fresh/i,
+    /aither_secret\.py/i,
+    /192\.168\.0\.33/,
+    /192\.168\.1\.112/,
+    /192\.168\.1\.121/,
+    /100\.64\.0\.(1|2|8|31)\b/,
+    /dgx-spark/i,
+    /tenant=\\"garg\\"/i,
+    /5090 pc/i,
+  ]
+  for (const [name, content] of [
+    ['public/data/mcp-catalog.json', mcpCatalog],
+    ['src/workspace-blogs.js', blogsJs],
+    ['src/workspace-grantdesk.js', grantdeskJs],
+    ['src/worker.js', workerJs],
+    ['public/app.js', appJs],
+    ['public/start.html', startHtml],
+    ['public/partners.html', partnersHtml],
+    ['scripts/deploy-preview.sh', deployPreview],
+  ]) {
+    for (const pat of forbiddenOwnerPatterns) {
+      assert.equal(pat.test(content), false, `${name} matched forbidden §5 pattern ${pat}`)
+    }
+  }
 
   // Zero malformed `&gt` entities (missing trailing semicolon) across all public/*.html
   for (const file of readdirSync(PUBLIC_DIR).filter((f) => f.endsWith('.html'))) {

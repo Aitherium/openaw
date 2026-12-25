@@ -239,11 +239,17 @@ test('OAW-03: blank SQLite DB boots cleanly solely from migrations/*.sql (idempo
   assert.equal(llmsHead.status, 200)
   assert.equal(await llmsHead.text(), '')
 
-  // 6. Self-hosted Blog Studio env-gating: custom APP_ORIGIN must NOT auto-seed Aitherium/AitherOS or blog.aitherium.com
+  // 6. Self-hosted Blog Studio env-gating: custom APP_ORIGIN must NOT auto-seed Aitherium/AitherOS or leak aitherium.com
   const blogsRes = await worker.fetch(new Request(`${CUSTOM_ORIGIN}/api/blogs`), baseEnv, CTX)
   assert.equal(blogsRes.status, 200)
   const blogsJson = await blogsRes.json()
   assert.equal(blogsJson.site.github_repo, '')
   assert.equal(blogsJson.site.website_url, '')
   assert.equal(blogsJson.site.import_rss_url, '')
+  assert.ok(blogsJson.tracks.engineering.canonical_feed.startsWith(`${CUSTOM_ORIGIN}/`))
+  assert.ok(blogsJson.tracks.journal.canonical_feed.startsWith(`${CUSTOM_ORIGIN}/`))
+  assert.equal(blogsJson.tracks.engineering.canonical_feed.includes('aitherium.com'), false)
+  assert.equal(blogsJson.tracks.journal.canonical_feed.includes('aitherium.com'), false)
+  assert.equal(blogsJson.tracks.engineering.canonical_feed, blogsJson.feeds.engineering)
+  assert.equal(blogsJson.tracks.journal.canonical_feed, blogsJson.feeds.journal)
 })
