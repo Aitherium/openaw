@@ -2201,7 +2201,7 @@ function worldAppsFor(slug) {
       { kind: "href", id: "global-law", name: "Global Law (lexifina)", ab: "§", desc: "Point-in-time statutes across ~200 jurisdictions (CC0-1.0) & statutory citation verifier.", badge: "Live", href: "/grants#law", external: false },
       { kind: "href", id: "auto-ontology", name: "Auto Ontology & Knowledge Graphs", ab: "◈", desc: "NVIDIA Auto Ontology (Apache Ossie YAML) semantic graph, verified SQL & unified KB/MCP.", badge: "Live", href: "/grants#ontology", external: false },
       { kind: "href", id: "shadowbroker", name: "ShadowBroker OSINT Leads", ab: "SB", desc: "Read-only geospatial & regional incident leads with mandatory primary-source corroboration.", badge: "Live", href: "/grants#osint", external: false },
-      { kind: "href", id: "aitherium", name: "Aither Android", ab: "An", desc: "Native Aither companion app for Android & Wear OS with voice, mesh & Decision Cards.", badge: "v0.5.2 ↗", href: "https://github.com/Aitherium/awdk/releases/tag/aither-android-v0.5.2", external: true },
+      { kind: "href", id: "aitherium", name: "Aither Android", ab: "An", desc: "Native Aither companion app for Android & Wear OS with voice, mesh & Decision Cards.", badge: "Latest ↗", href: "https://github.com/Aitherium/awdk/releases/latest", external: true },
       { kind: "act", id: "aithersearch", name: "AitherSearch", ab: "AS", desc: "Open web search, AI synthesis, multi-page Deep Research & standalone App Builder.", badge: "Workbench", act: "opensearchwb", attrs: "" }
     ];
     ecoApps.filter((x) => x.id !== "aithersearch" && x.id !== "taxdesk").forEach((item) => {
@@ -2636,7 +2636,7 @@ document.addEventListener("click",function(e){
     case "ref":{const f=feedByNum(+el.getAttribute("data-n"));if(f)openFeed(f.id);else toast("#"+el.getAttribute("data-n")+" is not in this mock repo");break}
     case "copycode":copy(el.closest(".code").querySelector("code").textContent,"Code copied");break;
     case "copycmd":copy(el.getAttribute("data-t"),"Command copied");break;
-    case "copylink":copy("https://openaw.org/"+state.project.toLowerCase()+"/"+chan(state.channel).name+"/"+el.getAttribute("data-m"),"Permalink copied (mock URL)");break;
+    case "copylink":{const m=findMsg(+el.getAttribute("data-m"));const pSlug=(typeof slugOf==="function"?slugOf(state.project):state.project.toLowerCase());const mid=(m&&m.sid)?m.sid:el.getAttribute("data-m");const orig=(typeof window!=="undefined"&&window.location&&window.location.origin&&window.location.origin!=="null")?window.location.origin:"https://www.openaw.org";copy(orig+"/#p="+encodeURIComponent(pSlug)+"&c="+encodeURIComponent(state.channel)+(mid?"&m="+encodeURIComponent(mid):""),"Permalink copied");break}
     case "copymd":{const m=findMsg(+el.getAttribute("data-m"));if(m)copy(m.x,"Markdown copied");break}
     case "react":{const m=findMsg(+el.getAttribute("data-m"));if(m){m.mine=!m.mine;m.plus=(m.plus||0)+(m.mine?1:-1);renderMain()}break}
     case "density":state.density=state.density==="compact"?"comfortable":"compact";renderAll();break;
@@ -3080,7 +3080,7 @@ renderModal = function () {
         : '<div class="pmeta">Optional post-login step: link your GitHub account solely to verify owned repositories and auto-verify merged PRs in openAW Spaces.</div>' +
           (canGh
             ? '<form method="post" action="/auth/github/link/start" style="margin-top:8px"><button class="btn primary sm" type="submit">Link GitHub for repo verification</button></form>'
-            : '<div class="gate" style="margin-top:8px"><div>GitHub repo linking is bound to production <b>openaw.org</b>.</div></div>')
+            : '<div class="gate" style="margin-top:8px"><div>GitHub OAuth is not configured on this instance. Set <code class="ic">GITHUB_CLIENT_ID</code> and <code class="ic">GITHUB_CLIENT_SECRET</code> in Wrangler secrets to enable repository linking.</div></div>')
       ) + '</div>' +
       '<div class="qi"><div class="row"><b>API &amp; MCP Tokens</b><span class="chip">agents &amp; CLI</span></div>' +
       '<div class="pmeta">Create personal <code class="ic">oaw_pat_…</code> tokens to manage projects, channels, and invites from Aither, Claude Code, or the <code class="ic">openaw</code> awpack.</div>' +
@@ -3469,7 +3469,7 @@ renderModal = function () {
     const q = String(m.q || "").trim().toLowerCase();
     const nativeApps = [
       { id: "openaw-apk", iconKey: "openaw", name: "openAW for Android", ab: "oA", appCategory: "Desktop, Mobile & OS", community: "openaw", tier: "application", status: "v0.2.0 APK", href: "/downloads/openaw-0.2.0.apk", summary: "Installable openAW Android app (.apk)" },
-      { id: "aither-apk", iconKey: "aitherium", name: "Aither Android", ab: "Ai", appCategory: "Desktop, Mobile & OS", community: "aitherium", tier: "application", status: "v0.5.2 APK", href: "https://github.com/Aitherium/awdk/releases/tag/aither-android-v0.5.2", external: true, summary: "Native Aither Android phone & watch app" },
+      { id: "aither-apk", iconKey: "aitherium", name: "Aither Android", ab: "Ai", appCategory: "Desktop, Mobile & OS", community: "aitherium", tier: "application", status: "Latest APK", href: "https://github.com/Aitherium/awdk/releases/latest", external: true, summary: "Native Aither Android phone & watch app" },
       { id: "family-apks", iconKey: "aionyn", name: "Aionyn · Wesyn · Eusyra APKs", ab: "⊞", appCategory: "Desktop, Mobile & OS", community: "openaw", tier: "application", status: "Android APKs", href: "https://github.com/Aitherium/awdk/releases/tag/family-android-v0.1.0", external: true, summary: "Companion Android APKs for Aionyn, Wesyn, and Eusyra" }
     ];
     const spaceProjects = nonCommunityProjects().filter((x) => x.visibility === "public").map((x) => ({
@@ -3599,7 +3599,7 @@ renderModal = function () {
       (item.domainNote ? '<div class="gate"><div>' + esc(item.domainNote) + '</div></div>' : '') +
       extra +
       '</div><div class="mf">' +
-      (item.id === "aionyn" && !ME ? '<a class="btn primary" href="/auth/aitherium/start" style="text-decoration:none">Sign in with Aionyn</a>' : '') +
+      (item.id === "aionyn" && !ME ? '<button type="button" class="btn primary" data-act="signin">Sign in with Aionyn</button>' : '') +
       (projMatch && projMatch.n !== "openAW" ? '<button class="btn" type="button" data-act="ecoopenproj" data-p="' + esc(projMatch.n) + '">openAW community</button>' : '') +
       (item.repoUrl ? '<a class="btn" href="' + esc(item.repoUrl) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub ↗</a>' : '') +
       (item.secondaryUrl ? '<a class="btn" href="' + esc(item.secondaryUrl) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">' + esc(item.secondaryLabel || "More") + ' ↗</a>' : '') +
@@ -4013,7 +4013,7 @@ document.addEventListener("click", function (e) {
     }
     case "invsignup": stop(); {
       if (state.modal && state.modal.token) savePendingInvite(state.modal.token, true);
-      location.href = "/auth/aitherium/start?screen_hint=signup";
+      state.authMode = "signup"; state.modal = null; state.signedIn = false; renderSignin();
       break;
     }
     case "invsignin": stop(); {
@@ -4742,7 +4742,7 @@ const BUILTIN_APPS = {
     status: "Preview",
     comingSoon: false,
     installCmd: "awdesk --tray",
-    liveUrl: "https://github.com/Aitherium/awdesk/releases",
+    liveUrl: "https://github.com/Aitherium/aitheros-ui/releases",
     authNote: "Install locally on Windows, Linux, or macOS — bridges AitherOS, Plutus Decision Cards, TaxDesk exports, and AitherBrowser.",
     highlights: [
       "Native system-tray avatar with instant chat, voice, and live agent status",
@@ -5528,7 +5528,7 @@ function renderAppsHub(eco) {
     ) : '') +
     '<section class="hub-section"><div class="hub-section-head"><h2>Android &amp; Desktop Downloads</h2><span class="fine">Signed APKs with SHA-256 checksums</span></div>' +
     '<div class="hub-grid">' +
-      '<a class="hub-card" href="https://github.com/Aitherium/awdk/releases/tag/aither-android-v0.5.2" target="_blank" rel="noopener noreferrer"><div class="hub-card-top">' + brandIcon("aitherium", '<span class="ab">Ai</span>') + '<b>Aither Android</b><span class="sp"></span><span class="chip g">v0.5.2 ↗</span></div><div class="hub-card-desc">Native Aither companion app for Android phones &amp; Wear OS watches with voice, local mesh, and Decision Cards.</div></a>' +
+      '<a class="hub-card" href="https://github.com/Aitherium/awdk/releases/latest" target="_blank" rel="noopener noreferrer"><div class="hub-card-top">' + brandIcon("aitherium", '<span class="ab">Ai</span>') + '<b>Aither Android</b><span class="sp"></span><span class="chip g">Latest ↗</span></div><div class="hub-card-desc">Native Aither companion app for Android phones &amp; Wear OS watches with voice, local mesh, and Decision Cards.</div></a>' +
       '<a class="hub-card" href="/downloads/openaw-0.2.0.apk"><div class="hub-card-top">' + brandIcon("openaw", '<span class="ab">↓</span>') + '<b>openAW Android (.apk)</b><span class="sp"></span><span class="chip g">v0.2.0</span></div><div class="hub-card-desc">Installable openAW mobile app for communities, Spaces, search, and standalone generated apps.</div></a>' +
       '<a class="hub-card" href="https://github.com/Aitherium/awdk/releases/tag/family-android-v0.1.0" target="_blank" rel="noopener noreferrer"><div class="hub-card-top">' + brandIcon("aionyn", '<span class="ab">⊞</span>') + '<b>Aionyn · Wesyn · Eusyra APKs</b><span class="sp"></span><span class="chip">v0.1.0 ↗</span></div><div class="hub-card-desc">Signed family APKs for the Aionyn social vault, Wesyn library, and Eusyra mobile surfaces.</div></a>' +
       '<a class="hub-card" href="https://github.com/Aitherium/awdk/releases/tag/openaw-android-v0.2.0" target="_blank" rel="noopener noreferrer"><div class="hub-card-top"><span class="snav-emblem">✓</span><b>SHA-256 &amp; Release Verification</b><span class="sp"></span><span class="chip">GitHub ↗</span></div><div class="hub-card-desc">Verify every APK checksum and inspect signed release manifests before installing.</div></a>' +
@@ -6056,7 +6056,7 @@ function renderEntryHome() {
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="aionyn">' + brandIcon("aionyn", '<span class="ic">Ai</span>') + 'Aionyn (Network &amp; ID) <span class="chip status-pill is-live" style="margin-left:auto">Live</span></button>' +
     '<div class="entry-menu-sec">Android &amp; Desktop Apps</div>' +
     '<a role="menuitem" href="/downloads/openaw-0.2.0.apk">' + brandIcon("openaw", '<span class="ic">↓</span>') + 'openAW for Android (v0.2.0 APK)</a>' +
-    '<a role="menuitem" href="https://github.com/Aitherium/awdk/releases/tag/aither-android-v0.5.2" target="_blank" rel="noopener noreferrer">' + brandIcon("aitherium", '<span class="ic">Ai</span>') + 'Aither Android (v0.5.2) ↗</a>' +
+    '<a role="menuitem" href="https://github.com/Aitherium/awdk/releases/latest" target="_blank" rel="noopener noreferrer">' + brandIcon("aitherium", '<span class="ic">Ai</span>') + 'Aither Android (Latest APK) ↗</a>' +
     '<a role="menuitem" href="https://github.com/Aitherium/awdk/releases/tag/family-android-v0.1.0" target="_blank" rel="noopener noreferrer">' + brandIcon("aionyn", '<span class="ic">⊞</span>') + 'Aionyn · Wesyn · Eusyra APKs ↗</a>' +
     '</details></div></div>';
 
@@ -9390,7 +9390,7 @@ function hydratePeriodicBricks(spaceSlug) {
             '<div style="font-size:12px;color:#38bdf8"><strong>Free Member Custom Shortlink (a30.link)</strong> · Auto-attributed to s/' + esc(spaceSlug) + '</div>' +
             '<div style="display:grid;grid-template-columns:180px 1fr;gap:8px">' +
               '<input name="slug" required maxlength="40" placeholder="my-slug (a30.link/my-slug)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
-              '<input name="target_url" value="https://www.openaw.org/s/' + esc(spaceSlug) + '" placeholder="https://..." style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+              '<input name="target_url" value="' + esc(((typeof window !== "undefined" && window.location && window.location.origin && window.location.origin !== "null") ? window.location.origin : "https://www.openaw.org") + '/s/' + spaceSlug) + '" placeholder="https://..." style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
             '</div>' +
             '<div style="display:flex;gap:6px;align-items:center"><button type="submit" class="btn sm primary">Mint Free a30.link</button><button type="button" class="btn sm" id="btn-cancel-sl">Cancel</button><span id="sl-msg" style="font-size:12px;color:var(--muted,#8a94a6)"></span></div>' +
           '</form>';

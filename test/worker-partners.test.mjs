@@ -290,6 +290,7 @@ test('GET /api/partners/kit returns full SMB Field Kit (5 packs), ShadowBroker, 
   assert.deepEqual(data.smb_packs.map((p) => p.id), expectedPackIds)
   for (const pack of data.smb_packs) {
     assert.ok(pack.title && pack.tagline, `pack ${pack.id} missing title/tagline`)
+    assert.ok(pack.install_cmd.includes('git clone --depth 1 https://github.com/Aitherium/awpack.git'))
     assert.ok(pack.install_cmd.includes(`adk pack install ./awpack/packs/${pack.id}`))
     assert.ok(pack.install_cmd.includes(`adk pack enable ${pack.id}`))
     assert.ok(pack.notebook.startsWith(`awpack/packs/${pack.id}/notebooks/`) && pack.notebook.endsWith('.anb'))
@@ -300,7 +301,8 @@ test('GET /api/partners/kit returns full SMB Field Kit (5 packs), ShadowBroker, 
 
   // Platform integrations: ShadowBroker + awzeal Plane 1
   const sb = data.platform_integrations.shadowbroker
-  assert.equal(sb.url, 'https://shadowbroker.aitherium.com/')
+  assert.equal(sb.url, `${ORIGIN}/grants#osint`)
+  assert.equal(sb.external_console_status, 'maintenance')
   assert.ok(sb.title.includes('Obsidian Radial Command Console'))
 
   const az = data.platform_integrations.awzeal_plane1
@@ -509,7 +511,7 @@ test('OpenAPI, .well-known/mcp.json, and /mcp get_smb_field_kit tool return expe
   const fullJson = await fullCall.json()
   assert.equal(fullJson.result.isError, false)
   assert.equal(fullJson.result.structuredContent.smb_packs.length, 5)
-  assert.equal(fullJson.result.structuredContent.platform_integrations.shadowbroker.url, 'https://shadowbroker.aitherium.com/')
+  assert.equal(fullJson.result.structuredContent.platform_integrations.shadowbroker.url, `${ORIGIN}/grants#osint`)
   assert.equal(fullJson.result.structuredContent.platform_integrations.awzeal_plane1.metrics.vad_latency_ms, 0.011)
 
   // 5. /mcp tools/call get_smb_field_kit filtered by pack_id

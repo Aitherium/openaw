@@ -135,7 +135,7 @@ test('GET/OPTIONS /constellation-bar.js serves CORS + cross-origin CORP headers 
     developers: 'https://developer.aitherium.com/',
     partners: 'https://www.openaw.org/partners',
     discord: 'https://www.openaw.org/discord',
-    shadowbroker: 'https://shadowbroker.aitherium.com/',
+    shadowbroker: 'https://www.openaw.org/grants#osint',
     foundation: 'https://aitherium.org/',
   })
   assert.equal(cfg.aionyn.label, 'Aionyn Vault')
@@ -240,7 +240,7 @@ test('SSR /s/occupysaas and /p/aitherium-security mount constellation-bar.js and
       'https://developer.aitherium.com/partners',
       'https://aionyn.aitherium.com/',
       'https://aitherium.org/',
-      'https://shadowbroker.aitherium.com/',
+      '/grants#osint',
       'https://www.openaw.org/discord',
     ]
 

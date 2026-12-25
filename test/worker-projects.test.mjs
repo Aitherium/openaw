@@ -498,10 +498,10 @@ test('GitHub account linking for Aionyn users: link flow, /api/me, conflict guar
   const stateCookie = (startRes.headers.get('set-cookie') || '').split(';')[0]
   assert.ok(state && stateCookie.startsWith('__Host-oaw_oauth='))
 
-  // Complete callback -> links GitHub ID 77777 (@aither-wzns) to u_aionyn
+  // Complete callback -> links GitHub ID 77777 (@aither-demo) to u_aionyn
   const mockFetch = async (url) => {
     if (String(url).includes('access_token')) return new Response(JSON.stringify({ access_token: 'ghu_mock' }), { status: 200 })
-    return new Response(JSON.stringify({ id: 77777, login: 'aither-wzns', name: 'David', avatar_url: 'https://avatars.githubusercontent.com/u/77777' }), { status: 200 })
+    return new Response(JSON.stringify({ id: 77777, login: 'aither-demo', name: 'Demo User', avatar_url: 'https://avatars.githubusercontent.com/u/77777' }), { status: 200 })
   }
   const cbUrl = new URL(`${ORIGIN}/auth/github/callback?code=abc123&state=${encodeURIComponent(state)}`)
   const cbRes = await githubCallback(new Request(cbUrl, {
@@ -510,11 +510,11 @@ test('GitHub account linking for Aionyn users: link flow, /api/me, conflict guar
   assert.equal(cbRes.status, 303)
   assert.equal(cbRes.headers.get('location'), '/?github_linked=1')
 
-  // /api/me now shows linked GitHub @aither-wzns
+  // /api/me now shows linked GitHub @aither-demo
   const meAfter = await (await apiReq('GET', '/api/me', { cookie: 'sess_aionyn' })).json()
   assert.equal(meAfter.user.github.linked, true)
   assert.equal(meAfter.user.github.native, false)
-  assert.equal(meAfter.user.github.login, 'aither-wzns')
+  assert.equal(meAfter.user.github.login, 'aither-demo')
 
   // Another user trying to link the SAME GitHub ID 77777 -> already_linked
   const start2 = await worker.fetch(new Request(`${ORIGIN}/auth/github/link/start`, {

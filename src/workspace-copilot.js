@@ -136,15 +136,15 @@ export function buildCopilotManifest(origin, env) {
     ],
     presets: Object.values(COPILOT_PRESETS),
     dev_pack: {
-      awpack: "opencopilot.dev",
+      awpack: "opencopilot-dev",
       model_recipe: "aitherzeal-35b",
       awsh_tui: "adk harness up && awsh",
       aitherzero_playbook: "Invoke-AitherPlaybook -Name opencopilot-dev",
       awsettings_domain: "opencopilot",
       awskill: "opencopilot-dev-pack",
       quickstart: [
-        "pip install aither-adk opencopilot-cli",
-        "adk login && adk pack enable opencopilot.dev",
+        "pip install awdk \"git+https://github.com/Aitherium/opencopilot.git\"",
+        "adk login && adk pack install opencopilot-dev && adk pack enable opencopilot-dev",
         "adk harness up && awsh"
       ]
     },
@@ -264,7 +264,7 @@ export function generateClientConfig({ client = "awdk", preset = "balanced", rou
         language: "bash",
         snippet: [
           `# 1. Install awdk & sign in to openAW / Aitherium (RFC 8628 device flow)`,
-          `pip install aither-adk && adk login`,
+          `pip install awdk && adk login`,
           ``,
           `# 2. Store OpenRouter BYOK key in encrypted local keyring (only for balanced/max)`,
           ...(p.requires_byok

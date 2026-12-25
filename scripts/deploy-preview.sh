@@ -1,30 +1,37 @@
 #!/usr/bin/env bash
-# Deploy cloudflare/openaw-app to PREVIEW ONLY (aitheros-openaw-preview -> openaw-preview.aitherium.com).
-# Reads CLOUDFLARE_API_TOKEN from a mode-600 file into the process environment — never on a CLI arg.
+# Deploy openAW to Cloudflare Workers preview environment (`--env preview`).
+# Reads CLOUDFLARE_API_TOKEN from the process environment, or from an explicit
+# mode-600/400 token file via CF_TOKEN_FILE — never passed as a CLI argument.
 #
 # Usage:
-#   CF_TOKEN_FILE=/tmp/cf_tok.txt bash scripts/deploy-preview.sh [--dry-run]
+#   CLOUDFLARE_API_TOKEN=... bash scripts/deploy-preview.sh [--dry-run]
+#   CF_TOKEN_FILE=~/.config/openaw/cf.token bash scripts/deploy-preview.sh
 # Rollback:
-#   CF_TOKEN_FILE=/tmp/cf_tok.txt bash -c 'export CLOUDFLARE_API_TOKEN="$(cat "$CF_TOKEN_FILE")"; wrangler rollback <version-id> --name aitheros-openaw-preview'
+#   CLOUDFLARE_API_TOKEN=... npx wrangler rollback <version-id> --env preview
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TOK_FILE="${CF_TOKEN_FILE:-/tmp/cf_tok.txt}"
 WRANGLER_BIN="${WRANGLER_BIN:-wrangler}"
 
-export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-/tmp}"
 if [ "${1:-}" = "--dry-run" ]; then
   shift
   cd "$HERE"
   exec "$WRANGLER_BIN" deploy --dry-run "$@"
 fi
 
-if [ ! -s "$TOK_FILE" ]; then
-  echo "ERROR: token file missing or empty: $TOK_FILE" >&2
-  echo "Fetch via: python AitherOS/dev/tools/aither_secret.py CLOUDFLARE_API_TOKEN --to-file $TOK_FILE" >&2
-  exit 2
+if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+  TOK_FILE="${CF_TOKEN_FILE:-}"
+  if [ -z "$TOK_FILE" ] || [ ! -s "$TOK_FILE" ]; then
+    echo "ERROR: Set CLOUDFLARE_API_TOKEN in the environment or provide a mode-600/400 token file via CF_TOKEN_FILE." >&2
+    exit 2
+  fi
+  PERMS="$(stat -c '%a' "$TOK_FILE" 2>/dev/null || stat -f '%Lp' "$TOK_FILE" 2>/dev/null || echo '')"
+  if [ "$PERMS" != "600" ] && [ "$PERMS" != "400" ]; then
+    echo "ERROR: CF_TOKEN_FILE ($TOK_FILE) must have permissions 600 or 400 (got: ${PERMS:-unknown})." >&2
+    exit 2
+  fi
+  CLOUDFLARE_API_TOKEN="$(tr -d '\r\n' < "$TOK_FILE")"
+  export CLOUDFLARE_API_TOKEN
 fi
 
-export CLOUDFLARE_API_TOKEN
-CLOUDFLARE_API_TOKEN="$(tr -d '\r\n' < "$TOK_FILE")"
 cd "$HERE"
 exec "$WRANGLER_BIN" deploy --env preview "$@"

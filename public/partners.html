@@ -48,7 +48,7 @@
       <a href="/discord">Discord Agents</a>
       <a href="/core">Core vs. Pro</a>
       <a href="/deck">Pitch Deck</a>
-      <a href="https://shadowbroker.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker ↗</a>
+      <a href="/grants#osint">ShadowBroker OSINT</a>
       <a href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Partner Docs ↗</a>
       <a class="btn btn-primary" href="#apply">Apply Now</a>
     </nav>
@@ -191,7 +191,7 @@
       <div>
         <p class="eyebrow eyebrow-ok">Shipped Production Packs · Zero Cloud Egress</p>
         <h2 id="kit-heading">The 5-Pack SMB Field Kit</h2>
-        <p class="section-sub">Installable Apache-2.0 <code>awpack</code> workflows designed for trades, clinics, agencies, and accounting firms — every pack enforces an <code>awdesk</code> approval gate and emits a replayable <code>.anb</code> receipt.</p>
+        <p class="section-sub">Installable Apache-2.0 <code>awpack</code> workflows designed for trades, clinics, agencies, and accounting firms — every pack enforces an <code>awdesk</code> approval gate and emits a replayable <code>.anb</code> receipt. Prerequisite: <code>pip install awdk &amp;&amp; git clone --depth 1 https://github.com/Aitherium/awpack.git</code>.</p>
       </div>
       <span class="status-pill is-ok" id="kit-sync-pill">5 Shipped Packs · 0 B Cloud</span>
     </div>
@@ -218,8 +218,8 @@
           <span class="vtag">Field Services</span>
         </div>
         <div class="cmd-row">
-          <code>adk pack install ./awpack/packs/smb-order-intake &amp;&amp; adk pack enable smb-order-intake</code>
-          <button type="button" class="copy-btn" data-copy="adk pack install ./awpack/packs/smb-order-intake && adk pack enable smb-order-intake">Copy</button>
+          <code>([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; adk pack install ./awpack/packs/smb-order-intake &amp;&amp; adk pack enable smb-order-intake</code>
+          <button type="button" class="copy-btn" data-copy="([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-order-intake && adk pack enable smb-order-intake">Copy</button>
         </div>
         <div class="pack-meta">
           <span>awpack/packs/smb-order-intake/notebooks/</span>
@@ -247,8 +247,8 @@
           <span class="vtag">Local Services</span>
         </div>
         <div class="cmd-row">
-          <code>adk pack install ./awpack/packs/smb-lead-response &amp;&amp; adk pack enable smb-lead-response</code>
-          <button type="button" class="copy-btn" data-copy="adk pack install ./awpack/packs/smb-lead-response && adk pack enable smb-lead-response">Copy</button>
+          <code>([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; adk pack install ./awpack/packs/smb-lead-response &amp;&amp; adk pack enable smb-lead-response</code>
+          <button type="button" class="copy-btn" data-copy="([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-lead-response && adk pack enable smb-lead-response">Copy</button>
         </div>
         <div class="pack-meta">
           <span>awpack/packs/smb-lead-response/notebooks/</span>
@@ -276,8 +276,8 @@
           <span class="vtag">Retail</span>
         </div>
         <div class="cmd-row">
-          <code>adk pack install ./awpack/packs/smb-invoicing &amp;&amp; adk pack enable smb-invoicing</code>
-          <button type="button" class="copy-btn" data-copy="adk pack install ./awpack/packs/smb-invoicing && adk pack enable smb-invoicing">Copy</button>
+          <code>([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; adk pack install ./awpack/packs/smb-invoicing &amp;&amp; adk pack enable smb-invoicing</code>
+          <button type="button" class="copy-btn" data-copy="([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-invoicing && adk pack enable smb-invoicing">Copy</button>
         </div>
         <div class="pack-meta">
           <span>awpack/packs/smb-invoicing/notebooks/</span>
@@ -305,8 +305,8 @@
           <span class="vtag">MSPs</span>
         </div>
         <div class="cmd-row">
-          <code>adk pack install ./awpack/packs/smb-customer-followup &amp;&amp; adk pack enable smb-customer-followup</code>
-          <button type="button" class="copy-btn" data-copy="adk pack install ./awpack/packs/smb-customer-followup && adk pack enable smb-customer-followup">Copy</button>
+          <code>([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; adk pack install ./awpack/packs/smb-customer-followup &amp;&amp; adk pack enable smb-customer-followup</code>
+          <button type="button" class="copy-btn" data-copy="([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-customer-followup && adk pack enable smb-customer-followup">Copy</button>
         </div>
         <div class="pack-meta">
           <span>awpack/packs/smb-customer-followup/notebooks/</span>
@@ -334,8 +334,8 @@
           <span class="vtag">Multi-Site</span>
         </div>
         <div class="cmd-row">
-          <code>adk pack install ./awpack/packs/smb-ops-desk &amp;&amp; adk pack enable smb-ops-desk</code>
-          <button type="button" class="copy-btn" data-copy="adk pack install ./awpack/packs/smb-ops-desk && adk pack enable smb-ops-desk">Copy</button>
+          <code>([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; adk pack install ./awpack/packs/smb-ops-desk &amp;&amp; adk pack enable smb-ops-desk</code>
+          <button type="button" class="copy-btn" data-copy="([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-ops-desk && adk pack enable smb-ops-desk">Copy</button>
         </div>
         <div class="pack-meta">
           <span>awpack/packs/smb-ops-desk/notebooks/</span>
@@ -347,8 +347,8 @@
     <div class="kit-bundle-bar">
       <strong>Install all 5 SMB Field Kit packs in one command:</strong>
       <div class="cmd-row">
-        <code>for p in smb-order-intake smb-lead-response smb-invoicing smb-customer-followup smb-ops-desk; do adk pack install "./awpack/packs/$p" &amp;&amp; adk pack enable "$p"; done</code>
-        <button type="button" class="copy-btn" data-copy='for p in smb-order-intake smb-lead-response smb-invoicing smb-customer-followup smb-ops-desk; do adk pack install "./awpack/packs/$p" && adk pack enable "$p"; done'>Copy All</button>
+        <code>pip install awdk &amp;&amp; ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; for p in smb-order-intake smb-lead-response smb-invoicing smb-customer-followup smb-ops-desk; do adk pack install "./awpack/packs/$p" &amp;&amp; adk pack enable "$p"; done</code>
+        <button type="button" class="copy-btn" data-copy='pip install awdk && ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && for p in smb-order-intake smb-lead-response smb-invoicing smb-customer-followup smb-ops-desk; do adk pack install "./awpack/packs/$p" && adk pack enable "$p"; done'>Copy All</button>
       </div>
     </div>
   </section>
@@ -487,8 +487,8 @@
           <li>Pairs cleanly with <code>AitherMesh</code> and <code>awwall</code> for MSP SOC &amp; executive security briefings</li>
         </ul>
         <div class="platform-foot">
-          <span class="status-pill is-cyan">shadowbroker.aitherium.com</span>
-          <a class="btn btn-sm" href="https://shadowbroker.aitherium.com/" target="_blank" rel="noopener noreferrer">Launch ShadowBroker ↗</a>
+          <span class="status-pill is-cyan">OSINT Leads · /grants#osint</span>
+          <a class="btn btn-sm" href="/grants#osint">Open ShadowBroker OSINT →</a>
         </div>
       </article>
 
@@ -616,8 +616,8 @@
             <button type="button" class="copy-btn" data-copy="pip install awdk && adk onboard --quick">Copy</button>
           </div>
           <div class="cmd-row">
-            <code>adk pack install ./awpack/packs/smb-invoicing &amp;&amp; adk pack enable smb-invoicing</code>
-            <button type="button" class="copy-btn" data-copy="adk pack install ./awpack/packs/smb-invoicing && adk pack enable smb-invoicing">Copy</button>
+            <code>([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; adk pack install ./awpack/packs/smb-invoicing &amp;&amp; adk pack enable smb-invoicing</code>
+            <button type="button" class="copy-btn" data-copy="([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-invoicing && adk pack enable smb-invoicing">Copy</button>
           </div>
         </div>
         <p class="receipt-actions">
@@ -635,12 +635,12 @@
             <button type="button" class="copy-btn" data-copy="pip install awdk && adk doctor">Copy</button>
           </div>
           <div class="cmd-row">
-            <code>adk pack install ./awpack/packs/smb-ops-desk &amp;&amp; adk pack enable smb-ops-desk</code>
-            <button type="button" class="copy-btn" data-copy="adk pack install ./awpack/packs/smb-ops-desk && adk pack enable smb-ops-desk">Copy</button>
+            <code>([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; adk pack install ./awpack/packs/smb-ops-desk &amp;&amp; adk pack enable smb-ops-desk</code>
+            <button type="button" class="copy-btn" data-copy="([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-ops-desk && adk pack enable smb-ops-desk">Copy</button>
           </div>
           <div class="cmd-row">
-            <code>awwall check --policy client.yaml</code>
-            <button type="button" class="copy-btn" data-copy="awwall check --policy client.yaml">Copy</button>
+            <code>pip install awwall &amp;&amp; awwall --policy-file ./client-policy.json allow 127.0.0.1 &amp;&amp; awwall --policy-file ./client-policy.json check 127.0.0.1 -v</code>
+            <button type="button" class="copy-btn" data-copy="pip install awwall && awwall --policy-file ./client-policy.json allow 127.0.0.1 && awwall --policy-file ./client-policy.json check 127.0.0.1 -v">Copy</button>
           </div>
         </div>
         <div class="hero-actions">
@@ -661,7 +661,7 @@
       <a href="/discord">Discord Agents</a> ·
       <a href="/core">Core vs. Pro</a> ·
       <a href="/deck">Pitch Deck</a> ·
-      <a href="https://shadowbroker.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker</a> ·
+      <a href="/grants#osint">ShadowBroker OSINT</a> ·
       <a href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Partner Docs</a> ·
       <a href="/terms.html">Terms</a> ·
       <a href="/privacy.html">Privacy</a>

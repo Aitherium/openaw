@@ -2409,13 +2409,22 @@ async function aitheriumStart(req, env) {
   await rateLimit(env.RL_AUTH, `auth:${clientIp(req)}`);
   const reqUrl = new URL(req.url);
   let screenHint = reqUrl.searchParams.get("screen_hint") || reqUrl.searchParams.get("mode") || "";
-  if (req.method === "POST") {
-    assertSameOrigin(req, env, { requireHeader: false });
-    const form = await readForm(req);
-    if (form.get("age18") !== "yes" || form.get("terms") !== "yes")
-      return back("attestation_required");
-    screenHint = form.get("screen_hint") || form.get("mode") || screenHint;
+  if (req.method === "GET" || req.method === "HEAD") {
+    const normHint = String(screenHint || "").trim().toLowerCase();
+    const isSignup = normHint === "signup" || normHint === "register" || normHint === "create";
+    const nextRaw = String(reqUrl.searchParams.get("next") || "").trim();
+    const safeNext = nextRaw.startsWith("/") && !nextRaw.startsWith("//") && !/[\r\n]/.test(nextRaw) ? nextRaw : "";
+    const hashBase = isSignup ? "/#signup=1" : "/#signin=1";
+    const target = safeNext ? `${hashBase}&next=${encodeURIComponent(safeNext)}` : hashBase;
+    return redirect(target, 303);
   }
+  assertSameOrigin(req, env, { requireHeader: false });
+  const form = await readForm(req);
+  if (form.get("age18") !== "yes" || form.get("terms") !== "yes")
+    return back("attestation_required");
+  if ((env.TURNSTILE_SECRET || env.TURNSTILE_SITE_KEY) && !await verifyTurnstile(env, form.get("cf-turnstile-response"), clientIp(req)))
+    return back("bot_check_failed");
+  screenHint = form.get("screen_hint") || form.get("mode") || screenHint;
   const clientId = aitheriumClientId(env);
   if (!clientId) return back("not_configured");
   const state = randomToken(24);
@@ -2690,7 +2699,7 @@ var parseTags = /* @__PURE__ */ __name((v, allowed) => {
 }, "parseTags");
 var ROUTES = [
   ["GET", /^\/api\/config$/, async ({ env, url }) => json({
-    github: !!env.GITHUB_CLIENT_ID,
+    github: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET),
     aitherium: !!aitheriumClientId(env),
     aionyn_url: "https://aionyn.aitherium.com/",
     turnstile_site_key: env.TURNSTILE_SITE_KEY || null,
@@ -5559,7 +5568,7 @@ async function callTool(name, args, { env, ctx, user }) {
     });
   }
   if (name === "get_smb_field_kit") {
-    const manifest = buildPartnersKitManifest(appOrigin(env) || "https://www.openaw.org");
+    const manifest = buildPartnersKitManifest(appOrigin(env) || "https://www.openaw.org", env);
     const pid = typeof args.pack_id === "string" ? args.pack_id.trim() : "";
     if (pid) {
       const matched = manifest.smb_packs.filter((p) => p.id === pid);
@@ -7148,7 +7157,7 @@ ${ld.map((o) => `<script type="application/ld+json">${ldJson(o)}<\/script>`).joi
 <body>
 <header class="top"><div class="top-inner"><a class="brand" href="/">openAW<span class="beta">beta</span></a><div class="top-actions"><a class="top-link" href="/discord">Discord</a><a class="top-link" href="/partners">Partners</a><a class="btn" href="/">Open openAW</a></div></div></header>
 <main id="main">${body}</main>
-<footer class="foot"><div class="foot-inner"><nav aria-label="Footer"><a href="/">openAW</a><a href="/p/openaw">Hub updates</a><a href="https://www.openaw.org/discord">Discord</a><a href="https://developer.aitherium.com/partners">Partners</a><a href="https://aionyn.aitherium.com/">Aionyn Vault</a><a href="https://shadowbroker.aitherium.com/">ShadowBroker</a><a href="https://aitherium.org/">Foundation</a><a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></nav>
+<footer class="foot"><div class="foot-inner"><nav aria-label="Footer"><a href="/">openAW</a><a href="/p/openaw">Hub updates</a><a href="https://www.openaw.org/discord">Discord</a><a href="https://developer.aitherium.com/partners">Partners</a><a href="https://aionyn.aitherium.com/">Aionyn Vault</a><a href="/grants#osint">ShadowBroker</a><a href="https://aitherium.org/">Foundation</a><a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></nav>
 <p>openAW is for people 18 and over. Community content is written by members.</p></div></footer>
 </body>
 </html>`;
@@ -7176,6 +7185,77 @@ Sitemap: ${appOrigin(env)}/sitemap.xml
 `, 200, CACHE);
 }
 __name(robots, "robots");
+async function handleHealth(req, env) {
+  let dbStatus = "unbound";
+  if (env && env.DB && typeof env.DB.prepare === "function") {
+    try {
+      await env.DB.prepare("SELECT 1 AS ok").first();
+      dbStatus = "ok";
+    } catch {
+      dbStatus = "error";
+    }
+  }
+  const ok = dbStatus !== "error";
+  const payload = {
+    ok,
+    status: ok ? "ok" : "degraded",
+    service: "openaw",
+    version: (env && env.APP_VERSION) || "beta",
+    db: dbStatus,
+    timestamp: nowIso()
+  };
+  return new Response(req && req.method === "HEAD" ? null : JSON.stringify(payload), {
+    status: ok ? 200 : 503,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    }
+  });
+}
+__name(handleHealth, "handleHealth");
+function llmsTxt(req, env, url) {
+  const base = appOrigin(env) || (url && url.origin) || "https://www.openaw.org";
+  const body = `# openAW (Open Access World)
+
+> Sovereign community platform, Model Context Protocol (MCP) registry, Aither Field Partners hub, and self-hostable Cloudflare Worker + D1 runtime.
+> Primary License: GNU AGPL-3.0-only (with an Apache-2.0 embed carve-out on /constellation-bar.js).
+> Source: https://github.com/Aitherium/openaw
+
+## Machine-Readable Endpoints
+- Health probe: ${base}/api/health
+- Runtime config: ${base}/api/config
+- OpenAPI specification: ${base}/api/openapi.json
+- MCP discovery: ${base}/.well-known/mcp.json
+- Streamable HTTP MCP server: ${base}/mcp (Authorization: Bearer oaw_pat_... or AitherIdentity OIDC token)
+
+## Onboarding & Public Surfaces
+- 5-Track Onboarding Hub: ${base}/start
+- Aither Field Partners & SMB Field Kit: ${base}/partners
+- AitherOne Workspace (Docs, Sheets, Slides, Databases): ${base}/one
+- GrantDesk, Global Law & ShadowBroker OSINT Leads: ${base}/grants
+- Dual-Blog Studio: ${base}/blogs
+- Discord Agent Fleet: ${base}/discord
+- Core vs. Pro Architecture: ${base}/core
+- OpenCopilot Coding Router: ${base}/copilot
+- Community Hub Space: ${base}/p/openaw
+
+## Verified Public AitherOS Install Commands
+- Linux / macOS / WSL2 (awsh): curl -fsSL https://a30.sh/awsh | bash
+- Linux / macOS / WSL2 (AitherOS installer): curl -fsSL https://aitherium.com/install.sh | bash
+- Windows PowerShell (awsh): irm https://a30.run/awsh | iex
+- Windows PowerShell (awnix WSL2): irm https://a30.run/goodbye | iex
+- Python SDK (awdk): pip install awdk && adk onboard --quick && adk doctor
+- Desktop App releases (aitheros-ui): https://github.com/Aitherium/aitheros-ui/releases
+`;
+  return new Response(req && req.method === "HEAD" ? null : body, {
+    status: 200,
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "public, max-age=300"
+    }
+  });
+}
+__name(llmsTxt, "llmsTxt");
 async function sitemap(env) {
   await ensureProjectWorldMetaTable(env);
   const info = await getProjectSchemaInfo(env);
@@ -7330,7 +7410,7 @@ ${snippet ? `<p class="card-excerpt">${esc(snippet)}</p>` : ""}
   ${rcConst.town_parcel ? `<a class="constellation-chip" href="https://app.aitherium.com/town?parcel=${encodeURIComponent(rcConst.town_parcel)}" rel="noopener noreferrer">Town · ${esc(rcConst.town_parcel)}</a>` : ""}
   ${rcConst.openaw_project ? `<a class="constellation-chip" href="/p/${encodeURIComponent(rcConst.openaw_project)}">openAW · ${esc(rcConst.openaw_project)}</a>` : ""}
   ${(rcConst.relay_channels || []).filter((ch) => !isRestrictedRelayChannel(ch)).map((ch) => `<span class="meta-chip">Relay · ${esc(ch)}</span>`).join("")}
-  ${(rcConst.shadowbroker_topics || []).length ? `<a class="constellation-chip" href="https://shadowbroker.aitherium.com/" rel="noopener noreferrer">ShadowBroker · ${esc(rcConst.shadowbroker_topics.join(", "))}</a>` : ""}
+  ${(rcConst.shadowbroker_topics || []).length ? `<a class="constellation-chip" href="/grants#osint">ShadowBroker · ${esc(rcConst.shadowbroker_topics.join(", "))}</a>` : ""}
   ${rcConst.workspace_id ? `<a class="constellation-chip" href="${esc(wsHref)}" rel="noopener noreferrer">Aither Workspaces · ${esc(rcConst.workspace_id)}</a>` : ""}
   ${(rcConst.academy_id || rcConst.classroom_id) ? `<a class="constellation-chip" href="https://app.aitherium.com/classroom" rel="noopener noreferrer">Aither Academy &gt; Classroom</a>` : ""}
   ${rcConst.enclave_id ? `<a class="constellation-chip" href="https://app.aitherium.com/civic" rel="noopener noreferrer">Aither Core · ${esc(rcConst.enclave_id)}</a>` : ""}
@@ -7345,7 +7425,7 @@ ${snippet ? `<p class="card-excerpt">${esc(snippet)}</p>` : ""}
   <a class="constellation-chip" href="https://app.aitherium.com/classroom" rel="noopener noreferrer">Aither Academy &gt; Classroom</a>
   <a class="constellation-chip" href="https://app.aitherium.com/civic" rel="noopener noreferrer">Aither Core</a>
   <a class="constellation-chip" href="https://aionyn.com/" rel="noopener noreferrer">Aionyn</a>
-  <a class="constellation-chip${isSec ? " constellation-chip--accent" : ""}" href="https://shadowbroker.aitherium.com/" rel="noopener noreferrer">ShadowBroker Threat Intel</a>
+  <a class="constellation-chip${isSec ? " constellation-chip--accent" : ""}" href="/grants#osint">ShadowBroker Threat Intel</a>
   <a class="constellation-chip${isOccupy ? " constellation-chip--accent" : ""}" href="https://developer.aitherium.com/partners" rel="noopener noreferrer">Developer &amp; Partner Portal</a>
   <a class="constellation-chip" href="https://aionyn.aitherium.com/" rel="noopener noreferrer">Aionyn Vault &amp; SSO</a>
   <a class="constellation-chip" href="https://aitherium.org/" rel="noopener noreferrer">Aitherium Foundation</a>
@@ -8651,7 +8731,7 @@ function handleNetworkGraph(env, url) {
       category: "Desktop Companion",
       status: "Preview",
       coming_soon: false,
-      url: "https://github.com/Aitherium/awdesk/releases",
+      url: "https://github.com/Aitherium/aitheros-ui/releases",
       openaw_route: "/#app=awdesk",
       manifestUrl: "/apps/awdesk/manifest.webmanifest",
       backends: ["local-tray", "decision-cards", "awconnect"],
@@ -8749,12 +8829,12 @@ function handleNetworkGraph(env, url) {
       id: "shadowbroker",
       name: "ShadowBroker",
       category: "Global Threat Intercept & OSINT",
-      status: "Live",
+      status: (env && env.SHADOWBROKER_URL) ? "Live" : "OSINT Leads",
       coming_soon: false,
-      url: "https://shadowbroker.aitherium.com/",
+      url: (env && env.SHADOWBROKER_URL) || "/grants#osint",
       openaw_route: "/#app=shadowbroker",
       manifestUrl: "/apps/shadowbroker/manifest.webmanifest",
-      backends: ["https://shadowbroker.aitherium.com/"],
+      backends: [(env && env.SHADOWBROKER_URL) || "/grants#osint"],
       cross_links: ["openaw", "aitheros", "aitherzero", "aithermesh", "awdesk"]
     }
   ];
@@ -9596,8 +9676,9 @@ function parsePartnerWebsite(raw) {
 }
 __name(parsePartnerWebsite, "parsePartnerWebsite");
 
-function buildPartnersKitManifest(origin) {
+function buildPartnersKitManifest(origin, env) {
   const base = (origin || "https://www.openaw.org").replace(/\/+$/, "");
+  const sbUrl = (env && env.SHADOWBROKER_URL) || `${base}/grants#osint`;
   return {
     ok: true,
     version: "1.0.0",
@@ -9679,7 +9760,7 @@ function buildPartnersKitManifest(origin) {
         id: "smb-order-intake",
         title: "SMB Order & Quote Intake",
         tagline: "Extract structured JSON from inbound email, PDF, and form orders, gate via awdesk Decision Card, and export to local CSV/ERP with a replayable .anb receipt.",
-        install_cmd: "adk pack install ./awpack/packs/smb-order-intake && adk pack enable smb-order-intake",
+        install_cmd: "([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-order-intake && adk pack enable smb-order-intake",
         install_path: "./awpack/packs/smb-order-intake",
         enable_cmd: "adk pack enable smb-order-intake",
         notebook: "awpack/packs/smb-order-intake/notebooks/order_intake_workflow.anb",
@@ -9692,7 +9773,7 @@ function buildPartnersKitManifest(origin) {
         id: "smb-lead-response",
         title: "SMB Inbound Lead Response",
         tagline: "Qualify inbound leads locally, draft tailored responses and appointment slots, enforce awdesk Decision Card sign-off before send, and log to local CRM with a .anb receipt.",
-        install_cmd: "adk pack install ./awpack/packs/smb-lead-response && adk pack enable smb-lead-response",
+        install_cmd: "([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-lead-response && adk pack enable smb-lead-response",
         install_path: "./awpack/packs/smb-lead-response",
         enable_cmd: "adk pack enable smb-lead-response",
         notebook: "awpack/packs/smb-lead-response/notebooks/lead_response_workflow.anb",
@@ -9705,7 +9786,7 @@ function buildPartnersKitManifest(origin) {
         id: "smb-invoicing",
         title: "SMB Invoice & Receipt Triage",
         tagline: "Extract invoice line items locally, flag duplicates and billing anomalies, approve via awdesk Decision Card, and export accounting-ready CSV/JSON with 0 B sent to cloud.",
-        install_cmd: "adk pack install ./awpack/packs/smb-invoicing && adk pack enable smb-invoicing",
+        install_cmd: "([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-invoicing && adk pack enable smb-invoicing",
         install_path: "./awpack/packs/smb-invoicing",
         enable_cmd: "adk pack enable smb-invoicing",
         notebook: "awpack/packs/smb-invoicing/notebooks/invoice_triage_workflow.anb",
@@ -9718,7 +9799,7 @@ function buildPartnersKitManifest(origin) {
         id: "smb-customer-followup",
         title: "SMB Customer & Quote Follow-Up",
         tagline: "Run scheduled awrise sweeps for stale quotes and inactive customers, build a prioritized follow-up queue, and batch-approve drafts via awdesk Decision Cards with .anb receipts.",
-        install_cmd: "adk pack install ./awpack/packs/smb-customer-followup && adk pack enable smb-customer-followup",
+        install_cmd: "([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-customer-followup && adk pack enable smb-customer-followup",
         install_path: "./awpack/packs/smb-customer-followup",
         enable_cmd: "adk pack enable smb-customer-followup",
         notebook: "awpack/packs/smb-customer-followup/notebooks/customer_followup_workflow.anb",
@@ -9731,7 +9812,7 @@ function buildPartnersKitManifest(origin) {
         id: "smb-ops-desk",
         title: "SMB Daily Operations Desk",
         tagline: "Deliver a zero-terminal local morning brief, exception summary, and unified awdesk Decision Card inbox digest for SMB owners with replayable .anb receipts.",
-        install_cmd: "adk pack install ./awpack/packs/smb-ops-desk && adk pack enable smb-ops-desk",
+        install_cmd: "([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-ops-desk && adk pack enable smb-ops-desk",
         install_path: "./awpack/packs/smb-ops-desk",
         enable_cmd: "adk pack enable smb-ops-desk",
         notebook: "awpack/packs/smb-ops-desk/notebooks/ops_desk_workflow.anb",
@@ -9745,7 +9826,8 @@ function buildPartnersKitManifest(origin) {
       shadowbroker: {
         id: "shadowbroker",
         name: "ShadowBroker",
-        url: "https://shadowbroker.aitherium.com/",
+        url: sbUrl,
+        external_console_status: (env && env.SHADOWBROKER_URL) ? "configured" : "maintenance",
         title: "Global Threat Intercept & Obsidian Radial Command Console",
         tagline: "Sovereign real-time OSINT and threat intelligence console with a two-ring Obsidian Radial Command Console spanning 66 live layers across 6 tactical domains.",
         highlights: [
@@ -9826,7 +9908,7 @@ __name(handlePartnersPage, "handlePartnersPage");
 
 function handlePartnersKit(req, env, url) {
   const origin = appOrigin(env) || (url && url.origin) || "https://www.openaw.org";
-  const data = buildPartnersKitManifest(origin);
+  const data = buildPartnersKitManifest(origin, env);
   return json(data, 200, { "cache-control": "public, max-age=300, stale-while-revalidate=600" });
 }
 __name(handlePartnersKit, "handlePartnersKit");
@@ -9888,7 +9970,7 @@ async function handlePartnerApply(req, env, url) {
     status: "received",
     created_at: createdAt,
     next_steps: [
-      "Install the SMB Field Kit locally: adk pack install ./awpack/packs/smb-invoicing && adk pack enable smb-invoicing",
+      "Install the SMB Field Kit locally: pip install awdk && ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-invoicing && adk pack enable smb-invoicing",
       "Run a zero-egress awdesk Decision Card workflow and inspect your first replayable .anb receipt",
       "Review the Aither Field Partner onboarding handbook at https://developer.aitherium.com/partners",
       `Our Field Partner team will follow up at ${email} within 2 business days`
@@ -11479,6 +11561,7 @@ function buildOpenApiSpec(origin) {
     },
     security: [{ bearerPat: [] }, { aitheriumBearer: [] }],
     paths: {
+      "/api/health": { get: { summary: "Service and D1 health probe", security: [] } },
       "/api/config": { get: { summary: "Runtime configuration and sign-in providers", security: [] } },
       "/api/me": { get: { summary: "Current authenticated user and linked GitHub status" } },
       "/api/me/github": { delete: { summary: "Unlink secondary GitHub account from an Aionyn user" } },
@@ -12114,6 +12197,9 @@ async function route(req, env, ctx) {
   if (p === "/api/openapi.json" && (m === "GET" || m === "HEAD")) {
     return json(buildOpenApiSpec(origin || url.origin), 200, { "cache-control": "public, max-age=300" });
   }
+  if (p === "/api/health" && (m === "GET" || m === "HEAD")) {
+    return handleHealth(req, env);
+  }
   if ((p === "/api/discord-widget" || p.startsWith("/api/discord-widget/")) && (m === "GET" || m === "HEAD")) {
     const ALLOWED_GUILDS = new Set([
       "1470279244113510466",
@@ -12215,6 +12301,7 @@ Policy: ${origin}/terms.html
     return errorResponse(404, "not_found", "constellation-bar.js asset unavailable");
   }
   if (p === "/robots.txt") return robots(env);
+  if (p === "/llms.txt" && (m === "GET" || m === "HEAD")) return llmsTxt(req, env, url);
   if (p === "/sitemap.xml") return sitemap(env);
   if ((p === "/partners" || p === "/partners/") && (m === "GET" || m === "HEAD")) {
     return handlePartnersPage(req, env, url);
@@ -12258,7 +12345,7 @@ Policy: ${origin}/terms.html
   if (p === "/auth/github/start" && m === "POST") return githubStart(req, env);
   if (p === "/auth/github/link/start" && m === "POST") return githubLinkStart(req, env);
   if (p === "/auth/github/callback" && m === "GET") return githubCallback(req, env, url);
-  if (p === "/auth/aitherium/start" && (m === "POST" || m === "GET")) return aitheriumStart(req, env);
+  if (p === "/auth/aitherium/start" && (m === "POST" || m === "GET" || m === "HEAD")) return aitheriumStart(req, env);
   if (p === "/auth/aitherium/callback" && m === "GET") return aitheriumCallback(req, env, url);
   if (p === "/auth/logout" && m === "POST") return logout(req, env);
   if (p === "/webhooks/github" && m === "POST") return githubWebhook(req, env, ctx);

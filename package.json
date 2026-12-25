@@ -4,6 +4,6 @@
   "name": "openaw-app",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "build:og": "python3.11 tools/build-og-assets.py"
+    "build:og": "python3 tools/build-og-assets.py"
   }
 }

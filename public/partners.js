@@ -77,7 +77,7 @@ function renderPackCard(pack) {
     card.appendChild(vWrap)
   }
 
-  const installCmd = pack.install_cmd || `adk pack install ./awpack/packs/${pack.id} && adk pack enable ${pack.id}`
+  const installCmd = pack.install_cmd || `([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/${pack.id} && adk pack enable ${pack.id}`
   const cmdRow = el('div', 'cmd-row')
   cmdRow.appendChild(el('code', '', installCmd))
   const copyBtn = el('button', 'copy-btn', 'Copy')

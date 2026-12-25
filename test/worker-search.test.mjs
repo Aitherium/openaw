@@ -356,8 +356,39 @@ test('Aionyn / Aitherium OIDC start + PKCE callback + activate-required handling
   assert.equal(cfg.aitherium, true)
   assert.equal(cfg.aionyn_url, 'https://aionyn.aitherium.com/')
 
-  // 2. GET /auth/aitherium/start redirects to idp.aitherium.com with PKCE S256 & exact callback
-  const startRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start'), ENV, {})
+  // 2a. GET and HEAD /auth/aitherium/start MUST redirect to the attestation modal without minting state cookies
+  const getStartRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start'), ENV, {})
+  assert.equal(getStartRes.status, 303)
+  assert.equal(getStartRes.headers.get('location'), '/#signin=1')
+  assert.equal(getStartRes.headers.get('set-cookie'), null)
+
+  const getSignupRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start?screen_hint=signup&next=/discord'), ENV, {})
+  assert.equal(getSignupRes.status, 303)
+  assert.equal(getSignupRes.headers.get('location'), '/#signup=1&next=%2Fdiscord')
+  assert.equal(getSignupRes.headers.get('set-cookie'), null)
+
+  const headStartRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start', { method: 'HEAD' }), ENV, {})
+  assert.equal(headStartRes.status, 303)
+  assert.equal(headStartRes.headers.get('location'), '/#signin=1')
+  assert.equal(await headStartRes.text(), '')
+
+  // 2b. POST /auth/aitherium/start with Turnstile configured rejects missing cf-turnstile-response fail-closed
+  const tsEnv = { ...ENV, TURNSTILE_SECRET: 'test-turnstile-secret', TURNSTILE_SITE_KEY: 'test-site-key' }
+  const tsFailRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start', {
+    method: 'POST',
+    headers: { origin: 'https://openaw-preview.aitherium.com', 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'age18=yes&terms=yes',
+  }), tsEnv, {})
+  assert.equal(tsFailRes.status, 303)
+  assert.equal(tsFailRes.headers.get('location'), '/?signin_error=bot_check_failed')
+  assert.equal(tsFailRes.headers.get('set-cookie'), null)
+
+  // 2c. POST /auth/aitherium/start with age18=yes&terms=yes redirects to idp.aitherium.com with PKCE S256 & exact callback
+  const startRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start', {
+    method: 'POST',
+    headers: { origin: 'https://openaw-preview.aitherium.com', 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'age18=yes&terms=yes',
+  }), ENV, {})
   assert.equal(startRes.status, 303)
   const loc = new URL(startRes.headers.get('location') || '')
   assert.equal(loc.origin + loc.pathname, 'https://idp.aitherium.com/identity/oidc/authorize')

@@ -186,11 +186,11 @@
     <p class="kicker em">04 · Bare-Metal &amp; Fleet Provisioning</p>
     <h2>Plug Into Gigabit LAN. Provisioned in 60 Seconds.</h2>
     <p class="lede"><code>awnix</code> is an immutable <code>bootc</code> Linux OS paired with <code>awboot</code> (built-in ProxyDHCP + TFTP + HTTP Boot + remote <code>inst.sshd</code> console + automatic error log telemetry).</p>
-    <pre class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://192.168.1.112:8141
-$ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
-  [proxydhcp] mac=9c:bf:0d:02:47:dd ipxe=True -> http://192.168.1.112:8141/boot/9c:bf:0d:02:47:dd.ipxe
+    <pre class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://192.0.2.10:8141
+$ awboot host pxe-once 02:00:00:00:00:01 --image awnix-hypr
+  [proxydhcp] mac=02:00:00:00:00:01 ipxe=True -> http://192.0.2.10:8141/boot/02:00:00:00:00:01.ipxe
   [http]      streaming container.tar 2087M @ 105 MB/s (19s) -> /tmp/awnix-container
-  [inst.sshd] remote console LIVE at root@192.168.1.194 (zero screen-reading, auto %onerror log upload)
+  [inst.sshd] remote console LIVE at root@192.0.2.42 (zero screen-reading, auto %onerror log upload)
   [bootc]     switched to localhost/awnix-hypr:latest · atomic rollback via greenboot armed</pre>
   </section>
 
