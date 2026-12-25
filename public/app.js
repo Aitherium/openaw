@@ -3593,7 +3593,7 @@ renderModal = function () {
   } else if (m && m.type === "pack") {
     const p = homeEco().packs.find((x) => x.id === m.id);
     if (!p) { state.modal = null; return finishModal(); }
-    const installCmd = p.install || ("pip install awpack\nawpack install " + p.id);
+    const installCmd = p.install || ('pip install "git+https://github.com/Aitherium/awpack.git"\nawpack install ' + p.id);
     box.innerHTML = '<header><h3 id="mt">awpack · ' + esc(p.id) + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
       '<div class="row"><span class="chip y">v' + esc(p.version) + '</span><span class="chip">' + esc(p.status) + '</span><span class="chip">' + esc(p.licence) + '</span><span class="chip i">' + esc(p.runtime) + '</span></div>' +
       '<p style="margin:0;font-size:14.5px;line-height:1.5">' + esc(p.summary) + '</p>' +
@@ -4853,7 +4853,7 @@ const BUILTIN_APPS = {
     tagline: "Zero-cloud Chrome extension securely pairing active browser tabs and authenticated sessions to your local AitherOS / awdesk / AitherBrowser daemon.",
     status: "Preview",
     comingSoon: false,
-    installCmd: "adk pack enable awconnect",
+    installCmd: "adk awconnect install",
     authNote: "Local-only loopback pairing — your browser cookies never leave your machine.",
     highlights: [
       "One-click pairing between your everyday Chrome tabs and local AitherOS agents",

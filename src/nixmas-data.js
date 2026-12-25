@@ -772,7 +772,7 @@ export const NIXMAS_PERIODIC_SCHEDULE = {
       "awnboard"
     ],
     "free_pack": "awconnect",
-    "install_cmd": "pip install awm awmail awmine awnboard && adk pack enable awconnect"
+    "install_cmd": "pip install awm awmail awmine awnboard && adk awconnect install"
   },
   "13": {
     "series": "Periodic Table of aw* Bricks",

@@ -21,6 +21,7 @@ These services are deployed from Cloudflare dashboards, R2 buckets, Cloudflare Z
 | 9 | `C-05` | `goodbyewindows.sh` | P0 Critical | Serves cached HTML (`cf-cache-status: HIT`, no `Vary: User-Agent`) to Windows PowerShell 5.1 and PowerShell 7 UAs, crashing `irm https://goodbyewindows.sh \| iex` |
 | 10 | `AWSH-02` | `gateway.aitherium.com` | P0 Critical | Returns `HTTP/2 530` Cloudflare Tunnel Error `1033` (disconnected `cloudflared` tunnel) |
 | 11 | `OAW-07` | `shadowbroker.aitherium.com` | P1 High | Returns `HTTP/2 503 Scheduled maintenance` (`x-aither-fallback: 1`, `x-aither-maintenance: 1`) |
+| 12 | `OCP-LIVE-01..10` | `opencopilot.dev`, `a30.sh/opencopilot`, `a30.run/opencopilot`, PyPI/GitHub Releases | P0 Critical | Live `opencopilot.dev` & installers bind `0.0.0.0:8362`, emit `opencopilot.dev` dot slug, omit `--with-executables-from` & `awsh-tui`, serve `Apache-2.0`/hardware IDs/404 schema & health/llms endpoints, fall back `hybrid-deepseek` to `sovereign`, and lag `openaw-copilot` v0.4.2 / `awcopilot` v5.2.3 releases |
 
 ---
 
@@ -459,3 +460,51 @@ These services are deployed from Cloudflare dashboards, R2 buckets, Cloudflare Z
   ! echo "$HDRS" | grep -qi '^x-aither-maintenance: 1'
   ```
   **Pass:** Returns `HTTP 200` (live console or status page) or `302` redirect to live OSINT docs; `x-aither-maintenance: 1` is absent; never returns `503`.
+
+---
+
+## 12. `https://opencopilot.dev`, `https://a30.sh/opencopilot` & `https://a30.run/opencopilot` (`OCP-LIVE-01..10`)
+
+- **Severity:** P0 Critical (Remote network exposure via `0.0.0.0:8362`, broken fresh-user onboarding commands, license/version drift, and missing discovery endpoints)
+- **Affected Surfaces:**
+  - `https://opencopilot.dev/` (`/` + `/guard` + `/api/copilot/manifest` + `/api/copilot/config` + `/spec/fusion-policy.schema.json` + `/llms.txt` + `/api/health` + `/robots.txt` + `/sitemap.xml` + `/mcp`)
+  - `https://a30.sh/opencopilot` & `https://a30.run/opencopilot`
+  - PyPI `openaw-copilot` & GitHub Releases (`Aitherium/opencopilot`, `Aitherium/awcopilot`)
+- **Verified Live Defect Inventory (`OCP-LIVE-01` through `OCP-LIVE-10`):**
+  1. **`OCP-LIVE-01` (`AWCOP-13`, P0 Critical):** `https://a30.sh/opencopilot` (lines 173, 180) writes a persistent `loginctl enable-linger` systemd unit binding `adk harness serve --host 0.0.0.0 --port 8362` (exposing the local harness daemon on all interfaces) and prints phantom `adk harness up`, `adk solve --fusion`, and `awsh guard|shield|...` commands (lines 229–235).
+     - **Remediation:** Change the systemd `ExecStart` host to `--host "${AITHER_HARNESS_HOST:-127.0.0.1}"`, replace `adk harness up` → `adk harness ensure`, replace `adk solve --fusion` → `adk fusion run`, and replace `awsh guard|shield` with `opencopilot guard|shield`.
+  2. **`OCP-LIVE-02` (P1 High):** `https://a30.sh/opencopilot` (line 161) and `https://a30.run/opencopilot` (PowerShell line 48, curl line 2) execute `adk pack enable opencopilot.dev` using the non-canonical dot slug without installing the pack first.
+     - **Remediation:** Switch to `adk pack install opencopilot-dev && adk pack enable opencopilot-dev`.
+  3. **`OCP-LIVE-03` (P1 High):** `https://a30.sh/opencopilot` (line 64) and `https://a30.run/opencopilot` (PowerShell line 23) fallback `uv tool install` omits `--with-executables-from openaw-copilot,awrouter`, silently dropping the `opencopilot` CLI executable on fallback paths.
+     - **Remediation:** Add `--with-executables-from openaw-copilot,awrouter` to every fallback `uv tool install` invocation.
+  4. **`OCP-LIVE-04` (P0 Critical):** Live `https://opencopilot.dev/` (`[pre 1]`) and `/api/copilot/config?preset=byok-starter` emit `awsh mode use engineering-team` without installing `awsh-tui`, and `adk pack enable mode-*` without `adk pack install`.
+     - **Remediation:** Include `uv tool install awsh-tui` in the quickstart prerequisites and always emit `adk pack install <slug> && adk pack enable <slug>`.
+  5. **`OCP-LIVE-05` (`AWCOP-14`, P0/P1):** Live `https://opencopilot.dev/`, `/guard`, and `/api/copilot/manifest` still serve `Apache-2.0` (repo root `LICENSE` is `MITNC-1.0`), stale versions (`0.4.0` / `4.6.2` / `4.2.8`), dot slug `opencopilot.dev`, owner hardware model IDs (`aitherzeal-35b-dgx`, `bonsai2.5-27b-5090`), and HTTP `404` on `/spec/fusion-policy.schema.json`.
+     - **Remediation:** Deploy the updated `Aitherium/openaw` worker (`MITNC-1.0`, canonical `opencopilot-dev`, scrubbed generic hardware descriptions, `byok-starter` preset, `awcopilot` extension card) and publish `/spec/fusion-policy.schema.json` from `Aitherium/opencopilot`.
+  6. **`OCP-LIVE-06` (P1 High):** Live `https://opencopilot.dev/api/copilot/config?preset=hybrid-deepseek` silently falls back to `sovereign` instead of honoring the requested preset.
+     - **Remediation:** Register `hybrid-deepseek` (or explicitly return the matched preset / validation error) in the live `opencopilot.dev` Worker preset table.
+  7. **`OCP-LIVE-07` (P1 High):** Live `https://opencopilot.dev/llms.txt` and `https://opencopilot.dev/api/health` return HTTP `404`.
+     - **Remediation:** Route `/llms.txt` (200 `text/plain`) and `/api/health` (200 JSON `{"ok":true}`) on the `opencopilot.dev` hostname as well as `www.openaw.org`.
+  8. **`OCP-LIVE-08` (P2 Medium):** Live `https://opencopilot.dev/robots.txt` and `https://opencopilot.dev/sitemap.xml` emit `https://www.openaw.org` URLs instead of canonical `https://opencopilot.dev` URLs.
+     - **Remediation:** Derive the sitemap/robots origin dynamically from the request host (`https://opencopilot.dev` when served on `COPILOT_HOSTS`).
+  9. **`OCP-LIVE-09` (P2 Medium):** Live `https://opencopilot.dev/mcp` enforces HTTP `401` auth-required (good), but the generated `.mcp.json` / `openaw_mcp` config snippet omits OAuth / bearer authentication setup instructions.
+     - **Remediation:** Include bearer / AitherIdentity OAuth setup comments/headers alongside the `https://opencopilot.dev/mcp` endpoint in the generated client config docs.
+  10. **`OCP-LIVE-10` (`AWCOP-16`, P2 Medium):** PyPI `openaw-copilot` (`0.4.1`) still lists `Apache-2.0` metadata and `v0.4.1` has no GitHub Release object; `Aitherium/awcopilot` needs a new tag release after onboarding fixes merge.
+      - **Remediation:** Publish `openaw-copilot` `v0.4.2` to PyPI and GitHub Releases (reconciling `MITNC-1.0` and all CLI/schema fixes) and cut `Aitherium/awcopilot` `v5.2.3` once the remediation PRs merge.
+- **Post-Fix Verification & Pass Criteria:**
+  ```bash
+  # 1. Verify a30.sh/opencopilot defaults to 127.0.0.1 and canonical pack commands
+  curl -fsSL https://a30.sh/opencopilot | grep -Eq '127\.0\.0\.1|AITHER_HARNESS_HOST:-127\.0\.0\.1'
+  ! curl -fsSL https://a30.sh/opencopilot | grep -q -- '--host 0\.0\.0\.0'
+  ! curl -fsSL https://a30.sh/opencopilot | grep -q 'adk harness up'
+  curl -fsSL https://a30.sh/opencopilot | grep -q 'adk pack install opencopilot-dev'
+
+  # 2. Verify live opencopilot.dev manifest, license, presets, schema & discovery endpoints
+  curl -fsSL https://opencopilot.dev/api/copilot/manifest | grep -q '"license":"MITNC-1.0"'
+  ! curl -fsSL https://opencopilot.dev/api/copilot/manifest | grep -Eq 'bonsai2\.5-27b-5090|RTX 5090|DGX Spark'
+  curl -fsSL -o /dev/null -w "%{http_code}\n" https://opencopilot.dev/api/health
+  curl -fsSL -o /dev/null -w "%{http_code}\n" https://opencopilot.dev/llms.txt
+  curl -fsSL -o /dev/null -w "%{http_code}\n" https://opencopilot.dev/spec/fusion-policy.schema.json
+  ```
+  **Pass:** Zero `--host 0.0.0.0` bindings or `adk harness up` / `adk solve --fusion` commands in `a30.sh/opencopilot` and `a30.run/opencopilot`; `opencopilot.dev` serves `MITNC-1.0`, zero owner hardware strings, `byok-starter` preset, and `200` on `/api/health`, `/llms.txt`, and `/spec/fusion-policy.schema.json`.
+
