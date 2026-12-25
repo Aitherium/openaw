@@ -1516,7 +1516,7 @@ def ecosystem_surfaces(
             "summary": "Zero-cloud Chrome extension securely pairing active browser tabs and authenticated sessions to your local AitherOS / awdesk / AitherBrowser daemon.",
             "url": "/#app=awconnect",
             "openawRoute": "/#app=awconnect",
-            "installCmd": "adk pack enable awconnect",
+            "installCmd": "adk awconnect install",
             "repoUrl": "https://github.com/Aitherium/awpack/tree/main/packs/awconnect",
             "projectSlug": "aitherium",
             "action": "openbuiltin",

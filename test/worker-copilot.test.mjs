@@ -168,8 +168,9 @@ test('XREPO-COP-03 static surfaces: MITNC-1.0, awcopilot card, zero hardware lea
     assert.ok(!content.includes('bonsai2.5-27b-5090'), `${name} leaked bonsai2.5-27b-5090`)
   }
 
-  assert.ok(!appJs.includes('pip install awpack\n'))
+  assert.ok(!appJs.includes('pip install awpack'))
   assert.ok(!appJs.includes('adk pack enable awconnect'))
+  assert.ok(!appJs.includes('adk awconnect setup'))
   assert.ok(!nixmasJs.includes('adk pack enable awconnect'))
   assert.ok(nixmasJs.includes('adk awconnect install'))
 
@@ -178,3 +179,22 @@ test('XREPO-COP-03 static surfaces: MITNC-1.0, awcopilot card, zero hardware lea
   }
 })
 
+test('OPENAW-SYNC-01: sync-catalog.py generator matches canonical awconnect install command', async () => {
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  const root = path.resolve(import.meta.dirname, '..')
+
+  const syncCatalog = fs.readFileSync(path.join(root, 'scripts/sync-catalog.py'), 'utf8')
+  const ecoCatalog = fs.readFileSync(path.join(root, 'public/ecosystem-catalog.js'), 'utf8')
+  const appJs = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8')
+
+  assert.ok(syncCatalog.includes('"adk awconnect install"'), 'scripts/sync-catalog.py must emit "adk awconnect install"')
+  assert.ok(!syncCatalog.includes('adk pack enable awconnect'), 'scripts/sync-catalog.py must not contain adk pack enable awconnect')
+  assert.ok(!syncCatalog.includes('adk awconnect setup'), 'scripts/sync-catalog.py must not contain adk awconnect setup')
+
+  assert.ok(ecoCatalog.includes('"adk awconnect install"'), 'public/ecosystem-catalog.js must contain "adk awconnect install"')
+  assert.ok(!ecoCatalog.includes('adk pack enable awconnect'), 'public/ecosystem-catalog.js must not contain adk pack enable awconnect')
+  assert.ok(!ecoCatalog.includes('adk awconnect setup'), 'public/ecosystem-catalog.js must not contain adk awconnect setup')
+
+  assert.ok(!appJs.includes('pip install awpack'), 'public/app.js must not contain pip install awpack')
+})
