@@ -173,6 +173,7 @@ const MOCK_PARTNERS_HTML = '<!doctype html><html><head><title>Aither Field Partn
 const BASE_ENV = {
   APP_ORIGIN: ORIGIN,
   API_ORIGIN: 'https://api.aitherium.com',
+  SITE_ADMIN_LOGINS: 'david',
   MIN_GITHUB_ACCOUNT_DAYS: '7',
   DB: db,
   RL_WRITE: { async limit() { return { success: true } } },

@@ -948,7 +948,7 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
     const user = await resolveUser();
     if (!user) return errorResponse(401, "unauthorized", "Sign in or send a Bearer PAT with write scope to sync Global Law KB cards.");
     if (user.scopes && !user.scopes.includes("write")) return errorResponse(403, "forbidden", "Token requires write scope.");
-    if (typeof isSiteAdmin === "function" && !isSiteAdmin(user)) {
+    if (typeof isSiteAdmin === "function" && !isSiteAdmin(user, env)) {
       return errorResponse(403, "forbidden", "Global Law KB sync is restricted to site administrators.");
     }
     await ensureGrantDeskTables(env);

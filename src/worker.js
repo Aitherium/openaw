@@ -2531,12 +2531,21 @@ async function aitheriumCallback(req, env, url) {
   return new Response(null, { status: 303, headers: h });
 }
 __name(aitheriumCallback, "aitheriumCallback");
-var SITE_ADMIN_LOGINS = new Set(["david", "wizzense"]);
+var LEGACY_OPENAW_SITE_ADMIN_LOGINS = new Set(["david", "wizzense"]);
+var LEGACY_OPENAW_ADMIN_ORIGINS = new Set(["https://openaw.org", "https://www.openaw.org"]);
 function isSiteAdmin(user, env) {
   if (!user || user.banned_at || !user.login) return false;
-  const extra = env && env.SITE_ADMIN_LOGINS ? String(env.SITE_ADMIN_LOGINS).split(",").map((s) => s.trim().toLowerCase()).filter(Boolean) : [];
   const login = String(user.login).toLowerCase();
-  return SITE_ADMIN_LOGINS.has(login) || extra.includes(login);
+  const configured = env && env.SITE_ADMIN_LOGINS != null ? String(env.SITE_ADMIN_LOGINS).trim() : "";
+  if (configured !== "") {
+    const allowed = configured.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+    return allowed.includes(login);
+  }
+  const origin = env ? appOrigin(env).toLowerCase() : "";
+  if (LEGACY_OPENAW_ADMIN_ORIGINS.has(origin)) {
+    return LEGACY_OPENAW_SITE_ADMIN_LOGINS.has(login);
+  }
+  return false;
 }
 var publicUser = /* @__PURE__ */ __name((u, env) => u ? { login: u.login, name: u.name || u.login, avatar_url: u.avatar_url || null, provider: Number(u.github_id) < 0 ? "aionyn" : "github", is_site_admin: isSiteAdmin(u, env) } : null, "publicUser");
 
@@ -2549,7 +2558,7 @@ function effectiveRole(user, membership) {
 }
 __name(effectiveRole, "effectiveRole");
 var muted = /* @__PURE__ */ __name((m) => m && m.muted_until && m.muted_until > (/* @__PURE__ */ new Date()).toISOString(), "muted");
-function can(action, { user, membership, project, channel, thread }) {
+function can(action, { user, membership, project, channel, thread, env }) {
   const role = effectiveRole(user, membership);
   const r = RANK[role];
   if (action === "read") {
@@ -2573,7 +2582,7 @@ function can(action, { user, membership, project, channel, thread }) {
       if (channel.type === "info") return r >= 3;
       return false;
     case "create_thread":
-      return channel.type === "forum" && ((r >= 2 && !muted(membership)) || isSiteAdmin(user));
+      return channel.type === "forum" && ((r >= 2 && !muted(membership)) || isSiteAdmin(user, env));
     case "reply_thread":
       if (muted(membership) || !thread) return false;
       if (channel.type === "feed") return r >= 1;
@@ -2582,9 +2591,9 @@ function can(action, { user, membership, project, channel, thread }) {
     case "vote":
       return r >= 2;
     case "lead":
-      return r >= 3 || isSiteAdmin(user);
+      return r >= 3 || isSiteAdmin(user, env);
     case "owner":
-      return r >= 4 || isSiteAdmin(user);
+      return r >= 4 || isSiteAdmin(user, env);
     default:
       return false;
   }
@@ -3270,7 +3279,7 @@ var ROUTES = [
   ["PATCH", /^\/api\/projects\/([\w-]+)$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     await ensureProjectWorldMetaTable(env);
     const body = await readJson(req);
     const sets = [], args = [], detail = {};
@@ -3290,7 +3299,7 @@ var ROUTES = [
     let nextVisibility = project.visibility;
     const schemaInfo = await getProjectSchemaInfo(env);
     if (body.visibility !== void 0) {
-      if (!can("owner", { user, membership, project })) deny("Only the project owner can change visibility");
+      if (!can("owner", { user, membership, project, env })) deny("Only the project owner can change visibility");
       if (project.is_hub) fail(400, "invalid", "The openAW hub must remain public");
       const v = String(body.visibility).toLowerCase();
       if (!VALID_VISIBILITIES.has(v)) fail(400, "invalid", "visibility must be private, unlisted, or public");
@@ -3305,14 +3314,14 @@ var ROUTES = [
       if (nextVisibility === "private") { sets.push("join_policy = ?"); args.push(schemaInfo.invitePolicy); detail.join_policy = "invite"; }
     }
     if (body.join_policy !== void 0 && nextVisibility !== "private" && nextGroupKind !== "family") {
-      if (!can("owner", { user, membership, project })) deny("Only the project owner can change join policy");
+      if (!can("owner", { user, membership, project, env })) deny("Only the project owner can change join policy");
       if (!VALID_JOIN_POLICIES.has(body.join_policy)) fail(400, "invalid", "join_policy must be open or invite");
       sets.push("join_policy = ?"); args.push(body.join_policy === "open" ? "open" : schemaInfo.invitePolicy); detail.join_policy = body.join_policy;
     }
     let metaChanged = false;
     let nextWorldLink = project.world_link || null;
     if (body.group_kind !== void 0) {
-      if (!can("owner", { user, membership, project })) deny("Only the project owner can change group_kind");
+      if (!can("owner", { user, membership, project, env })) deny("Only the project owner can change group_kind");
       if (project.is_hub && nextGroupKind !== "community") fail(400, "invalid", "The openAW hub must remain a community");
       metaChanged = true;
       detail.group_kind = nextGroupKind;
@@ -3369,7 +3378,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("owner", { user, membership, project })) deny("Only the project owner can delete a project");
+    if (!can("owner", { user, membership, project, env })) deny("Only the project owner can delete a project");
     if (project.is_hub) fail(400, "invalid", "The openAW hub cannot be deleted");
     const safeRun = async (sql, ...params) => {
       try { await run(env, sql, ...params); } catch (err) {
@@ -3406,7 +3415,7 @@ var ROUTES = [
     const channels = (await channelsOf(env, project.id)).map((c) => ({
       ...serializeChannel(c),
       can_chat: can("chat", { user, membership, project, channel: c }),
-      can_post: can("create_thread", { user, membership, project, channel: c })
+      can_post: can("create_thread", { user, membership, project, channel: c, env })
     }));
     const spaceLink = await getProjectSpaceLink(env, project.id);
     const wikiLink = await getProjectWikiLink(env, project.id, false);
@@ -3439,7 +3448,7 @@ var ROUTES = [
     return json({
       ok: true,
       slug: cleanSlug,
-      can_edit: !!user && can("lead", { user, membership, project }),
+      can_edit: !!user && can("lead", { user, membership, project, env }),
       has_builtin_periodic: cleanSlug === "aitherium" || cleanSlug === "openaw",
       elements: rows.map((r) => ({
         id: r.id,
@@ -3461,7 +3470,7 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads/owners only");
     await ensureSpaceElementsTables(env);
     const body = await readJson(req);
     const symbol = str(body.symbol, 8, { min: 1, name: "symbol" });
@@ -3490,7 +3499,7 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads/owners only");
     await ensureSpaceElementsTables(env);
     await run(env, "DELETE FROM space_elements WHERE id = ? AND project_id = ?", elId, project.id);
     return json({ ok: true, deleted: elId });
@@ -3504,7 +3513,7 @@ var ROUTES = [
     return json({
       ok: true,
       slug: project.slug,
-      can_edit: !!user && can("lead", { user, membership, project }),
+      can_edit: !!user && can("lead", { user, membership, project, env }),
       pages: rows.map((r) => ({
         id: r.id,
         page_slug: r.page_slug,
@@ -3522,7 +3531,7 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads/owners only");
     await ensureSpaceElementsTables(env);
     const body = await readJson(req);
     const title = str(body.title, 60, { min: 1, name: "title" });
@@ -3560,7 +3569,7 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads/owners only");
     await ensureSpaceElementsTables(env);
     const row = await one(env, "SELECT * FROM space_custom_pages WHERE project_id = ? AND page_slug = ?", project.id, pageSlug);
     if (!row || row.mode !== "github_repo" || !String(row.external_url || "").startsWith("gh:")) {
@@ -3738,7 +3747,7 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads/owners only");
     await ensureSpaceElementsTables(env);
     await run(env, "DELETE FROM space_custom_pages WHERE project_id = ? AND page_slug = ?", project.id, pageSlug);
     return json({ ok: true, deleted: pageSlug });
@@ -3773,12 +3782,12 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/members$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const body = await readJson(req);
     const login = str(body.login, 80, { min: 1, name: "login" }).replace(/^@/, "");
     const targetRole = body.role === void 0 ? "contributor" : String(body.role).toLowerCase();
     if (!VALID_INVITE_ROLES.has(targetRole)) fail(400, "invalid", "role must be member, contributor, or lead");
-    if (targetRole === "lead" && !can("owner", { user, membership, project })) deny("Only the project owner can add leads");
+    if (targetRole === "lead" && !can("owner", { user, membership, project, env })) deny("Only the project owner can add leads");
     const target = await one(env, "SELECT id, login, name, avatar_url, banned_at FROM users WHERE lower(login) = lower(?)", login);
     if (!target || target.banned_at) fail(404, "not_found", `User @${login} not found in openAW (send them an invite link instead)`);
     const existing = await membershipOf(env, project.id, target.id);
@@ -3794,7 +3803,7 @@ var ROUTES = [
   ["PATCH", /^\/api\/projects\/([\w-]+)\/members\/([\w.-]+)$/, async ({ req, env, user }, slug, login) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const body = await readJson(req);
     const targetRole = String(body.role || "").toLowerCase();
     if (!VALID_INVITE_ROLES.has(targetRole)) fail(400, "invalid", "role must be member, contributor, or lead");
@@ -3802,7 +3811,7 @@ var ROUTES = [
     const tm = target && await membershipOf(env, project.id, target.id);
     if (!tm || tm.banned_at) fail(404, "not_found", "Member not found");
     if (tm.role === "owner") fail(400, "invalid", "Cannot modify the project owner");
-    if ((tm.role === "lead" || targetRole === "lead") && !can("owner", { user, membership, project })) deny("Only the project owner can promote or demote leads");
+    if ((tm.role === "lead" || targetRole === "lead") && !can("owner", { user, membership, project, env })) deny("Only the project owner can promote or demote leads");
     await run(env, "UPDATE memberships SET role = ? WHERE project_id = ? AND user_id = ?", targetRole, project.id, target.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "member.role", target: target.id, detail: { role: targetRole } });
     return json({ ok: true, login: target.login, role: targetRole });
@@ -3810,12 +3819,12 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/members\/([\w.-]+)$/, async ({ env, user }, slug, login) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const target = await one(env, "SELECT id, login FROM users WHERE lower(login) = lower(?)", login);
     const tm = target && await membershipOf(env, project.id, target.id);
     if (!tm) fail(404, "not_found", "Member not found");
     if (tm.role === "owner") fail(400, "invalid", "Cannot remove the project owner");
-    if (tm.role === "lead" && !can("owner", { user, membership, project })) deny("Only the project owner can remove leads");
+    if (tm.role === "lead" && !can("owner", { user, membership, project, env })) deny("Only the project owner can remove leads");
     await run(env, "DELETE FROM memberships WHERE project_id = ? AND user_id = ?", project.id, target.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "member.remove", target: target.id, detail: { login: target.login } });
     return json({ ok: true });
@@ -3824,7 +3833,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/invites$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     await ensureInvitesTable(env);
     const invites = await all(
       env,
@@ -3839,12 +3848,12 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/invites$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     await ensureInvitesTable(env);
     const body = await readJson(req);
     const targetRole = body.role === void 0 ? "contributor" : String(body.role).toLowerCase();
     if (!VALID_INVITE_ROLES.has(targetRole)) fail(400, "invalid", "role must be member, contributor, or lead");
-    if (targetRole === "lead" && !can("owner", { user, membership, project })) deny("Only the project owner can mint lead invites");
+    if (targetRole === "lead" && !can("owner", { user, membership, project, env })) deny("Only the project owner can mint lead invites");
     const maxUses = body.max_uses === null ? null : Math.max(1, Math.min(100, Number(body.max_uses || 1) | 0));
     const days = Math.max(1, Math.min(90, Number(body.expires_in_days || 7) | 0));
     const activeCount = await one(env, "SELECT COUNT(*) AS n FROM project_invites WHERE project_id = ? AND revoked_at IS NULL", project.id);
@@ -3869,7 +3878,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/invites\/([\w-]+)$/, async ({ env, user }, slug, id) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     await ensureInvitesTable(env);
     await run(env, "UPDATE project_invites SET revoked_at = ? WHERE id = ? AND project_id = ?", nowIso(), id, project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "invite.revoke", target: id });
@@ -3914,7 +3923,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/channels$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const body = await readJson(req);
     const name = slugify(str(body.name, 40, { min: 2, name: "name" }));
     if (await channelByKey(env, project.id, name)) fail(409, "exists", "A channel with that name exists");
@@ -3981,7 +3990,7 @@ var ROUTES = [
   }],
   ["POST", /^\/api\/channels\/([\w-]+)\/threads$/, async ({ req, env, ctx, user }, id) => {
     const { channel, project, membership } = await loadChannel(env, id, user);
-    if (!can("create_thread", { user, membership, project, channel })) deny("Contributors and leads post here");
+    if (!can("create_thread", { user, membership, project, channel, env })) deny("Contributors and leads post here");
     requireAccountAge(env, user);
     const body = await readJson(req);
     const allowed = JSON.parse(channel.tags || "[]");
@@ -4070,7 +4079,7 @@ var ROUTES = [
   }],
   ["PATCH", /^\/api\/threads\/([\w-]+)$/, async ({ req, env, user }, id) => {
     const { thread, project, membership } = await loadThread(env, id, user);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const body = await readJson(req);
     const sets = [], args = [];
     if (body.status !== void 0) {
@@ -4124,7 +4133,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/cards$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const cards = await all(env, `SELECT c.id, c.skills, c.interests, c.hours, c.stage, c.created_at, u.login, mu.login AS mentor
       FROM contribution_cards c JOIN users u ON u.id = c.user_id LEFT JOIN users mu ON mu.id = c.mentor_id
       WHERE c.project_id = ? AND c.stage != 'verified' ORDER BY c.created_at`, project.id);
@@ -4134,14 +4143,14 @@ var ROUTES = [
     const card = await one(env, "SELECT * FROM contribution_cards WHERE id = ?", id);
     if (!card) fail(404, "not_found", "Card not found");
     const project = await projectById(env, card.project_id);
-    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project })) deny("Leads only");
+    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project, env })) deny("Leads only");
     await run(env, "UPDATE contribution_cards SET mentor_id = ?, stage = 'mentored' WHERE id = ?", user.id, id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "card.claim", target: id });
     return json({ ok: true });
   }],
   ["POST", /^\/api\/projects\/([\w-]+)\/members\/([\w-]+)\/verify$/, async ({ env, user }, slug, login) => {
     const project = await loadProject(env, slug);
-    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project })) deny("Leads only");
+    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project, env })) deny("Leads only");
     const target = await one(env, "SELECT id FROM users WHERE login = ?", login);
     const tm = target && await membershipOf(env, project.id, target.id);
     if (!tm) fail(404, "not_found", "That person has not joined this project");
@@ -4274,7 +4283,7 @@ var ROUTES = [
   ["PUT", /^\/api\/projects\/([\w-]+)\/github\/token$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Only project leads or owners can configure private GitHub repository tokens");
+    if (!can("lead", { user, membership, project, env })) deny("Only project leads or owners can configure private GitHub repository tokens");
     const body = await readJson(req);
     await ensureProjectIntegrationsTable(env);
     const rawTok = typeof body.github_token === "string" ? body.github_token.trim() : "";
@@ -4301,7 +4310,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/github\/token$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Only project leads or owners can remove GitHub repository tokens");
+    if (!can("lead", { user, membership, project, env })) deny("Only project leads or owners can remove GitHub repository tokens");
     await ensureProjectIntegrationsTable(env);
     await run(env, "DELETE FROM project_integrations WHERE project_id = ?", project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "github.token_clear", target: project.slug });
@@ -4458,7 +4467,7 @@ var ROUTES = [
   ["PUT", /^\/api\/projects\/([\w-]+)\/space$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads only");
     const body = await readJson(req);
     const handle = normalizeSpaceHandle(body.handle || body.space_handle || "");
     const out = await linkAndSyncProjectSpace({
@@ -4476,7 +4485,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/space\/sync$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    const isLeadUser = can("lead", { user, membership, project });
+    const isLeadUser = can("lead", { user, membership, project, env });
     if (!isLeadUser && (!membership || membership.banned_at)) deny("Join this Space first to sync");
     const existing = await getProjectSpaceLink(env, project.id);
     const body = await readJson(req).catch(() => ({}));
@@ -4498,7 +4507,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/space$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads only");
     await ensureSpaceLinksTable(env);
     await run(env, "DELETE FROM project_space_links WHERE project_id = ?", project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "space.unlink" });
@@ -4681,7 +4690,7 @@ var ROUTES = [
   ["PUT", /^\/api\/projects\/([\w-]+)\/wiki$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads only");
     const body = await readJson(req);
     const { baseUrl, apiUrl, wikiType } = normalizeWikiBaseUrl(body.base_url || body.url || "", body.api_url || "", body.wiki_type || "");
     const out = await syncProjectWiki({
@@ -4694,7 +4703,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/wiki\/sync$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    const isLeadUser = can("lead", { user, membership, project });
+    const isLeadUser = can("lead", { user, membership, project, env });
     if (!isLeadUser && (!membership || membership.banned_at)) deny("Join this Space first to sync its Wiki");
     const existing = await getProjectWikiLink(env, project.id, false);
     if (!existing) fail(400, "not_linked", "Link a Wiki URL to this Space first");
@@ -4709,7 +4718,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/wiki$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads only");
     await ensureWikiLinksTable(env);
     await run(env, "DELETE FROM project_wiki_links WHERE project_id = ?", project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "wiki.unlink" });

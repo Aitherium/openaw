@@ -2143,7 +2143,7 @@ export function createSocialRoutes(deps) {
       if (!can("read", { user, membership, project })) {
         fail(404, "not_found", "Project not found");
       }
-      if (!can("lead", { user, membership, project }) && !isSiteAdmin(user, env)) {
+      if (!can("lead", { user, membership, project, env }) && !isSiteAdmin(user, env)) {
         fail(403, "forbidden", "Space leads and admins only");
       }
 
@@ -2186,7 +2186,7 @@ export function createSocialRoutes(deps) {
       if (!can("read", { user, membership, project })) {
         fail(404, "not_found", "Project not found");
       }
-      if (!can("lead", { user, membership, project }) && !isSiteAdmin(user, env)) {
+      if (!can("lead", { user, membership, project, env }) && !isSiteAdmin(user, env)) {
         fail(403, "forbidden", "Space leads and admins only");
       }
 
