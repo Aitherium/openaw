@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>OpenCopilot — Open-Source Multi-Model Coding Router · openAW × Aither Router</title>
-  <meta name="description" content="OpenCopilot (opencopilot.dev) — Apache-2.0 multi-model coding router and 5-agent Fusion Center built on openAW and Aitherium's local coding router (aitherium.com/router/).">
+  <meta name="description" content="OpenCopilot (opencopilot.dev) — MITNC-1.0 multi-model coding router and 5-agent Fusion Center built on openAW and Aitherium's local coding router (aitherium.com/router/).">
   <link rel="canonical" href="https://www.openaw.org/copilot">
   <meta property="og:site_name" content="openAW — Open Access World">
   <meta property="og:title" content="OpenCopilot — openAW × Aither Router">
@@ -36,7 +36,7 @@
       <a href="https://www.openaw.org/" class="cp-home-link">← openAW</a>
       <span class="cp-sep">/</span>
       <span class="cp-title">OpenCopilot</span>
-      <span class="cp-badge">Apache-2.0</span>
+      <span class="cp-badge">MITNC-1.0</span>
       <div class="cp-cross-links">
         <a href="https://aitherium.com/router/" class="cp-cross cp-cross-accent" target="_blank" rel="noopener">Aither Router ↗</a>
         <a href="https://github.com/Aitherium/opencopilot" class="cp-cross" target="_blank" rel="noopener">GitHub ↗</a>
@@ -65,7 +65,7 @@
         </p>
         <div class="cp-hero-ctas">
           <a href="#router-setup" class="cp-btn cp-btn-primary">Configure Your Harness</a>
-          <a href="https://github.com/Aitherium/opencopilot" class="cp-btn" target="_blank" rel="noopener">GitHub (Apache-2.0) ↗</a>
+          <a href="https://github.com/Aitherium/opencopilot" class="cp-btn" target="_blank" rel="noopener">GitHub (MITNC-1.0) ↗</a>
           <a href="https://www.openaw.org/p/opencopilot" class="cp-btn">openAW Project</a>
           <a href="https://aitherium.com/router/" class="cp-btn" target="_blank" rel="noopener">Aither Router ↗</a>
         </div>
@@ -110,15 +110,15 @@
             <span class="cp-mono">Linux / macOS / WSL2 (Quickstart)</span>
             <span class="cp-mono cp-ok">awdk + awsh TUI</span>
           </div>
-          <pre class="cp-pre"># 1. Install awdk + OpenCopilot CLI (v0.1.0)
-pip install aither-adk "git+https://github.com/Aitherium/opencopilot.git"
+          <pre class="cp-pre"># 1. Install awdk + OpenCopilot CLI + awsh TUI
+pip install awdk openaw-copilot &amp;&amp; uv tool install awsh-tui
 
 # 2. Sign in to openAW / Aitherium &amp; enable the awpack
-adk login &amp;&amp; adk pack enable opencopilot.dev
+adk login &amp;&amp; adk pack install opencopilot-dev &amp;&amp; adk pack enable opencopilot-dev
 
 # 3. Persist routing defaults via awsettings &amp; launch
 awsettings set opencopilot.preset balanced
-adk harness up &amp;&amp; awsh</pre>
+adk harness ensure &amp;&amp; awsh</pre>
         </div>
         <div class="cp-code-card">
           <div class="cp-code-head">
@@ -235,7 +235,7 @@ opencopilot dev-pack --preset balanced</pre>
       <div class="cp-surface-grid">
         <a class="cp-surface-card" href="https://aitherium.com/router/" target="_blank" rel="noopener">
           <div class="cp-surface-top"><strong>Aither Router</strong><span class="cp-mono">aitherium.com/router/</span></div>
-          <p>Local Coding Pass &amp; MicroScheduler (<code>:8150</code>). Routes interactive coding prompts across RTX 5090, DGX Spark, and cloud fallback.</p>
+          <p>Local Coding Pass &amp; MicroScheduler (<code>:8150</code>). Routes interactive coding prompts across local GPUs, unified-memory hosts, and cloud fallback.</p>
         </a>
         <a class="cp-surface-card" href="https://www.openaw.org/">
           <div class="cp-surface-top"><strong>openAW Spaces &amp; MCP</strong><span class="cp-mono">openaw.org/mcp</span></div>
@@ -250,9 +250,13 @@ opencopilot dev-pack --preset balanced</pre>
           <p>Self-service tenant policy UI, OpenRouter BYOK vault, and ForgeIDE Copilot integration.</p>
         </a>
         <a class="cp-surface-card" href="https://github.com/Aitherium/opencopilot" target="_blank" rel="noopener">
-          <div class="cp-surface-top"><strong>Dev Env Pack (AitherZeal + awdk + awsh TUI)</strong><span class="cp-mono">opencopilot.dev awpack</span></div>
-          <p>One-command workstation: <code>aitherzeal-35b</code> recipe, <code>opencopilot.dev</code> awpack, <code>opencopilot-dev</code> AitherZero playbook, <code>awsettings</code> domain, and <code>opencopilot-dev-pack</code> awskill.</p>
+          <div class="cp-surface-top"><strong>Dev Env Pack (AitherZeal + awdk + awsh TUI)</strong><span class="cp-mono">opencopilot-dev awpack</span></div>
+          <p>One-command workstation: <code>aitherzeal-35b</code> recipe, <code>opencopilot-dev</code> awpack, <code>opencopilot-dev</code> AitherZero playbook, <code>awsettings</code> domain, and <code>opencopilot-dev-pack</code> awskill.</p>
         </a>
+        <div class="cp-surface-card">
+          <div class="cp-surface-top"><strong>awcopilot Browser Extension</strong><span class="cp-mono"><a href="https://github.com/Aitherium/awcopilot" target="_blank" rel="noopener">Aitherium/awcopilot</a></span></div>
+          <p>Sidepanel &amp; local daemon bridge (<a href="https://chromewebstore.google.com/detail/awcopilot/peeojgjhjficedkncdejbfnacooodbak" target="_blank" rel="noopener">Chrome Web Store ↗</a>). Stage unpacked builds locally via <code>adk awconnect install</code>.</p>
+        </div>
         <a class="cp-surface-card" href="https://www.openaw.org/p/opencopilot">
           <div class="cp-surface-top"><strong>openAW Project &amp; Community</strong><span class="cp-mono">openaw.org/p/opencopilot</span></div>
           <p>Open-source roadmap, issue threads, and verified benchmark discussions on openAW.</p>
@@ -262,7 +266,7 @@ opencopilot dev-pack --preset balanced</pre>
   </main>
 
   <footer class="cp-footer">
-    <span>OpenCopilot · Apache-2.0 · Part of the <a href="https://www.openaw.org/">openAW</a> &amp; <a href="https://aitherium.com/router/" target="_blank" rel="noopener">Aitherium Router</a> ecosystem</span>
+    <span>OpenCopilot · MITNC-1.0 · Part of the <a href="https://www.openaw.org/">openAW</a> &amp; <a href="https://aitherium.com/router/" target="_blank" rel="noopener">Aitherium Router</a> ecosystem</span>
     <span class="cp-mono"><a href="/api/copilot/manifest">/api/copilot/manifest</a> · <a href="/mcp">/mcp</a></span>
   </footer>
 

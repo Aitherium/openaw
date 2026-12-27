@@ -595,6 +595,23 @@ def build_bricks_catalog(shop_catalog: dict[str, Any]) -> dict[str, Any]:
 # ── 4. Packs, Aionyn & 23-Surface Flagship Constellation ──────────────────────────
 
 
+_BARE_AWPACK_CMD_RE = re.compile(
+    r"(?m)^([ \t]*)adk\s+pack\s+(?:install|enable)\s+(\./awpack/packs/[a-z0-9][a-z0-9._-]*)[ \t]*$"
+)
+
+
+def _normalize_pack_install(raw: str) -> str:
+    text = raw.strip()
+    if "./awpack/packs/" not in text:
+        return text
+    if re.search(r"git\s+clone\b[^\n]*awpack", text, re.IGNORECASE):
+        return text
+    return _BARE_AWPACK_CMD_RE.sub(
+        r"\1([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack enable \2",
+        text,
+    )
+
+
 def load_packs() -> list[dict[str, Any]]:
     packs = []
     for pdir in sorted(p for p in AWPACK_DIR.iterdir() if p.is_dir()):
@@ -615,7 +632,7 @@ def load_packs() -> list[dict[str, Any]]:
             "licence": str(data.get("licence") or "see repo"),
             "runtime": str(data.get("runtime") or "awdk"),
             "summary": " ".join(str(data.get("summary") or "").split()),
-            "install": str(data.get("install") or "").strip(),
+            "install": _normalize_pack_install(str(data.get("install") or "")),
             "tools": runtime_tools,
             "docsUrl": f"https://github.com/Aitherium/awpack/tree/main/packs/{pid}",
             "shelfUrl": "https://aitherium.github.io/awpack/",
@@ -818,7 +835,7 @@ def build_constellation_bar_payload() -> dict[str, Any]:
         {
             "id": "shadowbroker",
             "label": "ShadowBroker",
-            "href": "https://shadowbroker.aitherium.com/",
+            "href": "https://www.openaw.org/grants#osint",
             "hosts": ["shadowbroker.aitherium.com"],
         },
         {
@@ -1097,7 +1114,7 @@ def ecosystem_surfaces(
             "openawRoute": "/#app=aithersearch",
             "localPort": 8114,
             "installCmd": "adk search 'AitherOS architecture'",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
+            "repoUrl": "https://github.com/Aitherium",
             "projectSlug": "openaw",
             "action": "openbuiltin",
             "appSlug": "aithersearch",
@@ -1139,7 +1156,7 @@ def ecosystem_surfaces(
             "url": "https://aitherium.com/shop",
             "openawRoute": "/#app=aithershop",
             "installCmd": "adk pack list",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
+            "repoUrl": "https://github.com/Aitherium",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aithershop",
@@ -1161,7 +1178,7 @@ def ecosystem_surfaces(
             "openawRoute": "/#app=mcp-portal",
             "localPort": 8182,
             "installCmd": "adk mcp status",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
+            "repoUrl": "https://github.com/Aitherium",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "mcp-portal",
@@ -1289,7 +1306,7 @@ def ecosystem_surfaces(
             "url": "/#app=aithercanvas",
             "openawRoute": "/#app=aithercanvas",
             "installCmd": "adk pack enable aithercanvas",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
+            "repoUrl": "https://github.com/Aitherium",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aithercanvas",
@@ -1310,7 +1327,7 @@ def ecosystem_surfaces(
             "url": "/#app=forge-ide",
             "openawRoute": "/#app=forge-ide",
             "installCmd": "adk doctor && awgit status",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
+            "repoUrl": "https://github.com/Aitherium",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "forge-ide",
@@ -1331,7 +1348,7 @@ def ecosystem_surfaces(
             "url": "/#app=prometheus",
             "openawRoute": "/#app=prometheus",
             "installCmd": "awpredict engines",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
+            "repoUrl": "https://github.com/Aitherium",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "prometheus",
@@ -1373,7 +1390,7 @@ def ecosystem_surfaces(
             "url": "/#app=aithermesh",
             "openawRoute": "/#app=aithermesh",
             "installCmd": "adk agents ls",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
+            "repoUrl": "https://github.com/Aitherium",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aithermesh",
@@ -1413,10 +1430,10 @@ def ecosystem_surfaces(
             "comingSoon": False,
             "domainNote": "Native tray avatar, Decision Cards & browser bridge for Windows/Linux/macOS",
             "summary": "Native desktop companion bringing AitherOS tray presence, human-confirmed Decision Cards, local file connectors, and browser bridge to your OS.",
-            "url": "https://github.com/Aitherium/awdesk/releases",
+            "url": "https://github.com/Aitherium/aitheros-ui/releases",
             "openawRoute": "/#app=awdesk",
             "installCmd": "awdesk --tray",
-            "repoUrl": "https://github.com/Aitherium/awdesk",
+            "repoUrl": "https://github.com/Aitherium/aitheros-ui",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "awdesk",
@@ -1437,7 +1454,7 @@ def ecosystem_surfaces(
             "url": "https://app.aitherium.com/",
             "openawRoute": "/#app=aitheros",
             "installCmd": "pip install awdk && adk doctor",
-            "repoUrl": "https://github.com/Aitherium/AitherOS",
+            "repoUrl": "https://github.com/Aitherium",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aitheros",
@@ -1499,7 +1516,7 @@ def ecosystem_surfaces(
             "summary": "Zero-cloud Chrome extension securely pairing active browser tabs and authenticated sessions to your local AitherOS / awdesk / AitherBrowser daemon.",
             "url": "/#app=awconnect",
             "openawRoute": "/#app=awconnect",
-            "installCmd": "adk pack enable awconnect",
+            "installCmd": "adk awconnect install",
             "repoUrl": "https://github.com/Aitherium/awpack/tree/main/packs/awconnect",
             "projectSlug": "aitherium",
             "action": "openbuiltin",

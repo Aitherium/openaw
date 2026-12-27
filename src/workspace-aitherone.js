@@ -281,7 +281,7 @@ const STARTER_SLIDES = [
         bullets: [
           "AitherOne (Office): Docs, Sheets with live formulas, Slides with Presenter Mode, Notebooks, Databases, Mail/Calendar, Blog CMS",
           "ArtCraft (Creative): Photoshop-class 2D/3D canvas, mask inpainting, ComfyUI/Iris diffusion, DarkMatter & Eusyra video",
-          "Shared Spine: One AitherIdentity SSO, one MCP tool plane, local-first on awnix0 + cloud sync on openAW.org"
+          "Shared Spine: One AitherIdentity SSO, one MCP tool plane, local-first on awnix + cloud sync on openAW.org"
         ],
         notes: "Emphasize that Office work stays crisp and fast in AitherOne while GPU creative workflows live in ArtCraft."
       },
@@ -324,7 +324,7 @@ const STARTER_SLIDES = [
         layout: "title",
         title: "Aitherium Content OS",
         subtitle: "Research → AitherOne Docs → Dual-Blog Studio → Substack & Social",
-        bullets: ["Unified CMS across app.aitherium.com, www.openaw.org/one, and local awnix0"],
+        bullets: ["Unified CMS across app.aitherium.com, www.openaw.org/one, and local awnix"],
         notes: "Opening slide for Aitherium org editorial workflow."
       },
       {
@@ -354,14 +354,14 @@ const STARTER_SLIDES = [
       {
         id: "ac4",
         layout: "metrics",
-        title: "Works Offline on awnix0, Syncs on openAW",
+        title: "Works Offline on awnix, Syncs on openAW",
         subtitle: "Local-first SQLite AitherOne (:8224) + Cloudflare D1 Edge",
         bullets: [
-          "0 ms | Local login friction on awnix0 via aither-one.service",
+          "0 ms | Local login friction on awnix via aither-one.service",
           "25 Tools | 19 one_* + 6 blog_* MCP tools on www.openaw.org/mcp",
           "$0 / Free | Included for every Aitherium, AitherOS, and openAW member"
         ],
-        notes: "Close with live demo on local awnix0 and openaw.org/one?project=aitherium."
+        notes: "Close with live demo on local awnix and openaw.org/one?project=aitherium."
       }
     ]
   }
@@ -2991,7 +2991,7 @@ export async function ensureAitherOneTables(env) {
     await env.DB.prepare(
       `INSERT OR IGNORE INTO aitherone_doc_proposals
        (id, doc_id, project_slug, proposer, summary, proposed_md, status, created_at)
-       VALUES ('prop_aitherium_vera_playbook', ?, 'aitherium', 'vera', 'Add pre-publish IP/OPSEC checklist & local awnix0 AitherOne sync notes', ?, 'pending', ?)`
+       VALUES ('prop_aitherium_vera_playbook', ?, 'aitherium', 'vera', 'Add pre-publish IP/OPSEC checklist & local awnix AitherOne sync notes', ?, 'pending', ?)`
     )
       .bind(
         aithDocId,
@@ -2999,7 +2999,7 @@ export async function ensureAitherOneTables(env) {
           "\n## Pre-Publish Gate (Vera + Hera)\n" +
           "- Confirm `track` is explicitly set (`engineering` or `journal`) before scheduling.\n" +
           "- Run `patentforge_ip_gate_check` on all hardware/inference claims.\n" +
-          "- Draft locally in AitherOne on `awnix0` (`http://127.0.0.1:8224`) and push directly to `s/aitherium`.\n",
+          "- Draft locally in AitherOne on `awnix` (`http://127.0.0.1:8224`) and push directly to `s/aitherium`.\n",
         ts
       )
       .run();

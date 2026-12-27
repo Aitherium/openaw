@@ -34,11 +34,16 @@
 │   ├── workspace-grantdesk.js    # GrantDesk, Global Law immutable edge cache, Auto Ontology YAML
 │   ├── workspace-realtime.js     # AitherFlux SSE, presence, typing, AitherRelay bindings
 │   └── workspace-tasks.js        # Tasks, sub-checklists, milestones, GitHub Issues/PR sync
-├── public/                       # Static SPA, standalone pages (/one, /grants, /partners, /discord, /core, /start), catalogs, logos
+├── migrations/
+│   ├── 0001_init.sql             # Canonical D1 core (14 tables) + worker auxiliary (18 tables) schema
+│   └── 0002_workspaces_and_social.sql # Social + workspace modules schema (Docs, Tasks, AitherOne, Blogs, GrantDesk, Gigs, Crosslink)
+├── docs/
+│   └── EDGE_INFRA_REMEDIATION.md # Operator runbook for external Cloudflare / edge endpoints
+├── public/                       # Static SPA, standalone pages (/one, /grants, /partners, /discord, /core, /start), llms.txt, catalogs, logos
 ├── scripts/
 │   ├── sync-catalog.py           # Catalog & constellation-bar.js generator
 │   └── deploy-preview.sh         # Preview deployment helper
-├── test/                         # 100+ real-SQLite D1 integration & security tests (node:test)
+├── test/                         # 160+ real-SQLite D1 integration, migration & security tests (node:test)
 ├── wrangler.example.toml         # Scrubbed Cloudflare Workers configuration template
 ├── LICENSE                       # Verbatim GNU AGPL-3.0
 ├── CONTRIBUTING.md
@@ -80,30 +85,59 @@ All suites (`test/*.test.mjs`) run offline in a few seconds, covering SSR permal
    npx wrangler d1 create openaw
    ```
 
-3. **Configure domains & vars** in `wrangler.toml`:
-   - Set `routes` and `APP_ORIGIN` to your custom domain.
-   - Set `API_ORIGIN`, `GATEWAY_ORIGIN`, `WEIGHTS_ORIGIN`, `GITHUB_CLIENT_ID`, and `TURNSTILE_SITE_KEY` for your environment.
-
-4. **Set Worker secrets** via Wrangler (never in `wrangler.toml` or `.env`):
+3. **Apply the canonical D1 SQLite migrations** before starting `wrangler dev` or deploying:
 
    ```bash
-   npx wrangler secret put SESSION_SECRET
-   npx wrangler secret put AITHERIUM_OIDC_CLIENT_SECRET
+   # Apply D1 SQLite migrations locally (for `wrangler dev`):
+   npx wrangler d1 migrations apply openaw --local
+
+   # Apply to your remote production D1 database before deploying:
+   npx wrangler d1 migrations apply openaw --remote
+
+   # (For preview env: `npx wrangler d1 migrations apply openaw-preview --env preview --remote`)
+   ```
+
+4. **Configure domains & vars** in `wrangler.toml`:
+   - Set `routes` and `APP_ORIGIN` to your custom domain.
+   - Configure `API_ORIGIN`, `GATEWAY_ORIGIN`, `WEIGHTS_ORIGIN`, and `SITE_ADMIN_LOGINS` (comma-separated admin logins).
+   - Optional overrides: `AITHERIUM_OIDC_ISSUER`, `AITHERIUM_OIDC_CLIENT_ID`, `GITHUB_CLIENT_ID`, `TURNSTILE_SITE_KEY`, `TURNSTILE_ACTION`, `SHADOWBROKER_URL`, and `BLOG_DEFAULT_*` / `VEIL_BLOG_RSS_URL`.
+
+5. **Set optional Worker secrets** via Wrangler (never in `wrangler.toml` or `.env`):
+
+   ```bash
+   # Optional: Cloudflare Turnstile bot protection (required whenever TURNSTILE_SITE_KEY is set;
+   # leave both TURNSTILE_SITE_KEY and TURNSTILE_SECRET unset on local/private self-hosts):
    npx wrangler secret put TURNSTILE_SECRET
-   # Optional (for GitHub repo linking & webhooks):
+
+   # Optional: GitHub OAuth / repository verification & webhooks:
    npx wrangler secret put GITHUB_CLIENT_SECRET
    npx wrangler secret put GITHUB_WEBHOOK_SECRET
    ```
 
-5. **Run local dev or deploy:**
+   > **Note:** `openAW` uses public OIDC + PKCE (`S256`) and 256-bit opaque session tokens stored hashed in D1 `sessions`, so neither `SESSION_SECRET` nor `AITHERIUM_OIDC_CLIENT_SECRET` is required.
+
+6. **Run local dev or deploy:**
 
    ```bash
    npx wrangler dev
+   # Verify health & discovery endpoints:
+   curl -fsS http://127.0.0.1:8787/api/health
+   curl -fsS http://127.0.0.1:8787/llms.txt
    # Deploy preview:
    npx wrangler deploy --env preview
    # Deploy production:
    npx wrangler deploy
    ```
+
+### Self-Hosted Auth Options
+
+- **OIDC + PKCE (Recommended):** Set `AITHERIUM_OIDC_ISSUER` and `AITHERIUM_OIDC_CLIENT_ID` in `wrangler.toml` (defaults to AitherIdentity; point to any OIDC provider serving `/oidc/authorize`, `/oidc/token`, and `/oidc/userinfo` with PKCE `S256` for independent deployments). Browser sign-in flows go through the 18+ / Terms attestation form (`POST /auth/aitherium/start`); `GET`/`HEAD /auth/aitherium/start` redirect cleanly to `/#signin=1` or `/#signup=1`.
+- **Optional GitHub OAuth & Repo Linking:** Set both `GITHUB_CLIENT_ID` (in `[vars]`) and `GITHUB_CLIENT_SECRET` (via `wrangler secret put`) to enable repository ownership verification on any custom `APP_ORIGIN` (advertised automatically by `GET /api/config` → `github: true`).
+- **Local / Read-Only & PAT Mode:** Leave Turnstile and GitHub unset for local `wrangler dev`. Browse public spaces read-only, or authenticate REST and `/mcp` calls with `Authorization: Bearer oaw_pat_...` Personal Access Tokens stored in D1 `api_tokens` (and assign site admins via `SITE_ADMIN_LOGINS`).
+
+### External Edge Infrastructure Runbook
+
+For operator-side remediation of external Cloudflare edge endpoints (`www.openaw.org` sync, `get.aitherium.com`, `a30.sh`/`a30.run`, `artifact.aitherium.com`, `goodbyewindows.sh`, `gateway.aitherium.com`, `shadowbroker.aitherium.com`), see [docs/EDGE_INFRA_REMEDIATION.md](docs/EDGE_INFRA_REMEDIATION.md).
 
 ---
 

@@ -86,7 +86,7 @@
     {
       "id": "shadowbroker",
       "label": "ShadowBroker",
-      "href": "https://shadowbroker.aitherium.com/",
+      "href": "https://www.openaw.org/grants#osint",
       "hosts": [
         "shadowbroker.aitherium.com"
       ]

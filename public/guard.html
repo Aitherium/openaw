@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OpenCopilot Guard — Autonomous Local-First Security & AI Firewall (Apache-2.0)</title>
-  <meta name="description" content="Zero-SaaS autonomous PR diff, CI/CD, AST, supply-chain security scanner and local AI firewall. Apache-2.0, zero external dependencies, runs on free GitHub runners or your own GPU." />
+  <title>OpenCopilot Guard — Autonomous Local-First Security & AI Firewall (MITNC-1.0)</title>
+  <meta name="description" content="Zero-SaaS autonomous PR diff, CI/CD, AST, supply-chain security scanner and local AI firewall. MITNC-1.0, zero external dependencies, runs on free GitHub runners or your own GPU." />
   <link rel="canonical" href="https://www.openaw.org/guard" />
   <meta property="og:site_name" content="openAW — Open Access World" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="OpenCopilot Guard — Autonomous Local-First Security &amp; AI Firewall" />
-  <meta property="og:description" content="Zero-SaaS autonomous PR diff, CI/CD, AST, supply-chain security scanner and local AI firewall. Apache-2.0, runs on free GitHub runners or your own GPU." />
+  <meta property="og:description" content="Zero-SaaS autonomous PR diff, CI/CD, AST, supply-chain security scanner and local AI firewall. MITNC-1.0, runs on free GitHub runners or your own GPU." />
   <meta property="og:url" content="https://www.openaw.org/guard" />
   <meta property="og:image" content="https://www.openaw.org/og.png" />
   <meta property="og:image:secure_url" content="https://www.openaw.org/og.png" />
@@ -100,13 +100,13 @@
       <div class="nav-links">
         <a href="/">Router</a>
         <a href="/guard">Guard &amp; Shield</a>
-        <a href="https://github.com/Aitherium/opencopilot">GitHub (Apache-2.0)</a>
+        <a href="https://github.com/Aitherium/opencopilot">GitHub (MITNC-1.0)</a>
         <a href="https://live.agentvs.ai/bench/">Live Benchmarks</a>
         <a href="https://www.openaw.org/p/opencopilot">openAW</a>
       </div>
     </nav>
 
-    <div class="badge">APACHE-2.0 · ZERO SAAS TAX · ZERO EXTERNAL DEPS · v0.2.0</div>
+    <div class="badge">MITNC-1.0 · ZERO SAAS TAX · ZERO EXTERNAL DEPS · v0.4.1</div>
     <h1>Autonomous PR Security &amp; Local AI Firewall — without paying $499/mo.</h1>
     <p class="sub">
       Drop-in GitHub Action, Python CLI, and local runtime firewall that catches secrets, pwn-requests,
@@ -115,20 +115,20 @@
     </p>
 
     <div class="cta-row">
-      <a class="btn primary" href="https://github.com/Aitherium/opencopilot/releases/tag/v0.2.0">Download v0.2.0 Release</a>
+      <a class="btn primary" href="https://github.com/Aitherium/opencopilot/releases">View Releases (v0.4.1)</a>
       <a class="btn" href="https://github.com/Aitherium/opencopilot/blob/main/action.yml">View GitHub Action</a>
       <a class="btn" href="https://live.agentvs.ai/bench/">Watch Live Harbor Evals</a>
     </div>
 
     <h2>1. Drop-In 4-Line GitHub Action (PR Diff + Native SARIF)</h2>
-    <pre><code>- uses: Aitherium/opencopilot@v0.2.0
+    <pre><code>- uses: Aitherium/opencopilot@v0.4.1
   with:
     mode: diff
     fail-on: high
     sarif-file: opencopilot-guard.sarif</code></pre>
 
     <h2>2. Run Locally (with Optional Local GPU Semantic Triage)</h2>
-    <pre><code>pip install "git+https://github.com/Aitherium/opencopilot.git@v0.2.0"
+    <pre><code>pip install openaw-copilot
 
 # Deterministic full repo or PR diff scan (&lt;50ms, zero network)
 opencopilot guard . --fail-on high
@@ -165,7 +165,7 @@ gate    = guard_tool_call("bash", {"cmd": cmd})  # pre-execution policy gate for
       <thead>
         <tr>
           <th>Capability</th>
-          <th>OpenCopilot Guard (Apache-2.0)</th>
+          <th>OpenCopilot Guard (MITNC-1.0)</th>
           <th>Cloud AppSec / AI Safety SaaS</th>
         </tr>
       </thead>
@@ -199,7 +199,7 @@ gate    = guard_tool_call("bash", {"cmd": cmd})  # pre-execution policy gate for
     </table>
 
     <footer>
-      <span class="mono">Aitherium · OpenCopilot v0.2.0 (Apache-2.0)</span>
+      <span class="mono">Aitherium · OpenCopilot v0.4.1 (MITNC-1.0)</span>
       <span><a href="https://github.com/Aitherium/opencopilot">github.com/Aitherium/opencopilot</a> · <a href="https://opencopilot.dev">opencopilot.dev</a></span>
     </footer>
   </div>

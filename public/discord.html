@@ -669,7 +669,7 @@ awdiscord run
               <span class="discord-time">Today · #engineering</span>
             </div>
             <p class="discord-msg-body">
-              Add your allowed hosts to <code>client.yaml</code> and run <code>awwall check --policy client.yaml</code>.
+              Install <code>awwall</code> (<code>pip install awwall</code>), add allowed hosts with <code>awwall --policy-file ./client-policy.json allow &lt;host&gt;</code>, and verify with <code>awwall --policy-file ./client-policy.json check &lt;host&gt; -v</code>.
               Every unlisted outbound host is blocked fail-closed at the local daemon boundary before any tool call runs.
             </p>
             <div class="feedback-controls">

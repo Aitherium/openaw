@@ -2143,7 +2143,7 @@ export function createSocialRoutes(deps) {
       if (!can("read", { user, membership, project })) {
         fail(404, "not_found", "Project not found");
       }
-      if (!can("lead", { user, membership, project }) && !isSiteAdmin(user, env)) {
+      if (!can("lead", { user, membership, project, env }) && !isSiteAdmin(user, env)) {
         fail(403, "forbidden", "Space leads and admins only");
       }
 
@@ -2186,7 +2186,7 @@ export function createSocialRoutes(deps) {
       if (!can("read", { user, membership, project })) {
         fail(404, "not_found", "Project not found");
       }
-      if (!can("lead", { user, membership, project }) && !isSiteAdmin(user, env)) {
+      if (!can("lead", { user, membership, project, env }) && !isSiteAdmin(user, env)) {
         fail(403, "forbidden", "Space leads and admins only");
       }
 
@@ -2498,11 +2498,11 @@ ${extraBody}
   <a class="constellation-chip" href="https://developer.aitherium.com/partners" rel="noopener noreferrer">Developer &amp; Partner Portal</a>
   <a class="constellation-chip" href="https://aionyn.aitherium.com/" rel="noopener noreferrer">Aionyn Vault &amp; SSO</a>
   <a class="constellation-chip" href="https://aitherium.org/" rel="noopener noreferrer">Aitherium Foundation</a>
-  <a class="constellation-chip" href="https://shadowbroker.aitherium.com/" rel="noopener noreferrer">ShadowBroker</a>
+  <a class="constellation-chip" href="/grants#osint">ShadowBroker</a>
   <a class="constellation-chip" href="https://www.openaw.org/discord">Discord Agent Fleet</a>
 </nav>
 </main>
-<footer class="foot"><div class="foot-inner"><nav aria-label="Footer"><a href="/">openAW</a><a href="https://developer.aitherium.com/partners">Partners</a><a href="https://www.openaw.org/discord">Discord</a><a href="https://aionyn.aitherium.com/">Aionyn Vault</a><a href="https://aitherium.org/">Foundation</a><a href="https://shadowbroker.aitherium.com/">ShadowBroker</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></nav></div></footer>
+<footer class="foot"><div class="foot-inner"><nav aria-label="Footer"><a href="/">openAW</a><a href="https://developer.aitherium.com/partners">Partners</a><a href="https://www.openaw.org/discord">Discord</a><a href="https://aionyn.aitherium.com/">Aionyn Vault</a><a href="https://aitherium.org/">Foundation</a><a href="/grants#osint">ShadowBroker</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></nav></div></footer>
 </body>
 </html>`,
       200,
@@ -2577,7 +2577,7 @@ ${extraBody}
         ? `<section class="constellation-links" aria-label="Security Ecosystem Links">
   <span class="constellation-links-label">Security Hub</span>
   <a class="constellation-chip constellation-chip--accent" href="/p/aitherium-security">Browse Full Advisory Feed</a>
-  <a class="constellation-chip" href="https://shadowbroker.aitherium.com/" rel="noopener noreferrer">ShadowBroker Threat Intel</a>
+  <a class="constellation-chip" href="/grants#osint">ShadowBroker Threat Intel</a>
 </section>`
         : "";
     return renderPage({

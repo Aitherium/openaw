@@ -5,6 +5,21 @@
 export const COPILOT_HOSTS = new Set(["opencopilot.dev", "www.opencopilot.dev"]);
 
 export const COPILOT_PRESETS = {
+  "byok-starter": {
+    id: "byok-starter",
+    label: "BYOK Starter (Zero-GPU)",
+    description: "Zero-GPU quickstart using your own cloud API key (Anthropic, OpenAI, Gemini, DeepSeek, or OpenRouter).",
+    estimated_cost_usd: 0.25,
+    max_task_cost_usd: 0.0,
+    tier1_scout: "byok-frontier",
+    tier1_architect: "byok-frontier",
+    tier1_builder: "byok-frontier",
+    tier1_auditor: "byok-frontier",
+    tier2_closer: "byok-frontier",
+    tier2_provider: "openrouter",
+    requires_byok: true,
+    require_local_gpu: false
+  },
   sovereign: {
     id: "sovereign",
     label: "Sovereign ($0/task)",
@@ -12,7 +27,7 @@ export const COPILOT_PRESETS = {
     estimated_cost_usd: 0.0,
     max_task_cost_usd: 0.0,
     tier1_scout: "aitherzeal-35b",
-    tier1_architect: "bonsai2.5-27b-5090",
+    tier1_architect: "bonsai2.5-27b",
     tier1_builder: "aitherzeal-35b",
     tier1_auditor: "aitherzeal-35b",
     tier2_closer: null,
@@ -26,7 +41,7 @@ export const COPILOT_PRESETS = {
     estimated_cost_usd: 0.35,
     max_task_cost_usd: 1.0,
     tier1_scout: "aitherzeal-35b",
-    tier1_architect: "bonsai2.5-27b-5090",
+    tier1_architect: "bonsai2.5-27b",
     tier1_builder: "deepseek-flash",
     tier1_auditor: "aitherzeal-35b",
     tier2_closer: "google/gemini-4-neon",
@@ -40,7 +55,7 @@ export const COPILOT_PRESETS = {
     estimated_cost_usd: 1.5,
     max_task_cost_usd: 2.5,
     tier1_scout: "aitherzeal-35b",
-    tier1_architect: "bonsai2.5-27b-5090",
+    tier1_architect: "bonsai2.5-27b",
     tier1_builder: "deepseek-flash",
     tier1_auditor: "deepseek-flash",
     tier2_closer: "google/gemini-4-neon",
@@ -50,7 +65,7 @@ export const COPILOT_PRESETS = {
 };
 
 export const COPILOT_BENCHMARKS = {
-  note: "Measured on stratified Pilot10 splits via Harbor 0.25 + awdk FusionCenter. Local GPU runs on RTX 5090 (aitherzeal-35b + bonsai2.5-27b-5090) + DGX Spark.",
+  note: "Measured on stratified Pilot10 splits via Harbor 0.25 + awdk FusionCenter. Local GPU runs on local workstation GPUs (aitherzeal-35b + bonsai2.5-27b) and unified-memory hosts.",
   swe_atlas_qna: [
     {
       system: "OpenCopilot / AitherOS Fusion (v4)",
@@ -106,7 +121,7 @@ export function buildCopilotManifest(origin, env) {
   return {
     product: "OpenCopilot",
     tagline: "Open-source multi-model coding router & 5-agent Fusion Center — powered by Aither Router & openAW",
-    license: "Apache-2.0",
+    license: "MITNC-1.0",
     domain: "https://opencopilot.dev",
     github_url: "https://github.com/Aitherium/opencopilot",
     canonical_url: copilotOrigin,
@@ -125,27 +140,27 @@ export function buildCopilotManifest(origin, env) {
       local_fusion_api: "http://127.0.0.1:8150/v1/fusion",
       veil_settings_url: "https://aitherium.com/settings/fusion",
       default_local_model: "aitherzeal-35b",
-      companion_local_model: "bonsai2.5-27b-5090"
+      companion_local_model: "bonsai2.5-27b"
     },
     spine: [
       { role: "Lyra", stage: "1 · Scout", model: "aitherzeal-35b (local $0)", purpose: "Fast repo & symbol reconnaissance with 131K–1M context" },
-      { role: "Atlas", stage: "2 · Architect", model: "bonsai2.5-27b-5090 (local $0)", purpose: "Cross-family plan synthesis & edge-case checklist" },
+      { role: "Atlas", stage: "2 · Architect", model: "bonsai2.5-27b (local $0)", purpose: "Cross-family plan synthesis & edge-case checklist" },
       { role: "Demiurge", stage: "3 · Builder", model: "deepseek-flash ($0.09/M)", purpose: "High-speed multi-file implementation & patching" },
       { role: "Ignis", stage: "4 · Auditor", model: "aitherzeal-35b (local $0)", purpose: "Live adversarial verification & test execution" },
       { role: "Aither", stage: "5 · Closer", model: "google/gemini-4-neon (OpenRouter BYOK)", purpose: "Conditional Tier-2 frontier closer — fires only if Ignis rejects" }
     ],
     presets: Object.values(COPILOT_PRESETS),
     dev_pack: {
-      awpack: "opencopilot.dev",
+      awpack: "opencopilot-dev",
       model_recipe: "aitherzeal-35b",
-      awsh_tui: "adk harness up && awsh",
+      awsh_tui: "adk harness ensure && awsh",
       aitherzero_playbook: "Invoke-AitherPlaybook -Name opencopilot-dev",
       awsettings_domain: "opencopilot",
       awskill: "opencopilot-dev-pack",
       quickstart: [
-        "pip install aither-adk opencopilot-cli",
-        "adk login && adk pack enable opencopilot.dev",
-        "adk harness up && awsh"
+        "pip install awdk openaw-copilot && uv tool install awsh-tui",
+        "adk login && adk pack install opencopilot-dev && adk pack enable opencopilot-dev",
+        "adk harness ensure && awsh"
       ]
     },
     benchmarks: COPILOT_BENCHMARKS
@@ -157,7 +172,7 @@ export function generateClientConfig({ client = "awdk", preset = "balanced", rou
   const isCloud = router === "aitherium";
   const baseUrl = isCloud ? "https://api.aitherium.com/v1" : "http://127.0.0.1:8150/v1";
   const fusionUrl = isCloud ? "https://api.aitherium.com/v1/fusion" : "http://127.0.0.1:8150/v1/fusion";
-  const modelId = p.id === "sovereign" ? "aitherzeal-35b" : `aither-fusion-${p.id}`;
+  const modelId = p.id === "sovereign" ? "aitherzeal-35b" : p.id === "byok-starter" ? "byok-frontier" : `aither-fusion-${p.id}`;
 
   switch (client) {
     case "claude_code":
@@ -263,18 +278,18 @@ export function generateClientConfig({ client = "awdk", preset = "balanced", rou
         filename: "shell (awdk + Aither Router + FusionCenter)",
         language: "bash",
         snippet: [
-          `# 1. Install awdk & sign in to openAW / Aitherium (RFC 8628 device flow)`,
-          `pip install aither-adk && adk login`,
+          `# 1. Install awdk + OpenCopilot & sign in to openAW / Aitherium (RFC 8628 device flow)`,
+          `pip install awdk openaw-copilot && adk login`,
           ``,
-          `# 2. Store OpenRouter BYOK key in encrypted local keyring (only for balanced/max)`,
+          `# 2. Store OpenRouter BYOK key in encrypted local keyring (only for byok-starter/balanced/max)`,
           ...(p.requires_byok
-            ? [`adk secret set OPENROUTER_API_KEY --stdin`]
+            ? [`adk keys set openrouter`]
             : [`# Sovereign preset needs zero cloud keys — 100% local GPU`]),
           ``,
           `# 3. Point FusionCenter at Aither Router (${p.label})`,
           `export AITHER_ROUTER_URL="${baseUrl}"`,
           `export AITHER_FUSION_PRESET="${p.id}"`,
-          `adk solve --fusion --preset ${p.id} "Fix the failing tests and verify with pytest"`
+          `adk fusion run --preset ${p.id} "Fix the failing tests and verify with pytest"`
         ].join("\n")
       };
   }
@@ -294,7 +309,7 @@ export const COPILOT_MCP_TOOLS = [
         },
         preset: {
           type: "string",
-          enum: ["sovereign", "balanced", "max"],
+          enum: ["byok-starter", "sovereign", "balanced", "max"],
           description: "Fusion Center routing tier preset"
         },
         router: {

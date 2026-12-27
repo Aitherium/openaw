@@ -548,7 +548,7 @@ async function canViewProject(env, project, user, deps) {
   const isFamily = String(eff.group_kind || "").toLowerCase() === "family";
   if (!isFamily && eff.visibility !== "private" && eff.visibility !== "hidden") return true;
   if (!user) return false;
-  if (deps && deps.isSiteAdmin && deps.isSiteAdmin(env, user)) return true;
+  if (deps && deps.isSiteAdmin && deps.isSiteAdmin(user, env)) return true;
   const m = await deps.membershipOf(env, eff.id, user.id);
   return Boolean(m && !m.banned_at);
 }
@@ -837,7 +837,7 @@ export function createCrosslinkRoutes(deps) {
   async function loadAccessibleProject(env, slug, user) {
     const project = await loadProject(env, slug);
     const membership = user ? await deps.membershipOf(env, project.id, user.id) : null;
-    if (!can("read", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(env, user))) {
+    if (!can("read", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
       fail(404, "not_found", "Space not found");
     }
     return { project, membership };
@@ -881,7 +881,7 @@ export function createCrosslinkRoutes(deps) {
     const { project: sourceProject, membership: sourceMembership } = await loadAccessibleProject(env, sourceSlug, user);
     const canLinkFromSource = Boolean(
       (sourceMembership && !sourceMembership.banned_at) ||
-      (isSiteAdmin && isSiteAdmin(env, user)) ||
+      (isSiteAdmin && isSiteAdmin(user, env)) ||
       sourceProject.visibility !== "private"
     );
     if (!canLinkFromSource) deny("You don't have access to link from this space");
@@ -1030,9 +1030,9 @@ export function createCrosslinkRoutes(deps) {
 
     const allowed =
       row.created_by === user.id ||
-      (isSiteAdmin && isSiteAdmin(env, user)) ||
-      (srcProj && can("lead", { user, membership: srcMem, project: srcProj })) ||
-      (tgtProj && can("lead", { user, membership: tgtMem, project: tgtProj }));
+      (isSiteAdmin && isSiteAdmin(user, env)) ||
+      (srcProj && can("lead", { user, membership: srcMem, project: srcProj, env })) ||
+      (tgtProj && can("lead", { user, membership: tgtMem, project: tgtProj, env }));
 
     if (!allowed) deny("Only the link creator or a space lead can remove this cross-link");
     await run(env, "DELETE FROM space_cross_links WHERE id = ?", linkId);
@@ -1072,13 +1072,13 @@ export function createCrosslinkRoutes(deps) {
       const { project, membership } = await loadAccessibleProject(env, slug, user);
       await ensureCrosslinkTables(env);
       const row = await one(env, "SELECT * FROM project_town_links WHERE project_id = ?", project.id);
-      const canManage = Boolean(user && (can("lead", { user, membership, project }) || (isSiteAdmin && isSiteAdmin(env, user))));
+      const canManage = Boolean(user && (can("lead", { user, membership, project, env }) || (isSiteAdmin && isSiteAdmin(user, env))));
       return json({ venue: serializeTownVenue(row), can_manage: canManage });
     }],
     ["PUT", /^\/api\/(?:spaces|projects)\/([\w-]+)\/town-venue$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to bind a Tagalong Town venue");
       const { project, membership } = await loadAccessibleProject(env, slug, user);
-      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(env, user))) {
+      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads can bind a Tagalong Town venue");
       }
       await ensureCrosslinkTables(env);
@@ -1130,7 +1130,7 @@ export function createCrosslinkRoutes(deps) {
     ["DELETE", /^\/api\/(?:spaces|projects)\/([\w-]+)\/town-venue$/, async ({ env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to unlink a Tagalong Town venue");
       const { project, membership } = await loadAccessibleProject(env, slug, user);
-      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(env, user))) {
+      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads can unlink a Tagalong Town venue");
       }
       await ensureCrosslinkTables(env);
@@ -1170,14 +1170,14 @@ export function createCrosslinkRoutes(deps) {
         if (isOut) outbound.push(item);
         else inbound.push(item);
       }
-      const canManage = Boolean(user && (can("lead", { user, membership, project }) || (isSiteAdmin && isSiteAdmin(env, user))));
+      const canManage = Boolean(user && (can("lead", { user, membership, project, env }) || (isSiteAdmin && isSiteAdmin(user, env))));
       return json({ outbound, inbound, rules: [...outbound, ...inbound], can_manage: canManage });
     }],
 
     ["POST", /^\/api\/(?:spaces|projects)\/([\w-]+)\/sync-rules$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to configure sync rules");
       const { project, membership } = await loadAccessibleProject(env, slug, user);
-      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(env, user))) {
+      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads can configure auto-sync rules");
       }
       await ensureCrosslinkTables(env);
@@ -1288,7 +1288,7 @@ export function createCrosslinkRoutes(deps) {
     ["PATCH", /^\/api\/(?:spaces|projects)\/([\w-]+)\/sync-rules\/([\w-]+)$/, async ({ req, env, user }, slug, ruleId) => {
       if (!user) fail(401, "auth_required", "Sign in to update sync rules");
       const { project, membership } = await loadAccessibleProject(env, slug, user);
-      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(env, user))) {
+      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads can update auto-sync rules");
       }
       await ensureCrosslinkTables(env);
@@ -1350,7 +1350,7 @@ export function createCrosslinkRoutes(deps) {
     ["DELETE", /^\/api\/(?:spaces|projects)\/([\w-]+)\/sync-rules\/([\w-]+)$/, async ({ env, user }, slug, ruleId) => {
       if (!user) fail(401, "auth_required", "Sign in to delete sync rules");
       const { project, membership } = await loadAccessibleProject(env, slug, user);
-      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(env, user))) {
+      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads can delete auto-sync rules");
       }
       await ensureCrosslinkTables(env);
@@ -1827,7 +1827,7 @@ export function createCrosslinkRoutes(deps) {
           ORDER BY b.updated_at DESC`,
         project.id
       );
-      const canManage = Boolean(user && (can("lead", { user, membership, project }) || (isSiteAdmin && isSiteAdmin(env, user))));
+      const canManage = Boolean(user && (can("lead", { user, membership, project, env }) || (isSiteAdmin && isSiteAdmin(user, env))));
       return json({
         space: project.slug,
         can_manage: canManage,
@@ -1852,7 +1852,7 @@ export function createCrosslinkRoutes(deps) {
       if (!spaceSlug) fail(400, "invalid", "space_slug is required");
 
       const { project, membership } = await loadAccessibleProject(env, spaceSlug, user);
-      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(env, user))) {
+      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads or owners can bind a Hearth, Classroom, or Workspace");
       }
 
@@ -2067,8 +2067,8 @@ export function createCrosslinkRoutes(deps) {
       const mem = proj ? await deps.membershipOf(env, proj.id, user.id) : null;
       const allowed =
         row.created_by === user.id ||
-        (isSiteAdmin && isSiteAdmin(env, user)) ||
-        (proj && can("lead", { user, membership: mem, project: proj }));
+        (isSiteAdmin && isSiteAdmin(user, env)) ||
+        (proj && can("lead", { user, membership: mem, project: proj, env }));
       if (!allowed) deny("Only the binding creator or a space lead can unlink this surface");
       await run(env, "DELETE FROM surface_bindings WHERE id = ?", bindingId);
       await audit(env, { projectId: row.project_id, actorId: user.id, action: "surface.unlink", target: bindingId });
@@ -2092,7 +2092,7 @@ export function createCrosslinkRoutes(deps) {
         fail(404, "not_found", "Linked openAW space not accessible");
       }
       const membership = await deps.membershipOf(env, project.id, user.id);
-      if (!membership && !(isSiteAdmin && isSiteAdmin(env, user))) {
+      if (!membership && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Join the linked openAW space before syncing updates");
       }
       if (!row.sync_enabled) {

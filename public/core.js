@@ -43,10 +43,10 @@ const DEMOS = {
     title: "awnix — immutable bootc OS & LAN PXE bare-metal kernel",
     caption: "Boots bare metal over LAN via awboot or imports into WSL2 in one line — zero cloud dependency.",
     lines: [
-      "$ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr",
-      "  ✓ armed awnix0 (x86_64) -> http://192.168.1.112:8141/boot/9c:bf:0d:02:47:dd.ipxe",
+      "$ awboot host pxe-once 02:00:00:00:00:01 --image awnix-hypr",
+      "  ✓ armed awnix-node-1 (x86_64) -> http://192.0.2.10:8141/boot/02:00:00:00:00:01.ipxe",
       "$ # Plug laptop into Gigabit LAN -> UEFI PXE -> iPXE -> OCI bootc stream",
-      "  [proxydhcp] mac=9c:bf:0d:02:47:dd ipxe=True -> awnix-hypr (6.19.14-fc42)",
+      "  [proxydhcp] mac=02:00:00:00:00:01 ipxe=True -> awnix-hypr (6.19.14-fc42)",
       "  [http] streaming container.tar 2087M @ 105 MB/s (19s) -> /tmp/awnix-container",
       "  [bootc] switched to localhost/awnix-hypr:latest · Hyprland + awnode + awsh ready",
       "$ uname -sr && systemctl is-active awnode.service awsh.service",
@@ -59,10 +59,10 @@ const DEMOS = {
     caption: "Replaces brittle shell wrappers: spawn, steer, and resume Aither, Claude Code, Codex, or Gemini sessions.",
     lines: [
       "$ awsh backends",
-      "  local-spark    bonsai-27b-dgx     192.168.1.112:8080   healthy  (local)",
-      "  local-5090     deepseek-v4-flash  127.0.0.1:8081       healthy  (local)",
-      "$ awsh spawn --harness aither --backend local-spark --task \"audit LAN PXE + deploy /core\"",
-      "  session: sess_9f42c1  state=running  workspace=/repo  model=bonsai-27b-dgx",
+      "  gpu-node-1     bonsai-27b-local   192.0.2.10:8080      healthy  (local)",
+      "  local-gpu      deepseek-v4-flash  127.0.0.1:8081       healthy  (local)",
+      "$ awsh spawn --harness aither --backend gpu-node-1 --task \"audit LAN PXE + deploy /core\"",
+      "  session: sess_9f42c1  state=running  workspace=/repo  model=bonsai-27b-local",
       "$ awsh sessions --active",
       "  sess_9f42c1  aither   running  2 tools verified  0 cloud tokens spent",
       "$ awsh wake add --cron \"0 8 * * *\" --executor agent --report-relay \"#decisions\" \"daily fleet health\""
@@ -88,7 +88,7 @@ const DEMOS = {
     lines: [
       "$ adk daemon status",
       "  spirit: Aither (Prime Orchestrator)  pid=4182  uptime=14d 06h",
-      "  mesh:   10.77.0.0/16 (WireGuard)     peers=4 online (desktop, spark, awnix0, dmz)",
+      "  mesh:   10.77.0.0/16 (WireGuard)     peers=4 online (workstation, gpu-node-1, awnix-node-1, dmz)",
       "  voice:  chatterbox:aither (:8084)    desk: awdesk (:47931) connected",
       "$ adk decide ask --summary \"Promote openaw.org/core to production?\" \\",
       "    --option \"ship|Ship to www.openaw.org|Live in 8s\" --recommend ship",
