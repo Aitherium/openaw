@@ -8,8 +8,15 @@
 //   - GET  /api/exa/research/:runId       -> Exa GET  /agent/runs/:id (terminal status check + output.text/structured/grounding)
 //   - GET  /api/exa/research/:runId/events -> Exa GET /agent/runs/:id/events (paginated JSON or SSE replay)
 //   - POST /api/exa/research/:runId/cancel -> Exa POST /agent/runs/:id/cancel
-//   - GET  /api/exa/status                -> Non-secret capability & LLM system-prompt guidance manifest
+//   - GET/PUT/DELETE /api/exa/byok        -> Per-user AES-256-GCM encrypted Exa BYOK vault (never echoes raw key)
+//   - GET  /api/exa/status                -> Non-secret capability, BYOK info & LLM system-prompt guidance manifest
 //   - MCP tools: web_search, get_web_contents, deep_research_start, deep_research_status
+//
+// BYOK priority:
+//   1. Per-request `X-Exa-Api-Key` header (`billing_source: "byok_header"`)
+//   2. Per-user encrypted D1 vault (`PUT /api/exa/byok`, `billing_source: "byok_user"`)
+//   3. Platform secret `env.EXA_API_KEY` (`billing_source: "platform"`)
+//   When BYOK is active, shared D1 search_cache / world_model_beliefs writes are bypassed to preserve caller ZDR/HIPAA isolation.
 //
 // Note on ZDR: /search, /contents, /answer, and /agent support Zero Data Retention (ZDR).
 
@@ -20,6 +27,8 @@ export const EXA_LLM_SYSTEM_PROMPT_GUIDANCE =
 
 export const EXA_PRIMARY_SOURCE_PREFIX =
   "Prefer a specific primary or official answer page.";
+
+export const EXA_BYOK_HEADER = "x-exa-api-key";
 
 export const EXA_SEARCH_TYPES = new Set(["auto", "lite", "deep-lite", "deep"]);
 export const EXA_AGENT_EFFORTS = new Set([
@@ -58,17 +67,217 @@ export function hasExaKey(env) {
   return Boolean(env && typeof env.EXA_API_KEY === "string" && env.EXA_API_KEY.trim());
 }
 
-export function createExaClient(env, fetchImpl = fetch) {
-  if (!hasExaKey(env)) {
+export function maskExaKeyHint(key) {
+  const clean = String(key || "").trim();
+  if (!clean) return "";
+  if (clean.length < 12) return "(set)";
+  return `****${clean.slice(-4)}`;
+}
+
+export function validateExaApiKey(rawKey) {
+  const key = typeof rawKey === "string" ? rawKey.trim() : "";
+  if (!key || key.length < 12 || key.length > 256 || /\s/.test(key)) {
     throw new ExaValidationError(
-      "EXA_API_KEY is not configured on this worker.",
+      "Exa API key must be a non-empty token (12..256 chars, no whitespace).",
+      "invalid_exa_byok_key",
+      400
+    );
+  }
+  return key;
+}
+
+export function extractExaByokHeader(req) {
+  if (!req || !req.headers || typeof req.headers.get !== "function") return null;
+  const raw = req.headers.get(EXA_BYOK_HEADER);
+  if (raw === null || raw === "") return null;
+  return validateExaApiKey(raw);
+}
+
+// ── Per-User Encrypted Exa BYOK Vault (D1 + Web Crypto AES-256-GCM) ─────────
+const exaByokTableReady = new WeakSet();
+
+function bytesToBase64(bytes) {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(String(b64 || ""));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function byokMasterSecret(env) {
+  const candidates = [
+    env && env.EXA_BYOK_MASTER_KEY,
+    env && env.SESSION_SECRET,
+    env && env.GITHUB_CLIENT_SECRET,
+    env && env.EXA_API_KEY
+  ];
+  for (const c of candidates) {
+    if (typeof c === "string" && c.trim().length >= 16) return c.trim();
+  }
+  throw new ExaValidationError(
+    "Server encryption key is not configured for persistent BYOK storage; pass X-Exa-Api-Key per request instead.",
+    "byok_vault_unavailable",
+    503
+  );
+}
+
+async function deriveUserByokAesKey(env, userId) {
+  const master = byokMasterSecret(env);
+  const material = new TextEncoder().encode(`openaw-exa-byok-v1:${master}:${String(userId)}`);
+  const hash = await crypto.subtle.digest("SHA-256", material);
+  return await crypto.subtle.importKey("raw", hash, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+export async function ensureExaByokTable(env) {
+  if (!env || !env.DB) return false;
+  if (exaByokTableReady.has(env.DB)) return true;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS exa_user_byok (
+      user_id TEXT PRIMARY KEY,
+      ciphertext_b64 TEXT NOT NULL,
+      iv_b64 TEXT NOT NULL,
+      key_hint TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`
+  ).run();
+  exaByokTableReady.add(env.DB);
+  return true;
+}
+
+export async function saveUserExaByokKey(env, userId, rawKey) {
+  if (!env || !env.DB) {
+    throw new ExaValidationError(
+      "Persistent BYOK vault requires D1 storage; pass X-Exa-Api-Key per request instead.",
+      "byok_vault_unavailable",
+      503
+    );
+  }
+  const uid = String(userId || "").trim();
+  if (!uid) throw new ExaValidationError("Authenticated user required for BYOK vault", "auth_required", 401);
+  const apiKey = validateExaApiKey(rawKey);
+  await ensureExaByokTable(env);
+
+  const aesKey = await deriveUserByokAesKey(env, uid);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const aad = new TextEncoder().encode(`exa_byok:${uid}`);
+  const plain = new TextEncoder().encode(apiKey);
+  const ctBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, aesKey, plain);
+
+  const ciphertextB64 = bytesToBase64(new Uint8Array(ctBuf));
+  const ivB64 = bytesToBase64(iv);
+  const keyHint = maskExaKeyHint(apiKey);
+  const updatedAt = new Date().toISOString();
+
+  await env.DB.prepare(
+    `INSERT INTO exa_user_byok (user_id, ciphertext_b64, iv_b64, key_hint, updated_at)
+     VALUES (?,?,?,?,?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       ciphertext_b64 = excluded.ciphertext_b64,
+       iv_b64 = excluded.iv_b64,
+       key_hint = excluded.key_hint,
+       updated_at = excluded.updated_at`
+  )
+    .bind(uid, ciphertextB64, ivB64, keyHint, updatedAt)
+    .run();
+
+  return { configured: true, key_hint: keyHint, updated_at: updatedAt };
+}
+
+export async function getUserExaByokMeta(env, userId) {
+  const uid = String(userId || "").trim();
+  if (!uid || !env || !env.DB) return null;
+  try {
+    await ensureExaByokTable(env);
+    const row = await env.DB.prepare(
+      "SELECT key_hint, updated_at FROM exa_user_byok WHERE user_id = ?"
+    )
+      .bind(uid)
+      .first();
+    if (!row) return null;
+    return {
+      configured: true,
+      key_hint: String(row.key_hint || "(set)"),
+      updated_at: String(row.updated_at || "")
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function loadUserExaByokKey(env, userId) {
+  const uid = String(userId || "").trim();
+  if (!uid || !env || !env.DB) return null;
+  try {
+    await ensureExaByokTable(env);
+    const row = await env.DB.prepare(
+      "SELECT ciphertext_b64, iv_b64 FROM exa_user_byok WHERE user_id = ?"
+    )
+      .bind(uid)
+      .first();
+    if (!row || !row.ciphertext_b64 || !row.iv_b64) return null;
+    const aesKey = await deriveUserByokAesKey(env, uid);
+    const iv = base64ToBytes(row.iv_b64);
+    const ct = base64ToBytes(row.ciphertext_b64);
+    const aad = new TextEncoder().encode(`exa_byok:${uid}`);
+    const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: aad }, aesKey, ct);
+    const apiKey = new TextDecoder().decode(plainBuf).trim();
+    return apiKey || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteUserExaByokKey(env, userId) {
+  const uid = String(userId || "").trim();
+  if (!uid || !env || !env.DB) return false;
+  await ensureExaByokTable(env);
+  await env.DB.prepare("DELETE FROM exa_user_byok WHERE user_id = ?").bind(uid).run();
+  return true;
+}
+
+export async function resolveExaCredentials({ req = null, env = null, user = null, exaByokKey = null } = {}) {
+  const headerKey = exaByokKey ? validateExaApiKey(exaByokKey) : extractExaByokHeader(req);
+  if (headerKey) {
+    return { apiKey: headerKey, billingSource: "byok_header", isByok: true };
+  }
+  const uid = user && user.id ? String(user.id) : "";
+  if (uid) {
+    const userKey = await loadUserExaByokKey(env, uid);
+    if (userKey) {
+      return { apiKey: userKey, billingSource: "byok_user", isByok: true };
+    }
+  }
+  if (hasExaKey(env)) {
+    return { apiKey: env.EXA_API_KEY.trim(), billingSource: "platform", isByok: false };
+  }
+  throw new ExaValidationError(
+    "No Exa API key available. Pass X-Exa-Api-Key per request or save your own key via PUT /api/exa/byok.",
+    "exa_not_configured",
+    503
+  );
+}
+
+export function createExaClient(env, fetchImpl = fetch, apiKeyOverride = null) {
+  const key = apiKeyOverride
+    ? validateExaApiKey(apiKeyOverride)
+    : hasExaKey(env)
+      ? env.EXA_API_KEY.trim()
+      : "";
+  if (!key) {
+    throw new ExaValidationError(
+      "EXA_API_KEY is not configured on this worker. Pass X-Exa-Api-Key or save a BYOK key via PUT /api/exa/byok.",
       "exa_not_configured",
       503
     );
   }
   const opts = {};
   if (typeof fetchImpl === "function") opts.fetch = fetchImpl;
-  return new Exa(env.EXA_API_KEY.trim(), opts);
+  return new Exa(key, opts);
 }
 
 function isPlainObject(v) {
@@ -235,7 +444,7 @@ function snippetFromExaResult(item) {
   return "";
 }
 
-export function normalizeExaSearchResponse(raw, query, searchType = "auto") {
+export function normalizeExaSearchResponse(raw, query, searchType = "auto", billingSource = "platform") {
   const results = Array.isArray(raw && raw.results) ? raw.results : [];
   const mapped = results.map((item, idx) => ({
     id: item.id || item.url || `exa_${idx}`,
@@ -259,6 +468,7 @@ export function normalizeExaSearchResponse(raw, query, searchType = "auto") {
   const out = {
     ok: true,
     provider: "exa",
+    billing_source: billingSource,
     searchType,
     query,
     requestId: (raw && raw.requestId) || null,
@@ -276,11 +486,11 @@ export function normalizeExaSearchResponse(raw, query, searchType = "auto") {
   return out;
 }
 
-export async function runExaSearch(input, env, fetchImpl = fetch) {
+export async function runExaSearch(input, env, fetchImpl = fetch, { apiKey = null, billingSource = "platform" } = {}) {
   const { query, options } = buildExaSearchRequest(input);
-  const exa = createExaClient(env, fetchImpl);
+  const exa = createExaClient(env, fetchImpl, apiKey);
   const raw = await exa.search(query, options);
-  return normalizeExaSearchResponse(raw, query, options.type || "auto");
+  return normalizeExaSearchResponse(raw, query, options.type || "auto", billingSource);
 }
 
 /**
@@ -379,9 +589,9 @@ export function annotateExaStatuses(statuses) {
   });
 }
 
-export async function runExaContents(input, env, fetchImpl = fetch) {
+export async function runExaContents(input, env, fetchImpl = fetch, { apiKey = null, billingSource = "platform" } = {}) {
   const { urls, options } = buildExaContentsRequest(input);
-  const exa = createExaClient(env, fetchImpl);
+  const exa = createExaClient(env, fetchImpl, apiKey);
   const raw = await exa.getContents(urls, options);
   const statuses = annotateExaStatuses(raw && raw.statuses);
   const failed = statuses.filter((s) => s && s.status && s.status !== "success");
@@ -393,6 +603,7 @@ export async function runExaContents(input, env, fetchImpl = fetch) {
   return {
     ok: true,
     provider: "exa",
+    billing_source: billingSource,
     requestId: (raw && raw.requestId) || null,
     results: Array.isArray(raw && raw.results) ? raw.results : [],
     statuses,
@@ -492,7 +703,7 @@ export function buildExaAgentRunRequest(input) {
   return params;
 }
 
-export function formatExaAgentRun(run) {
+export function formatExaAgentRun(run, billingSource = "platform") {
   const status = String((run && run.status) || "unknown");
   const isTerminal = EXA_TERMINAL_STATUSES.has(status);
   const completed = status === "completed";
@@ -500,6 +711,7 @@ export function formatExaAgentRun(run) {
   const out = {
     ok: status !== "failed" && status !== "cancelled",
     provider: "exa",
+    billing_source: billingSource,
     surface: "agent",
     id,
     status,
@@ -533,9 +745,9 @@ function validateRunId(runId) {
   return id;
 }
 
-export async function startExaAgentRun(input, env, fetchImpl = fetch) {
+export async function startExaAgentRun(input, env, fetchImpl = fetch, { apiKey = null, billingSource = "platform" } = {}) {
   const params = buildExaAgentRunRequest(input);
-  const exa = createExaClient(env, fetchImpl);
+  const exa = createExaClient(env, fetchImpl, apiKey);
   let run = await exa.agent.runs.create(params);
 
   const wantWait = input.wait === true;
@@ -549,26 +761,26 @@ export async function startExaAgentRun(input, env, fetchImpl = fetch) {
     }
   }
 
-  return formatExaAgentRun(run);
+  return formatExaAgentRun(run, billingSource);
 }
 
-export async function getExaAgentRun(runId, env, fetchImpl = fetch) {
+export async function getExaAgentRun(runId, env, fetchImpl = fetch, { apiKey = null, billingSource = "platform" } = {}) {
   const id = validateRunId(runId);
-  const exa = createExaClient(env, fetchImpl);
+  const exa = createExaClient(env, fetchImpl, apiKey);
   const run = await exa.agent.runs.get(id);
-  return formatExaAgentRun(run);
+  return formatExaAgentRun(run, billingSource);
 }
 
-export async function cancelExaAgentRun(runId, env, fetchImpl = fetch) {
+export async function cancelExaAgentRun(runId, env, fetchImpl = fetch, { apiKey = null, billingSource = "platform" } = {}) {
   const id = validateRunId(runId);
-  const exa = createExaClient(env, fetchImpl);
+  const exa = createExaClient(env, fetchImpl, apiKey);
   const run = await exa.agent.runs.cancel(id);
-  return formatExaAgentRun(run);
+  return formatExaAgentRun(run, billingSource);
 }
 
-export async function listExaAgentRunEvents(runId, { cursor, limit = 100 } = {}, env, fetchImpl = fetch) {
+export async function listExaAgentRunEvents(runId, { cursor, limit = 100 } = {}, env, fetchImpl = fetch, { apiKey = null } = {}) {
   const id = validateRunId(runId);
-  const exa = createExaClient(env, fetchImpl);
+  const exa = createExaClient(env, fetchImpl, apiKey);
   const opts = { limit: Math.min(100, Math.max(1, Number(limit) || 100)) };
   if (typeof cursor === "string" && cursor.trim()) opts.cursor = cursor.trim();
   return await exa.agent.runs.events.list(id, opts);
@@ -578,8 +790,13 @@ export async function listExaAgentRunEvents(runId, { cursor, limit = 100 } = {},
  * Edge search helper for worker.js `edgeWebSearchFallback` and `provider: "exa"` fast path.
  * Uses canonical Exa /search (`type: "auto"`, `contents: { highlights: true }`, plus optional `objective`).
  */
-export async function exaEdgeSearch(query, { objective, type = "auto", limit = null } = {}, env, fetchImpl = fetch) {
-  if (!hasExaKey(env)) return null;
+export async function exaEdgeSearch(
+  query,
+  { objective, type = "auto", limit = null, apiKey = null, billingSource = "platform" } = {},
+  env,
+  fetchImpl = fetch
+) {
+  if (!apiKey && !hasExaKey(env)) return null;
   const req = {
     query: String(query || "").trim().slice(0, 512),
     type: EXA_SEARCH_TYPES.has(type) ? type : "auto",
@@ -591,11 +808,11 @@ export async function exaEdgeSearch(query, { objective, type = "auto", limit = n
   if (Number.isInteger(limit) && limit >= 1 && limit <= 100) {
     req.numResults = limit;
   }
-  return await runExaSearch(req, env, fetchImpl);
+  return await runExaSearch(req, env, fetchImpl, { apiKey, billingSource });
 }
 
 // ── HTTP Route Handler for /api/exa/* ────────────────────────────────────────
-async function authorizeExaRoute(req, env, url, { requireComputeAuth, assertSameOrigin, sessionUser, tokenUser }) {
+async function authorizeExaRoute(req, env, url, { requireComputeAuth, sessionUser, tokenUser }) {
   // Programmatic Bearer PAT / AitherIdentity Bearer works without browser Origin headers.
   const hasBearer = Boolean((req.headers.get("authorization") || "").trim());
   if (hasBearer) {
@@ -644,8 +861,18 @@ export async function handleExaRoute(req, env, ctx, url, deps) {
       provider: "exa",
       sdk: "exa-js",
       zdr_surfaces: ["/search", "/contents", "/answer", "/agent"],
+      byok: {
+        supported: true,
+        header: "X-Exa-Api-Key",
+        user_vault_endpoint: "/api/exa/byok",
+        mcp_header_supported: true,
+        encryption: "AES-256-GCM (per-user AAD)",
+        cache_isolation: true
+      },
       llm_system_prompt_guidance: EXA_LLM_SYSTEM_PROMPT_GUIDANCE,
       endpoints: {
+        status: "/api/exa/status",
+        byok: "/api/exa/byok",
         search: "/api/exa/search",
         contents: "/api/exa/contents",
         research_create: "/api/exa/research",
@@ -668,11 +895,69 @@ export async function handleExaRoute(req, env, ctx, url, deps) {
   }
 
   try {
+    // ── Per-user encrypted Exa BYOK vault management ───────────────────────
+    if (p === "/api/exa/byok") {
+      const uid = auth.user && auth.user.id ? String(auth.user.id) : "";
+      if (!uid) return errorResponse(401, "auth_required", "Sign in to manage your Exa BYOK key.");
+
+      if (m === "GET") {
+        const meta = await getUserExaByokMeta(env, uid);
+        const headerPresent = Boolean(req.headers.get(EXA_BYOK_HEADER));
+        return json({
+          ok: true,
+          configured: Boolean(meta && meta.configured),
+          key_hint: (meta && meta.key_hint) || null,
+          updated_at: (meta && meta.updated_at) || null,
+          header_override_present: headerPresent,
+          active_source: headerPresent
+            ? "byok_header"
+            : meta && meta.configured
+              ? "byok_user"
+              : hasExaKey(env)
+                ? "platform"
+                : "none",
+          header: "X-Exa-Api-Key"
+        }, 200, { "cache-control": "no-store" });
+      }
+
+      if (m === "PUT" || m === "POST") {
+        const body = await readJson(req);
+        const apiKey = validateExaApiKey(body && (body.api_key || body.apiKey));
+        let verified = false;
+        if (body && body.verify === true) {
+          const testExa = createExaClient(env, fetchImpl, apiKey);
+          await testExa.search("exa", { type: "lite", numResults: 1, contents: false });
+          verified = true;
+        }
+        const saved = await saveUserExaByokKey(env, uid, apiKey);
+        return json({
+          ok: true,
+          ...saved,
+          verified,
+          billing_source: "byok_user"
+        }, 200, { "cache-control": "no-store" });
+      }
+
+      if (m === "DELETE") {
+        await deleteUserExaByokKey(env, uid);
+        return json({
+          ok: true,
+          configured: false,
+          active_source: hasExaKey(env) ? "platform" : "none"
+        }, 200, { "cache-control": "no-store" });
+      }
+
+      return errorResponse(405, "method_not_allowed", "Use GET, PUT, or DELETE");
+    }
+
+    const creds = await resolveExaCredentials({ req, env, user: auth.user });
+
     if (p === "/api/exa/search") {
       if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
       const body = await readJson(req);
-      const result = await runExaSearch(body, env, fetchImpl);
-      if (indexIntoEdgeWorldModel && result.results.length) {
+      const result = await runExaSearch(body, env, fetchImpl, creds);
+      // Never write caller BYOK queries into shared public WorldModel cache.
+      if (!creds.isByok && indexIntoEdgeWorldModel && result.results.length) {
         const idxTask = indexIntoEdgeWorldModel(env, "search", result.query, result);
         if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(idxTask);
         else await idxTask;
@@ -683,15 +968,16 @@ export async function handleExaRoute(req, env, ctx, url, deps) {
     if (p === "/api/exa/contents") {
       if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
       const body = await readJson(req);
-      const result = await runExaContents(body, env, fetchImpl);
+      const result = await runExaContents(body, env, fetchImpl, creds);
       return json(result, 200, { "cache-control": "no-store" });
     }
 
     if (p === "/api/exa/research") {
       if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
       const body = await readJson(req);
-      const result = await startExaAgentRun(body, env, fetchImpl);
+      const result = await startExaAgentRun(body, env, fetchImpl, creds);
       if (
+        !creds.isByok &&
         indexIntoEdgeWorldModel &&
         result.status === "completed" &&
         result.output &&
@@ -718,12 +1004,9 @@ export async function handleExaRoute(req, env, ctx, url, deps) {
       const runId = validateRunId(decodeURIComponent(eventsMatch[1]));
       const accept = (req.headers.get("accept") || "").toLowerCase();
       if (accept.includes("text/event-stream")) {
-        if (!hasExaKey(env)) {
-          return errorResponse(503, "exa_not_configured", "EXA_API_KEY is not configured on this worker.");
-        }
         const headers = {
           accept: "text/event-stream",
-          "x-api-key": env.EXA_API_KEY.trim()
+          "x-api-key": creds.apiKey
         };
         const lastEventId = req.headers.get("last-event-id");
         if (lastEventId) headers["last-event-id"] = lastEventId;
@@ -741,15 +1024,15 @@ export async function handleExaRoute(req, env, ctx, url, deps) {
       }
       const cursor = url.searchParams.get("cursor") || undefined;
       const limit = Number(url.searchParams.get("limit") || 100);
-      const events = await listExaAgentRunEvents(runId, { cursor, limit }, env, fetchImpl);
-      return json({ ok: true, provider: "exa", runId, ...events }, 200, { "cache-control": "no-store" });
+      const events = await listExaAgentRunEvents(runId, { cursor, limit }, env, fetchImpl, creds);
+      return json({ ok: true, provider: "exa", billing_source: creds.billingSource, runId, ...events }, 200, { "cache-control": "no-store" });
     }
 
     const cancelMatch = /^\/api\/exa\/research\/([^/]+)\/cancel$/.exec(p);
     if (cancelMatch) {
       if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
       const runId = decodeURIComponent(cancelMatch[1]);
-      const result = await cancelExaAgentRun(runId, env, fetchImpl);
+      const result = await cancelExaAgentRun(runId, env, fetchImpl, creds);
       return json(result, 200, { "cache-control": "no-store" });
     }
 
@@ -757,7 +1040,7 @@ export async function handleExaRoute(req, env, ctx, url, deps) {
     if (getMatch) {
       if (m !== "GET") return errorResponse(405, "method_not_allowed", "Use GET");
       const runId = decodeURIComponent(getMatch[1]);
-      const result = await getExaAgentRun(runId, env, fetchImpl);
+      const result = await getExaAgentRun(runId, env, fetchImpl, creds);
       return json(result, 200, { "cache-control": "no-store" });
     }
 
@@ -780,7 +1063,7 @@ export const EXA_MCP_TOOLS = [
     name: "web_search",
     title: "Agentic web search (Exa)",
     description:
-      "Search the live web using Exa and return the most relevant URLs and highlights. Use for fresh information beyond the model's training data.",
+      "Search the live web using Exa and return the most relevant URLs and highlights. Use for fresh information beyond the model's training data. Supports BYOK via the X-Exa-Api-Key HTTP header or your saved /api/exa/byok vault key.",
     inputSchema: {
       type: "object",
       properties: {
@@ -873,7 +1156,7 @@ export const EXA_MCP_TOOLS = [
     name: "deep_research_status",
     title: "Check Exa Deep Research run status & grounded output",
     description:
-      "Inspect an Exa Agent deep research run (agent_run_*). Returns output.text, output.structured, and output.grounding citations only when status is 'completed'; surfaces errors on 'failed' or 'cancelled'.",
+      "Inspect an Exa Agent deep research run (agent_run_*). Returns output.text, output.structured, and output.grounding citations only when status is 'completed'; surfaces errors when 'failed' or 'cancelled'.",
     inputSchema: {
       type: "object",
       properties: {
@@ -894,7 +1177,11 @@ export const EXA_MCP_TOOLS = [
   }
 ];
 
-export async function handleExaMcpTool(name, args, { env, ctx, ToolError, indexIntoEdgeWorldModel, fetchImpl = fetch }) {
+export async function handleExaMcpTool(
+  name,
+  args,
+  { env, ctx, user = null, exaByokKey = null, ToolError, indexIntoEdgeWorldModel, fetchImpl = fetch }
+) {
   if (
     name !== "web_search" &&
     name !== "get_web_contents" &&
@@ -904,6 +1191,8 @@ export async function handleExaMcpTool(name, args, { env, ctx, ToolError, indexI
     return null;
   }
   try {
+    const creds = await resolveExaCredentials({ env, user, exaByokKey });
+
     if (name === "web_search") {
       if (!args || typeof args.query !== "string" || !args.query.trim()) {
         throw new ToolError("query is required");
@@ -919,9 +1208,10 @@ export async function handleExaMcpTool(name, args, { env, ctx, ToolError, indexI
           contents: { highlights: true }
         },
         env,
-        fetchImpl
+        fetchImpl,
+        creds
       );
-      if (indexIntoEdgeWorldModel && res.results.length) {
+      if (!creds.isByok && indexIntoEdgeWorldModel && res.results.length) {
         const t = indexIntoEdgeWorldModel(env, "search", res.query, res);
         if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(t);
         else await t;
@@ -937,7 +1227,7 @@ export async function handleExaMcpTool(name, args, { env, ctx, ToolError, indexI
       if (args && args.max_age_hours !== undefined) {
         payload.maxAgeHours = args.max_age_hours;
       }
-      return await runExaContents(payload, env, fetchImpl);
+      return await runExaContents(payload, env, fetchImpl, creds);
     }
 
     if (name === "deep_research_start") {
@@ -951,14 +1241,15 @@ export async function handleExaMcpTool(name, args, { env, ctx, ToolError, indexI
           wait: Boolean(args && args.wait)
         },
         env,
-        fetchImpl
+        fetchImpl,
+        creds
       );
     }
 
     if (name === "deep_research_status") {
-      const statusObj = await getExaAgentRun(args && args.run_id, env, fetchImpl);
+      const statusObj = await getExaAgentRun(args && args.run_id, env, fetchImpl, creds);
       if (args && args.include_events === true) {
-        const events = await listExaAgentRunEvents(args.run_id, { limit: 50 }, env, fetchImpl);
+        const events = await listExaAgentRunEvents(args.run_id, { limit: 50 }, env, fetchImpl, creds);
         return { ...statusObj, events };
       }
       return statusObj;
@@ -973,23 +1264,34 @@ export async function handleExaMcpTool(name, args, { env, ctx, ToolError, indexI
 export const EXA_OPENAPI_PATHS = {
   "/api/exa/status": {
     get: {
-      summary: "Inspect Exa API integration status, ZDR surfaces, MCP tools, and canonical LLM system prompt guidance",
+      summary: "Inspect Exa API integration status, BYOK support, ZDR surfaces, MCP tools, and canonical LLM system prompt guidance",
       security: []
+    }
+  },
+  "/api/exa/byok": {
+    get: {
+      summary: "Check your saved encrypted Exa BYOK key status (masked hint only; never returns raw secret)"
+    },
+    put: {
+      summary: "Save or rotate your personal Exa BYOK API key (encrypted at rest with per-user AES-256-GCM; optional live verify)"
+    },
+    delete: {
+      summary: "Delete your saved Exa BYOK API key"
     }
   },
   "/api/exa/search": {
     post: {
-      summary: "Agentic semantic web search via Exa POST /search (query + optional objective, highlights, structured outputSchema)"
+      summary: "Agentic semantic web search via Exa POST /search (supports X-Exa-Api-Key BYOK header or saved /api/exa/byok key)"
     }
   },
   "/api/exa/contents": {
     post: {
-      summary: "Known-URL content extraction via Exa POST /contents with full per-URL statuses and freshness controls"
+      summary: "Known-URL content extraction via Exa POST /contents with full per-URL statuses and freshness controls (supports BYOK)"
     }
   },
   "/api/exa/research": {
     post: {
-      summary: "Start an asynchronous multi-step Deep Research run via Exa Agent API (POST /agent/runs)"
+      summary: "Start an asynchronous multi-step Deep Research run via Exa Agent API (POST /agent/runs; supports BYOK)"
     }
   },
   "/api/exa/research/{runId}": {

@@ -680,6 +680,12 @@ export function createDevRoutes(deps) {
       let genesisWorkspaceId = "";
       let status = "ready";
       if (env && env.GENESIS_URL && env.GENESIS_INTERNAL_TOKEN) {
+        const genesisRepo = (() => {
+          const r = String(repoNorm || "").toLowerCase();
+          if (r === "awkit" || r.endsWith("/awkit")) return "awkit";
+          if (r === "gargbot" || r.endsWith("/gargbot")) return "gargbot";
+          return "adk";
+        })();
         try {
           const gRes = await fetchImpl(`${String(env.GENESIS_URL).replace(/\/+$/, "")}/v1/dev-workspace/provision`, {
             method: "POST",
@@ -690,9 +696,9 @@ export function createDevRoutes(deps) {
             },
             body: JSON.stringify({
               workspace_slug: wsSlug,
-              allowed_repos: repoNorm ? [repoNorm] : ["awkit"],
+              allowed_repos: [genesisRepo],
             }),
-            signal: AbortSignal.timeout(8e3),
+            signal: AbortSignal.timeout(10e3),
           });
           if (gRes.ok) {
             const gJson = await gRes.json().catch(() => ({}));
@@ -742,6 +748,25 @@ export function createDevRoutes(deps) {
         deny("Only the workspace owner or a Space lead can tear down this dev workspace");
       }
       await run(env, "UPDATE project_dev_workspaces SET status = 'torn_down', updated_at = ? WHERE id = ?", nowIso(), wsId);
+      if (row.genesis_workspace_id && env && env.GENESIS_URL && env.GENESIS_INTERNAL_TOKEN) {
+        try {
+          await fetchImpl(
+            `${String(env.GENESIS_URL).replace(/\/+$/, "")}/v1/dev-workspace/${encodeURIComponent(row.genesis_workspace_id)}/teardown`,
+            {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                authorization: `Bearer ${env.GENESIS_INTERNAL_TOKEN}`,
+                "user-agent": "openAW-DevWorkspace/1.0",
+              },
+              body: "{}",
+              signal: AbortSignal.timeout(8e3),
+            }
+          );
+        } catch {
+          // Best-effort remote Genesis teardown; D1 state is already torn_down.
+        }
+      }
       await audit(env, { projectId: project.id, actorId: user.id, action: "dev.workspace.teardown", target: wsId, detail: { workspace_slug: row.workspace_slug } });
       return json({ ok: true, id: wsId, status: "torn_down" });
     }],

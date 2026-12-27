@@ -1,0 +1,460 @@
+# docker-compose.enterprise.yml — Turnkey Private Sovereign Enterprise Stack
+# Replaces: Slack + Microsoft Teams + Notion + Confluence + Salesforce + DocuSign + Jira + Okta
+#
+# Components (pinned to OccupySaaS upstream release digests):
+#   - caddy              : Automatic HTTPS/TLS reverse proxy (required for ZeroAuthy OIDC PKCE)
+#   - openaw-enterprise  : Private chat, docs/wiki, AitherOne Office, projects, Headless GTM & MCP
+#   - zeroauthy          : OccupySaaS ZeroAuthy 1.0 (Apache-2.0 OIDC SSO — Okta/Auth0 replacement)
+#   - salescompel        : OccupySaaS SalesCompel 0.1.1 (Apache-2.0 CRM — Salesforce replacement)
+#   - signxline          : OccupySaaS SignXLine 0.1.0-rc2 (Apache-2.0 e-Sign — DocuSign replacement)
+#   - gidora             : OccupySaaS Gidora 0.1.0-rc1 (Apache-2.0 Issue Tracker — Jira replacement)
+#   - postgres           : Optional embedded PostgreSQL 17 (--profile embedded-db); omit profile
+#                          and set POSTGRES_HOST/POSTGRES_SSLMODE to bring your own PostgreSQL
+#
+# Commercial licensing for organizational production use of AitherOS / UpRizeOS / FAIRIES:
+#   Contact licensing@aitherium.com (see LICENSE & https://www.openaw.org/enterprise)
+#
+# Quick start (interactive Easy Button — generates 0600 secrets + supports BYO or Docker Postgres):
+#   brew tap aitherium/tap && brew install awdk
+#   adk enterprise init
+#   adk enterprise up
+#
+# Manual Compose invocation:
+#   Embedded Postgres : docker compose -f docker-compose.enterprise.yml --env-file .env.enterprise --profile embedded-db up -d
+#   External Postgres : docker compose -f docker-compose.enterprise.yml --env-file .env.enterprise up -d
+
+x-salescompel-image: &salescompel_image
+  image: ghcr.io/occupysaas/salescompel:sha256-0f689e63c90b2d188e0982a614316f52008c03a67e40cb3256522c2bc8796503
+
+x-signxline-image: &signxline_image
+  image: ghcr.io/occupysaas/signxline:sha256-183a58954bd311e743bea06649980e4d0eeb242ed247b84fed8d095aa2bc88f4
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    profiles: ["embedded-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.enterprise}
+      POSTGRES_DB: postgres
+    volumes:
+      - enterprise_pgdata:/var/lib/postgresql/data
+    networks:
+      - sovereign_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-postgres} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Idempotently provisions separate databases (zeroauthy, salescompel, signxline, gidora)
+  # and SalesCompel's mandatory 3-principal role split (owner/operator, records, identity).
+  # Works against embedded Docker Postgres OR external BYO Postgres (set POSTGRES_SKIP_INIT=1
+  # if your DBA already provisioned the databases and roles).
+  postgres-init:
+    image: postgres:17-alpine
+    environment:
+      PGHOST: ${POSTGRES_HOST:-postgres}
+      PGPORT: ${POSTGRES_PORT:-5432}
+      PGUSER: ${POSTGRES_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-}
+      PGSSLMODE: ${POSTGRES_SSLMODE:-disable}
+      POSTGRES_SKIP_INIT: ${POSTGRES_SKIP_INIT:-0}
+      ZEROAUTHY_DB_PASSWORD: ${ZEROAUTHY_DB_PASSWORD:?Set ZEROAUTHY_DB_PASSWORD in .env.enterprise}
+      SALESCOMPEL_OPERATOR_PASSWORD: ${SALESCOMPEL_OPERATOR_PASSWORD:?Set SALESCOMPEL_OPERATOR_PASSWORD in .env.enterprise}
+      SALESCOMPEL_RECORDS_PASSWORD: ${SALESCOMPEL_RECORDS_PASSWORD:?Set SALESCOMPEL_RECORDS_PASSWORD in .env.enterprise}
+      SALESCOMPEL_IDENTITY_PASSWORD: ${SALESCOMPEL_IDENTITY_PASSWORD:?Set SALESCOMPEL_IDENTITY_PASSWORD in .env.enterprise}
+      SIGNXLINE_DB_PASSWORD: ${SIGNXLINE_DB_PASSWORD:?Set SIGNXLINE_DB_PASSWORD in .env.enterprise}
+      GIDORA_DB_PASSWORD: ${GIDORA_DB_PASSWORD:?Set GIDORA_DB_PASSWORD in .env.enterprise}
+    entrypoint: ["sh", "-euc"]
+    command:
+      - |
+        if [ "$$POSTGRES_SKIP_INIT" = "1" ]; then
+          echo "POSTGRES_SKIP_INIT=1 — using pre-provisioned external PostgreSQL at $$PGHOST:$$PGPORT."
+          exit 0
+        fi
+        tries=0
+        until pg_isready -h "$$PGHOST" -p "$$PGPORT" -U "$$PGUSER" -d postgres >/dev/null 2>&1; do
+          tries=$$((tries + 1))
+          if [ "$$tries" -ge 30 ]; then
+            echo "Timed out waiting for PostgreSQL at $$PGHOST:$$PGPORT" >&2
+            exit 1
+          fi
+          sleep 2
+        done
+        psql -v ON_ERROR_STOP=1 --dbname postgres \
+          -v za_pw="$$ZEROAUTHY_DB_PASSWORD" \
+          -v sc_op="$$SALESCOMPEL_OPERATOR_PASSWORD" \
+          -v sc_rec="$$SALESCOMPEL_RECORDS_PASSWORD" \
+          -v sc_id="$$SALESCOMPEL_IDENTITY_PASSWORD" \
+          -v sx_pw="$$SIGNXLINE_DB_PASSWORD" \
+          -v gd_pw="$$GIDORA_DB_PASSWORD" <<'SQL'
+        SELECT format('CREATE ROLE zeroauthy LOGIN PASSWORD %L', :'za_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'zeroauthy') \gexec
+        SELECT format('CREATE ROLE signxline LOGIN PASSWORD %L', :'sx_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'signxline') \gexec
+        SELECT format('CREATE ROLE gidora LOGIN PASSWORD %L', :'gd_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gidora') \gexec
+        SELECT 'CREATE ROLE salescompel_owner NOLOGIN'
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'salescompel_owner') \gexec
+        SELECT 'CREATE ROLE salescompel_records NOLOGIN'
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'salescompel_records') \gexec
+        SELECT 'CREATE ROLE salescompel_identity NOLOGIN'
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'salescompel_identity') \gexec
+        SELECT format('CREATE ROLE salescompel_operator LOGIN PASSWORD %L', :'sc_op')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'salescompel_operator') \gexec
+        SELECT format('CREATE ROLE salescompel_records_login LOGIN PASSWORD %L', :'sc_rec')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'salescompel_records_login') \gexec
+        SELECT format('CREATE ROLE salescompel_identity_login LOGIN PASSWORD %L', :'sc_id')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'salescompel_identity_login') \gexec
+        GRANT salescompel_owner TO salescompel_operator;
+        GRANT salescompel_records TO salescompel_records_login;
+        GRANT salescompel_identity TO salescompel_identity_login;
+        SELECT 'CREATE DATABASE zeroauthy OWNER zeroauthy'
+          WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'zeroauthy') \gexec
+        SELECT 'CREATE DATABASE salescompel'
+          WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'salescompel') \gexec
+        SELECT 'CREATE DATABASE signxline OWNER signxline'
+          WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'signxline') \gexec
+        SELECT 'CREATE DATABASE gidora OWNER gidora'
+          WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'gidora') \gexec
+        SQL
+        psql -v ON_ERROR_STOP=1 --dbname salescompel <<'SQL'
+        GRANT CREATE ON DATABASE salescompel TO salescompel_owner;
+        REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+        GRANT USAGE, CREATE ON SCHEMA public TO salescompel_owner;
+        GRANT USAGE ON SCHEMA public TO salescompel_records, salescompel_identity;
+        SQL
+    networks:
+      - sovereign_internal
+
+  # ZeroAuthy 1.0 (Apache-2.0) — listens on internal :8080 behind Caddy TLS reverse proxy.
+  zeroauthy:
+    image: ghcr.io/occupysaas/zeroauthy:sha256-36d37bfd24b8e4df446f4bc8cd56c1a71aad695bd6b83f74b16239eb29766dfd
+    restart: unless-stopped
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+    environment:
+      ZEROAUTHY_SERVER__LISTEN: ":8080"
+      ZEROAUTHY_SERVER__BASE_DOMAIN: ${ZEROAUTHY_BASE_DOMAIN:-auth.enterprise.localhost}
+      ZEROAUTHY_SERVER__SYSTEM_HOST: ${ZEROAUTHY_SYSTEM_HOST:-system.auth.enterprise.localhost}
+      ZEROAUTHY_SERVER__TRUST_PROXY_HEADERS: "true"
+      ZEROAUTHY_SERVER__TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
+      ZEROAUTHY_SECURITY__MASTER_KEY: ${ZEROAUTHY_MASTER_KEY:?Set ZEROAUTHY_MASTER_KEY in .env.enterprise}
+      ZEROAUTHY_STORAGE__DSN: postgres://zeroauthy:${ZEROAUTHY_DB_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/zeroauthy?sslmode=${POSTGRES_SSLMODE:-disable}
+      ZEROAUTHY_STORAGE__AUTO_MIGRATE: "true"
+      ZEROAUTHY_UPDATE_CHECK__ENABLED: "false"
+    volumes:
+      - zeroauthy_data:/data
+    networks:
+      - sovereign_internal
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 6
+
+  # SalesCompel 0.1.1 — forward-only migrations run under the operator/owner principal.
+  salescompel-migrate:
+    <<: *salescompel_image
+    command: ["migrate", "up"]
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+    environment:
+      MIGRATION_DATABASE_URL: postgres://salescompel_operator:${SALESCOMPEL_OPERATOR_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/salescompel?sslmode=${POSTGRES_SSLMODE:-disable}&options=-c%20role%3Dsalescompel_owner
+    networks:
+      - sovereign_internal
+
+  # SalesCompel 0.1.1 — idempotent first tenant & System Administrator bootstrap.
+  salescompel-setup:
+    <<: *salescompel_image
+    command: ["user", "create"]
+    depends_on:
+      salescompel-migrate:
+        condition: service_completed_successfully
+    environment:
+      MIGRATION_DATABASE_URL: postgres://salescompel_operator:${SALESCOMPEL_OPERATOR_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/salescompel?sslmode=${POSTGRES_SSLMODE:-disable}
+      SALESCOMPEL_TENANT: ${SALESCOMPEL_TENANT:-default}
+      SALESCOMPEL_USERNAME: ${SALESCOMPEL_ADMIN_USERNAME:-admin@enterprise.localhost}
+      SALESCOMPEL_PASSWORD: ${SALESCOMPEL_ADMIN_PASSWORD:?Set SALESCOMPEL_ADMIN_PASSWORD in .env.enterprise}
+      SALESCOMPEL_PROFILE: System Administrator
+      SALESCOMPEL_IF_EXISTS: keep
+    networks:
+      - sovereign_internal
+
+  # SalesCompel serve accepts plain HTTP only on loopback; this sidecar bridges Caddy (:8080)
+  # to SalesCompel's loopback listener (127.0.0.1:8081) matching upstream compose.yaml.
+  salescompel-port:
+    image: docker.io/alpine/socat:1.8.0.3
+    restart: unless-stopped
+    command: ["TCP-LISTEN:8080,fork,reuseaddr", "TCP:127.0.0.1:8081"]
+    networks:
+      - sovereign_internal
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8081"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 6
+
+  # SalesCompel 0.1.1 runtime — strictly uses non-owner records & identity DB principals.
+  salescompel:
+    <<: *salescompel_image
+    restart: unless-stopped
+    network_mode: "service:salescompel-port"
+    command:
+      - serve
+      - --addr
+      - 127.0.0.1:8081
+      - --public-url
+      - ${SALESCOMPEL_PUBLIC_URL:-https://crm.enterprise.localhost}
+      - --assets
+      - /usr/share/salescompel/web
+      - --trusted-proxy
+      - 127.0.0.1/32
+      - --trusted-proxy
+      - 172.16.0.0/12
+      - --trusted-proxy
+      - 10.0.0.0/8
+    depends_on:
+      salescompel-port:
+        condition: service_started
+      salescompel-setup:
+        condition: service_completed_successfully
+      zeroauthy:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://salescompel_records_login:${SALESCOMPEL_RECORDS_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/salescompel?sslmode=${POSTGRES_SSLMODE:-disable}
+      AUTH_DATABASE_URL: postgres://salescompel_identity_login:${SALESCOMPEL_IDENTITY_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/salescompel?sslmode=${POSTGRES_SSLMODE:-disable}
+      SALESCOMPEL_AUTH_SECRET_ZEROAUTHY: ${SALESCOMPEL_OIDC_CLIENT_SECRET:-}
+
+  # SalesCompel 0.1.1 Metadata API & Setup worker (requires operator principal).
+  salescompel-metadata:
+    <<: *salescompel_image
+    restart: unless-stopped
+    command: ["metadata", "worker"]
+    depends_on:
+      salescompel-setup:
+        condition: service_completed_successfully
+    environment:
+      MIGRATION_DATABASE_URL: postgres://salescompel_operator:${SALESCOMPEL_OPERATOR_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/salescompel?sslmode=${POSTGRES_SSLMODE:-disable}
+    networks:
+      - sovereign_internal
+
+  # SignXLine 0.1.0-rc2 — provisions internal TLS cert pair in /data/certs if not mounted.
+  signxline-certs:
+    <<: *signxline_image
+    entrypoint: ["sh", "-euc"]
+    command:
+      - |
+        mkdir -p /data/certs /data/blobs /data/mail
+        if [ ! -s /data/certs/tls.crt ] || [ ! -s /data/certs/tls.key ]; then
+          signxline dev certs --out /data/certs
+        fi
+    volumes:
+      - signxline_data:/data
+    networks:
+      - sovereign_internal
+
+  # SignXLine 0.1.0-rc2 — applies PostgreSQL schema migrations before serve starts.
+  signxline-migrate:
+    <<: *signxline_image
+    command: ["migrate"]
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+      signxline-certs:
+        condition: service_completed_successfully
+    environment:
+      SIGNXLINE_STORE__URL: postgres://signxline:${SIGNXLINE_DB_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/signxline?sslmode=${POSTGRES_SSLMODE:-disable}
+      SIGNXLINE_CRYPTO__MASTER_KEY: ${SIGNXLINE_MASTER_KEY:?Set SIGNXLINE_MASTER_KEY in .env.enterprise}
+      SIGNXLINE_BLOBS__KIND: disk
+      SIGNXLINE_BLOBS__PATH: /data/blobs
+    volumes:
+      - signxline_data:/data
+    networks:
+      - sovereign_internal
+
+  # SignXLine 0.1.0-rc2 — Apache-2.0 DocuSign-compatible e-signature server (:8443 TLS).
+  signxline:
+    <<: *signxline_image
+    restart: unless-stopped
+    stop_grace_period: 40s
+    depends_on:
+      signxline-migrate:
+        condition: service_completed_successfully
+    environment:
+      SIGNXLINE_SERVER__LISTEN: "0.0.0.0:8443"
+      SIGNXLINE_SERVER__TLS__CERT_FILE: /data/certs/tls.crt
+      SIGNXLINE_SERVER__TLS__KEY_FILE: /data/certs/tls.key
+      SIGNXLINE_STORE__URL: postgres://signxline:${SIGNXLINE_DB_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/signxline?sslmode=${POSTGRES_SSLMODE:-disable}
+      SIGNXLINE_CRYPTO__MASTER_KEY: ${SIGNXLINE_MASTER_KEY:?Set SIGNXLINE_MASTER_KEY in .env.enterprise}
+      SIGNXLINE_BLOBS__KIND: disk
+      SIGNXLINE_BLOBS__PATH: /data/blobs
+      SIGNXLINE_HOSTS__OAUTH: '["${SIGNXLINE_DOMAIN:-signx.enterprise.localhost}"]'
+      SIGNXLINE_HOSTS__REST: '["${SIGNXLINE_DOMAIN:-signx.enterprise.localhost}"]'
+      SIGNXLINE_SIGNING__URL: ${SIGNXLINE_PUBLIC_URL:-https://signx.enterprise.localhost}
+      SIGNXLINE_EMAIL__DRIVER: log
+      SIGNXLINE_EMAIL__DIR: /data/mail
+    volumes:
+      - signxline_data:/data
+    networks:
+      - sovereign_internal
+    healthcheck:
+      test: ["CMD", "signxline", "--config", "/etc/signxline/config.yaml", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      start_period: 25s
+      retries: 6
+
+  # Gidora 0.1.0-rc1 — Apache-2.0 Jira Cloud REST-compatible issue tracker (:8080).
+  gidora:
+    image: ghcr.io/occupysaas/gidora:sha256-4c819953a3aef65f2ffcd8b9b8f7db86c7bb75e28e2d7cb5575233232281fc5e
+    restart: unless-stopped
+    depends_on:
+      postgres-init:
+        condition: service_completed_successfully
+      zeroauthy:
+        condition: service_healthy
+    environment:
+      GIDORA_ADDR: ":8080"
+      GIDORA_DATABASE_URL: postgres://gidora:${GIDORA_DB_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/gidora?sslmode=${POSTGRES_SSLMODE:-disable}
+      GIDORA_URL: ${GIDORA_PUBLIC_URL:-https://gidora.enterprise.localhost}
+      GIDORA_OIDC_ISSUER: ${ZEROAUTHY_TENANT_ISSUER_URL:-https://acme.auth.enterprise.localhost/}
+      GIDORA_OIDC_CLIENT_ID: ${GIDORA_OIDC_CLIENT_ID:-}
+      GIDORA_OIDC_CLIENT_SECRET: ${GIDORA_OIDC_CLIENT_SECRET:-}
+      GIDORA_OIDC_NAME: ${GIDORA_OIDC_NAME:-ZeroAuthy SSO}
+    networks:
+      - sovereign_internal
+
+  # openAW Enterprise — Private Self-Hosted Collaboration, Office, Headless GTM & MCP Hub (:8787).
+  openaw-enterprise:
+    build:
+      context: .
+      dockerfile: Dockerfile.enterprise
+    restart: unless-stopped
+    depends_on:
+      zeroauthy:
+        condition: service_healthy
+    environment:
+      OPENAW_PRIVATE_INSTANCE: "1"
+      NOINDEX: "1"
+      OPENAW_ORG_NAME: ${OPENAW_ORG_NAME:-Acme Private Hub}
+      APP_ORIGIN: ${OPENAW_PUBLIC_URL:-https://hub.enterprise.localhost}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env.enterprise}
+      GTM_WEBHOOK_SEAL_KEY: ${GTM_WEBHOOK_SEAL_KEY:?Set GTM_WEBHOOK_SEAL_KEY in .env.enterprise}
+      ZEROAUTHY_OIDC_ISSUER: ${ZEROAUTHY_TENANT_ISSUER_URL:-https://acme.auth.enterprise.localhost/}
+      ZEROAUTHY_OIDC_CLIENT_ID: ${OPENAW_OIDC_CLIENT_ID:-openaw}
+      ZEROAUTHY_OIDC_CLIENT_SECRET: ${OPENAW_OIDC_CLIENT_SECRET:-}
+      SALESCOMPEL_URL: ${SALESCOMPEL_PUBLIC_URL:-https://crm.enterprise.localhost}
+      SIGNXLINE_URL: ${SIGNXLINE_PUBLIC_URL:-https://signx.enterprise.localhost}
+      GIDORA_URL: ${GIDORA_PUBLIC_URL:-https://gidora.enterprise.localhost}
+      SIGNX_WEBHOOK_SECRET: ${SIGNX_WEBHOOK_SECRET:-}
+      GIDORA_WEBHOOK_SECRET: ${GIDORA_WEBHOOK_SECRET:-}
+      AITHER_MODEL_LANE: ${AITHER_MODEL_LANE:-aitherzeal-35b}
+      AITHER_NEXUS_URL: ${AITHER_NEXUS_URL:-http://aitheros-nexus:8014}
+      AITHER_AUTO_ONTOLOGY_URL: ${AITHER_AUTO_ONTOLOGY_URL:-http://auto-ontology:3400}
+    volumes:
+      - openaw_enterprise_data:/data
+    networks:
+      - sovereign_internal
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+  # Caddy TLS Reverse Proxy — terminates HTTPS for all 5 services so ZeroAuthy OIDC PKCE
+  # callbacks run over real TLS (uses Caddy internal CA for *.localhost or ACME for public DNS).
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    depends_on:
+      openaw-enterprise:
+        condition: service_healthy
+      zeroauthy:
+        condition: service_healthy
+      salescompel-port:
+        condition: service_started
+      signxline:
+        condition: service_started
+      gidora:
+        condition: service_started
+    environment:
+      CADDY_TLS: ${CADDY_TLS:-internal}
+      OPENAW_DOMAIN: ${OPENAW_DOMAIN:-hub.enterprise.localhost}
+      ZEROAUTHY_SYSTEM_HOST: ${ZEROAUTHY_SYSTEM_HOST:-system.auth.enterprise.localhost}
+      ZEROAUTHY_TENANT_HOST: ${ZEROAUTHY_TENANT_HOST:-acme.auth.enterprise.localhost}
+      SALESCOMPEL_DOMAIN: ${SALESCOMPEL_DOMAIN:-crm.enterprise.localhost}
+      SIGNXLINE_DOMAIN: ${SIGNXLINE_DOMAIN:-signx.enterprise.localhost}
+      GIDORA_DOMAIN: ${GIDORA_DOMAIN:-gidora.enterprise.localhost}
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile.enterprise:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - sovereign_internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2019/config/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+  # Optional Company Brain Profile (--profile company-brain):
+  # Sovereign semantic/graph RAG (AitherNexus) + NVIDIA Auto Ontology (Apache-2.0 Text-to-SQL MCP)
+  aitheros-nexus:
+    profiles: ["company-brain"]
+    image: ${AITHER_NEXUS_IMAGE:-ghcr.io/aitherium/aitheros-nexus:latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "8014"
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/postgres?sslmode=disable
+      AITHER_TENANT_SLUG: ${SALESCOMPEL_TENANT:-default}
+      AITHER_MODEL_LANE: ${AITHER_MODEL_LANE:-aitherzeal-35b}
+    volumes:
+      - company_brain_data:/data
+    networks:
+      - sovereign_internal
+
+  auto-ontology:
+    profiles: ["company-brain"]
+    image: ${AUTO_ONTOLOGY_IMAGE:-ghcr.io/aitherium/auto-ontology:latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "3400"
+      MCP_PORT: "3403"
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/postgres?sslmode=disable
+      ONTOLOGY_TENANT: ${SALESCOMPEL_TENANT:-default}
+    volumes:
+      - auto_ontology_data:/data
+    networks:
+      - sovereign_internal
+
+volumes:
+  enterprise_pgdata:
+  zeroauthy_data:
+  signxline_data:
+  openaw_enterprise_data:
+  company_brain_data:
+  auto_ontology_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  sovereign_internal:
+    driver: bridge

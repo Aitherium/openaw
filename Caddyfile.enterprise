@@ -1,0 +1,89 @@
+# Caddyfile.enterprise — Sovereign HTTPS Reverse Proxy for openAW + OccupySaaS 4-App Bundle
+#
+# Terminates real TLS for every service so ZeroAuthy OIDC PKCE callbacks,
+# SalesCompel OAuth, SignXLine signing links, and Gidora SSO run strictly over HTTPS.
+#
+# Local/VPC default: CADDY_TLS=internal (Caddy generates a local root CA in caddy_data).
+# Public DNS:        set CADDY_TLS=ops@yourdomain.com in .env.enterprise for Let's Encrypt ACME.
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# 1. openAW Enterprise — Private Chat, Docs/Wiki, AitherOne Office, Headless GTM & MCP Hub
+{$OPENAW_DOMAIN:hub.enterprise.localhost} {
+	tls {$CADDY_TLS:internal}
+	import security_headers
+	encode zstd gzip
+	reverse_proxy openaw-enterprise:8787 {
+		header_up Host {http.request.host}
+		header_up X-Forwarded-Proto {http.request.scheme}
+		header_up X-Forwarded-Host {http.request.host}
+	}
+}
+
+# 2. ZeroAuthy 1.0 — Admin Console (system host) & Tenant OIDC Issuer
+# Preserves Host + X-Forwarded-Host + X-Forwarded-For per zeroauthy/docs/deployment.md.
+{$ZEROAUTHY_SYSTEM_HOST:system.auth.enterprise.localhost}, {$ZEROAUTHY_TENANT_HOST:acme.auth.enterprise.localhost} {
+	tls {$CADDY_TLS:internal}
+	import security_headers
+	reverse_proxy zeroauthy:8080 {
+		header_up Host {http.request.host}
+		header_up X-Forwarded-Proto {http.request.scheme}
+		header_up X-Forwarded-Host {http.request.host}
+	}
+}
+
+# 3. SalesCompel 0.1.1 — Sovereign CRM (behind loopback-bridged salescompel-port sidecar)
+{$SALESCOMPEL_DOMAIN:crm.enterprise.localhost} {
+	tls {$CADDY_TLS:internal}
+	import security_headers
+	encode zstd gzip
+	reverse_proxy salescompel-port:8080 {
+		header_up Host {http.request.host}
+		header_up X-Forwarded-Proto {http.request.scheme}
+		header_up X-Forwarded-Host {http.request.host}
+	}
+}
+
+# 4. SignXLine 0.1.0-rc2 — Sovereign e-Signature (upstream enforces internal TLS on :8443)
+# Omits signing query tokens from proxy access logs per signxline Operations notes.
+{$SIGNXLINE_DOMAIN:signx.enterprise.localhost} {
+	tls {$CADDY_TLS:internal}
+	import security_headers
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					delete
+				}
+			}
+		}
+	}
+	reverse_proxy https://signxline:8443 {
+		header_up Host {http.request.host}
+		header_up X-Forwarded-Proto {http.request.scheme}
+		header_up X-Forwarded-Host {http.request.host}
+		transport http {
+			tls_insecure_skip_verify
+		}
+	}
+}
+
+# 5. Gidora 0.1.0-rc1 — Sovereign Jira-Compatible Issue Tracker (:8080)
+{$GIDORA_DOMAIN:gidora.enterprise.localhost} {
+	tls {$CADDY_TLS:internal}
+	import security_headers
+	encode zstd gzip
+	reverse_proxy gidora:8080 {
+		header_up Host {http.request.host}
+		header_up X-Forwarded-Proto {http.request.scheme}
+		header_up X-Forwarded-Host {http.request.host}
+	}
+}

@@ -284,3 +284,167 @@ test("GET /api/exa/status reports non-secret Exa readiness and POST /api/search 
   assert.equal(sBody.provider, "exa");
   assert.equal(sBody.results[0].title, "Exa Result");
 });
+
+function makeMockByokD1() {
+  const rows = new Map();
+  return {
+    rows,
+    prepare(sql) {
+      return {
+        bind(...args) {
+          return {
+            async run() {
+              if (/INSERT INTO exa_user_byok/i.test(sql)) {
+                const [user_id, ciphertext_b64, iv_b64, key_hint, updated_at] = args;
+                rows.set(user_id, { user_id, ciphertext_b64, iv_b64, key_hint, updated_at });
+              } else if (/DELETE FROM exa_user_byok/i.test(sql)) {
+                rows.delete(args[0]);
+              }
+              return { success: true };
+            },
+            async first() {
+              if (/FROM exa_user_byok WHERE user_id/i.test(sql)) {
+                return rows.get(args[0]) || null;
+              }
+              return null;
+            }
+          };
+        },
+        async run() {
+          return { success: true };
+        }
+      };
+    }
+  };
+}
+
+test("Exa BYOK supports per-request X-Exa-Api-Key header, encrypted AES-GCM D1 vault, and ZDR cache isolation", async () => {
+  const db = makeMockByokD1();
+  const byokEnv = {
+    APP_ORIGIN: "https://openaw-preview.aitherium.com",
+    SESSION_SECRET: "test-master-secret-at-least-32-chars-long",
+    DB: db,
+    RL_WRITE: { async limit() { return { success: true }; } }
+  };
+  const userA = { id: "usr_alice", login: "alice" };
+  const userB = { id: "usr_bob", login: "bob" };
+  const userKey = "exa_sk_alice_private_byok_key_9876";
+  const headerKey = "exa_sk_header_override_key_4321";
+
+  let indexedCount = 0;
+  let lastSeenKey = "";
+  const mockFetch = async (url, init) => {
+    lastSeenKey = init.headers["x-api-key"] || (init.headers.get && init.headers.get("x-api-key")) || "";
+    return new Response(
+      JSON.stringify({
+        requestId: "req_byok_1",
+        results: [{ title: "Private Hit", url: "https://exa.ai/docs", highlights: ["ZDR hit"] }]
+      }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    );
+  };
+
+  const deps = (u) => ({
+    json: (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { "content-type": "application/json" } }),
+    errorResponse: (s, c, m) => new Response(JSON.stringify({ error: { code: c, message: m } }), { status: s }),
+    readJson: async (r) => r.json(),
+    requireComputeAuth: async () => null,
+    sessionUser: async () => u,
+    tokenUser: async () => u,
+    indexIntoEdgeWorldModel: async () => { indexedCount += 1; },
+    fetchImpl: mockFetch
+  });
+
+  // 1. Save Alice's BYOK key via PUT /api/exa/byok (encrypted at rest, never echoed)
+  const putReq = new Request("https://openaw-preview.aitherium.com/api/exa/byok", {
+    method: "PUT",
+    headers: { origin: "https://openaw-preview.aitherium.com", "content-type": "application/json" },
+    body: JSON.stringify({ api_key: userKey, verify: true })
+  });
+  const putRes = await handleExaRoute(putReq, byokEnv, {}, new URL(putReq.url), deps(userA));
+  assert.equal(putRes.status, 200);
+  const putBody = await putRes.json();
+  assert.equal(putBody.configured, true);
+  assert.equal(putBody.verified, true);
+  assert.equal(putBody.key_hint, "****9876");
+  assert.equal(JSON.stringify(putBody).includes(userKey), false);
+  // Stored row must be ciphertext, not plaintext
+  assert.equal(db.rows.get("usr_alice").ciphertext_b64.includes(userKey), false);
+
+  // 2. Alice's search automatically uses her saved BYOK key (no platform EXA_API_KEY set) & skips public WorldModel index
+  const sReq = new Request("https://openaw-preview.aitherium.com/api/exa/search", {
+    method: "POST",
+    headers: { origin: "https://openaw-preview.aitherium.com", "content-type": "application/json" },
+    body: JSON.stringify({ query: "confidential audit", objective: "Find relevant standards." })
+  });
+  const sRes = await handleExaRoute(sReq, byokEnv, {}, new URL(sReq.url), deps(userA));
+  assert.equal(sRes.status, 200);
+  const sBody = await sRes.json();
+  assert.equal(sBody.billing_source, "byok_user");
+  assert.equal(lastSeenKey, userKey);
+  assert.equal(indexedCount, 0);
+
+  // 3. Per-request X-Exa-Api-Key header overrides saved user key AND works on MCP tools
+  const mcpOut = await handleExaMcpTool(
+    "web_search",
+    { query: "latest ai chip news", objective: "Rank primary vendor announcements first." },
+    { env: byokEnv, ctx: {}, user: userA, exaByokKey: headerKey, ToolError: Error, indexIntoEdgeWorldModel: async () => { indexedCount += 1; }, fetchImpl: mockFetch }
+  );
+  assert.equal(mcpOut.billing_source, "byok_header");
+  assert.equal(lastSeenKey, headerKey);
+  assert.equal(indexedCount, 0);
+
+  // 4. Bob cannot read or use Alice's key (cross-user isolation)
+  const bobGet = new Request("https://openaw-preview.aitherium.com/api/exa/byok", { method: "GET" });
+  const bobBody = await (await handleExaRoute(bobGet, byokEnv, {}, new URL(bobGet.url), deps(userB))).json();
+  assert.equal(bobBody.configured, false);
+  assert.equal(bobBody.active_source, "none");
+
+  // 5. POST /api/search with X-Exa-Api-Key routes directly to Exa without platform EXA_API_KEY
+  const pubSearchReq = new Request("https://openaw-preview.aitherium.com/api/search", {
+    method: "POST",
+    headers: {
+      origin: "https://openaw-preview.aitherium.com",
+      "content-type": "application/json",
+      "x-exa-api-key": headerKey
+    },
+    body: JSON.stringify({ query: "byok web query" })
+  });
+  const pubSearchRes = await handlePublicSearch(pubSearchReq, byokEnv, new URL(pubSearchReq.url), mockFetch);
+  assert.equal(pubSearchRes.status, 200);
+  const pubBody = await pubSearchRes.json();
+  assert.equal(pubBody.provider, "exa");
+  assert.equal(pubBody.billing_source, "byok_header");
+  assert.equal(lastSeenKey, headerKey);
+
+  // 6. DELETE /api/exa/byok clears Alice's key
+  const delReq = new Request("https://openaw-preview.aitherium.com/api/exa/byok", {
+    method: "DELETE",
+    headers: { origin: "https://openaw-preview.aitherium.com" }
+  });
+  const delRes = await handleExaRoute(delReq, byokEnv, {}, new URL(delReq.url), deps(userA));
+  assert.equal(delRes.status, 200);
+  assert.equal((await delRes.json()).configured, false);
+  assert.equal(db.rows.has("usr_alice"), false);
+});
+
+test("public/app.js & app.css wire Exa BYOK modal vault and streaming Exa Agent Deep Research UI", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { dirname, join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const appJs = readFileSync(join(root, "public", "app.js"), "utf8");
+  const appCss = readFileSync(join(root, "public", "app.css"), "utf8");
+
+  assert.ok(appJs.includes('data-act="exabyoksave"'));
+  assert.ok(appJs.includes('data-act="exabyokdel"'));
+  assert.ok(appJs.includes("/api/exa/byok"));
+  assert.ok(appJs.includes('data-act="homedepth" data-d="exa"'));
+  assert.ok(appJs.includes("/api/exa/research"));
+  assert.ok(appJs.includes("previousRunId"));
+  assert.ok(appJs.includes("flattenExaGroundingSources"));
+  assert.ok(appJs.includes('id="exaFollowupForm"'));
+  assert.ok(appCss.includes(".exa-byok-card"));
+  assert.ok(appCss.includes(".exa-live-card"));
+  assert.ok(appCss.includes(".exa-followup-bar"));
+});

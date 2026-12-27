@@ -3004,7 +3004,22 @@ document.addEventListener("click",function(e){
     case "vouch":s.vouched[el.getAttribute("data-a")]=true;renderModal();toast("Contributor verified (mock)");break;
   }
 });
-document.addEventListener("submit",function(e){if(e.target.id==="composerForm"){e.preventDefault();const v=(state.draft||"").trim();const hasImg=Array.isArray(state.pendingImages)&&state.pendingImages.length>0;if(v||hasImg)sendMessage(v)}});
+document.addEventListener("submit",function(e){
+  if(e.target.id==="composerForm"){e.preventDefault();const v=(state.draft||"").trim();const hasImg=Array.isArray(state.pendingImages)&&state.pendingImages.length>0;if(v||hasImg)sendMessage(v)}
+  else if(e.target.id==="exaFollowupForm"){
+    e.preventDefault();
+    const inp=$("#exaFollowupQ");
+    const fq=String((inp&&inp.value)||"").trim();
+    const prevId=HOME.research&&HOME.research.runId;
+    if(!fq||!prevId){toast("Enter a follow-up question first");return}
+    HOME.exaFollowupDraft="";
+    HOME.query=fq;
+    const seq=++HOME.seq;
+    HOME.research={state:"loading",engine:"exa"};
+    renderEntryHome();
+    runExaDeepResearch(fq,seq,prevId);
+  }
+});
 document.addEventListener("input",function(e){
   const t=e.target;
   if(t.id==="composer"){state.draft=t.value;t.style.height="auto";t.style.height=Math.min(t.scrollHeight,160)+"px"}
@@ -3838,9 +3853,27 @@ renderModal = function () {
     const url = location.origin + "/mcp";
     const fresh = m.fresh ? '<div class="gate okbar" style="display:block"><b>Copy this token now. It will not be shown again.</b><div class="code"><pre><code>' + esc(m.fresh) + '</code></pre></div>' +
       '<p class="fine" style="margin:6px 0 0">Example MCP client config:</p><div class="code"><pre><code>' + esc(JSON.stringify({ mcpServers: { openaw: { type: "http", url, headers: { Authorization: "Bearer " + m.fresh } } } }, null, 2)) + "</code></pre></div></div>" : "";
-    box.innerHTML = '<header><h3 id="mt">Connect an AI tool (MCP)</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
-      '<p class="fine" style="margin:0">openAW has a 26-tool MCP server at <code class="ic">' + esc(url) + '</code>. Mint an <code class="ic">oaw_pat_…</code> token below <b>or</b> use your <code class="ic">adk login</code> Bearer token from <a href="https://developer.aitherium.com/dev-console" target="_blank" rel="noopener noreferrer">developer.aitherium.com</a> (works across both <code class="ic">mcp.aitherium.com/mcp</code> and <code class="ic">openaw.org/mcp</code>).</p>' + fresh +
+    const eb = m.exaByok || HOME.exaByok;
+    const ebBusy = !!m.exaByokSaving;
+    const ebPill = eb && eb.configured
+      ? '<span class="chip g">BYOK Active · ' + esc(eb.key_hint || "saved") + '</span>'
+      : '<span class="chip">Platform Default</span>';
+    const exaByokHtml =
+      '<div class="exa-byok-card">' +
+        '<div class="row"><b>Exa BYOK Key (Web Search &amp; Deep Research)</b>' + ebPill + '<span class="sp"></span>' +
+          (eb && eb.configured ? '<button type="button" class="btn sm" data-act="exabyokdel"' + (ebBusy ? ' disabled' : '') + '>Remove Key</button>' : '') +
+        '</div>' +
+        '<p class="fine" style="margin:4px 0 8px">Bring your own <a href="https://dashboard.exa.ai/api-keys" target="_blank" rel="noopener noreferrer">Exa API key ↗</a> to run unlimited Agent Deep Research (<code class="ic">auto</code>/<code class="ic">ultra</code>) on your own Exa billing &amp; ZDR plan. Encrypted at rest with per-user AES-256-GCM, bypasses shared D1 caches, and automatically powers every MCP client connected to <code class="ic">' + esc(url) + '</code>.</p>' +
+        '<div class="exa-byok-row">' +
+          '<input id="exaByokInput" type="password" autocomplete="off" spellcheck="false" placeholder="' + (eb && eb.configured ? 'Paste a new exa_sk_… key to rotate' : 'Paste your Exa API key (exa_sk_…)') + '"' + (ebBusy ? ' disabled' : '') + '>' +
+          '<button type="button" class="btn sm primary" data-act="exabyoksave"' + (ebBusy ? ' disabled' : '') + '>' + (ebBusy ? 'Verifying…' : 'Verify &amp; Save Key') + '</button>' +
+        '</div>' +
+        (eb && eb.updated_at ? '<div class="pmeta" style="margin-top:4px">Saved ' + esc(fmtT(eb.updated_at)) + ' · never echoed back after save</div>' : '') +
+      '</div>';
+    box.innerHTML = '<header><h3 id="mt">Connect an AI tool (MCP &amp; BYOK)</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
+      '<p class="fine" style="margin:0">openAW exposes a Streamable HTTP MCP server at <code class="ic">' + esc(url) + '</code> (including Exa <code class="ic">web_search</code>, <code class="ic">get_web_contents</code>, and <code class="ic">deep_research_*</code>). Mint an <code class="ic">oaw_pat_…</code> token below <b>or</b> use your <code class="ic">adk login</code> Bearer token from <a href="https://developer.aitherium.com/dev-console" target="_blank" rel="noopener noreferrer">developer.aitherium.com</a>.</p>' + fresh +
       (m.tokens ? (m.tokens.length ? m.tokens.map((t) => '<div class="qi"><div class="row"><b>' + esc(t.name) + '</b><span class="chip">' + esc(t.scopes) + '</span><span class="sp"></span><button class="btn sm" data-act="tokrevoke" data-t="' + esc(t.id) + '">Revoke</button></div><div class="pmeta">created ' + esc(fmtT(t.created_at)) + (t.last_used_at ? " · last used " + esc(fmtT(t.last_used_at)) : " · never used") + "</div></div>").join("") : '<p class="fine">No tokens yet.</p>') : '<p class="fine">Loading…</p>') +
+      exaByokHtml +
       '</div><div class="mf"><button class="btn" data-act="tokcreate" data-s="read">New read-only token</button><button class="btn primary" data-act="tokcreate" data-s="read write">New read + post token</button></div>';
   } else if (m && m.type === "awpack") {
     const eco = homeEco();
@@ -4150,9 +4183,24 @@ async function openRemote(slug, key, threadSid) {
   }
   renderAll();
 }
+function loadExaByokStatus() {
+  if (!API.on || !ME) return Promise.resolve(null);
+  return fetch("/api/exa/byok", { method: "GET", credentials: "same-origin", headers: { accept: "application/json" } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (j && j.ok) {
+        HOME.exaByok = j;
+        if (state.modal && state.modal.type === "tokens") { state.modal.exaByok = j; renderModal(); }
+        if (state.view === "home") renderEntryHome();
+      }
+      return j;
+    })
+    .catch(() => null);
+}
 function openTokens(fresh) {
-  state.modal = { type: "tokens", tokens: null, fresh: fresh || null }; renderAll();
+  state.modal = { type: "tokens", tokens: null, fresh: fresh || null, exaByok: HOME.exaByok, exaByokSaving: false }; renderAll();
   apiFetch("GET", "/api/tokens").then((j) => { if (state.modal && state.modal.type === "tokens") { state.modal.tokens = j.tokens; renderModal(); } }).catch(errToast);
+  loadExaByokStatus();
 }
 function savePendingInvite(token, autoJoin) {
   if (!token) return;
@@ -4321,6 +4369,50 @@ document.addEventListener("click", function (e) {
     }
     case "tokcreate": stop(); apiFetch("POST", "/api/tokens", { name: "MCP client", scopes: el.getAttribute("data-s") }).then((j) => openTokens(j.token)).catch(errToast); break;
     case "tokrevoke": stop(); apiFetch("DELETE", "/api/tokens/" + el.getAttribute("data-t")).then(() => openTokens()).catch(errToast); break;
+    case "exabyoksave": {
+      stop();
+      const inp = $("#exaByokInput");
+      const rawKey = String((inp && inp.value) || "").trim();
+      if (!rawKey || rawKey.length < 12) { toast("Paste a valid Exa API key first"); break; }
+      if (state.modal && state.modal.type === "tokens") { state.modal.exaByokSaving = true; renderModal(); }
+      fetch("/api/exa/byok", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ api_key: rawKey, verify: true })
+      }).then(async (r) => {
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j || !j.ok) throw new Error((j && j.error && j.error.message) || ("Exa key verification failed (HTTP " + r.status + ")"));
+        HOME.exaByok = { ok: true, configured: true, key_hint: j.key_hint, updated_at: j.updated_at, active_source: "byok_user" };
+        if (state.modal && state.modal.type === "tokens") { state.modal.exaByok = HOME.exaByok; state.modal.exaByokSaving = false; renderModal(); }
+        if (state.view === "home") renderEntryHome();
+        toast("Exa BYOK key verified & saved (" + (j.key_hint || "AES-256-GCM") + ")");
+      }).catch((err) => {
+        if (state.modal && state.modal.type === "tokens") { state.modal.exaByokSaving = false; renderModal(); }
+        toast(String((err && err.message) || "Could not verify Exa key"));
+      });
+      break;
+    }
+    case "exabyokdel": {
+      stop();
+      if (state.modal && state.modal.type === "tokens") { state.modal.exaByokSaving = true; renderModal(); }
+      fetch("/api/exa/byok", {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { accept: "application/json" }
+      }).then(async (r) => {
+        const j = await r.json().catch(() => null);
+        if (!r.ok) throw new Error((j && j.error && j.error.message) || ("HTTP " + r.status));
+        HOME.exaByok = { ok: true, configured: false, key_hint: null, updated_at: null, active_source: (j && j.active_source) || "platform" };
+        if (state.modal && state.modal.type === "tokens") { state.modal.exaByok = HOME.exaByok; state.modal.exaByokSaving = false; renderModal(); }
+        if (state.view === "home") renderEntryHome();
+        toast("Exa BYOK key removed");
+      }).catch((err) => {
+        if (state.modal && state.modal.type === "tokens") { state.modal.exaByokSaving = false; renderModal(); }
+        toast(String((err && err.message) || "Could not remove Exa key"));
+      });
+      break;
+    }
     case "mcp": stop(); openTokens(); break;
     case "account": stop(); if (!ME) { state.modal = null; state.signedIn = false; renderSignin(); break; } state.modal = { type: "account" }; renderAll(); break;
     case "ghunlink": stop(); apiFetch("DELETE", "/api/me/github").then((j) => { if (ME) ME.github = j.github; renderSide(); renderModal(); toast("GitHub account unlinked"); }).catch(errToast); break;
@@ -4647,7 +4739,11 @@ const HOME = {
   studioGrants: [],
   studioOpsLoaded: false,
   studioSpaceTarget: "",
-  researchDepth: "quick", // "quick" | "standard"
+  researchDepth: "quick", // "quick" | "standard" | "exa"
+  exaEffort: "auto", // "auto" | "low" | "high" | "ultra"
+  exaByok: null,
+  exaAbort: null,
+  exaFollowupDraft: "",
   connectors: [],
   connectorMeta: {},
   connExplorer: {
@@ -6801,12 +6897,28 @@ function renderEntryHome() {
     '</details></div></div>';
 
   if (isResearch) {
+    const eb = HOME.exaByok;
+    const isExaDr = HOME.researchDepth === "exa";
     h += '<div class="entry-dr-bar" role="group" aria-label="Deep Research depth">' +
-      '<span class="entry-dr-lab">Deep Research depth:</span>' +
+      '<span class="entry-dr-lab">Deep Research:</span>' +
       '<button type="button" class="entry-depth' + (HOME.researchDepth === "quick" ? " on" : "") + '" data-act="homedepth" data-d="quick">Quick (~10s)</button>' +
       '<button type="button" class="entry-depth' + (HOME.researchDepth === "standard" ? " on" : "") + '" data-act="homedepth" data-d="standard">Standard (~30s)</button>' +
-      '<button type="button" class="entry-depth-link" data-act="openpack" data-id="deep-research">dr_* pack tools →</button>' +
+      '<button type="button" class="entry-depth' + (isExaDr ? " on" : "") + '" data-act="homedepth" data-d="exa">⚡ Exa Agent</button>' +
+      '<button type="button" class="entry-depth-link" data-act="mcp" title="Configure your own Exa API key (AES-256-GCM encrypted, ZDR isolated)">' + (eb && eb.configured ? '🔑 BYOK ' + esc(eb.key_hint || "saved") : '🔑 Exa BYOK') + '</button>' +
+      '<button type="button" class="entry-depth-link" data-act="openpack" data-id="deep-research">dr_* pack →</button>' +
       '</div>';
+    if (isExaDr) {
+      const efforts = [
+        { id: "auto", label: "Auto" },
+        { id: "low", label: "Low (Fast)" },
+        { id: "high", label: "High" },
+        { id: "ultra", label: "Ultra (Exhaustive)" }
+      ];
+      h += '<div class="entry-dr-bar" role="group" aria-label="Exa Agent effort">' +
+        '<span class="entry-dr-lab">Exa effort:</span>' +
+        efforts.map((ef) => '<button type="button" class="entry-depth' + (HOME.exaEffort === ef.id ? " on" : "") + '" data-act="exaeffort" data-e="' + esc(ef.id) + '">' + esc(ef.label) + '</button>').join("") +
+        '</div>';
+    }
   } else if (isBuild) {
     const activeKindMeta = APP_KINDS.find((k) => k.id === HOME.buildKind) || APP_KINDS[0];
     const presets = APP_STARTER_PRESETS[HOME.buildKind] || [];
@@ -7003,21 +7115,48 @@ function renderEntryHome() {
 
     if (isResearch && HOME.research) {
       h += '<div id="homeResearchSlot">';
-      if (HOME.research.state === "loading") {
+      if (HOME.research.state === "running" && HOME.research.engine === "exa") {
+        const er = HOME.research;
+        const elapsedSec = Math.max(0, Math.round((Date.now() - (er.startedAt || Date.now())) / 1000));
+        const bLabel = er.billing_source === "byok_user" || er.billing_source === "byok_header" ? "BYOK · Your Exa Key (ZDR)" : "Platform Exa";
+        const evList = Array.isArray(er.events) ? er.events.slice(-8) : [];
+        h += '<div class="exa-live-card">' +
+          '<div class="entry-dr-head">' +
+            '<p class="entry-sec-label" style="margin:0">⚡ Exa Agent Deep Research · ' + esc(er.effort || HOME.exaEffort) + ' · ' + esc(er.status || "running") + ' (' + elapsedSec + 's)</p>' +
+            '<div class="row"><span class="exa-billing-pill">' + esc(bLabel) + '</span>' +
+            '<button type="button" class="btn sm" data-act="exacancel">Cancel Run</button></div>' +
+          '</div>' +
+          '<div class="pmeta" style="margin:4px 0 8px">Run <code class="ic">' + esc(er.runId || "starting…") + '</code> — streaming live research events from <code class="ic">/api/exa/research</code>…</div>' +
+          (evList.length ? '<div class="exa-live-log">' + evList.map((ev) => '<div class="exa-live-row">' + esc(ev) + '</div>').join("") + '</div>' : '<div class="exa-live-log"><div class="exa-live-row">Planning multi-step web searches &amp; source verification…</div></div>') +
+        '</div>';
+      } else if (HOME.research.state === "loading") {
         h += '<p class="entry-sec-label">Deep Research (' + esc(HOME.researchDepth) + ') — sweeping pages &amp; synthesizing citations…</p>' +
-          '<div class="entry-answer">Running multi-page web research via <code class="ic">/api/research</code>. Quick runs take ~10 s; standard takes ~25–40 s.</div>';
+          '<div class="entry-answer">Running multi-page web research via <code class="ic">' + (HOME.researchDepth === "exa" ? "/api/exa/research" : "/api/research") + '</code>. Quick runs take ~10 s; Exa Agent streams multi-step findings with grounded citations.</div>';
       } else if (HOME.research.state === "error") {
-        h += '<p class="entry-sec-label">Deep Research</p><div class="entry-err">' + esc(HOME.research.message || "Deep Research unavailable — local openAW search still works.") + '</div>';
+        h += '<p class="entry-sec-label">Deep Research</p><div class="entry-err">' + esc(HOME.research.message || "Deep Research unavailable — local openAW search still works.") +
+          (HOME.researchDepth === "exa" ? ' <button type="button" class="btn sm" data-act="mcp" style="margin-left:8px">Configure Exa BYOK</button>' : '') + '</div>';
       } else if (HOME.research.state === "ok") {
         const rd = HOME.research.data || {};
         const srcs = Array.isArray(rd.sources) ? rd.sources : [];
         const secs = rd.research_time_ms ? (rd.research_time_ms / 1000).toFixed(1) + "s" : "";
-        h += '<div class="entry-dr-head"><p class="entry-sec-label" style="margin:0">Deep Research · ' + esc(rd.depth || HOME.researchDepth) + (secs ? " · " + esc(secs) : "") + (rd.cached ? " · cached" : "") + '</p>' +
-          '<div class="row"><button type="button" class="btn sm" data-act="copyresearch">Copy Markdown</button>' +
-          '<button type="button" class="btn sm" data-act="openpack" data-id="deep-research">Local dr_* pack</button></div></div>';
+        const isExaOut = HOME.research.engine === "exa";
+        const bSrc = HOME.research.billing_source || rd.billing_source || "";
+        const bPill = isExaOut
+          ? '<span class="exa-billing-pill">' + esc(bSrc === "byok_user" || bSrc === "byok_header" ? "BYOK · Your Exa Key" : "Platform Exa") + (HOME.research.costDollars && HOME.research.costDollars.total ? " · $" + Number(HOME.research.costDollars.total).toFixed(3) : "") + '</span>'
+          : "";
+        h += '<div class="entry-dr-head"><p class="entry-sec-label" style="margin:0">' + (isExaOut ? "⚡ Exa Deep Research" : "Deep Research") + ' · ' + esc(rd.depth || HOME.researchDepth) + (secs ? " · " + esc(secs) : "") + (rd.cached ? " · cached" : "") + '</p>' +
+          '<div class="row">' + bPill + '<button type="button" class="btn sm" data-act="copyresearch">Copy Markdown</button>' +
+          '<button type="button" class="btn sm" data-act="openpack" data-id="' + (isExaOut ? "exa" : "deep-research") + '">' + (isExaOut ? "exa awpack" : "Local dr_* pack") + '</button></div></div>';
         if (rd.synthesis) h += '<div class="entry-answer">' + formatResearchSynthesis(rd.synthesis, srcs) + '</div>';
+        if (isExaOut && rd.structured) {
+          h += '<details class="exa-struct-box"><summary>Structured JSON output</summary><pre class="studio-code">' + esc(JSON.stringify(rd.structured, null, 2)) + '</pre></details>';
+        }
+        if (isExaOut && HOME.research.runId) {
+          h += '<form class="exa-followup-bar" id="exaFollowupForm"><input id="exaFollowupQ" type="text" value="' + esc(HOME.exaFollowupDraft || "") + '" placeholder="Ask a follow-up over this research run (uses previousRunId)…">' +
+            '<button type="submit" class="btn sm primary">Follow Up →</button></form>';
+        }
         if (srcs.length) {
-          h += '<p class="entry-sec-label" style="margin-top:12px">Cited sources (' + srcs.length + ')</p><div class="entry-res-list">' + srcs.map((s, idx) =>
+          h += '<p class="entry-sec-label" style="margin-top:12px">' + (isExaOut ? "Grounded citations (" : "Cited sources (") + srcs.length + ')</p><div class="entry-res-list">' + srcs.map((s, idx) =>
             '<a class="entry-res" id="dr-src-' + (idx + 1) + '" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' +
             '<div class="entry-res-top"><span class="chip y">[' + (idx + 1) + ']</span><span class="entry-res-title">' + esc(s.title || s.url) + '</span></div>' +
             '<span class="entry-res-url">' + esc(String(s.url || "").replace(/^https?:\/\//, "").slice(0, 96)) + '</span>' +
@@ -7658,6 +7797,179 @@ window.addEventListener("message", async function (e) {
     reply({ error: String((err && err.message) || err || "rpc_error") });
   }
 });
+function cancelActiveExaResearchStream() {
+  if (HOME.exaAbort) {
+    try { HOME.exaAbort.abort(); } catch (_) {}
+    HOME.exaAbort = null;
+  }
+}
+function flattenExaGroundingSources(grounding) {
+  const seen = new Set();
+  const out = [];
+  if (!Array.isArray(grounding)) return out;
+  for (const g of grounding) {
+    const cites = Array.isArray(g && g.citations) ? g.citations : (g && g.url ? [g] : []);
+    for (const c of cites) {
+      const u = String((c && c.url) || "").trim();
+      if (!u || seen.has(u)) continue;
+      seen.add(u);
+      out.push({
+        url: u,
+        title: String((c && c.title) || u),
+        snippet: String((c && c.snippet) || (g && g.field ? "Cited for: " + g.field : "")).slice(0, 260)
+      });
+    }
+  }
+  return out;
+}
+function finalizeExaResearchRun(q, runData, startedAt, seq) {
+  if (seq !== HOME.seq) return;
+  cancelActiveExaResearchStream();
+  const st = String((runData && runData.status) || "unknown");
+  if (st === "completed") {
+    const output = (runData && runData.output) || {};
+    const srcs = flattenExaGroundingSources(output.grounding);
+    HOME.research = {
+      state: "ok",
+      engine: "exa",
+      runId: runData.id || null,
+      billing_source: runData.billing_source || "platform",
+      costDollars: runData.costDollars || null,
+      stopReason: runData.stopReason || null,
+      data: {
+        query: q,
+        depth: "exa (" + (runData.effort || HOME.exaEffort || "auto") + ")",
+        synthesis: output.text || (output.structured ? "Structured results ready below." : "Completed with no text output."),
+        structured: output.structured || null,
+        sources: srcs,
+        billing_source: runData.billing_source || "platform",
+        cached: false,
+        research_time_ms: Date.now() - startedAt
+      }
+    };
+  } else {
+    HOME.research = {
+      state: "error",
+      engine: "exa",
+      message: String((runData && runData.error) || ("Exa Agent run ended with status: " + st))
+    };
+  }
+  if (state.view === "home") renderEntryHome();
+}
+async function runExaDeepResearch(q, seq, previousRunId) {
+  cancelActiveExaResearchStream();
+  const ctrl = new AbortController();
+  HOME.exaAbort = ctrl;
+  const startedAt = Date.now();
+  const reqBody = { query: q, effort: HOME.exaEffort || "auto" };
+  if (previousRunId) reqBody.previousRunId = previousRunId;
+  try {
+    const res = await fetch("/api/exa/research", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify(reqBody),
+      signal: ctrl.signal
+    });
+    const data = await res.json().catch(() => null);
+    if (seq !== HOME.seq || ctrl.signal.aborted) return;
+    if (res.status === 401) { HOME.research = null; requireSignIn("Deep Research"); return; }
+    if (!res.ok || !data || !data.id) {
+      HOME.research = {
+        state: "error",
+        engine: "exa",
+        message: String((data && data.error && data.error.message) || ("Exa Deep Research returned HTTP " + res.status))
+      };
+      if (state.view === "home") renderEntryHome();
+      return;
+    }
+    if (data.terminal) {
+      finalizeExaResearchRun(q, data, startedAt, seq);
+      return;
+    }
+    const runId = data.id;
+    HOME.research = {
+      state: "running",
+      engine: "exa",
+      runId,
+      status: data.status || "running",
+      effort: data.effort || HOME.exaEffort || "auto",
+      billing_source: data.billing_source || "platform",
+      startedAt,
+      events: ["Run " + runId + " created (" + (data.effort || HOME.exaEffort) + ")"]
+    };
+    if (state.view === "home") renderEntryHome();
+
+    // Stream SSE lifecycle events in background (best-effort; polling guarantees completion)
+    (async () => {
+      try {
+        const evRes = await fetch("/api/exa/research/" + encodeURIComponent(runId) + "/events", {
+          method: "GET",
+          credentials: "same-origin",
+          headers: { accept: "text/event-stream" },
+          signal: ctrl.signal
+        });
+        if (!evRes.ok || !evRes.body) return;
+        const reader = evRes.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        while (!ctrl.signal.aborted && seq === HOME.seq) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          buf += dec.decode(chunk.value, { stream: true });
+          const frames = buf.split(/\r?\n\r?\n/);
+          buf = frames.pop() || "";
+          for (const frame of frames) {
+            const dataLine = frame.split(/\r?\n/).find((l) => l.startsWith("data:"));
+            if (!dataLine) continue;
+            try {
+              const evt = JSON.parse(dataLine.slice(5).trim());
+              const label = evt.type || evt.eventType || evt.status || "step";
+              const detail = evt.message || evt.query || (evt.data && evt.data.query) || "";
+              const line = detail ? (label + ": " + String(detail).slice(0, 140)) : String(label);
+              if (HOME.research && HOME.research.runId === runId && HOME.research.state === "running") {
+                HOME.research.events = (HOME.research.events || []).concat([line]).slice(-16);
+                if (state.view === "home") renderEntryHome();
+              }
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+    })();
+
+    // Poll GET /api/exa/research/:id until terminal status (completed | failed | cancelled)
+    while (!ctrl.signal.aborted && seq === HOME.seq) {
+      await new Promise((r) => setTimeout(r, 3500));
+      if (ctrl.signal.aborted || seq !== HOME.seq) return;
+      try {
+        const pr = await fetch("/api/exa/research/" + encodeURIComponent(runId), {
+          method: "GET",
+          credentials: "same-origin",
+          headers: { accept: "application/json" },
+          signal: ctrl.signal
+        });
+        const pd = await pr.json().catch(() => null);
+        if (!pr.ok || !pd) continue;
+        if (pd.terminal || pd.status === "completed" || pd.status === "failed" || pd.status === "cancelled") {
+          finalizeExaResearchRun(q, pd, startedAt, seq);
+          return;
+        }
+        if (HOME.research && HOME.research.runId === runId && HOME.research.state === "running") {
+          HOME.research.status = pd.status || "running";
+          if (state.view === "home") renderEntryHome();
+        }
+      } catch (_) {}
+    }
+  } catch (err) {
+    if (ctrl.signal.aborted || seq !== HOME.seq) return;
+    HOME.research = {
+      state: "error",
+      engine: "exa",
+      message: String((err && err.message) || "Exa Deep Research did not answer.")
+    };
+    if (state.view === "home") renderEntryHome();
+  }
+}
 async function runHomeSearch(rawQuery, forcedMode) {
   const q = String(rawQuery || "").trim().slice(0, 512);
   if (forcedMode === "search" || forcedMode === "ai" || forcedMode === "research" || forcedMode === "build") HOME.mode = forcedMode;
@@ -7728,7 +8040,11 @@ async function runHomeSearch(rawQuery, forcedMode) {
     : Promise.resolve();
 
   let remotePromise;
-  if (HOME.mode === "research") {
+  if (HOME.mode === "research" && HOME.researchDepth === "exa") {
+    if (!HOME.exaByok && API.on && ME) loadExaByokStatus();
+    remotePromise = runExaDeepResearch(q, seq, null);
+  } else if (HOME.mode === "research") {
+    cancelActiveExaResearchStream();
     remotePromise = fetch("/api/research", {
       method: "POST",
       credentials: "same-origin",
@@ -8018,11 +8334,35 @@ document.addEventListener("click", function (e) {
   else if (a === "homedepth") {
     e.preventDefault(); e.stopPropagation();
     const d = el.getAttribute("data-d");
-    if (d === "quick" || d === "standard") {
+    if (d === "quick" || d === "standard" || d === "exa") {
       HOME.researchDepth = d;
+      if (d === "exa" && !HOME.exaByok && API.on && ME) loadExaByokStatus();
       if (HOME.query && HOME.mode === "research") runHomeSearch(HOME.query, "research");
       else renderEntryHome();
     }
+  }
+  else if (a === "exaeffort") {
+    e.preventDefault(); e.stopPropagation();
+    const ef = el.getAttribute("data-e");
+    if (ef === "auto" || ef === "low" || ef === "high" || ef === "ultra") {
+      HOME.exaEffort = ef;
+      renderEntryHome();
+    }
+  }
+  else if (a === "exacancel") {
+    e.preventDefault(); e.stopPropagation();
+    const rid = HOME.research && HOME.research.runId;
+    cancelActiveExaResearchStream();
+    if (rid) {
+      fetch("/api/exa/research/" + encodeURIComponent(rid) + "/cancel", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { accept: "application/json" }
+      }).catch(() => {});
+    }
+    HOME.research = { state: "error", engine: "exa", message: "Exa Deep Research run cancelled." };
+    renderEntryHome();
+    toast("Exa Deep Research run cancelled");
   }
   else if (a === "copyresearch") {
     e.preventDefault(); e.stopPropagation();

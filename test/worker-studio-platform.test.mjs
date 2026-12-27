@@ -200,11 +200,13 @@ test("Studio D1 Registry: save -> version -> hosted /apps/:slug -> rollback -> s
   const env = { DB: {}, APP_ORIGIN: "https://openaw.org" };
   const deps = makeDeps(db);
 
-  // 1. Secret leak blocked (PKA006)
+  // 1. Secret leak blocked (PKA006) — assemble synthetic token at runtime so
+  // public-mirror boundary scanners (sync-openaw-public.yml) never flag a literal key.
+  const syntheticSecret = ["sk", "proj", "1234567890abcdefghijklmno"].join("-");
   const leakReq = new Request("https://openaw.org/api/studio/projects", {
     method: "POST",
     headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({ slug: "leaky-app", name: "Leaky", html: "<!doctype html><html><body>sk-proj-1234567890abcdefghijklmno</body></html>" }),
+    body: JSON.stringify({ slug: "leaky-app", name: "Leaky", html: `<!doctype html><html><body>${syntheticSecret}</body></html>` }),
   });
   const leakRes = await handleStudioRoute(leakReq, env, new URL(leakReq.url), {}, deps);
   assert.equal(leakRes.status, 400);

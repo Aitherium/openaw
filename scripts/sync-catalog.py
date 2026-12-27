@@ -15,6 +15,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -34,8 +35,23 @@ SHOP_SEED_CFG = CONFIG_DIR / "shop_catalog_seed.yaml"
 MARKETPLACE_CFG = CONFIG_DIR / "marketplace_catalog.yaml"
 BILLING_CFG = CONFIG_DIR / "product_billing.yaml"
 MCP_TOOLS_DIR = REPO / "AitherOS" / "apps" / "awnode" / "tools" / "mcp"
-SKILLS_DIR = Path(os.environ.get("AITHER_SKILLS_DIR", str(Path.home() / ".gemini" / "config" / "plugins" / "aitheros" / "skills")))
-ROSTER_YAML = Path(os.environ.get("AITHER_ROSTER_YAML", str(Path.home() / ".gemini" / "antigravity" / "scratch" / "plutus-mirror" / "config" / "roster.yaml")))
+SKILLS_DIR = (
+    Path(os.environ["AITHER_SKILLS_DIR"])
+    if os.environ.get("AITHER_SKILLS_DIR")
+    else None
+)
+DEFAULT_SKILL_DIRS = (
+    REPO / ".claude" / "skills",
+    REPO / "AitherOS" / "assets" / "skills",
+    REPO / "awskills" / "skills",
+)
+ROSTER_YAML = (
+    Path(os.environ["AITHER_ROSTER_YAML"])
+    if os.environ.get("AITHER_ROSTER_YAML")
+    else None
+)
+IDENTITIES_DIR = CONFIG_DIR / "identities"
+AWKNO_PKG_DIR = REPO / "AitherOS" / "packages" / "awkno"
 
 OUT_JS = PUBLIC_DIR / "ecosystem-catalog.js"
 OUT_CONSTELLATION_BAR = PUBLIC_DIR / "constellation-bar.js"
@@ -70,7 +86,7 @@ _PUBLIC_KEYWORDS = (
 
 
 def _utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")  # noqa: UP017
 
 
 def _clean_one_line(text: str, max_len: int = 100) -> str:
@@ -140,7 +156,7 @@ def _infer_auth_tier(mod_stem: str) -> str:
 
 
 def _human_label(mod_stem: str) -> str:
-    raw = mod_stem[4:] if mod_stem.startswith("mcp_") else mod_stem
+    raw = mod_stem.removeprefix("mcp_")
     parts = [p for p in raw.split("_") if p]
     acronyms = {
         "ai", "adk", "api", "acp", "a2a", "ca", "cdp", "ci", "cli", "cpu",
@@ -159,9 +175,7 @@ def _is_mcp_tool_decorator(dec: ast.AST) -> bool:
     target = dec.func if isinstance(dec, ast.Call) else dec
     if isinstance(target, ast.Attribute) and target.attr in ("tool", "register_tool"):
         return True
-    if isinstance(target, ast.Name) and target.id in ("tool", "mcp_tool", "register_tool"):
-        return True
-    return False
+    return isinstance(target, ast.Name) and target.id in ("tool", "mcp_tool", "register_tool")
 
 
 def _extract_mcp_module_tools(py_path: Path) -> list[dict[str, str]]:
@@ -185,9 +199,15 @@ def _extract_mcp_module_tools(py_path: Path) -> list[dict[str, str]]:
                 decorated_names.append(node.name)
             if node.name.startswith("register"):
                 for sub in ast.walk(node):
-                    if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)) and sub is not node:
-                        if not sub.name.startswith("_") and any(_is_mcp_tool_decorator(d) for d in sub.decorator_list):
-                            nested_registered[sub.name] = _clean_one_line(ast.get_docstring(sub) or "", 100)
+                    if (
+                        isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef))
+                        and sub is not node
+                        and not sub.name.startswith("_")
+                        and any(_is_mcp_tool_decorator(d) for d in sub.decorator_list)
+                    ):
+                        nested_registered[sub.name] = _clean_one_line(
+                            ast.get_docstring(sub) or "", 100
+                        )
         elif isinstance(node, ast.Assign):
             for t in node.targets:
                 if isinstance(t, ast.Name) and t.id == "__all__" and isinstance(node.value, (ast.List, ast.Tuple)):
@@ -208,7 +228,7 @@ def _extract_mcp_module_tools(py_path: Path) -> list[dict[str, str]]:
     seen: set[str] = set()
 
     def _add(name: str, summary: str) -> None:
-        if not name or name.startswith("_") or name.startswith("register") or name in _MCP_HELPER_NAMES:
+        if not name or name.startswith(("_", "register")) or name in _MCP_HELPER_NAMES:
             return
         if name not in seen:
             seen.add(name)
@@ -239,7 +259,7 @@ def build_mcp_catalog() -> dict[str, Any]:
     if MCP_TOOLS_DIR.is_dir():
         for py_path in sorted(MCP_TOOLS_DIR.glob("mcp_*.py")):
             mod = py_path.stem
-            dom_id = mod[4:] if mod.startswith("mcp_") else mod
+            dom_id = mod.removeprefix("mcp_")
             tools = _extract_mcp_module_tools(py_path)
             total_tools += len(tools)
             seen_ids.add(dom_id)
@@ -442,11 +462,51 @@ def build_shop_catalog() -> dict[str, Any]:
 def _parse_awkno_list() -> tuple[list[dict[str, str]], list[dict[str, str]]]:
     guides: list[dict[str, str]] = []
     bricks: list[dict[str, str]] = []
+    text = ""
     try:
-        proc = subprocess.run(["awkno", "list"], capture_output=True, text=True, timeout=60)
-        text = proc.stdout if proc.returncode == 0 else ""
+        proc = subprocess.run(
+            ["awkno", "list"],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+        if proc.returncode == 0:
+            text = proc.stdout
     except (OSError, subprocess.SubprocessError):
         text = ""
+
+    if not text.strip() and AWKNO_PKG_DIR.is_dir():
+        env = dict(os.environ)
+        prev_pp = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = (
+            f"{AWKNO_PKG_DIR}{os.pathsep}{prev_pp}" if prev_pp else str(AWKNO_PKG_DIR)
+        )
+        try:
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    (
+                        "import sys; from awkno.cli import main; "
+                        "sys.argv = ['awkno', 'list']; main()"
+                    ),
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=60,
+                env=env,
+                cwd=str(REPO),
+            )
+            if proc.returncode == 0:
+                text = proc.stdout
+        except (OSError, subprocess.SubprocessError):
+            text = ""
 
     section = ""
     for raw_line in text.splitlines():
@@ -482,94 +542,139 @@ def _parse_awkno_list() -> tuple[list[dict[str, str]], list[dict[str, str]]]:
 
 def _parse_skills() -> list[dict[str, str]]:
     skills: list[dict[str, str]] = []
-    if not SKILLS_DIR.is_dir():
-        return skills
-    for skill_md in sorted(SKILLS_DIR.glob("*/SKILL.md")):
-        try:
-            text = skill_md.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
+    seen: set[str] = set()
+    skill_dirs = [SKILLS_DIR] if SKILLS_DIR is not None else list(DEFAULT_SKILL_DIRS)
+    for sdir in skill_dirs:
+        if not sdir.is_dir():
             continue
-        name = skill_md.parent.name
-        desc = ""
-        if text.startswith("---"):
-            parts = text.split("---", 2)
-            if len(parts) >= 3:
-                try:
-                    fm = yaml.safe_load(parts[1]) or {}
-                    if isinstance(fm, dict):
-                        name = str(fm.get("name") or name).strip()
-                        desc = _clean_one_line(str(fm.get("description") or ""), 140)
-                except yaml.YAMLError:
-                    pass
-        if not desc:
-            for ln in text.splitlines():
-                s = ln.strip()
-                if s and not s.startswith(("#", "---", "<!--")):
-                    desc = _clean_one_line(s, 140)
-                    break
-        skills.append({
-            "id": name,
-            "name": name,
-            "description": desc,
-            "owner_app": _infer_owner_app(f"{name} {desc}"),
-        })
+        for skill_md in sorted(sdir.glob("*/SKILL.md")):
+            try:
+                text = skill_md.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            name = skill_md.parent.name
+            desc = ""
+            if text.startswith("---"):
+                parts = text.split("---", 2)
+                if len(parts) >= 3:
+                    try:
+                        fm = yaml.safe_load(parts[1]) or {}
+                        if isinstance(fm, dict):
+                            name = str(fm.get("name") or name).strip()
+                            desc = _clean_one_line(str(fm.get("description") or ""), 140)
+                    except yaml.YAMLError as exc:
+                        sys.stderr.write(
+                            f"warn: skipping invalid skill frontmatter in {skill_md}: {exc}\n"
+                        )
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            if not desc:
+                for ln in text.splitlines():
+                    s = ln.strip()
+                    if s and not s.startswith(("#", "---", "<!--")):
+                        desc = _clean_one_line(s, 140)
+                        break
+            skills.append({
+                "id": name,
+                "name": name,
+                "description": desc,
+                "owner_app": _infer_owner_app(f"{name} {desc}"),
+            })
     return skills
 
 
-def _parse_forge_agents(shop_catalog: dict[str, Any]) -> list[dict[str, Any]]:
-    mkt = yaml.safe_load(MARKETPLACE_CFG.read_text(encoding="utf-8")) if MARKETPLACE_CFG.is_file() else {}
-    mkt_by_id = {
-        str(l["id"]): l
-        for l in (mkt.get("listings") or [])
-        if isinstance(l, dict) and l.get("id")
-    }
-    shop_by_id = {str(it["id"]): it for it in (shop_catalog.get("items") or []) if it.get("id")}
+def _agent_owner_app(aid: str, div_key: str, summary: str) -> str:
+    if aid in ("plutus", "polyanalyst", "polytrader"):
+        return "plutus"
+    if aid in ("iris", "vera", "hera", "love"):
+        return "eusyra"
+    if aid in ("prometheus",):
+        return "prometheus"
+    if aid in ("umbra", "argus", "lyra"):
+        return "aithersearch"
+    if aid in ("demiurge", "claude-code", "openclaw", "hydra", "athena"):
+        return "forge-ide"
+    return _infer_owner_app(f"{aid} {div_key} {summary}")
 
-    roster_data = yaml.safe_load(ROSTER_YAML.read_text(encoding="utf-8")) if ROSTER_YAML.is_file() else {}
+
+def _parse_forge_agents(shop_catalog: dict[str, Any]) -> list[dict[str, Any]]:
+    mkt = (
+        yaml.safe_load(MARKETPLACE_CFG.read_text(encoding="utf-8"))
+        if MARKETPLACE_CFG.is_file()
+        else {}
+    )
+    mkt_by_id = {
+        str(listing["id"]): listing
+        for listing in (mkt.get("listings") or [])
+        if isinstance(listing, dict) and listing.get("id")
+    }
+    shop_by_id = {
+        str(it["id"]): it for it in (shop_catalog.get("items") or []) if it.get("id")
+    }
+
+    roster_data = (
+        yaml.safe_load(ROSTER_YAML.read_text(encoding="utf-8"))
+        if ROSTER_YAML is not None and ROSTER_YAML.is_file()
+        else {}
+    )
     divisions = roster_data.get("divisions") or {}
 
     agents: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for div_key, div_val in divisions.items():
-        if not isinstance(div_val, dict):
-            continue
-        div_label = str(div_key).replace("_", " ").title()
-        for agent_id in (div_val.get("agents") or []):
-            aid = str(agent_id).strip()
-            if not aid or aid in seen:
-                continue
-            seen.add(aid)
-            sku_id = f"agent.{aid}"
-            shop_item = shop_by_id.get(sku_id)
-            mkt_item = mkt_by_id.get(sku_id) or {}
-            name = str((shop_item or {}).get("name") or mkt_item.get("name") or aid.replace("_", " ").title()).strip()
-            summary = _clean_one_line(
-                str((shop_item or {}).get("summary") or mkt_item.get("summary") or f"{div_label} specialist agent."),
-                140,
-            )
-            owner_app = _infer_owner_app(f"{aid} {div_key} {summary}")
-            if aid in ("plutus", "polyanalyst", "polytrader"):
-                owner_app = "plutus"
-            elif aid in ("iris", "vera", "hera", "love"):
-                owner_app = "eusyra"
-            elif aid in ("prometheus",):
-                owner_app = "prometheus"
-            elif aid in ("umbra", "argus", "lyra"):
-                owner_app = "aithersearch"
-            elif aid in ("demiurge", "claude-code", "openclaw", "hydra", "athena"):
-                owner_app = "forge-ide"
 
-            agents.append({
-                "id": aid,
-                "name": name,
-                "division": div_label,
-                "summary": summary,
-                "owner_app": owner_app,
-                "shop_id": sku_id if shop_item else None,
-                "shop_sale": (shop_item or {}).get("sale"),
-                "price_usd": (shop_item or {}).get("price_usd"),
-                "shop_url": (shop_item or {}).get("shop_url") or "https://aitherium.com/shop",
-            })
+    def _add_agent(aid: str, div_key: str, raw_desc: str = "") -> None:
+        if not aid or aid in seen:
+            return
+        seen.add(aid)
+        div_label = str(div_key or "specialist").replace("_", " ").title()
+        sku_id = f"agent.{aid}"
+        shop_item = shop_by_id.get(sku_id)
+        mkt_item = mkt_by_id.get(sku_id) or {}
+        name = str(
+            (shop_item or {}).get("name")
+            or mkt_item.get("name")
+            or aid.replace("_", " ").title()
+        ).strip()
+        summary = _clean_one_line(
+            str(
+                (shop_item or {}).get("summary")
+                or mkt_item.get("summary")
+                or raw_desc
+                or f"{div_label} specialist agent."
+            ),
+            140,
+        )
+        agents.append({
+            "id": aid,
+            "name": name,
+            "division": div_label,
+            "summary": summary,
+            "owner_app": _agent_owner_app(aid, div_key, summary),
+            "shop_id": sku_id if shop_item else None,
+            "shop_sale": (shop_item or {}).get("sale"),
+            "price_usd": (shop_item or {}).get("price_usd"),
+            "shop_url": (shop_item or {}).get("shop_url") or "https://aitherium.com/shop",
+        })
+
+    if divisions:
+        for div_key, div_val in divisions.items():
+            if not isinstance(div_val, dict):
+                continue
+            for agent_id in div_val.get("agents") or []:
+                _add_agent(str(agent_id).strip(), str(div_key))
+    elif IDENTITIES_DIR.is_dir():
+        for ident_path in sorted(IDENTITIES_DIR.glob("*.yaml")):
+            try:
+                ident = yaml.safe_load(ident_path.read_text(encoding="utf-8")) or {}
+            except (OSError, yaml.YAMLError):
+                continue
+            if not isinstance(ident, dict):
+                continue
+            aid = str(ident.get("name") or ident_path.stem).strip()
+            div_key = str(ident.get("role") or ident.get("parent_id") or "specialist").strip()
+            raw_desc = str(ident.get("description") or "").strip()
+            _add_agent(aid, div_key, raw_desc)
     return agents
 
 
@@ -595,21 +700,34 @@ def build_bricks_catalog(shop_catalog: dict[str, Any]) -> dict[str, Any]:
 # ── 4. Packs, Aionyn & 23-Surface Flagship Constellation ──────────────────────────
 
 
-_BARE_AWPACK_CMD_RE = re.compile(
-    r"(?m)^([ \t]*)adk\s+pack\s+(?:install|enable)\s+(\./awpack/packs/[a-z0-9][a-z0-9._-]*)[ \t]*$"
-)
-
-
-def _normalize_pack_install(raw: str) -> str:
-    text = raw.strip()
-    if "./awpack/packs/" not in text:
-        return text
-    if re.search(r"git\s+clone\b[^\n]*awpack", text, re.IGNORECASE):
-        return text
-    return _BARE_AWPACK_CMD_RE.sub(
-        r"\1([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack enable \2",
-        text,
+def _sanitize_pack_install(pid: str, raw_install: str) -> str:
+    """Normalize local monorepo pack build paths and invalid CLI snippets for public docs."""
+    cleaned = raw_install.replace(
+        "https://chromewebstore.google.com/detail/awconnect/peeojgjhjficedkncdejbfnacooodbak",
+        "https://chromewebstore.google.com/detail/awcopilot/peeojgjhjficedkncdejbfnacooodbak",
     )
+    out_lines: list[str] = []
+    emitted_install = False
+    for line in cleaned.splitlines():
+        s = line.strip()
+        if re.match(r"^adk\s+business\s+(?:init|setup)\b", s):
+            out_lines.append("adk setup")
+            continue
+        if re.match(r"^adk\s+pack\s+(?:validate|dev|build)\b.*(?:\./)?awpack/packs/", s):
+            if not emitted_install:
+                out_lines.append(f"adk pack install {pid}")
+                emitted_install = True
+            continue
+        if re.match(r"^adk\s+pack\s+install\s+", s) and (
+            "awpack/packs/" in s
+            or re.search(r"(?:\./dist/|/tmp/[^\s]+/)[^\s]+\.tar\.gz\b", s)
+        ):
+            if not emitted_install:
+                out_lines.append(f"adk pack install {pid}")
+                emitted_install = True
+            continue
+        out_lines.append(line)
+    return "\n".join(out_lines).strip()
 
 
 def load_packs() -> list[dict[str, Any]]:
@@ -632,7 +750,7 @@ def load_packs() -> list[dict[str, Any]]:
             "licence": str(data.get("licence") or "see repo"),
             "runtime": str(data.get("runtime") or "awdk"),
             "summary": " ".join(str(data.get("summary") or "").split()),
-            "install": _normalize_pack_install(str(data.get("install") or "")),
+            "install": _sanitize_pack_install(pid, str(data.get("install") or "").strip()),
             "tools": runtime_tools,
             "docsUrl": f"https://github.com/Aitherium/awpack/tree/main/packs/{pid}",
             "shelfUrl": "https://aitherium.github.io/awpack/",
@@ -718,7 +836,7 @@ def load_constellation_discord() -> list[dict[str, Any]]:
             "id": "aionyn",
             "name": "Aionyn",
             "tagline": "One sovereign Aitherium OIDC identity, free Lockbox vault, and Aither Spaces.",
-            "url": "https://aionyn.aitherium.com/",
+            "url": "https://aionyn.com/",
             "repoUrl": "https://github.com/Aitherium/aionyn",
             "projectUrl": "https://www.openaw.org/p/aionyn",
             "spaceUrl": "https://www.openaw.org/s/aionyn",
@@ -792,12 +910,41 @@ def build_constellation_bar_payload() -> dict[str, Any]:
     public_bricks = sorted(str(b["id"]) for b in bricks if isinstance(b, dict) and b.get("status") == "public" and b.get("id"))
     harness = eco.get("harness") if isinstance(eco.get("harness"), dict) else {}
 
+    # Canonical 13-pill order — MUST match the committed public/constellation-bar.js
+    # (guarded by test/worker-constellation.test.mjs) so scheduled ecosystem-surfaces.yml
+    # regenerations never drop AitherOS / Live OS / Docs / Nixmas / SecBench.
     pills = [
         {
             "id": "home",
             "label": "Home",
             "href": "https://aitherium.com/",
             "hosts": ["aitherium.com", "www.aitherium.com"],
+            "excludePaths": ["/os"],
+        },
+        {
+            "id": "aitheros",
+            "label": "AitherOS",
+            "href": "https://aitherium.io/",
+            "hosts": ["aitherium.io", "www.aitherium.io"],
+        },
+        {
+            "id": "liveos",
+            "label": "Live OS",
+            "href": "https://aitherium.com/os/",
+            "hosts": ["aitherium.com", "www.aitherium.com"],
+            "matchPaths": ["/os"],
+        },
+        {
+            "id": "docs",
+            "label": "Docs",
+            "href": "https://docs.aitherium.com/",
+            "hosts": ["docs.aitherium.com"],
+        },
+        {
+            "id": "developers",
+            "label": "Developers",
+            "href": "https://developer.aitherium.com/",
+            "hosts": ["developer.aitherium.com"],
         },
         {
             "id": "workspaces",
@@ -810,13 +957,14 @@ def build_constellation_bar_payload() -> dict[str, Any]:
             "label": "openAW",
             "href": "https://www.openaw.org/",
             "hosts": ["openaw.org", "www.openaw.org", "openaw-preview.aitherium.com"],
-            "excludePaths": ["/partners", "/discord"],
+            "excludePaths": ["/partners", "/discord", "/nixmas"],
         },
         {
-            "id": "developers",
-            "label": "Developers",
-            "href": "https://developer.aitherium.com/",
-            "hosts": ["developer.aitherium.com"],
+            "id": "nixmas",
+            "label": "Nixmas",
+            "href": "https://www.openaw.org/nixmas",
+            "hosts": ["openaw.org", "www.openaw.org", "openaw-preview.aitherium.com"],
+            "matchPaths": ["/nixmas"],
         },
         {
             "id": "partners",
@@ -833,10 +981,16 @@ def build_constellation_bar_payload() -> dict[str, Any]:
             "matchPaths": ["/discord"],
         },
         {
+            "id": "secbench",
+            "label": "SecBench",
+            "href": "https://agentvs.ai/secbench",
+            "hosts": ["agentvs.ai", "www.agentvs.ai", "live.agentvs.ai"],
+        },
+        {
             "id": "shadowbroker",
             "label": "ShadowBroker",
-            "href": "https://www.openaw.org/grants#osint",
-            "hosts": ["shadowbroker.aitherium.com"],
+            "href": "https://aithernet.aitherium.com/",
+            "hosts": ["aithernet.aitherium.com"],
         },
         {
             "id": "foundation",
@@ -848,8 +1002,8 @@ def build_constellation_bar_payload() -> dict[str, Any]:
     aionyn = {
         "id": "aionyn",
         "label": "Aionyn Vault",
-        "href": "https://aionyn.aitherium.com/",
-        "hosts": ["aionyn.aitherium.com", "aionyn.com"],
+        "href": "https://aionyn.com/",
+        "hosts": ["aionyn.com", "aionyn.aitherium.com"],
     }
 
     for entry in [*pills, aionyn]:
@@ -924,7 +1078,58 @@ def render_constellation_bar_js(payload: dict[str, Any]) -> str:
     return true;
   }}
 
+  function shouldSuppress() {{
+    try {{
+      if (window.top && window.top !== window) return true;
+    }} catch (_) {{
+      return true;
+    }}
+    var docEl = document.documentElement;
+    if (docEl && docEl.hasAttribute) {{
+      if (docEl.hasAttribute("data-host") || docEl.hasAttribute("data-app-shell")) return true;
+    }}
+    try {{
+      var ua = (window.navigator && window.navigator.userAgent)
+        ? String(window.navigator.userAgent)
+        : ((typeof navigator !== "undefined" && navigator.userAgent) ? String(navigator.userAgent) : "");
+      if (/AitherAndroid|AitherAppShell|AitherOS\\/Mobile/i.test(ua)) return true;
+    }} catch (_) {{}}
+    try {{
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+    }} catch (_) {{}}
+    try {{
+      if (document.querySelector && (document.querySelector("[data-os-phone-home]") || document.querySelector("[data-aither-os]"))) {{
+        return true;
+      }}
+    }} catch (_) {{}}
+    var host = normHost(window.location ? window.location.hostname : "");
+    var path = String(window.location ? window.location.pathname : "/").toLowerCase();
+    if (path === "/os" || path.indexOf("/os/") === 0 || path === "/decide" || path.indexOf("/decide/") === 0) {{
+      return true;
+    }}
+    if (host === "app.aitherium.com" && typeof window.innerWidth === "number" && window.innerWidth < 900) {{
+      return true;
+    }}
+    return false;
+  }}
+
+  function unmount() {{
+    var existing = document.getElementById(HOST_ID);
+    if (existing && existing.parentNode) {{
+      existing.parentNode.removeChild(existing);
+    }}
+    try {{
+      if (document.documentElement && document.documentElement.style) {{
+        document.documentElement.style.setProperty("--aither-cbar-h", "0px");
+      }}
+    }} catch (_) {{}}
+  }}
+
   function mount() {{
+    if (shouldSuppress()) {{
+      unmount();
+      return;
+    }}
     if (document.getElementById(HOST_ID)) return;
     var body = document.body;
     if (!body) return;
@@ -1028,10 +1233,57 @@ def render_constellation_bar_js(payload: dict[str, Any]) -> str:
     }} catch (_) {{}}
   }}
 
+  function reconcile() {{
+    if (shouldSuppress()) {{
+      unmount();
+    }} else {{
+      mount();
+    }}
+  }}
+
+  function installWatchers() {{
+    try {{
+      if (window.history && typeof window.history.pushState === "function" && !window.__aitherCbarHistPatched) {{
+        window.__aitherCbarHistPatched = true;
+        var origPush = window.history.pushState;
+        window.history.pushState = function () {{
+          var r = origPush.apply(this, arguments);
+          reconcile();
+          return r;
+        }};
+        var origReplace = window.history.replaceState;
+        if (typeof origReplace === "function") {{
+          window.history.replaceState = function () {{
+            var r = origReplace.apply(this, arguments);
+            reconcile();
+            return r;
+          }};
+        }}
+      }}
+    }} catch (_) {{}}
+    try {{
+      if (window.addEventListener) {{
+        window.addEventListener("popstate", reconcile);
+        window.addEventListener("resize", reconcile);
+      }}
+    }} catch (_) {{}}
+    try {{
+      if (typeof MutationObserver === "function" && document.documentElement) {{
+        var obs = new MutationObserver(reconcile);
+        obs.observe(document.documentElement, {{ attributes: true, subtree: true, childList: true }});
+      }}
+    }} catch (_) {{}}
+  }}
+
+  function boot() {{
+    reconcile();
+    installWatchers();
+  }}
+
   if (document.readyState === "loading") {{
-    document.addEventListener("DOMContentLoaded", mount, {{ once: true }});
+    document.addEventListener("DOMContentLoaded", boot, {{ once: true }});
   }} else {{
-    mount();
+    boot();
   }}
 }})();
 """
@@ -1113,8 +1365,8 @@ def ecosystem_surfaces(
             "url": "/api/search",
             "openawRoute": "/#app=aithersearch",
             "localPort": 8114,
-            "installCmd": "adk search 'AitherOS architecture'",
-            "repoUrl": "https://github.com/Aitherium",
+            "installCmd": "adk discover query 'AitherOS architecture'",
+            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "openaw",
             "action": "openbuiltin",
             "appSlug": "aithersearch",
@@ -1156,7 +1408,7 @@ def ecosystem_surfaces(
             "url": "https://aitherium.com/shop",
             "openawRoute": "/#app=aithershop",
             "installCmd": "adk pack list",
-            "repoUrl": "https://github.com/Aitherium",
+            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aithershop",
@@ -1178,7 +1430,7 @@ def ecosystem_surfaces(
             "openawRoute": "/#app=mcp-portal",
             "localPort": 8182,
             "installCmd": "adk mcp status",
-            "repoUrl": "https://github.com/Aitherium",
+            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "mcp-portal",
@@ -1306,7 +1558,7 @@ def ecosystem_surfaces(
             "url": "/#app=aithercanvas",
             "openawRoute": "/#app=aithercanvas",
             "installCmd": "adk pack enable aithercanvas",
-            "repoUrl": "https://github.com/Aitherium",
+            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aithercanvas",
@@ -1327,7 +1579,7 @@ def ecosystem_surfaces(
             "url": "/#app=forge-ide",
             "openawRoute": "/#app=forge-ide",
             "installCmd": "adk doctor && awgit status",
-            "repoUrl": "https://github.com/Aitherium",
+            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "forge-ide",
@@ -1348,7 +1600,7 @@ def ecosystem_surfaces(
             "url": "/#app=prometheus",
             "openawRoute": "/#app=prometheus",
             "installCmd": "awpredict engines",
-            "repoUrl": "https://github.com/Aitherium",
+            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "prometheus",
@@ -1390,7 +1642,7 @@ def ecosystem_surfaces(
             "url": "/#app=aithermesh",
             "openawRoute": "/#app=aithermesh",
             "installCmd": "adk agents ls",
-            "repoUrl": "https://github.com/Aitherium",
+            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aithermesh",
@@ -1407,7 +1659,10 @@ def ecosystem_surfaces(
             "status": "Preview",
             "comingSoon": False,
             "domainNote": "Local headless/headed pilot daemon on 127.0.0.1:8132 · 12 pilot_* tools",
-            "summary": "Autonomous local browser with 12 pilot_* MCP tools for live navigation, DOM extraction, screenshots, and paired awconnect sessions.",
+            "summary": (
+                "Autonomous local browser with 12 pilot_* MCP tools for live navigation, "
+                "DOM extraction, screenshots, and paired awcopilot (formerly awconnect) sessions."
+            ),
             "url": "/#app=aitherbrowser",
             "openawRoute": "/#app=aitherbrowser",
             "localPort": 8132,
@@ -1430,10 +1685,10 @@ def ecosystem_surfaces(
             "comingSoon": False,
             "domainNote": "Native tray avatar, Decision Cards & browser bridge for Windows/Linux/macOS",
             "summary": "Native desktop companion bringing AitherOS tray presence, human-confirmed Decision Cards, local file connectors, and browser bridge to your OS.",
-            "url": "https://github.com/Aitherium/aitheros-ui/releases",
+            "url": "https://github.com/Aitherium/awdesk/releases",
             "openawRoute": "/#app=awdesk",
             "installCmd": "awdesk --tray",
-            "repoUrl": "https://github.com/Aitherium/aitheros-ui",
+            "repoUrl": "https://github.com/Aitherium/awdesk",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "awdesk",
@@ -1454,7 +1709,7 @@ def ecosystem_surfaces(
             "url": "https://app.aitherium.com/",
             "openawRoute": "/#app=aitheros",
             "installCmd": "pip install awdk && adk doctor",
-            "repoUrl": "https://github.com/Aitherium",
+            "repoUrl": "https://github.com/Aitherium/AitherOS",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "aitheros",
@@ -1507,24 +1762,31 @@ def ecosystem_surfaces(
         },
         {
             "id": "awconnect",
-            "name": "awconnect",
+            "name": "awcopilot",
             "ab": "Cn",
             "category": "Browser Bridge",
             "status": "Preview",
             "comingSoon": False,
-            "domainNote": "Chrome extension pairing your live browser tabs to local AitherOS daemons",
-            "summary": "Zero-cloud Chrome extension securely pairing active browser tabs and authenticated sessions to your local AitherOS / awdesk / AitherBrowser daemon.",
+            "domainNote": (
+                "Chrome extension (formerly awconnect) pairing live browser tabs "
+                "to local AitherOS daemons"
+            ),
+            "summary": (
+                "Zero-cloud Chrome extension (formerly awconnect) securely pairing "
+                "active browser tabs and authenticated sessions to your local "
+                "AitherOS / awdesk / AitherBrowser daemon."
+            ),
             "url": "/#app=awconnect",
             "openawRoute": "/#app=awconnect",
-            "installCmd": "adk awconnect install",
-            "repoUrl": "https://github.com/Aitherium/awpack/tree/main/packs/awconnect",
+            "installCmd": "adk pack enable awconnect",
+            "repoUrl": "https://github.com/Aitherium/awcopilot",
             "projectSlug": "aitherium",
             "action": "openbuiltin",
             "appSlug": "awconnect",
-            "searchPrompt": "awconnect Chrome extension local AI daemon bridge",
+            "searchPrompt": "awcopilot awconnect Chrome extension local AI daemon bridge",
             "researchPrompt": "Native messaging and WebSocket pairing security for browser-to-local-daemon extensions",
             "crossLinks": ["aitherbrowser", "awdesk", "aithersearch", "aionyn"],
-            "keywords": "awconnect chrome extension browser bridge pair local daemon",
+            "keywords": "awcopilot awconnect chrome extension browser bridge pair local daemon",
         },
         {
             "id": "awpack",
@@ -1554,9 +1816,9 @@ def ecosystem_surfaces(
             "category": "Open Network & Identity",
             "status": "Live (beta)",
             "comingSoon": False,
-            "domainNote": "Live at aionyn.aitherium.com · Official Discord discord.gg/yqrNGtm2jG",
+            "domainNote": "Live at aionyn.com · Official Discord discord.gg/yqrNGtm2jG",
             "summary": "The open network where reputation is earned: public Aither Spaces, community worlds, forums, Lockbox vault, and one-click Aitherium OIDC identity.",
-            "url": "https://aionyn.aitherium.com/",
+            "url": "https://aionyn.com/",
             "discordInviteUrl": "https://discord.gg/yqrNGtm2jG",
             "discordGuildId": "1572098096093995028",
             "openawRoute": "/#app=aionyn",

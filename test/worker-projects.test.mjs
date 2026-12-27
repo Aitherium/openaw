@@ -365,7 +365,7 @@ test('private project lifecycle: create, strict non-member isolation, invite acc
   })
   assert.equal(invRes.status, 201)
   const inv = await invRes.json()
-  assert.ok(inv.token && inv.invite_url.includes(`#invite=${inv.token}`))
+  assert.ok(inv.token && inv.invite_url.includes(`/invite/${inv.token}`) && inv.hash_invite_url.includes(`#invite=${inv.token}`))
 
   // 7. Roger accepts the invite -> sees project, members, messages, and can post!
   const accRes = await apiReq('POST', `/api/invites/${inv.token}/accept`, { cookie: 'sess_roger', body: {} })
@@ -422,7 +422,7 @@ test('private project lifecycle: create, strict non-member isolation, invite acc
 
   const mcpInv = await mcpCall('oaw_pat_david_read_write_token_000001', 'create_invite', { project: 'mcp-private-lab', role: 'contributor', max_uses: 2 })
   assert.equal(mcpInv.result.isError, false)
-  assert.ok(mcpInv.result.structuredContent.invite_url.includes('#invite='))
+  assert.ok(mcpInv.result.structuredContent.invite_url.includes('/invite/') && String(mcpInv.result.structuredContent.hash_invite_url || '').includes('#invite='))
 
   // 12. Revoked invite fails with 404
   const inv2 = await (await apiReq('POST', '/api/projects/aitheros-enterprise-pilot/invites', {
@@ -819,7 +819,7 @@ test('AitherIdentity RFC 8628 device-flow Bearer token authenticates /api/*, /mc
     assert.equal(inv.status, 201, await inv.clone().text())
     const invJson = await inv.json()
     const invUrl = invJson.invite_url || invJson.url || ''
-    assert.ok(invUrl.includes('#invite='), `expected #invite= in ${JSON.stringify(invJson)}`)
+    assert.ok(invUrl.includes('/invite/') && String(invJson.hash_invite_url || '').includes('#invite='), `expected /invite/ and hash_invite_url #invite= in ${JSON.stringify(invJson)}`)
 
     // 5. Works on /mcp as well
     const mcpRes = await req('POST', '/mcp', {

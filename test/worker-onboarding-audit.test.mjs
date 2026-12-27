@@ -39,7 +39,7 @@ const STATIC_ADK_COMMANDS = new Set([
   'eval', 'acp', 'shell', 'platform', 'listen', 'sync', 'train', 'jobs', 'briefs',
   'notebook', 'wm', 'graph', 'baseline', 'tui',
   // Dynamically registered in awdk/adk/cli.py via helper modules:
-  'byok', 'forge', 'brain', 'tier', 'awzeal', 'mail', 'gpu', 'inference', 'vs', 'free-cloud', 'solve',
+  'byok', 'enterprise', 'forge', 'brain', 'tier', 'awzeal', 'mail', 'gpu', 'inference', 'vs', 'free-cloud', 'solve',
 ])
 
 const FORBIDDEN_ADK_COMMANDS = new Set(['business', 'partner', 'eject', 'daemon', 'ide', 'search'])
@@ -50,7 +50,7 @@ function loadVerifiedAdkCommands() {
   const cliSrc = readFileSync(cliPath, 'utf8')
   const cmds = new Set([
     // Dynamically registered parsers imported into cli.py:
-    'byok', 'forge', 'brain', 'tier', 'awzeal', 'mail', 'gpu', 'inference', 'vs', 'free-cloud', 'solve',
+    'byok', 'enterprise', 'forge', 'brain', 'tier', 'awzeal', 'mail', 'gpu', 'inference', 'vs', 'free-cloud', 'solve',
   ])
   for (const m of cliSrc.matchAll(/sub\.add_parser\(\s*["']([a-z0-9][a-z0-9_-]*)["']/g)) {
     cmds.add(m[1])

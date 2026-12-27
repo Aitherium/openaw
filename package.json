@@ -5,5 +5,8 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "build:og": "python3 tools/build-og-assets.py"
+  },
+  "dependencies": {
+    "exa-js": "^2.31.0"
   }
 }

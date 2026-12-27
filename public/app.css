@@ -419,6 +419,19 @@ body:not(.is-demo){--banner:0px}
 .entry-depth.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
 .entry-depth-link{border:0;background:transparent;color:var(--accent);font:12px var(--mono);padding:3px 6px}
 .entry-depth-link:hover{text-decoration:underline}
+.exa-byok-card{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--side)}
+.exa-byok-row{display:flex;gap:8px;align-items:center}
+.exa-byok-row input{flex:1;min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:var(--ink);font:13px var(--mono)}
+.exa-byok-row input:focus{outline:none;border-color:var(--accent)}
+.exa-live-card{padding:12px 14px;border:1px solid var(--accent);border-radius:12px;background:var(--paper)}
+.exa-live-log{max-height:180px;overflow-y:auto;padding:8px 10px;border-radius:8px;background:var(--side);border:1px solid var(--line);font:12px/1.5 var(--mono);color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.exa-live-row{word-break:break-word}
+.exa-billing-pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--accent-soft);color:var(--accent);font:600 11px var(--mono)}
+.exa-followup-bar{display:flex;gap:8px;margin-top:10px}
+.exa-followup-bar input{flex:1;min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:8px 11px;color:var(--ink);font-size:13px}
+.exa-followup-bar input:focus{outline:none;border-color:var(--accent)}
+.exa-struct-box{margin-top:10px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:var(--side)}
+.exa-struct-box summary{cursor:pointer;font:600 12px var(--mono);color:var(--accent)}
 .conn-explore-btn{border-style:dashed;border-color:var(--accent);color:var(--accent);font-weight:600}
 .conn-explore-btn:hover{background:var(--accent-soft)}
 .modal.conn-modal{width:min(760px,95vw);max-height:86dvh;display:none;flex-direction:column}

@@ -29,7 +29,7 @@ import { ensureSignxTables, createSignxRoutes, SIGNX_MCP_TOOLS, handleSignxMcpTo
 import { ensureGidoraTables, createGidoraRoutes, GIDORA_MCP_TOOLS, handleGidoraMcpTool, GIDORA_OPENAPI_PATHS } from "./workspace-gidora.js";
 import { ensureDevTables, createDevRoutes, findProjectForGithubRepo, syncPrPreviewFromWebhook, DEV_MCP_TOOLS, handleDevMcpTool, DEV_OPENAPI_PATHS } from "./workspace-dev.js";
 import { extractAitheriumBearer, handleWalletPage, handleWalletRoute, WALLET_MCP_TOOLS, handleWalletMcpTool, WALLET_OPENAPI_PATHS } from "./workspace-wallet.js";
-import { EXA_LLM_SYSTEM_PROMPT_GUIDANCE, EXA_MCP_TOOLS, EXA_OPENAPI_PATHS, handleExaMcpTool, handleExaRoute, exaEdgeSearch, hasExaKey } from "./workspace-exa.js";
+import { EXA_LLM_SYSTEM_PROMPT_GUIDANCE, EXA_MCP_TOOLS, EXA_OPENAPI_PATHS, ExaValidationError, extractExaByokHeader, handleExaMcpTool, handleExaRoute, exaEdgeSearch, hasExaKey } from "./workspace-exa.js";
 import { MAX_LINKEDIN_UPLOAD_BYTES, canonicalLinkedInUrl, parseLinkedInFile } from "./linkedin-import.js";
 import { STUDIO_THEMES, STUDIO_MODELS, lintStudioBundle, parseLlmFileBlocks, ensureStudioTables, handleStudioRoute } from "./studio-platform.js";
 import { STUDIO_PLANS, CONNECTOR_SKU_MAP, ensureCommerceTables, checkBuildQuota, checkRuntimeQuota, checkProjectPublishQuota, getKvQuotaBytes, handleStudioCommerceRoute } from "./studio-commerce.js";
@@ -5673,7 +5673,8 @@ async function handleMcp(req, env, ctx) {
         if (!tool) return rpcError(msg.id, -32602, `Unknown tool: ${name}`);
         try {
           const bearerToken = user && user.auth_via === "aitherium_bearer" ? extractAitheriumBearer(req) : null;
-          const data = await callTool(name, args, { env, ctx, user, bearerToken });
+          const exaByokKey = extractExaByokHeader(req);
+          const data = await callTool(name, args, { env, ctx, user, bearerToken, exaByokKey });
           return wrap({ content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: data, isError: false });
         } catch (e) {
           return wrap({ content: [{ type: "text", text: e.message || "Tool failed" }], isError: true });
@@ -5705,7 +5706,7 @@ async function projectCtx(env, user, slug) {
   return { project, membership };
 }
 __name(projectCtx, "projectCtx");
-async function callTool(name, args, { env, ctx, user , bearerToken = null }) {
+async function callTool(name, args, { env, ctx, user, bearerToken = null, exaByokKey = null }) {
   if (name === "openaw_genesis_manifest") {
     return handleGenesisMcpTool(name, args, { origin: appOrigin(env) || "https://www.openaw.org" });
   }
@@ -6054,7 +6055,9 @@ async function callTool(name, args, { env, ctx, user , bearerToken = null }) {
   if (plutusMcpOut !== null) return plutusMcpOut;
   const pluginsMcpOut = await handlePluginsMcpTool(name, args, { env, user, need, ToolError, isSiteAdmin, appOrigin });
   if (pluginsMcpOut !== null) return pluginsMcpOut;
-  const exaMcpOut = await handleExaMcpTool(name, args, { env, ctx, ToolError, indexIntoEdgeWorldModel });
+  const walletMcpOut = await handleWalletMcpTool(name, args, { env, user, bearerToken, ToolError });
+  if (walletMcpOut !== null) return walletMcpOut;
+  const exaMcpOut = await handleExaMcpTool(name, args, { env, ctx, user, exaByokKey, ToolError, indexIntoEdgeWorldModel });
   if (exaMcpOut !== null) return exaMcpOut;
   throw new ToolError("Unknown tool");
 }
@@ -8303,17 +8306,18 @@ async function writeEdgeSearchCache(env, cacheKey, kind, query, payloadObj) {
 }
 __name(writeEdgeSearchCache, "writeEdgeSearchCache");
 
-async function edgeWebSearchFallback(query, limit = 8, fetchImpl = fetch, env = null, { objective = "", type = "auto" } = {}) {
+async function edgeWebSearchFallback(query, limit = 8, fetchImpl = fetch, env = null, { objective = "", type = "auto", apiKey = null, billingSource = "platform" } = {}) {
   const q = String(query || "").trim().slice(0, 300);
   if (!q) return { results: [], provider: "none" };
-  // 0. Exa API primary semantic search when EXA_API_KEY is configured
-  if (hasExaKey(env)) {
+  // 0. Exa API primary semantic search when BYOK key or EXA_API_KEY is configured
+  if (apiKey || hasExaKey(env)) {
     try {
-      const exaRes = await exaEdgeSearch(q, { objective, type }, env, fetchImpl);
+      const exaRes = await exaEdgeSearch(q, { objective, type, apiKey, billingSource }, env, fetchImpl);
       if (exaRes && Array.isArray(exaRes.results) && exaRes.results.length > 0) {
         return {
           results: exaRes.results.slice(0, limit),
           provider: "exa",
+          billing_source: exaRes.billing_source || billingSource,
           requestId: exaRes.requestId || null,
           output: exaRes.output
         };
@@ -8454,15 +8458,21 @@ async function edgeSynthesizeAnswer(query, results, env, fetchImpl = fetch) {
 }
 __name(edgeSynthesizeAnswer, "edgeSynthesizeAnswer");
 
-async function serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx) {
+async function serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx, { exaByokKey = null } = {}) {
   const started = Date.now();
-  if (cacheKey) {
+  const isByok = Boolean(exaByokKey);
+  if (cacheKey && !isByok) {
     const staleHit = await readEdgeSearchCache(env, cacheKey, { allowStale: true });
     if (staleHit) return json({ ...staleHit, cached: true, cache_layer: "openaw-d1-stale" }, 200);
   }
   const objective = parsedReq && typeof parsedReq.objective === "string" ? parsedReq.objective : "";
   const exaType = label === "research" && parsedReq && (parsedReq.depth === "standard" || parsedReq.depth === "deep") ? "deep" : "auto";
-  const fb = await edgeWebSearchFallback(rawQuery, 8, fetchImpl, env, { objective, type: exaType });
+  const fb = await edgeWebSearchFallback(rawQuery, 8, fetchImpl, env, {
+    objective,
+    type: exaType,
+    apiKey: exaByokKey,
+    billingSource: isByok ? "byok_header" : "platform"
+  });
   if (!fb.results.length) return null;
   const wantSynth = label === "research" || (parsedReq && (parsedReq.synthesize === true || parsedReq.mode === "synthesized"));
   const synth = wantSynth ? await edgeSynthesizeAnswer(rawQuery, fb.results, env, fetchImpl) : { answer: null, citations: [], engine: "none" };
@@ -8476,6 +8486,7 @@ async function serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheK
         edge_served: true,
         edge_engine: synth.engine,
         provider: fb.provider,
+        ...(fb.billing_source ? { billing_source: fb.billing_source } : {}),
         research_time_ms: Date.now() - started
       }
     : {
@@ -8490,9 +8501,10 @@ async function serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheK
         edge_engine: synth.engine,
         search_time_ms: Date.now() - started,
         provider: fb.provider,
+        ...(fb.billing_source ? { billing_source: fb.billing_source } : {}),
         total_results: fb.results.length
       };
-  if (cacheKey) {
+  if (cacheKey && !isByok) {
     const wt = writeEdgeSearchCache(env, cacheKey, label, rawQuery, payload);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(wt);
     else await wt;
@@ -8545,7 +8557,16 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
   const cacheSig = parsedReq && rawQuery
     ? `${label}:${rawQuery.toLowerCase()}:${parsedReq.mode || ""}:${parsedReq.depth || ""}:${parsedReq.synthesize ? 1 : 0}`
     : "";
-  const cacheKey = cacheSig && env && env.DB ? await sha256hex(cacheSig) : "";
+  let exaByokKey = null;
+  try {
+    exaByokKey = extractExaByokHeader(req);
+  } catch (err) {
+    if (err instanceof ExaValidationError) {
+      return errorResponse(err.status, err.code, err.message);
+    }
+    throw err;
+  }
+  const cacheKey = cacheSig && env && env.DB && !exaByokKey ? await sha256hex(cacheSig) : "";
   if (cacheKey && !(parsedReq && parsedReq.use_cache === false)) {
     const edgeHit = await readEdgeSearchCache(env, cacheKey);
     if (edgeHit) {
@@ -8554,13 +8575,11 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
   }
   await rateLimit(env.RL_WRITE, `${rlPrefix}:${clientIp(req)}`);
   if (
-    parsedReq &&
-    (parsedReq.provider === "exa" || parsedReq.engine === "exa") &&
     rawQuery &&
     rawQuery.length <= 512 &&
-    hasExaKey(env)
+    (exaByokKey || (parsedReq && (parsedReq.provider === "exa" || parsedReq.engine === "exa") && hasExaKey(env)))
   ) {
-    const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx);
+    const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx, { exaByokKey });
     if (edgeRes) return edgeRes;
   }
   const apiOrigin = (env.API_ORIGIN || "https://api.aitherium.com").replace(/\/$/, "");

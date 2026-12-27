@@ -696,7 +696,7 @@ def main() -> None:
                 PUBLIC_DIR / "icon-192.png", format="PNG", optimize=True, compress_level=9
             )
             # iOS apple-touch-icon requires opaque background
-            apple_bg = Image.new("RGBA", (180, 180), (14, 12, 9, 255))
+            apple_bg = Image.new("RGBA", (180, 180), (7, 8, 11, 255))
             apple_icon = base_rgba.resize((180, 180), Image.Resampling.LANCZOS)
             apple_bg.alpha_composite(apple_icon)
             apple_bg.convert("RGB").save(
