@@ -126,24 +126,55 @@ test('GET/OPTIONS /constellation-bar.js serves CORS + cross-origin CORP headers 
   const m = body.match(/var CONSTELLATION_BAR = (\{[\s\S]*?\});/)
   assert.ok(m, 'constellation-bar.js must declare parseable CONSTELLATION_BAR JSON')
   const cfg = JSON.parse(m[1])
-  assert.equal(cfg.pills.length, 8)
+  assert.equal(cfg.pills.length, 13)
   const byId = Object.fromEntries(cfg.pills.map((p) => [p.id, p.href]))
   assert.deepEqual(byId, {
     home: 'https://aitherium.com/',
+    aitheros: 'https://aitherium.io/',
+    liveos: 'https://aitherium.com/os/',
+    docs: 'https://docs.aitherium.com/',
+    developers: 'https://developer.aitherium.com/',
     workspaces: 'https://app.aitherium.com/',
     openaw: 'https://www.openaw.org/',
-    developers: 'https://developer.aitherium.com/',
+    nixmas: 'https://www.openaw.org/nixmas',
     partners: 'https://www.openaw.org/partners',
     discord: 'https://www.openaw.org/discord',
-    shadowbroker: 'https://www.openaw.org/grants#osint',
+    secbench: 'https://agentvs.ai/secbench',
+    shadowbroker: 'https://aithernet.aitherium.com/',
     foundation: 'https://aitherium.org/',
   })
   assert.equal(cfg.aionyn.label, 'Aionyn Vault')
-  assert.equal(cfg.aionyn.href, 'https://aionyn.aitherium.com/')
+  assert.equal(cfg.aionyn.href, 'https://aionyn.com/')
   assert.ok(cfg.registry && cfg.registry.public_bricks > 0)
 
   for (const bad of ['PTnskaWc', 'aitherium.com/forum', 'aitherium.com/ecosystem', 'eusyra.aitherium.com', 'shop.aitherium.com/packs', 'AitherOS/config']) {
     assert.equal(body.includes(bad), false, `constellation-bar.js must not contain ${bad}`)
+  }
+})
+
+test('sync-catalog.py generator stays in lockstep with committed constellation-bar.js (13 pills + suppression)', () => {
+  // Guards against scheduled ecosystem-surfaces.yml regenerations silently dropping pills
+  // or the Living OS / app-shell suppression logic from public/constellation-bar.js.
+  const gen = readFileSync(join(APP_ROOT, 'scripts', 'sync-catalog.py'), 'utf8')
+  const start = gen.indexOf('def build_constellation_bar_payload(')
+  const end = gen.indexOf('def render_constellation_bar_js(')
+  assert.ok(start > -1 && end > start, 'sync-catalog.py must define build/render constellation bar functions')
+  const builder = gen.slice(start, end)
+  const barText = readFileSync(join(PUBLIC_DIR, 'constellation-bar.js'), 'utf8')
+  const m = barText.match(/var CONSTELLATION_BAR = (\{[\s\S]*?\});/)
+  assert.ok(m, 'constellation-bar.js must declare parseable CONSTELLATION_BAR JSON')
+  const cfg = JSON.parse(m[1])
+  let lastIdx = -1
+  for (const pill of cfg.pills) {
+    const idIdx = builder.indexOf(`"id": "${pill.id}"`)
+    assert.ok(idIdx > -1, `sync-catalog.py must define constellation pill "${pill.id}"`)
+    assert.ok(idIdx > lastIdx, `sync-catalog.py pill "${pill.id}" must keep committed order`)
+    lastIdx = idIdx
+    assert.ok(builder.includes(`"href": "${pill.href}"`), `sync-catalog.py must emit href ${pill.href}`)
+  }
+  for (const fn of ['function shouldSuppress()', 'function unmount()', 'function reconcile()', 'function installWatchers()', 'function boot()']) {
+    assert.ok(barText.includes(`${fn} {`), `constellation-bar.js must include ${fn}`)
+    assert.ok(gen.includes(`${fn} {{`), `sync-catalog.py renderer must emit ${fn}`)
   }
 })
 
@@ -238,9 +269,9 @@ test('SSR /s/occupysaas and /p/aitherium-security mount constellation-bar.js and
     const requiredLinks = [
       '/constellation-bar.js',
       'https://developer.aitherium.com/partners',
-      'https://aionyn.aitherium.com/',
+      'https://aionyn.com/',
       'https://aitherium.org/',
-      '/grants#osint',
+      'https://aithernet.aitherium.com/',
       'https://www.openaw.org/discord',
     ]
 
@@ -351,4 +382,178 @@ test('worldProjectsFor deduplicates live D1 Spaces against static ecosystem cata
   assert.equal(aitherItems.find((it) => normProjectKey(it.id) === 'eusyra')?.badge, 's/eusyra')
   assert.equal(aitherItems.find((it) => normProjectKey(it.id) === 'aionyn')?.badge, 's/aionyn')
   assert.ok(appJs.includes('const usedSpaceKeys = new Set()'), 'constellation directory must deduplicate spaceProjects against eco catalog')
+})
+
+test('constellation-bar.js suppresses itself in Living OS, phone app shell, Android WebView, iframes, and SPA transitions', () => {
+  const barSrc = readFileSync(join(PUBLIC_DIR, 'constellation-bar.js'), 'utf8')
+
+  function runInFakeDom({
+    hostname = 'aitherium.com',
+    pathname = '/',
+    search = '',
+    innerWidth = 1280,
+    framed = false,
+    userAgent = 'Mozilla/5.0',
+    standalone = false,
+    docAttrs = [],
+    docClasses = [],
+    selectors = [],
+  } = {}) {
+    const attrs = new Set(docAttrs)
+    const classes = new Set(docClasses)
+    const cssProps = {}
+    const children = []
+    let mountedEl = null
+    let mutationCb = null
+    const listeners = {}
+
+    const makeEl = (tag) => {
+      const elAttrs = {}
+      const el = {
+        tagName: tag.toUpperCase(),
+        id: '',
+        className: '',
+        textContent: '',
+        href: '',
+        style: { cssText: '' },
+        parentNode: null,
+        children: [],
+        classList: { add() {}, contains: () => false },
+        setAttribute(k, v) { elAttrs[k] = String(v) },
+        getAttribute(k) { return k in elAttrs ? elAttrs[k] : null },
+        hasAttribute(k) { return k in elAttrs },
+        appendChild(child) {
+          child.parentNode = el
+          el.children.push(child)
+          return child
+        },
+        removeChild(child) {
+          const i = el.children.indexOf(child)
+          if (i >= 0) el.children.splice(i, 1)
+          child.parentNode = null
+          if (child === mountedEl) mountedEl = null
+        },
+        attachShadow() { return makeEl('shadow-root') },
+      }
+      return el
+    }
+
+    const body = makeEl('body')
+    const origAppend = body.appendChild.bind(body)
+    body.appendChild = (child) => {
+      origAppend(child)
+      if (child.id === 'aither-constellation-bar') mountedEl = child
+      children.push(child)
+      return child
+    }
+
+    const docEl = {
+      hasAttribute: (k) => attrs.has(k),
+      setAttribute: (k) => { attrs.add(k) },
+      classList: { contains: (c) => classes.has(c) },
+      style: { setProperty: (k, v) => { cssProps[k] = v } },
+    }
+
+    const selectorSet = new Set(selectors)
+    const doc = {
+      readyState: 'complete',
+      documentElement: docEl,
+      body,
+      getElementById: (id) => (mountedEl && mountedEl.id === id ? mountedEl : null),
+      querySelector: (sel) => {
+        for (const part of String(sel).split(',')) {
+          if (selectorSet.has(part.trim())) return makeEl('div')
+        }
+        return null
+      },
+      createElement: (tag) => makeEl(tag),
+      addEventListener() {},
+    }
+
+    const loc = { hostname, pathname, search }
+    const win = {
+      location: loc,
+      innerWidth,
+      navigator: { userAgent, standalone: false },
+      matchMedia: (q) => ({ matches: standalone && q.includes('display-mode: standalone') }),
+      addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn) },
+      history: {
+        pushState(_state, _title, url) {
+          if (typeof url === 'string') loc.pathname = url
+        },
+        replaceState(_state, _title, url) {
+          if (typeof url === 'string') loc.pathname = url
+        },
+      },
+    }
+    win.self = win
+    win.top = framed ? {} : win
+
+    class FakeMutationObserver {
+      constructor(cb) { mutationCb = cb }
+      observe() {}
+    }
+
+    const timers = []
+    const fakeSetTimeout = (fn) => { timers.push(fn); return timers.length }
+
+    const run = new Function('window', 'document', 'MutationObserver', 'setTimeout', barSrc)
+    run(win, doc, FakeMutationObserver, fakeSetTimeout)
+    return {
+      isMounted: () => !!doc.getElementById('aither-constellation-bar'),
+      cssProps,
+      win,
+      attrs,
+      selectorSet,
+      triggerMutation: () => { if (mutationCb) mutationCb() },
+      flushTimers: () => { while (timers.length) timers.shift()() },
+    }
+  }
+
+  // Public marketing & openAW desktop pages still mount cleanly
+  const marketing = runInFakeDom({ hostname: 'aitherium.com', pathname: '/', innerWidth: 1280 })
+  assert.equal(marketing.isMounted(), true, 'aitherium.com desktop landing must mount constellation bar')
+  assert.equal(marketing.cssProps['--aither-cbar-h'], '0px')
+
+  const openawApp = runInFakeDom({ hostname: 'www.openaw.org', pathname: '/', innerWidth: 1280, selectors: ['.app'] })
+  assert.equal(openawApp.isMounted(), true, 'openaw.org desktop .app must mount constellation bar')
+  assert.equal(openawApp.cssProps['--aither-cbar-h'], '26px')
+
+  // Screenshot 1: mobile PhoneHome on app.aitherium.com/ (both DOM marker and mobile viewport)
+  const phoneHomeDom = runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/', innerWidth: 1280, selectors: ['[data-os-phone-home]'] })
+  assert.equal(phoneHomeDom.isMounted(), false, 'PhoneHome ([data-os-phone-home]) must suppress constellation bar')
+  assert.equal(phoneHomeDom.cssProps['--aither-cbar-h'], '0px')
+
+  const mobileAppHost = runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/', innerWidth: 390 })
+  assert.equal(mobileAppHost.isMounted(), false, 'app.aitherium.com on mobile viewport (<900px) must suppress constellation bar')
+
+  // Screenshot 2: /decide inside Living OS INBOX iframe AND direct /decide
+  const framedDecide = runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/decide', innerWidth: 390, framed: true })
+  assert.equal(framedDecide.isMounted(), false, 'framed /decide iframe must suppress constellation bar')
+
+  const directDecide = runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/decide', innerWidth: 1280 })
+  assert.equal(directDecide.isMounted(), false, '/decide route must suppress constellation bar')
+
+  // Native Android app, standalone PWA, html[data-app-shell], Living OS [data-aither-os], /os/
+  assert.equal(runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/', userAgent: 'Mozilla/5.0 AitherAndroid/0.5.7 AitherOS' }).isMounted(), false)
+  assert.equal(runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/', docAttrs: ['data-host'] }).isMounted(), false)
+  assert.equal(runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/', docAttrs: ['data-app-shell'] }).isMounted(), false)
+  assert.equal(runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/', standalone: true }).isMounted(), false)
+  assert.equal(runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/', selectors: ['[data-aither-os]'] }).isMounted(), false)
+  assert.equal(runInFakeDom({ hostname: 'aitherium.com', pathname: '/os/' }).isMounted(), false)
+
+  // SPA navigation from desktop /login -> /os unmounts previously mounted bar
+  const spa = runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/login', innerWidth: 1280 })
+  assert.equal(spa.isMounted(), true, 'desktop /login initially mounts bar')
+  spa.win.history.pushState({}, '', '/os')
+  spa.flushTimers()
+  assert.equal(spa.isMounted(), false, 'SPA navigation to /os must unmount constellation bar')
+  assert.equal(spa.cssProps['--aither-cbar-h'], '0px')
+
+  // Hydration flipping html[data-app-shell] unmounts previously mounted bar
+  const hydrated = runInFakeDom({ hostname: 'aitherium.com', pathname: '/', innerWidth: 1280 })
+  assert.equal(hydrated.isMounted(), true)
+  hydrated.attrs.add('data-app-shell')
+  hydrated.triggerMutation()
+  assert.equal(hydrated.isMounted(), false, 'adding data-app-shell after mount must unmount constellation bar')
 })

@@ -31,6 +31,7 @@
 <script defer src="/constellation-bar.js?v=20261203h"></script>
 <script defer src="/openaw-themes.js?v=20261207a"></script>
 <script type="module" src="/gigs.js?v=20261204b"></script>
+<script src="/webmcp.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main-content">Skip to content</a>
@@ -243,8 +244,8 @@
               <button type="button" class="copy-btn" data-copy="curl -s https://www.openaw.org/api/gigs/config">Copy</button>
             </div>
             <div class="cmd-row">
-              <code>adk pack validate awpack/packs/app-factory</code>
-              <button type="button" class="copy-btn" data-copy="adk pack validate awpack/packs/app-factory">Copy</button>
+              <code>adk pack install app-factory &amp;&amp; adk pack enable app-factory</code>
+              <button type="button" class="copy-btn" data-copy="adk pack install app-factory && adk pack enable app-factory">Copy</button>
             </div>
             <div class="cmd-row">
               <code>MCP tools: gigs_list · gigs_post · gigs_claim · gigs_submit</code>

@@ -5,13 +5,14 @@
 #
 # Never commit real `wrangler.toml` files, `.dev.vars`, or Cloudflare secrets.
 #
-# Optional Secrets (set via `wrangler secret put <NAME>`, never committed):
-#   - TURNSTILE_SECRET         (required whenever TURNSTILE_SITE_KEY is set; omit both to disable Turnstile on local/private self-hosts)
-#   - GITHUB_CLIENT_SECRET     (optional: required alongside GITHUB_CLIENT_ID to enable GitHub OAuth / repo linking)
-#   - GITHUB_WEBHOOK_SECRET    (optional: required to verify incoming GitHub webhooks)
-#
-# Note: openAW uses public OIDC + PKCE (S256) and 256-bit D1-backed session hashes,
-# so neither SESSION_SECRET nor AITHERIUM_OIDC_CLIENT_SECRET is required.
+# Secrets (set via `wrangler secret put <NAME>`, never committed):
+#   - GITHUB_CLIENT_SECRET
+#   - GITHUB_WEBHOOK_SECRET
+#   - TURNSTILE_SECRET
+#   - AITHERIUM_OIDC_CLIENT_SECRET
+#   - ZEROAUTHY_OIDC_CLIENT_SECRET
+#   - SESSION_SECRET
+#   - EXA_API_KEY
 
 name = "openaw"
 main = "src/worker.js"
@@ -44,7 +45,11 @@ run_worker_first = true
 binding = "DB"
 database_name = "openaw"
 database_id = "00000000-0000-0000-0000-000000000000"
-migrations_dir = "migrations"
+
+[[d1_databases]]
+binding = "A30LINK_DB"
+database_name = "a30link"
+database_id = "00000000-0000-0000-0000-000000000000"
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -75,28 +80,13 @@ APP_VERSION = "beta-1"
 API_ORIGIN = "https://api.example.org"
 GATEWAY_ORIGIN = "https://mcp.example.org"
 WEIGHTS_ORIGIN = "https://weights.example.org"
+PLUTUS_TENANT_ROUTER_ORIGIN = "https://plutus-tenants.example.org"
 AWZEAL_RUNTIME = "awzeal-edge-v1"
+GITHUB_CLIENT_ID = "YOUR_GITHUB_CLIENT_ID"
 MIN_GITHUB_ACCOUNT_DAYS = "7"
-
-# Identity & Admin (OIDC + PKCE S256 — defaults to AitherIdentity if omitted):
-# AITHERIUM_OIDC_ISSUER = "https://idp.example.org/identity"
-# AITHERIUM_OIDC_CLIENT_ID = "openaw-selfhosted"
-# SITE_ADMIN_LOGINS = "alice,bob"
-
-# Optional GitHub OAuth / Repo Linking (also set GITHUB_CLIENT_SECRET via `wrangler secret put`):
-# GITHUB_CLIENT_ID = "YOUR_GITHUB_CLIENT_ID"
-
-# Optional Cloudflare Turnstile bot protection (also set TURNSTILE_SECRET via `wrangler secret put`):
-# TURNSTILE_SITE_KEY = "YOUR_TURNSTILE_SITE_KEY"
-# TURNSTILE_ACTION = "openaw_auth"
-
-# Optional external console / Blog Studio overrides (leave unset on independent self-hosts):
-# SHADOWBROKER_URL = "https://shadowbroker.example.org/"
-# BLOG_DEFAULT_ORIGIN = "https://blog.example.org"
-# VEIL_BLOG_RSS_URL = "https://blog.example.org/rss.xml"
-# BLOG_DEFAULT_SUBSTACK_URL = "https://example.substack.com/"
-# BLOG_DEFAULT_GITHUB_REPO = "your-org/your-blog-repo"
-# BLOG_DEFAULT_OWNER_LOGIN = "admin"
+TURNSTILE_SITE_KEY = "YOUR_TURNSTILE_SITE_KEY"
+ZEROAUTHY_OIDC_ISSUER = "https://zeroauthy.example.org"
+ZEROAUTHY_OIDC_CLIENT_ID = "openaw"
 
 # ── Preview environment ──────────────────────────────────────────────────────
 [env.preview]
@@ -124,7 +114,11 @@ run_worker_first = true
 binding = "DB"
 database_name = "openaw-preview"
 database_id = "00000000-0000-0000-0000-000000000000"
-migrations_dir = "migrations"
+
+[[env.preview.d1_databases]]
+binding = "A30LINK_DB"
+database_name = "a30link-preview"
+database_id = "00000000-0000-0000-0000-000000000000"
 
 [[env.preview.durable_objects.bindings]]
 name = "ROOMS"
@@ -151,10 +145,11 @@ APP_VERSION = "beta-1-preview"
 API_ORIGIN = "https://api.example.org"
 GATEWAY_ORIGIN = "https://mcp.example.org"
 WEIGHTS_ORIGIN = "https://weights.example.org"
+PLUTUS_TENANT_ROUTER_ORIGIN = "https://plutus-tenants.example.org"
 AWZEAL_RUNTIME = "awzeal-edge-v1"
+GITHUB_CLIENT_ID = "YOUR_GITHUB_CLIENT_ID"
 MIN_GITHUB_ACCOUNT_DAYS = "7"
+TURNSTILE_SITE_KEY = "YOUR_TURNSTILE_SITE_KEY"
+ZEROAUTHY_OIDC_ISSUER = "https://zeroauthy.example.org"
+ZEROAUTHY_OIDC_CLIENT_ID = "openaw"
 NOINDEX = "1"
-# AITHERIUM_OIDC_ISSUER = "https://idp.example.org/identity"
-# AITHERIUM_OIDC_CLIENT_ID = "openaw-preview"
-# SITE_ADMIN_LOGINS = "alice"
-# TURNSTILE_SITE_KEY = "YOUR_TURNSTILE_SITE_KEY"

@@ -77,7 +77,7 @@ function renderPackCard(pack) {
     card.appendChild(vWrap)
   }
 
-  const installCmd = pack.install_cmd || `([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/${pack.id} && adk pack enable ${pack.id}`
+  const installCmd = pack.install_cmd || `adk pack install ${pack.id} && adk pack enable ${pack.id}`
   const cmdRow = el('div', 'cmd-row')
   cmdRow.appendChild(el('code', '', installCmd))
   const copyBtn = el('button', 'copy-btn', 'Copy')
@@ -87,7 +87,7 @@ function renderPackCard(pack) {
   card.appendChild(cmdRow)
 
   const meta = el('div', 'pack-meta')
-  meta.appendChild(el('span', '', pack.notebook || `awpack/packs/${pack.id}/notebooks/`))
+  meta.appendChild(el('span', '', pack.notebook || `${pack.id} · .anb notebook`))
   meta.appendChild(el('span', '', 'Apache-2.0'))
   card.appendChild(meta)
 
@@ -132,7 +132,7 @@ const SCENARIOS = {
   invoice: {
     id: 'invoice',
     packId: 'smb-invoicing',
-    notebook: 'awpack/packs/smb-invoicing/notebooks/invoice_triage_workflow.anb',
+    notebook: 'smb-invoicing · notebooks/invoice_triage_workflow.anb',
     title: 'Invoice #INV-2048 — Duplicate Line Item Flagged',
     summary: 'Local triage parsed Pacific Mechanical Supply PDF and detected a duplicate $2,410.00 compressor labor line before accounting CSV export.',
     alert: 'Anomaly Gate: Duplicate line item removed in staged export ($4,820.00 -> $2,410.00). Click Approve to write local CSV or Reject to hold.',
@@ -153,7 +153,7 @@ const SCENARIOS = {
   order: {
     id: 'order',
     packId: 'smb-order-intake',
-    notebook: 'awpack/packs/smb-order-intake/notebooks/order_intake_workflow.anb',
+    notebook: 'smb-order-intake · notebooks/order_intake_workflow.anb',
     title: 'Inbound Quote #Q-8814 — Commercial HVAC Retrofit',
     summary: 'Extracted 6 line items and site delivery constraints from an inbound customer PDF email into structured JSON for local ERP intake.',
     alert: 'Order Gate: Confirm SKU pricing ($18,450.00 net-30) and delivery window before writing local ERP order CSV.',
@@ -174,7 +174,7 @@ const SCENARIOS = {
   followup: {
     id: 'followup',
     packId: 'smb-customer-followup',
-    notebook: 'awpack/packs/smb-customer-followup/notebooks/customer_followup_workflow.anb',
+    notebook: 'smb-customer-followup · notebooks/customer_followup_workflow.anb',
     title: '14-Day Stale Lead — Northside Facilities Group',
     summary: 'Scheduled awrise sweep identified an unanswered maintenance proposal from 14 days ago and drafted a concise check-in with two local calendar slots.',
     alert: 'Outbound Gate: Nothing sends without your click. Review draft message and calendar slots before queueing outbound email.',

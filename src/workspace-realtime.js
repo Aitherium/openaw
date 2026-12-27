@@ -322,10 +322,10 @@ async function listRelayBindings(env, project, channel = "") {
   return { bindings, active_binding: active };
 }
 
-function canConfigureRelay({ user, membership, project, can, isSiteAdmin, env }) {
+function canConfigureRelay({ user, membership, project, can, isSiteAdmin }) {
   if (!user) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
-  if (typeof can === "function" && can("lead", { user, membership, project, env })) return true;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
+  if (typeof can === "function" && can("lead", { user, membership, project })) return true;
   if (membership && ["owner", "lead"].includes(membership.role)) return true;
   return false;
 }
@@ -446,7 +446,7 @@ export function createRealtimeRoutes(deps) {
         : "online";
       const typing = Boolean(body.typing);
       const now = nowIso();
-      const role = (membership && membership.role) || (isSiteAdmin && isSiteAdmin(user, env) ? "lead" : "member");
+      const role = (membership && membership.role) || (isSiteAdmin && isSiteAdmin(user) ? "lead" : "member");
 
       await env.DB.prepare(
         `INSERT INTO workspace_presence
@@ -489,7 +489,7 @@ export function createRealtimeRoutes(deps) {
         project: { id: project.id, slug: project.slug, name: project.name },
         bindings,
         active_binding,
-        can_configure: canConfigureRelay({ user, membership, project, can, isSiteAdmin, env })
+        can_configure: canConfigureRelay({ user, membership, project, can, isSiteAdmin })
       });
     }],
 
@@ -497,7 +497,7 @@ export function createRealtimeRoutes(deps) {
     ["PUT", /^\/api\/projects\/([\w-]+)\/relay$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to configure AitherRelay bindings");
       const { project, membership } = await requireRead(env, user, slug);
-      if (!canConfigureRelay({ user, membership, project, can, isSiteAdmin, env })) {
+      if (!canConfigureRelay({ user, membership, project, can, isSiteAdmin })) {
         fail(403, "forbidden", "Only Space leads or owners can configure AitherRelay bindings");
       }
       await ensureRealtimeTables(env);

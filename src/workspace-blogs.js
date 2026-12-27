@@ -36,33 +36,6 @@ const DEFAULT_SUBSTACK_ARCHIVE = "https://aitherium.substack.com/api/v1/archive?
 const DEFAULT_SUBSTACK_URL = "https://aitherium.substack.com/";
 const DEFAULT_BLOG_ORIGIN = "https://blog.aitherium.com";
 
-function isFirstPartyBlogOrigin(env) {
-  const origin = String((env && env.APP_ORIGIN) || "").toLowerCase();
-  return !origin || origin.includes("openaw.org") || origin.includes("aitherium.com");
-}
-
-function blogDefaultConfig(env) {
-  const firstParty = isFirstPartyBlogOrigin(env);
-  const blogOrigin = String((env && env.BLOG_DEFAULT_ORIGIN) || (firstParty ? DEFAULT_BLOG_ORIGIN : "")).trim();
-  const veilFeed = String((env && env.VEIL_BLOG_RSS_URL) || (firstParty ? DEFAULT_VEIL_FEED : "")).trim();
-  const substackUrl = String((env && env.BLOG_DEFAULT_SUBSTACK_URL) || (firstParty ? DEFAULT_SUBSTACK_URL : "")).trim();
-  const substackArchive = String(
-    (env && env.SUBSTACK_ARCHIVE_URL) ||
-    (substackUrl ? substackArchiveFromUrl(substackUrl) : (firstParty ? DEFAULT_SUBSTACK_ARCHIVE : ""))
-  ).trim();
-  const githubRepo = String((env && env.BLOG_DEFAULT_GITHUB_REPO) || "").trim();
-  const ownerLogin = String((env && env.BLOG_DEFAULT_OWNER_LOGIN) || (firstParty ? "david" : "system")).trim();
-  let customDomain = "";
-  if (blogOrigin) {
-    try {
-      customDomain = sanitizeCustomDomain(new URL(blogOrigin).hostname);
-    } catch {
-      customDomain = "";
-    }
-  }
-  return { firstParty, blogOrigin, veilFeed, substackUrl, substackArchive, githubRepo, ownerLogin, customDomain };
-}
-
 const JOURNAL_ALIASES = new Set([
   "journal", "non-engineering", "non_engineering", "editorial", "dispatches",
   "dispatch", "founder", "stories", "story", "essays", "essay", "general",
@@ -78,7 +51,7 @@ const ENG_TAGS = new Set([
   "webgpu", "wasm", "benchmarks", "benchmark", "performance", "kernel",
   "security", "infrastructure", "infra", "deep-dive", "training",
   "fine-tuning", "world-model", "mcp", "dark-factory", "linux", "python",
-  "measured", "sub-1-bit", "ternary", "qat", "networking",
+  "measured", "dgx-spark", "sub-1-bit", "ternary", "qat", "networking",
   "docker", "podman", "systemd", "compiler", "rust", "c", "cpp", "simd",
   "debugging", "testing", "ci", "devops", "hardware", "autonomic",
   "distributed", "mesh", "llm", "local-inference", "rag", "graphrag",
@@ -99,7 +72,7 @@ const JOURNAL_TAGS = new Set([
 const HARD_ENG_TAGS = new Set([
   "cuda", "triton", "quantization", "kv-cache", "awzeal", "bonsai", "moe",
   "webgpu", "wasm", "benchmarks", "benchmark", "kernel", "fine-tuning",
-  "sub-1-bit", "ternary", "qat", "vram", "simd", "compiler",
+  "sub-1-bit", "ternary", "qat", "vram", "simd", "compiler", "dgx-spark",
   "inference", "training", "gpu", "measured", "deep-dive"
 ]);
 
@@ -460,9 +433,7 @@ function buildCanonicalPostUrl(site, postSlug, origin) {
     return `${base}/blog/${postSlug}`;
   }
   const sSlug = (site && site.slug) || DEFAULT_SITE_SLUG;
-  if (sSlug === DEFAULT_SITE_SLUG && site && site.website_url) {
-    return `${site.website_url.replace(/\/+$/, "")}/blog/${postSlug}`;
-  }
+  if (sSlug === DEFAULT_SITE_SLUG) return `${DEFAULT_BLOG_ORIGIN}/blog/${postSlug}`;
   return `${baseOrigin}/b/${encodeURIComponent(sSlug)}/${encodeURIComponent(postSlug)}`;
 }
 
@@ -592,34 +563,17 @@ export async function ensureBlogsTables(env) {
     }
   }
 
-  // Seed default publication idempotently (env-gated for self-hosted deployments)
+  // Seed default Aitherium publication idempotently
   const now = new Date().toISOString();
   const seedSecret = generateWebhookSecret();
-  const defaults = blogDefaultConfig(env);
-  const seedHostingMode = defaults.blogOrigin ? "hybrid" : "openaw_hosted";
-  const seedName = defaults.firstParty ? "Aitherium" : "openAW";
-  const seedDesc = defaults.firstParty
-    ? "Aitherium Engineering logs (blog.aitherium.com) and Journal founder/ecosystem essays (blog + Substack)."
-    : "Self-hosted openAW Dual-Blog Studio publication (Engineering & Journal tracks).";
   await env.DB.prepare(
     `INSERT OR IGNORE INTO blog_sites
      (slug, owner_id, owner_login, project_slug, name, description, hosting_mode, website_url, import_rss_url,
       substack_url, substack_track, eng_label, journal_label, publish_webhook_url, github_repo, webhook_secret, custom_domain, social_webhook_url, created_at, updated_at)
-     VALUES ('aitherium', 'system', ?, 'aitherium', ?, ?, ?, ?, ?, ?, 'journal', 'Engineering', 'Journal', '', ?, ?, ?, '', ?, ?)`
-  ).bind(
-    defaults.ownerLogin,
-    seedName,
-    seedDesc,
-    seedHostingMode,
-    defaults.blogOrigin,
-    defaults.veilFeed,
-    defaults.substackUrl,
-    defaults.githubRepo,
-    seedSecret,
-    defaults.customDomain,
-    now,
-    now
-  ).run();
+     VALUES ('aitherium', 'system', 'david', 'aitherium', 'Aitherium',
+             'Aitherium Engineering logs (blog.aitherium.com) and Journal founder/ecosystem essays (blog + Substack).',
+             'hybrid', ?, ?, ?, 'journal', 'Engineering', 'Journal', '', 'Aitherium/AitherOS', ?, 'blog.aitherium.com', '', ?, ?)`
+  ).bind(DEFAULT_BLOG_ORIGIN, DEFAULT_VEIL_FEED, DEFAULT_SUBSTACK_URL, seedSecret, now, now).run();
 
   try {
     await env.DB.prepare(
@@ -1052,7 +1006,7 @@ async function writebackPostToGithub(env, site, post, fetcher = globalThis.fetch
   const repoRaw = site && site.github_repo ? String(site.github_repo).trim() : "";
   if (!token || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repoRaw) || !post || !post.slug) return null;
   const safeSlug = slugifyBlog(post.slug);
-  const defaultPrefix = "content/blog";
+  const defaultPrefix = site.slug === DEFAULT_SITE_SLUG ? "AitherOS/apps/AitherVeil/content/blog" : "content/blog";
   const prefix = String((env && env.GITHUB_BLOG_WRITEBACK_PATH) || defaultPrefix)
     .replace(/\.\./g, "")
     .replace(/^\/+|\/+$/g, "");
@@ -1188,20 +1142,19 @@ async function computeCounts(env, siteSlug, includeDrafts) {
 export async function syncLiveBlogs(env, actorLogin = "system", opts = {}) {
   await ensureBlogsTables(env);
   const siteSlug = normalizeSiteSlug(opts.siteSlug || DEFAULT_SITE_SLUG);
-  const defaults = blogDefaultConfig(env);
   const site = (await getBlogSite(env, siteSlug)) || {
     slug: siteSlug,
     name: siteSlug,
-    hosting_mode: (siteSlug === DEFAULT_SITE_SLUG && defaults.blogOrigin) ? "hybrid" : "openaw_hosted",
-    website_url: siteSlug === DEFAULT_SITE_SLUG ? defaults.blogOrigin : "",
-    import_rss_url: siteSlug === DEFAULT_SITE_SLUG ? defaults.veilFeed : "",
-    substack_url: siteSlug === DEFAULT_SITE_SLUG ? defaults.substackUrl : "",
+    hosting_mode: siteSlug === DEFAULT_SITE_SLUG ? "hybrid" : "openaw_hosted",
+    website_url: siteSlug === DEFAULT_SITE_SLUG ? DEFAULT_BLOG_ORIGIN : "",
+    import_rss_url: siteSlug === DEFAULT_SITE_SLUG ? DEFAULT_VEIL_FEED : "",
+    substack_url: siteSlug === DEFAULT_SITE_SLUG ? DEFAULT_SUBSTACK_URL : "",
     substack_track: "journal"
   };
 
   const doFetch = opts.fetcher || globalThis.fetch;
-  const feedUrl = opts.feedUrl || site.import_rss_url || (siteSlug === DEFAULT_SITE_SLUG ? defaults.veilFeed : "");
-  const substackUrl = opts.substackArchiveUrl || substackArchiveFromUrl(site.substack_url) || (siteSlug === DEFAULT_SITE_SLUG ? defaults.substackArchive : "");
+  const feedUrl = opts.feedUrl || site.import_rss_url || (siteSlug === DEFAULT_SITE_SLUG ? ((env && env.VEIL_BLOG_RSS_URL) || DEFAULT_VEIL_FEED) : "");
+  const substackUrl = opts.substackArchiveUrl || substackArchiveFromUrl(site.substack_url) || (siteSlug === DEFAULT_SITE_SLUG ? ((env && env.SUBSTACK_ARCHIVE_URL) || DEFAULT_SUBSTACK_ARCHIVE) : "");
   const now = new Date().toISOString();
   const notes = [];
 
@@ -2462,18 +2415,6 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
     const siteForResp = canManage ? await ensureSiteWebhookSecret(env, site) : site;
     const formattedSite = formatSiteRow(siteForResp, origin, canManage);
 
-    const feeds = {
-      all: site.import_rss_url || formattedSite.urls.rss_all,
-      engineering: (site.slug === DEFAULT_SITE_SLUG && isFirstPartyBlogOrigin(env)) ? DEFAULT_VEIL_ENG_FEED : formattedSite.urls.rss_engineering,
-      journal: (site.slug === DEFAULT_SITE_SLUG && isFirstPartyBlogOrigin(env)) ? DEFAULT_VEIL_JOURNAL_FEED : formattedSite.urls.rss_journal,
-      openaw_engineering: formattedSite.urls.rss_engineering,
-      openaw_journal: formattedSite.urls.rss_journal,
-      json_feed: formattedSite.urls.json_feed,
-      hosted_blog: formattedSite.urls.hosted_blog,
-      substack: site.substack_url || "",
-      substack_import_rss: formattedSite.urls.substack_import_rss
-    };
-
     return json({
       ok: true,
       site: formattedSite,
@@ -2482,10 +2423,20 @@ export async function handleBlogsRoute(req, env, ctx, url, deps) {
       viewer: actor ? { login: actor.user.login, name: actor.user.name || actor.user.login } : null,
       counts,
       tracks: {
-        engineering: { ...BLOG_TRACK_INFO.engineering, label: site.eng_label || "Engineering", canonical_feed: feeds.engineering },
-        journal: { ...BLOG_TRACK_INFO.journal, label: site.journal_label || "Journal", canonical_feed: feeds.journal }
+        engineering: { ...BLOG_TRACK_INFO.engineering, label: site.eng_label || "Engineering" },
+        journal: { ...BLOG_TRACK_INFO.journal, label: site.journal_label || "Journal" }
       },
-      feeds,
+      feeds: {
+        all: site.import_rss_url || formattedSite.urls.rss_all,
+        engineering: site.slug === DEFAULT_SITE_SLUG ? DEFAULT_VEIL_ENG_FEED : formattedSite.urls.rss_engineering,
+        journal: site.slug === DEFAULT_SITE_SLUG ? DEFAULT_VEIL_JOURNAL_FEED : formattedSite.urls.rss_journal,
+        openaw_engineering: formattedSite.urls.rss_engineering,
+        openaw_journal: formattedSite.urls.rss_journal,
+        json_feed: formattedSite.urls.json_feed,
+        hosted_blog: formattedSite.urls.hosted_blog,
+        substack: site.substack_url || "",
+        substack_import_rss: formattedSite.urls.substack_import_rss
+      },
       last_sync: lastSync || null,
       posts: rows.map((r) => formatBlogRow(r, false, site, origin))
     });

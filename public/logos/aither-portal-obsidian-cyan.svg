@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="openAW — Open Access World">
+  <defs>
+    <radialGradient id="oaw-bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#141B24"/>
+      <stop offset="60%" stop-color="#0A0D12"/>
+      <stop offset="100%" stop-color="#050608"/>
+    </radialGradient>
+    <linearGradient id="oaw-platOuter" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E6EEF5"/>
+      <stop offset="45%" stop-color="#9BA8B8"/>
+      <stop offset="100%" stop-color="#5B6775"/>
+    </linearGradient>
+    <linearGradient id="oaw-silverInner" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#D4E2EC"/>
+      <stop offset="100%" stop-color="#7F92A4"/>
+    </linearGradient>
+    <radialGradient id="oaw-cyanGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#DDFDFF"/>
+      <stop offset="45%" stop-color="#6CE0E6"/>
+      <stop offset="100%" stop-color="#2BB5C0" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="oaw-glow" x="-120%" y="-120%" width="340%" height="340%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <!-- Obsidian Squircle -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#oaw-bg)" stroke="#24303D" stroke-width="4"/>
+  <!-- Fine Concentric Orbital Hairline -->
+  <circle cx="256" cy="264" r="184" fill="none" stroke="#5EC9CC" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 8"/>
+  <!-- Subtle Curved Horizon Arc -->
+  <path d="M 106 278 Q 256 236 406 278" fill="none" stroke="#6F8296" stroke-opacity="0.55" stroke-width="8" stroke-linecap="round"/>
+  <!-- Outer Open Orbital Arch (Platinum) -->
+  <path d="M 122 368 A 158 158 0 1 1 390 368" fill="none" stroke="url(#oaw-platOuter)" stroke-width="26" stroke-linecap="round"/>
+  <!-- Inner Tall Portal Arch (Frosted Silver) -->
+  <path d="M 190 388 L 190 258 A 66 66 0 0 1 322 258 L 322 388" fill="none" stroke="url(#oaw-silverInner)" stroke-width="24" stroke-linecap="round"/>
+  <!-- Apex Ice-Cyan Beacon -->
+  <circle cx="256" cy="106" r="24" fill="url(#oaw-cyanGlow)"/>
+  <circle cx="256" cy="106" r="14" fill="#A8FAFF" filter="url(#oaw-glow)"/>
+  <!-- Radiant 4-Point Ice-Cyan Star Core -->
+  <circle cx="256" cy="282" r="46" fill="url(#oaw-cyanGlow)"/>
+  <path d="M 256 232 Q 262 276 306 282 Q 262 288 256 332 Q 250 288 206 282 Q 250 276 256 232 Z" fill="#B8FBFF" filter="url(#oaw-glow)"/>
+</svg>

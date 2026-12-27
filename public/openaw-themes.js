@@ -8,6 +8,7 @@
   const SEASON_OPT_KEY = "openaw.theme.season2026";
   const SNOW_KEY = "openaw.snow";
   const THEMES = [
+    { id: "aither", label: "Aither", icon: "✦", tag: "cyan", snow: false },
     { id: "nixmas", label: "Nixmas", icon: "🎄", tag: "snow", snow: true },
     { id: "frost", label: "Frost", icon: "❄", tag: "snow", snow: true },
     { id: "hearth", label: "Hearth", icon: "🔥", tag: "warm", snow: false },

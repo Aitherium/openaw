@@ -144,7 +144,11 @@ function renderHeroProgress() {
   if (els.progressLabel) els.progressLabel.textContent = `${unlocked} / ${total} unlocked`;
   if (els.progressBarWrap) els.progressBarWrap.setAttribute("aria-valuenow", String(unlocked));
   if (els.progressFill) els.progressFill.style.width = `${pct}%`;
-  if (els.previewBadge) els.previewBadge.hidden = !state.data.preview_mode;
+  if (els.previewBadge) {
+    const isPreview = Boolean(state.data.preview_mode);
+    els.previewBadge.textContent = isPreview ? "PREVIEW MODE" : "";
+    els.previewBadge.hidden = !isPreview;
+  }
 
   const lockedNext = (state.data.days || []).find((d) => !d.time_unlocked);
   if (els.nextUnlockSub) {
@@ -208,6 +212,25 @@ function renderGrid() {
   els.grid.innerHTML = html;
 }
 
+function renderHighlightsList(items, extraClass = "") {
+  const list = Array.isArray(items) ? items.map((s) => String(s || "").trim()).filter(Boolean) : [];
+  if (!list.length) return "";
+  const cls = extraClass ? `modal-highlights ${extraClass}` : "modal-highlights";
+  let out = `<ul class="${cls}">`;
+  for (const item of list) {
+    const sep = item.indexOf(" — ");
+    if (sep > 0) {
+      const label = item.slice(0, sep).trim();
+      const detail = item.slice(sep + 3).trim();
+      out += `<li class="modal-hl-item"><strong>${esc(label)}</strong><span>${esc(detail)}</span></li>`;
+    } else {
+      out += `<li class="modal-hl-item"><span>${esc(item)}</span></li>`;
+    }
+  }
+  out += `</ul>`;
+  return out;
+}
+
 function openDayModal(dayNum, pushUrl = true) {
   const day = findDay(dayNum);
   if (!day || !els.modalBackdrop || !els.modalBody) return;
@@ -235,6 +258,8 @@ function openDayModal(dayNum, pushUrl = true) {
     const vidUrl = safeHttps(day.video_url);
     const vidVert = safeHttps(day.video_vertical_url);
     const posterUrl = safeHttps(day.poster_url);
+    const previewImg = safeHttps(day.preview_image);
+    const primaryLoc = safeHttps(day.location_url);
     if (vidUrl) {
       h += `<div class="modal-video-wrap">`;
       h += `<video class="modal-video" controls playsinline preload="metadata"${posterUrl ? ` poster="${esc(posterUrl)}"` : ""}>`;
@@ -248,8 +273,70 @@ function openDayModal(dayNum, pushUrl = true) {
         h += `<a class="btn btn-sm" href="${esc(vidVert)}" target="_blank" rel="noopener noreferrer">9:16 Vertical ↗</a>`;
       }
       h += `</div></div></div>`;
+    } else if (previewImg) {
+      const imgHref = primaryLoc || previewImg;
+      h += `<a class="modal-preview-wrap" href="${esc(imgHref)}" target="_blank" rel="noopener noreferrer">`;
+      h += `<img class="modal-preview-img" src="${esc(previewImg)}" alt="${esc(day.title)} preview" loading="lazy">`;
+      h += `</a>`;
+    }
+    if (day.audio_preview && safeHttps(day.audio_preview.src)) {
+      const ap = day.audio_preview;
+      const aSrc = safeHttps(ap.src);
+      const aCov = safeHttps(ap.cover_url);
+      const aPlr = safeHttps(ap.player_url);
+      h += `<div class="modal-audio-card">`;
+      h += `<div class="modal-audio-top">`;
+      if (aCov) {
+        h += `<img class="modal-audio-cover" src="${esc(aCov)}" alt="${esc(ap.title || "Audio drop cover")}" loading="lazy">`;
+      }
+      h += `<div class="modal-audio-info">`;
+      h += `<span class="pill pill-emerald">${esc(ap.badge || "AUDIO DROP")}</span>`;
+      h += `<h4 class="modal-audio-title">${esc(ap.title || "Sovereign Audio Drop")}</h4>`;
+      if (ap.subtitle) h += `<p class="modal-audio-sub mono">${esc(ap.subtitle)}</p>`;
+      h += `</div></div>`;
+      h += `<audio class="modal-audio-el" controls preload="metadata" src="${esc(aSrc)}"></audio>`;
+      h += `<div class="modal-audio-actions">`;
+      if (aPlr) {
+        h += `<a class="btn btn-sm btn-primary" href="${esc(aPlr)}" target="_blank" rel="noopener noreferrer">Full Obsidian Player ↗</a>`;
+      }
+      h += `<a class="btn btn-sm" href="${esc(aSrc)}" download>${esc(ap.download_label || "Download MP3")} ↓</a>`;
+      h += `</div></div>`;
+    }
+    if (day.interactive_widget === "noteg") {
+      h += `<div class="modal-noteg-card" id="noteg-widget">`;
+      h += `<div class="modal-noteg-head"><span class="pill pill-gold">INTERACTIVE · 1843 NOTE G</span><span class="mono muted">Ada Lovelace's Analytical Engine</span></div>`;
+      h += `<div class="modal-noteg-controls">`;
+      h += `<span class="mono muted">Compute Bernoulli B<sub>2n-1</sub>:</span>`;
+      h += `<button type="button" class="btn btn-sm btn-primary" data-noteg-n="1">B₁ (n=1)</button>`;
+      h += `<button type="button" class="btn btn-sm" data-noteg-n="2">B₃ (n=2)</button>`;
+      h += `<button type="button" class="btn btn-sm" data-noteg-n="3">B₅ (n=3)</button>`;
+      h += `<button type="button" class="btn btn-sm" data-noteg-n="4">B₇ (n=4)</button>`;
+      h += `</div>`;
+      h += `<pre class="modal-noteg-out mono" id="noteg-out">Click B₁–B₇ to execute Ada Lovelace's 1843 Note G recurrence live.</pre>`;
+      h += `</div>`;
     }
     h += `<p class="modal-desc">${esc(day.description)}</p>`;
+    if (primaryLoc) {
+      h += `<div class="modal-primary-cta-row">`;
+      h += `<a class="btn btn-primary" href="${esc(primaryLoc)}"${primaryLoc.startsWith("http") ? ' target="_blank" rel="noopener noreferrer"' : ""}>${esc(day.cta_label || "Open Drop")} ↗</a>`;
+      h += `</div>`;
+    }
+    const quickCmd = String(day.quick_cmd || "").trim();
+    if (quickCmd) {
+      h += `<div class="modal-cmd-bar">`;
+      h += `<code class="modal-cmd-code"><span class="modal-cmd-prompt">$</span> ${esc(quickCmd)}</code>`;
+      h += `<button type="button" class="btn btn-sm" data-mact="copy-cmd" data-cmd="${esc(quickCmd)}">Copy</button>`;
+      h += `</div>`;
+    }
+    h += renderHighlightsList(day.highlights);
+    const specs = Array.isArray(day.specs) ? day.specs.filter(Boolean) : [];
+    if (specs.length) {
+      h += `<div class="modal-specs" aria-label="Highlights">`;
+      for (const s of specs) {
+        h += `<span class="modal-spec-chip">${esc(s)}</span>`;
+      }
+      h += `</div>`;
+    }
     if (day.bonus_drop && day.bonus_drop.title) {
       const bd = day.bonus_drop;
       const isPlanned = bd.status === "planned";
@@ -262,6 +349,7 @@ function openDayModal(dayNum, pushUrl = true) {
       if (bd.summary) {
         h += `<p class="modal-bonus-summary">${esc(bd.summary)}</p>`;
       }
+      h += renderHighlightsList(bd.highlights, "is-bonus");
       if (bdUrl) {
         h += `<div class="modal-bonus-actions"><a class="btn btn-sm ${isPlanned ? "" : "btn-emerald"}" href="${esc(bdUrl)}" target="_blank" rel="noopener noreferrer">${esc(bd.cta_label || "Open Bonus Drop")} ↗</a></div>`;
       }
@@ -272,7 +360,7 @@ function openDayModal(dayNum, pushUrl = true) {
       h += `<div class="modal-bonus-card">`;
       h += `<div class="modal-bonus-head"><span class="pill pill-emerald">${esc(pd.series || "Periodic Table of aw* Bricks")} · Ep ${Number(pd.episode || 0)}/${Number(pd.total_episodes || 22)}</span></div>`;
       const bLinks = Array.isArray(pd.brick_links) ? pd.brick_links : pd.bricks.map((b) => ({ name: b, catalog_url: `https://index.aitherium.com/catalog/#tool:${b}` }));
-      h += `<div class="modal-links-list" style="margin:8px 0">`;
+      h += `<div class="modal-links-list modal-periodic-chips">`;
       for (const bl of bLinks) {
         const cu = safeHttps(bl.catalog_url);
         if (cu) h += `<a class="modal-link-chip mono" href="${esc(cu)}" target="_blank" rel="noopener noreferrer">${esc(bl.name)} ↗</a>`;
@@ -282,18 +370,10 @@ function openDayModal(dayNum, pushUrl = true) {
       }
       h += `</div>`;
       if (pd.install_cmd) {
-        h += `<p class="modal-bonus-summary mono" style="font-size:12px;word-break:break-word">pip: <code>${esc(pd.install_cmd)}</code></p>`;
+        h += `<p class="modal-bonus-summary mono modal-periodic-cmd">pip: <code>${esc(pd.install_cmd)}</code></p>`;
       }
       if (Array.isArray(pd.a30_run_cmds) && pd.a30_run_cmds.length) {
-        h += `<p class="modal-bonus-summary mono" style="font-size:12px;word-break:break-word">ps1: <code>${esc(pd.a30_run_cmds[0])}</code> · sh: <code>${esc((pd.a30_sh_cmds && pd.a30_sh_cmds[0]) || "")}</code></p>`;
-      }
-      h += `</div>`;
-    }
-    const specs = Array.isArray(day.specs) ? day.specs.filter(Boolean) : [];
-    if (specs.length) {
-      h += `<div class="modal-specs" aria-label="Highlights">`;
-      for (const s of specs) {
-        h += `<span class="modal-spec-chip">${esc(s)}</span>`;
+        h += `<p class="modal-bonus-summary mono modal-periodic-cmd">ps1: <code>${esc(pd.a30_run_cmds[0])}</code> · sh: <code>${esc((pd.a30_sh_cmds && pd.a30_sh_cmds[0]) || "")}</code></p>`;
       }
       h += `</div>`;
     }
@@ -306,14 +386,27 @@ function openDayModal(dayNum, pushUrl = true) {
       .map((item) => ({ label: String((item && item.label) || "").trim(), url: safeHttps(item && item.url) }))
       .filter((item) => item.label && item.url);
     if (safeLinks.length) {
+      const primaryLinks = safeLinks.slice(0, 4);
+      const extraLinks = safeLinks.slice(4);
       h += `<div class="modal-links">`;
-      h += `<span class="modal-meta-label">Drop Links &amp; Weights</span>`;
+      h += `<span class="modal-meta-label">Key Links &amp; Weights</span>`;
       h += `<div class="modal-links-list">`;
-      for (const item of safeLinks) {
+      for (const item of primaryLinks) {
         const ext = item.url.startsWith("http") ? ' target="_blank" rel="noopener noreferrer"' : "";
         h += `<a class="modal-link-chip" href="${esc(item.url)}"${ext}>${esc(item.label)} ↗</a>`;
       }
-      h += `</div></div>`;
+      h += `</div>`;
+      if (extraLinks.length) {
+        h += `<details class="modal-links-more">`;
+        h += `<summary class="mono">More links &amp; receipts (+${extraLinks.length})</summary>`;
+        h += `<div class="modal-links-list">`;
+        for (const item of extraLinks) {
+          const ext = item.url.startsWith("http") ? ' target="_blank" rel="noopener noreferrer"' : "";
+          h += `<a class="modal-link-chip" href="${esc(item.url)}"${ext}>${esc(item.label)} ↗</a>`;
+        }
+        h += `</div></details>`;
+      }
+      h += `</div>`;
     }
   } else {
     h += `<h3 id="modal-title" class="modal-title">Day ${day.day} · Sealed Drop</h3>`;
@@ -325,7 +418,7 @@ function openDayModal(dayNum, pushUrl = true) {
     h += `<div class="modal-sealed-box">`;
     h += `<span class="modal-meta-label">Unlocks ${esc(formatUtcLabel(day.starts_at))}</span>`;
     h += `<div id="modal-live-countdown" class="modal-sealed-timer">${esc(formatCountdown(day.starts_at))}</div>`;
-    h += `<span class="muted" style="font-size:12.5px">Details, media, and drop links are withheld server-side until unlock time.</span>`;
+    h += `<span class="muted modal-sealed-note">Details, media, and drop links are withheld server-side until unlock time.</span>`;
     h += `</div>`;
   }
 
@@ -351,6 +444,50 @@ function openDayModal(dayNum, pushUrl = true) {
   els.modalBody.innerHTML = h;
   els.modalBackdrop.hidden = false;
 
+  const notegRoot = els.modalBody.querySelector("#noteg-widget");
+  if (notegRoot) {
+    const outEl = notegRoot.querySelector("#noteg-out");
+    const runNoteG = (n) => {
+      const gcd = (a, b) => (b === 0 ? Math.abs(a) : gcd(b, a % b));
+      const norm = ([p, q]) => {
+        if (q < 0) { p = -p; q = -q; }
+        const g = gcd(p, q) || 1;
+        return [p / g, q / g];
+      };
+      const add = (a, b) => norm([a[0] * b[1] + b[0] * a[1], a[1] * b[1]]);
+      const sub = (a, b) => norm([a[0] * b[1] - b[0] * a[1], a[1] * b[1]]);
+      const mul = (a, b) => norm([a[0] * b[0], a[1] * b[1]]);
+      const div = (a, b) => norm([a[0] * b[1], a[1] * b[0]]);
+      const fmt = ([p, q]) => (q === 1 ? `${p}` : `${p}/${q}`);
+      // Compute Ada's B_{2k-1} (even-index Bernoulli numbers B_2, B_4, B_6, B_8 in modern notation)
+      const B = [[1, 1]];
+      for (let m = 1; m <= 2 * n; m++) {
+        let s = [0, 1];
+        let c = 1;
+        for (let k = 0; k < m; k++) {
+          if (k > 0) c = (c * (m + 1 - k)) / k;
+          s = add(s, mul([c, 1], B[k]));
+        }
+        B.push(div([-s[0], s[1]], [m + 1, 1]));
+      }
+      const val = B[2 * n];
+      const trace = [
+        `[ADA 1843 · NOTE G] n = ${n}  ->  Computing B_${2 * n - 1} (modern B_${2 * n})`,
+        `V1 = 1, V2 = 2, V3 = ${n}  |  A0 = -(1/2)·(2n-1)/(2n+1) = ${fmt(div([-(2 * n - 1), 1], [2 * (2 * n + 1), 1]))}`,
+        `Recurrence sum over ${n - 1} prior Bernoulli terms complete.`,
+        `RESULT: B_${2 * n - 1} = ${fmt(val)}  (${(val[0] / val[1]).toFixed(8)})`
+      ];
+      if (outEl) outEl.textContent = trace.join("\n");
+      notegRoot.querySelectorAll("[data-noteg-n]").forEach((btn) => {
+        btn.classList.toggle("btn-primary", Number(btn.getAttribute("data-noteg-n")) === n);
+      });
+    };
+    notegRoot.querySelectorAll("[data-noteg-n]").forEach((btn) => {
+      btn.addEventListener("click", () => runNoteG(Number(btn.getAttribute("data-noteg-n"))));
+    });
+    runNoteG(1);
+  }
+
   if (pushUrl && window.history && typeof window.history.replaceState === "function") {
     const targetPath = `/nixmas/day/${day.day}${window.location.search || ""}`;
     if (window.location.pathname + window.location.search !== targetPath) {
@@ -362,7 +499,7 @@ function openDayModal(dayNum, pushUrl = true) {
 function closeDayModal() {
   if (!els.modalBackdrop) return;
   if (els.modalBody) {
-    els.modalBody.querySelectorAll("video").forEach((v) => {
+    els.modalBody.querySelectorAll("video, audio").forEach((v) => {
       try { v.pause(); } catch (_) {}
     });
   }
@@ -498,6 +635,15 @@ if (els.modalBody) {
         showToast("Share link copied");
       } catch {
         showToast(url);
+      }
+    } else if (act === "copy-cmd") {
+      const cmd = btn.getAttribute("data-cmd") || "";
+      if (!cmd) return;
+      try {
+        await navigator.clipboard.writeText(cmd);
+        showToast("Install command copied");
+      } catch {
+        showToast(cmd);
       }
     } else if (act === "rsvp") {
       const evId = btn.getAttribute("data-event-id");

@@ -597,6 +597,10 @@ code {
   border-color: rgba(245, 158, 11, 0.45);
 }
 
+.bonus-roadmap-card-wide {
+  grid-column: 1 / -1;
+}
+
 .modal-bonus-sealed-row {
   display: flex;
   align-items: center;
@@ -644,6 +648,23 @@ code {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.bonus-kpi-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bonus-kpi {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 4px;
+  padding: 2px 8px;
 }
 
 /* 5x5 Advent Door Grid */
@@ -981,7 +1002,79 @@ code {
   margin: 0;
   font-size: 14px;
   color: var(--ink-2);
-  line-height: 1.6;
+  line-height: 1.55;
+}
+
+.modal-cmd-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 8px 12px;
+  background: var(--bg);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+}
+
+.modal-cmd-code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--emerald);
+  background: transparent;
+  border: none;
+  padding: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.modal-cmd-prompt {
+  color: var(--ink-3);
+  user-select: none;
+}
+
+.modal-highlights {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.modal-hl-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 7px 10px;
+  background: var(--bg);
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--gold-line);
+  border-radius: 5px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.modal-highlights.is-bonus .modal-hl-item {
+  background: var(--surface);
+  border-left-color: var(--emerald-line);
+}
+
+.modal-hl-item strong {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.modal-periodic-chips {
+  margin: 6px 0;
+}
+
+.modal-periodic-cmd {
+  font-size: 12px;
+  word-break: break-word;
 }
 
 .modal-meta-grid {
@@ -1026,6 +1119,10 @@ code {
   font-size: 18px;
   font-weight: 600;
   color: var(--gold);
+}
+
+.modal-sealed-note {
+  font-size: 12.5px;
 }
 
 .modal-actions {
@@ -1090,6 +1187,44 @@ code {
   border-color: var(--gold);
 }
 
+.modal-links-more {
+  margin-top: 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 6px 10px;
+}
+
+.modal-links-more > summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  color: var(--ink-2);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.modal-links-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.modal-links-more > summary::before {
+  content: "▸";
+  color: var(--gold);
+  font-size: 11px;
+}
+
+.modal-links-more[open] > summary::before {
+  content: "▾";
+}
+
+.modal-links-more[open] > summary {
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
 /* Launch Trailer Spotlight & Modal Video Player */
 .trailer-section {
   padding: 26px 0;
@@ -1118,6 +1253,33 @@ code {
   border: 1px solid var(--gold-line);
   border-radius: 10px;
   overflow: hidden;
+}
+
+.modal-preview-wrap {
+  display: block;
+  background: #04060A;
+  border: 1px solid var(--gold-line);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: border-color 0.16s ease;
+}
+
+.modal-preview-wrap:hover {
+  border-color: var(--gold);
+}
+
+.modal-preview-img {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: cover;
+  background: #04060A;
+}
+
+.modal-primary-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .modal-video {
@@ -1385,4 +1547,87 @@ code {
   .topnav > a:not(.btn) {
     display: none;
   }
+}
+
+/* Inline Obsidian Audio Player & Interactive Note G Widget inside Nixmas Day Modal */
+.modal-audio-card {
+  margin: 14px 0 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.08), rgba(12, 14, 19, 0.96));
+  border: 1px solid rgba(0, 229, 255, 0.34);
+  display: grid;
+  gap: 10px;
+}
+.modal-audio-top {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.modal-audio-cover {
+  width: 68px;
+  height: 68px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  flex-shrink: 0;
+}
+.modal-audio-info {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.modal-audio-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f4f7fb;
+}
+.modal-audio-sub {
+  margin: 0;
+  font-size: 11px;
+  color: #9aa4ba;
+}
+.modal-audio-el {
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+}
+.modal-audio-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modal-noteg-card {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 176, 32, 0.06);
+  border: 1px solid rgba(255, 176, 32, 0.32);
+  display: grid;
+  gap: 8px;
+}
+.modal-noteg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modal-noteg-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.modal-noteg-out {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #07080b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #00e5ff;
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-x: auto;
 }

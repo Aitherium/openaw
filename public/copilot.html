@@ -3,32 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>OpenCopilot — Open-Source Multi-Model Coding Router · openAW × Aither Router</title>
-  <meta name="description" content="OpenCopilot (opencopilot.dev) — MITNC-1.0 multi-model coding router and 5-agent Fusion Center built on openAW and Aitherium's local coding router (aitherium.com/router/).">
-  <link rel="canonical" href="https://www.openaw.org/copilot">
-  <meta property="og:site_name" content="openAW — Open Access World">
-  <meta property="og:title" content="OpenCopilot — openAW × Aither Router">
-  <meta property="og:description" content="Route coding tasks across local GPUs ($0) and conditional frontier closers via OpenRouter BYOK. 70.0% SWE-Atlas-QnA at $0.47/task — 8.8x cheaper than Copilot Fusion.">
+  <title>OpenCopilot × Aither Fusion — 80.4% HARD-51 · 36x–110x Cheaper Open-Weight Coding Stack</title>
+  <meta name="description" content="OpenCopilot v0.4.2 + Aither Fusion + Aither Router + awsh + aw* stack (opencopilot.dev · curl -fsSL https://a30.sh/opencopilot | sh · pip install openaw-copilot awdk awsh-tui awrouter): 80.4% HARD-51 at $0.37/task, 100% vs 28.6% same-weight vs Hermes v1.0, 36x–110x cheaper on SWE-Atlas-124 ($0.1144/task), and 174.37 tok/s local RTX 5090 via awzeal-d.">
+  <link rel="canonical" href="https://opencopilot.dev/">
+  <meta property="og:site_name" content="OpenCopilot × Aither Fusion · openAW × Aitherium">
+  <meta property="og:title" content="OpenCopilot × Aither Fusion — The Harness Beats the Model">
+  <meta property="og:description" content="287 containerized Harbor trials: 80.4% HARD-51 ($0.37/task), 100% vs 28.6% same-weight vs Hermes v1.0, 58.87% SWE-Atlas-124 at $0.1144/task (36x–110x cheaper), plus 174.37 tok/s local RTX 5090 awzeal-d.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://www.openaw.org/copilot">
+  <meta property="og:url" content="https://opencopilot.dev/">
   <meta property="og:image" content="https://www.openaw.org/og.png">
   <meta property="og:image:secure_url" content="https://www.openaw.org/og.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="OpenCopilot — openAW × Aither Router">
+  <meta property="og:image:alt" content="OpenCopilot × Aither Fusion — openAW × AitherRouter">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="OpenCopilot — openAW × Aither Router">
-  <meta name="twitter:description" content="Route coding tasks across local GPUs ($0) and conditional frontier closers via OpenRouter BYOK.">
+  <meta name="twitter:title" content="OpenCopilot × Aither Fusion — 80.4% HARD-51 · 36x–110x Cheaper">
+  <meta name="twitter:description" content="The harness beats the model: 80.4% HARD-51 ($0.37/task), 100% vs 28.6% vs Hermes v1.0 on identical weights, $0.1144/task SWE-Atlas-124, 174.37 tok/s local RTX 5090.">
   <meta name="twitter:image" content="https://www.openaw.org/og.png">
-  <meta name="twitter:image:alt" content="OpenCopilot — openAW × Aither Router">
+  <meta name="twitter:image:alt" content="OpenCopilot — openAW × AitherRouter">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/copilot.css?v=20261205a">
+  <link rel="stylesheet" href="/copilot.css?v=20261212a">
   <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
   <script defer src="/constellation-bar.js?v=20261205a"></script>
   <script defer src="/openaw-themes.js?v=20261207a"></script>
+  <script src="/webmcp.js" defer></script>
 </head>
 <body>
   <header class="cp-topbar">
@@ -36,18 +37,26 @@
       <a href="https://www.openaw.org/" class="cp-home-link">← openAW</a>
       <span class="cp-sep">/</span>
       <span class="cp-title">OpenCopilot</span>
-      <span class="cp-badge">MITNC-1.0</span>
+      <span class="cp-badge">MITNC-1.0 · v0.4.2</span>
       <div class="cp-cross-links">
-        <a href="https://aitherium.com/router/" class="cp-cross cp-cross-accent" target="_blank" rel="noopener">Aither Router ↗</a>
+        <a href="#task-engineering" class="cp-cross cp-cross-accent">Task Engineering (BYOK)</a>
+        <a href="#harbor-receipts" class="cp-cross">287-Trial Receipts</a>
+        <a href="#compare-providers" class="cp-cross">vs Fireworks &amp; Subconscious</a>
+        <a href="#pricing" class="cp-cross">Pricing</a>
+        <a href="#calculator" class="cp-cross">Savings Calc</a>
+        <a href="/business" class="cp-cross">Business Desk &amp; UI</a>
+        <a href="/guard" class="cp-cross">Guard &amp; Shield</a>
+        <a href="https://github.com/Aitherium/aitheros-ui" class="cp-cross" target="_blank" rel="noopener">Desktop UI (GitHub) ↗</a>
+        <a href="https://aitherium.io/" class="cp-cross" target="_blank" rel="noopener">AitherOS ↗</a>
+        <a href="https://fairies.space/" class="cp-cross" target="_blank" rel="noopener">FAIRIES HPC ↗</a>
+        <a href="https://hermes-vs-aither.a30.run/" class="cp-cross" target="_blank" rel="noopener">Harbor Scoreboard ↗</a>
+        <a href="https://huggingface.co/Aitherium" class="cp-cross" target="_blank" rel="noopener">Hugging Face ↗</a>
         <a href="https://github.com/Aitherium/opencopilot" class="cp-cross" target="_blank" rel="noopener">GitHub ↗</a>
-        <a href="https://www.openaw.org/p/opencopilot" class="cp-cross">openAW Project</a>
-        <a href="https://www.openaw.org/discord" class="cp-cross">Discord</a>
-        <a href="/api/copilot/manifest" class="cp-cross">API</a>
       </div>
     </div>
     <nav class="cp-actions" aria-label="Quick actions">
-      <a href="#router-setup" class="cp-btn cp-btn-primary">Connect Aither Router</a>
-      <a href="https://aitherium.com/router/" class="cp-btn" target="_blank" rel="noopener">Local Coding Pass</a>
+      <a href="#pricing" class="cp-btn cp-btn-primary">Get Started / Pricing</a>
+      <a href="#dev-env-pack" class="cp-btn">1-Command Install</a>
     </nav>
   </header>
 
@@ -55,82 +64,590 @@
     <!-- Hero -->
     <section class="cp-hero">
       <div class="cp-hero-copy">
-        <div class="cp-eyebrow">OPENAW.ORG × AITHERIUM LOCAL CODING ROUTER</div>
-        <h1>Multi-model coding fusion.<br>Local-first at <span class="cp-ok">$0/task</span>.</h1>
+        <div class="cp-eyebrow">TASK ENGINEERING (2027) · AGENT HARNESS + MODEL · BYOK FRONTIER OR SOVEREIGN LOCAL · MITNC-1.0 · v0.4.2</div>
+        <h1>The harness beats the model.<br><span class="cp-ok">80.4% HARD-51.</span> 36x–110x cheaper.</h1>
         <p class="cp-lead">
-          <strong>OpenCopilot</strong> is the open-source coding router and 5-agent <code>FusionCenter</code> integrated natively with
-          <a href="https://www.openaw.org/">openAW</a> and <a href="https://aitherium.com/router/" target="_blank" rel="noopener">aitherium.com/router/</a>.
-          Scout and plan on your local GPU (<code>aitherzeal-35b</code> + <code>bonsai2.5-27b</code>), build fast on DeepSeek Flash,
-          and escalate to a frontier closer via OpenRouter BYOK <em>only</em> when the adversarial audit fails.
+          <strong>Task Engineering = Agent Harness + Model.</strong> Keep the frontier model you already trust (Claude, GPT, Gemini, DeepSeek) with zero local GPU via <strong><code>byok-starter</code></strong> — or slide seamlessly to <strong>$0 local <code>AitherZeal-35B</code></strong> on <a href="https://awzeal.a30.run/" target="_blank" rel="noopener"><code>awzeal-d</code></a> inside <strong><code>awnix × awsh × awdk + Aitherium</code></strong> (actively self-extended with <strong><code>awsh × Gemini Neon</code></strong> / <code>hybrid-neon</code>).
+          One open harness across <strong>Aither Fusion</strong> (<code>awsh</code> + <code>awdk</code>), <strong>OpenCopilot + Aither Router</strong> (<a href="https://aitherium.com/router/" target="_blank" rel="noopener">aitherium.com/router/</a> + <a href="/guard"><code>awsh guard</code>/<code>shield</code></a>), <strong>3 Mode-of-Operation Packs</strong> (<code>mode-business-desk</code>, <code>mode-iris-eusyra-studio</code>, <code>mode-engineering-team</code>), and the <strong><code>aw*</code> stack</strong> scaling from one laptop up to <a href="https://fairies.space/" target="_blank" rel="noopener"><strong>FAIRIES HPC clusters</strong></a>.
         </p>
         <div class="cp-hero-ctas">
-          <a href="#router-setup" class="cp-btn cp-btn-primary">Configure Your Harness</a>
-          <a href="https://github.com/Aitherium/opencopilot" class="cp-btn" target="_blank" rel="noopener">GitHub (MITNC-1.0) ↗</a>
-          <a href="https://www.openaw.org/p/opencopilot" class="cp-btn">openAW Project</a>
-          <a href="https://aitherium.com/router/" class="cp-btn" target="_blank" rel="noopener">Aither Router ↗</a>
+          <a href="#task-engineering" class="cp-btn cp-btn-primary">Start BYOK (Zero GPU)</a>
+          <a href="#dev-env-pack" class="cp-btn">Install awsh + OpenCopilot</a>
+          <a href="https://hermes-vs-aither.a30.run/" class="cp-btn" target="_blank" rel="noopener">287 Harbor Receipts ↗</a>
+          <a href="https://live.agentvs.ai/vs?replay=flipt-fusion-vs-hermes&amp;autoplay=1" class="cp-btn" target="_blank" rel="noopener">Watch 1v1 Replays ↗</a>
+          <a href="https://huggingface.co/Aitherium" class="cp-btn" target="_blank" rel="noopener">Open Weights (HF) ↗</a>
+          <a href="/guard" class="cp-btn">Guard &amp; Shield</a>
         </div>
       </div>
 
-      <aside class="cp-hero-metrics" aria-label="Verified Pilot10 metrics">
+      <aside class="cp-hero-metrics" aria-label="Measured Harbor and local silicon receipts">
         <div class="cp-metric">
-          <span class="cp-metric-label">SWE-Atlas-QnA (Pilot10)</span>
-          <strong class="cp-ok">70.0%</strong>
-          <span class="cp-metric-sub">vs Copilot Fusion 63% · Opus 5.5 66%</span>
+          <span class="cp-metric-label">Full HARD-51 (51/51 Multi-Repo)</span>
+          <strong class="cp-ok">80.4%</strong>
+          <span class="cp-metric-sub">41/51 · 0 exceptions · $0.37/task (AitherOS Fusion)</span>
         </div>
         <div class="cp-metric">
-          <span class="cp-metric-label">Avg Cost / Task</span>
-          <strong>$0.47</strong>
-          <span class="cp-metric-sub">8.8× cheaper than Copilot Fusion ($4.13)</span>
+          <span class="cp-metric-label">Same-Weight vs Hermes v1.0</span>
+          <strong class="cp-ok">100% vs 28.6%</strong>
+          <span class="cp-metric-sub">8/8 vs 2/7 judged · 0 vs 14 crashes · identical DeepSeek</span>
         </div>
         <div class="cp-metric">
-          <span class="cp-metric-label">Local-First Tier</span>
-          <strong class="cp-accent">$0.00</strong>
-          <span class="cp-metric-sub">aitherzeal-35b (131K–1M ctx) + bonsai2.5-27b</span>
+          <span class="cp-metric-label">SWE-Atlas-124 (Official Suite)</span>
+          <strong class="cp-accent">$0.1144/task</strong>
+          <span class="cp-metric-sub">73/124 (58.87%) · 96.1% cache · 36x–110x cheaper</span>
         </div>
         <div class="cp-metric">
-          <span class="cp-metric-label">3-Family TB 4.1 Floor</span>
-          <strong>$0.06</strong>
-          <span class="cp-metric-sub">277 tool turns · 69× cheaper than Copilot Fusion</span>
+          <span class="cp-metric-label">Local Silicon · awzeal-d</span>
+          <strong class="cp-ok">174.37 tok/s</strong>
+          <span class="cp-metric-sub">RTX 5090 B=1 · 73.19% DGX Spark 345-task · $0.00</span>
         </div>
       </aside>
     </section>
 
-    <!-- 1-Command Dev Env Pack -->
-    <section class="cp-section" id="dev-env-pack" aria-labelledby="h-devpack">
+    <!-- Task Engineering (2027) — Zero-GPU BYOK Starter + Live MCP -->
+    <section class="cp-section" id="task-engineering" aria-labelledby="h-task-eng">
       <div class="cp-section-head">
         <div>
-          <h2 id="h-devpack">OpenCopilot Dev Env Pack — AitherZeal-35B + awdk + awsh TUI</h2>
-          <p class="cp-muted">Turn any Linux, macOS, or Windows/WSL2 workstation into a local-first coding environment with one pack — backed by <code>awpack</code>, <code>AitherZero</code>, <code>awsettings</code>, and <code>awskill</code>.</p>
+          <h2 id="h-task-eng">Task Engineering (2027) — Bring Your Frontier Key (<code>byok-starter</code>, Zero GPU)</h2>
+          <p class="cp-muted">Start on any laptop in 60 seconds with your existing Claude, GPT, Gemini, or DeepSeek key — zero local GPU required. Add signed <code>awpack</code> operating modes (<code>mode-business-desk</code>, <code>mode-iris-eusyra-studio</code>, <code>mode-engineering-team</code>), fail-closed <code>awwall</code> egress, and live OAuth MCP servers, then slide to $0 local <code>sovereign</code> silicon whenever you want.</p>
         </div>
-        <span class="cp-pill cp-pill-ok">aitherzeal-35b · :8126 / :8362</span>
+        <a href="https://www.openaw.org/start#task-engineering-stack" class="cp-pill cp-pill-ok">6-Step Stack Checklist →</a>
       </div>
       <div class="cp-surface-grid">
         <div class="cp-code-card">
           <div class="cp-code-head">
-            <span class="cp-mono">Linux / macOS / WSL2 (Quickstart)</span>
-            <span class="cp-mono cp-ok">awdk + awsh TUI</span>
+            <span class="cp-mono cp-ok">ZERO-GPU BYOK STARTER · 1-CLICK CLI</span>
+            <span class="cp-mono">preset: byok-starter</span>
           </div>
-          <pre class="cp-pre"># 1. Install awdk + OpenCopilot CLI + awsh TUI
-pip install awdk openaw-copilot &amp;&amp; uv tool install awsh-tui
+          <pre class="cp-pre"># Laptop-ready BYOK frontier setup (Claude / GPT / Gemini / DeepSeek — zero GPU):
+uv tool install awsh-tui &amp;&amp; pip install awdk openaw-copilot &amp;&amp; adk quickstart --cloud &amp;&amp; adk byok status &amp;&amp; awsh mode use engineering-team
 
-# 2. Sign in to openAW / Aitherium &amp; enable the awpack
-adk login &amp;&amp; adk pack install opencopilot-dev &amp;&amp; adk pack enable opencopilot-dev
+# Switch Task Engineering operating modes anytime:
+adk pack install mode-business-desk &amp;&amp; adk pack enable mode-business-desk &amp;&amp; awsh mode use business-desk
+adk pack install mode-iris-eusyra-studio &amp;&amp; adk pack enable mode-iris-eusyra-studio &amp;&amp; awsh mode use iris-studio
+adk pack install mode-engineering-team &amp;&amp; adk pack enable mode-engineering-team &amp;&amp; awsh mode use engineering-team
 
-# 3. Persist routing defaults via awsettings &amp; launch
-awsettings set opencopilot.preset balanced
-adk harness ensure &amp;&amp; awsh</pre>
+# Self-deploy a sealed, egress-guarded MCP server wired to your local data:
+adk mcp deploy --dry-run --json</pre>
         </div>
         <div class="cp-code-card">
           <div class="cp-code-head">
-            <span class="cp-mono">Windows / Cross-Platform (AitherZero Playbook)</span>
-            <span class="cp-mono cp-accent">PowerShell 7</span>
+            <span class="cp-mono cp-accent">LIVE STREAMABLE HTTP .mcp.json (RFC 9728 OAUTH / BEARER)</span>
+            <span class="cp-mono">Claude · ChatGPT · Cursor · Antigravity</span>
           </div>
-          <pre class="cp-pre"># Provision AitherZeal-35B + awdk + awsh + awpack + awsettings
-Invoke-AitherPlaybook -Name opencopilot-dev
+          <pre class="cp-pre">{
+  "_auth": "Run `adk login` (AitherIdentity OAuth) or export AITHER_TOKEN",
+  "mcpServers": {
+    "opencopilot": {
+      "type": "http",
+      "url": "https://opencopilot.dev/mcp",
+      "headers": { "Authorization": "Bearer ${AITHER_TOKEN}" }
+    },
+    "aitheros": {
+      "type": "http",
+      "url": "https://mcp.aitherium.com/mcp",
+      "headers": { "Authorization": "Bearer ${AITHER_TOKEN}" }
+    },
+    "iris_studio": {
+      "type": "http",
+      "url": "https://iris.a30.run/mcp",
+      "headers": { "Authorization": "Bearer ${AITHER_TOKEN}" }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+    </section>
 
-# Verify live endpoints (Aither Router :8150 + opencopilot.dev)
+    <!-- Live Desktop & Business UI Showcase + Blast-Radius Sandbox Security -->
+    <section class="cp-section" id="ui-and-security" aria-labelledby="h-ui-sec">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-ui-sec">Live Desktop &amp; Business UI (<code>aitheros-ui</code>) + Deterministic Sandbox Security</h2>
+          <p class="cp-muted">OpenCopilot is the MITNC-1.0 headless router, guard, and shield engine. The cross-OS graphical shell lives in <a href="https://github.com/Aitherium/aitheros-ui" class="cp-link" target="_blank" rel="noopener">Aitherium/aitheros-ui</a> (Windows, macOS &amp; Linux) — built for non-technical business teams with fail-closed containment limiting probabilistic LLM blast radius.</p>
+        </div>
+        <a href="/business" class="cp-pill cp-pill-ok">Explore Business Desk →</a>
+      </div>
+      <div class="cp-surface-grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:16px">
+        <figure class="cp-code-card" style="margin:0;overflow:hidden">
+          <img src="/media/ui/hearth-local-ai.png" alt="Hearth calm desktop shell with 100% Local Only $0 mode and AitherCore hardware auto-sizing" style="display:block;width:100%;height:auto;border-bottom:1px solid rgba(255,255,255,.08)" loading="lazy">
+          <figcaption style="padding:12px 14px">
+            <strong>Hearth — Non-Technical Local AI Shell ($0)</strong>
+            <p class="cp-muted" style="margin:4px 0 0;font-size:12px">One-click <code>Local Only ($0)</code> privacy lock + automatic AitherCore / AitherZeal / AitherApex hardware sizing.</p>
+          </figcaption>
+        </figure>
+        <figure class="cp-code-card" style="margin:0;overflow:hidden">
+          <img src="/media/ui/salescompel-crm-aitherone.png" alt="SalesCompel Sovereign CRM wired directly to AitherOne Proposals and Email approval gates" style="display:block;width:100%;height:auto;border-bottom:1px solid rgba(255,255,255,.08)" loading="lazy">
+          <figcaption style="padding:12px 14px">
+            <strong>SalesCompel CRM + AitherOne Proposals</strong>
+            <p class="cp-muted" style="margin:4px 0 0;font-size:12px">Business workflows out of the box — draft proposals, visuals, and emails behind human Approval Cards.</p>
+          </figcaption>
+        </figure>
+        <figure class="cp-code-card" style="margin:0;overflow:hidden">
+          <img src="/media/ui/company-brain-decision-gate.png" alt="Personal vs Company Memory isolation with Decision Card on share" style="display:block;width:100%;height:auto;border-bottom:1px solid rgba(255,255,255,.08)" loading="lazy">
+          <figcaption style="padding:12px 14px">
+            <strong>Blast-Radius Containment &amp; Memory Isolation</strong>
+            <p class="cp-muted" style="margin:4px 0 0;font-size:12px"><code>awrun</code> sandboxes + <code>awwall</code> fail-closed egress (<code>OUTPUT DROP</code>) + <code>opencopilot shield</code> + <code>Decision Card</code> gates + Ed25519 <code>.anb</code> receipts.</p>
+          </figcaption>
+        </figure>
+        <figure class="cp-code-card" style="margin:0;overflow:hidden">
+          <img src="/media/ui/workforce-mcp-ui.png" alt="Live .WORKFORCE Agent BeadSpace and Dynamic MCP-to-UI Projection" style="display:block;width:100%;height:auto;border-bottom:1px solid rgba(255,255,255,.08)" loading="lazy">
+          <figcaption style="padding:12px 14px">
+            <strong>.WORKFORCE Twins + Dynamic MCP-to-UI</strong>
+            <p class="cp-muted" style="margin:4px 0 0;font-size:12px">Auto-synthesizes point-and-click forms from any <code>awpack</code>/MCP tool with scoped <code>ZeroAuthy</code> RBAC &amp; ephemeral <code>Lockbox</code> secrets.</p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 3-Layer Unified Stack + 287-Trial Harbor Receipts -->
+    <section class="cp-section" id="harbor-receipts" aria-labelledby="h-receipts">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-receipts">One Sovereign Coding Engine — 287 Containerized Harbor Trials</h2>
+          <p class="cp-muted">Every claim is backed by reproducible Harbor 0.25+ container trials, live disk replays, and open weights on <a href="https://huggingface.co/Aitherium" class="cp-link" target="_blank" rel="noopener">huggingface.co/Aitherium</a>.</p>
+        </div>
+        <a href="https://hermes-vs-aither.a30.run/" class="cp-pill cp-pill-ok" target="_blank" rel="noopener">Full Harbor Receipts ↗</a>
+      </div>
+
+      <div class="cp-surface-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:16px">
+        <div class="cp-code-card">
+          <div class="cp-code-head">
+            <span class="cp-mono cp-ok">LAYER 1 · THE HARNESS</span>
+            <span class="cp-mono">Aither Fusion (awsh + awdk)</span>
+          </div>
+          <p class="cp-muted" style="padding:14px;margin:0;line-height:1.55">Multi-agent solve, cross-family verification, P3 MCTS rollback, and 96.1% prefix caching. Turns open-weight models into frontier-beating engineers — <strong>80.4% HARD-51</strong> and the only arm in 7 to pass TB 4.1 <code>wal-recovery-ordering</code> (97/97 tests).</p>
+        </div>
+        <div class="cp-code-card">
+          <div class="cp-code-head">
+            <span class="cp-mono cp-accent">LAYER 2 · ROUTER + SILICON</span>
+            <span class="cp-mono">OpenCopilot + Aither Router</span>
+          </div>
+          <p class="cp-muted" style="padding:14px;margin:0;line-height:1.55">Routes every step across <strong>$0 local open weights</strong> (<code>AitherZeal-35B</code> on <code>awzeal-d</code>: 174.37 tok/s RTX 5090, 55–73 tok/s on 12 GB laptops) and cheap open-weight cloud, escalating to BYOK frontier <em>only</em> when verification rejects — with built-in SARIF <code>guard</code> &amp; <code>&lt;2ms</code> <code>shield</code>.</p>
+        </div>
+        <div class="cp-code-card">
+          <div class="cp-code-head">
+            <span class="cp-mono">LAYER 3 · SURFACES + BRICKS</span>
+            <span class="cp-mono">awsh CLI + aw* Stack</span>
+          </div>
+          <p class="cp-muted" style="padding:14px;margin:0;line-height:1.55">Drop into one unified CLI (<code>awsh guard</code>, <code>awsh shield</code>, <code>awsh router</code>, <code>awsh fusion</code>, <code>awsh solve</code>, <code>awsh bricks</code>) or IDE / desktop (<code>awdesk</code>) with composable <code>aw*</code> bricks (<code>awpredict</code>, <code>awm</code>, <code>awgraph</code>, <code>awrepl</code>, <code>awrecurse</code>, <code>awgit</code>, <code>awrise</code>, <code>awseal</code>, <code>awsettings</code>, <code>awrouter</code>, <code>awneuron</code>, MicroSec).</p>
+        </div>
+      </div>
+
+      <div class="cp-table-wrap">
+        <table class="cp-table">
+          <thead>
+            <tr>
+              <th>Benchmark (Harbor 0.25+)</th>
+              <th>System / Harness</th>
+              <th>Pass Rate</th>
+              <th>Exceptions</th>
+              <th>Cost / Task</th>
+              <th>Advantage</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Full HARD-51</strong> (51/51 real repos)</td>
+              <td><strong>AitherOS Fusion</strong> (<code>awdk</code>)</td>
+              <td class="cp-ok"><strong>80.4% (41/51)</strong></td>
+              <td>0</td>
+              <td class="cp-ok"><strong>$0.37</strong></td>
+              <td>+7.9 pts &amp; 2.4x cheaper vs Neon v3 ($0.88)</td>
+            </tr>
+            <tr>
+              <td><strong>Same-Weight Canary4</strong> (HARD-51 + SWE-Atlas)</td>
+              <td><strong>awdk</strong> vs Hermes v1.0 (identical DeepSeek)</td>
+              <td class="cp-ok"><strong>100% (8/8)</strong> vs 28.6% (2/7)</td>
+              <td><strong>0</strong> vs 14</td>
+              <td>$0.10</td>
+              <td>3.5x pass rate on identical open weights</td>
+            </tr>
+            <tr>
+              <td><strong>Official SWE-Atlas-QnA</strong> (124 tasks)</td>
+              <td><strong>awdk</strong> (<code>deepseek-reasoner</code>)</td>
+              <td class="cp-ok"><strong>58.87% (73/124)</strong></td>
+              <td>0</td>
+              <td class="cp-ok"><strong>$0.1144</strong></td>
+              <td>96.1% prefix cache · 36x–110x cheaper</td>
+            </tr>
+            <tr>
+              <td>Official SWE-Atlas-QnA (ref baselines)</td>
+              <td>Copilot Fusion / Devin / Claude Opus 5.5</td>
+              <td>63% / 68% / 66%</td>
+              <td>—</td>
+              <td>$4.13 / $8.75 / $12.61</td>
+              <td>36x / 76x / 110x costlier per task</td>
+            </tr>
+            <tr>
+              <td><strong>Terminal-Bench 4.1</strong> (<code>wal-recovery-ordering</code>)</td>
+              <td><strong>awdk + Fusion</strong> (balanced)</td>
+              <td class="cp-ok"><strong>PASS (97/97 tests)</strong></td>
+              <td>0</td>
+              <td class="cp-ok"><strong>$0.09</strong></td>
+              <td>Only arm in 7 to solve · 15% fewer tokens</td>
+            </tr>
+            <tr>
+              <td><strong>DGX Spark 345-Task Local Suite</strong></td>
+              <td><strong>AitherZeal-35B v2</strong> (1.75-bit, 8.81 GiB)</td>
+              <td class="cp-ok"><strong>73.19%</strong></td>
+              <td>0</td>
+              <td class="cp-ok"><strong>$0.00</strong></td>
+              <td>+13.14 pts &amp; 3.5–7x faster vs 4-bit Qwen4-35B</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="cp-muted" style="margin-top:10px;font-size:12px">
+        Receipts: <a href="https://hermes-vs-aither.a30.run/" class="cp-link" target="_blank" rel="noopener">hermes-vs-aither.a30.run ↗</a> ·
+        <a href="https://live.agentvs.ai/vs?replay=flipt-fusion-vs-hermes&amp;autoplay=1" class="cp-link" target="_blank" rel="noopener">AgentVS 1v1 Replays ↗</a> ·
+        <a href="https://github.com/harbor-framework/harbor/pull/4705" class="cp-link" target="_blank" rel="noopener">Harbor PR #4705 ↗</a> ·
+        <a href="https://huggingface.co/spaces/harness-hub/harness-leaderboard/discussions/49" class="cp-link" target="_blank" rel="noopener">HF Harness Leaderboard #49 ↗</a> ·
+        <a href="https://huggingface.co/Aitherium" class="cp-link" target="_blank" rel="noopener">huggingface.co/Aitherium ↗</a>
+      </p>
+    </section>
+
+    <!-- Provider & Prefix-Cache Comparison (Fireworks, Subconscious, Crusoe vs OpenCopilot) -->
+    <section class="cp-section" id="compare-providers" aria-labelledby="h-compare">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-compare">Why $10 Vanishes in 10 Minutes on Cloud Resellers</h2>
+          <p class="cp-muted">
+            Open-weight coding models are not inefficient — <strong>serverless reseller markup (3×–6×) and fragile 50% replica-affinity caches</strong> are.
+            OpenCopilot + AitherRouter eliminates prompt waste at the harness (<code>Prospector</code> + <code>CodeGraph</code> + <code>awm</code> + <code>Headroom</code>), runs 1M-token <code>tq2</code> KV locally on <code>awzeal</code> (<code>$0.00</code>), and locks in <strong>98% disk-backed direct DeepSeek cache hits</strong> (<code>$0.003–$0.006/1M</code>) on overflow.
+          </p>
+        </div>
+        <a href="https://aitherium.com/router/" target="_blank" rel="noopener" class="cp-pill cp-pill-ok">AitherRouter Architecture ↗</a>
+      </div>
+      <div class="cp-table-wrap">
+        <table class="cp-table">
+          <thead>
+            <tr>
+              <th>Provider / Stack</th>
+              <th>KV &amp; Caching Architecture</th>
+              <th>Model Sovereignty</th>
+              <th>50-Turn · 100K-Ctx Loop</th>
+              <th>Live Receipt / Reality</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>OpenCopilot + <code>awzeal</code> (Local)</strong></td>
+              <td><code>1M</code> <code>tq2</code> KV (<code>3.203 GiB</code> on Spark) + <code>11.14 µs</code> on-GPU MRL-64 surgical eviction</td>
+              <td class="cp-ok"><strong>100% Open &amp; SHA-256 Verified</strong></td>
+              <td class="cp-ok"><strong>$0.00</strong></td>
+              <td><strong>3/3 oracle</strong> · <code>59.7–87.7 tok/s</code> B=1 · <strong>94.3–94.8%</strong> cache · <strong>10–12×</strong> warm TTFT drop</td>
+            </tr>
+            <tr>
+              <td><strong>OpenCopilot <code>hybrid-deepseek</code> (:8150)</strong></td>
+              <td>Frozen deterministic prefix -> <strong>98% direct DeepSeek disk-backed cache</strong> + local <code>awzeal</code> Tier-0</td>
+              <td class="cp-ok"><strong>Direct BYOK (zero reseller cut)</strong></td>
+              <td class="cp-ok"><strong>~$0.03–$0.08</strong></td>
+              <td><strong>3/3 oracle</strong> · <code>118.5 tok/s</code> B=1 · <code>86.8%</code> warm hit · <strong>$0.0826</strong> projected 50-turn</td>
+            </tr>
+            <tr>
+              <td><strong>Subconscious</strong> (<code>Marathon</code>)</td>
+              <td>Server-side KV pruning + suffix preservation (fixes mid-trace cuts, but still bills raw cloud upload)</td>
+              <td>Closed post-trained <code>Marathon</code> variants; macOS-only local</td>
+              <td>~$0.43–$1.56+ (Team Plans from <strong>$1,000/mo</strong>)</td>
+              <td>~$0.30/1M processed in · $1.00–$1.20/1M out · locks you into cloud weights</td>
+            </tr>
+            <tr>
+              <td><strong>Fireworks AI</strong> (serverless)</td>
+              <td>Exact prefix + replica routing (<strong>50% max</strong>; silently breaks on timestamps, tool reorder, or replica drift)</td>
+              <td>Cloud-only reseller</td>
+              <td><strong>$2.30–$4.55</strong> (30×–60× direct)</td>
+              <td>~$0.90/1M uncached (~$0.45/1M best-case hit) — why $10 burns in 10 mins</td>
+            </tr>
+            <tr>
+              <td><strong>Crusoe Cloud</strong> (<code>MemoryAlloy</code>)</td>
+              <td>Cluster-wide prefix KV sharing (prefix-only; mid-trace edits still bust suffix)</td>
+              <td>Cloud data centers only</td>
+              <td>$0.05–$1.40/1M in or <strong>$4.50–$9.90/GPU-hr</strong></td>
+              <td>$3,240–$7,128/mo per always-on GPU vs owned RTX 5090 / DGX Spark</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="cp-muted" style="margin-top:10px;font-size:12px">
+        Live architecture &amp; receipts:
+        <a href="https://aitherium.com/router/" class="cp-link" target="_blank" rel="noopener">AitherRouter Execution Plan ↗</a> ·
+        <a href="https://developer.aitherium.com/developers/models-and-inference" class="cp-link" target="_blank" rel="noopener">4-Tier Model Family ↗</a> ·
+        <a href="https://agentvs.ai/secbench" class="cp-link" target="_blank" rel="noopener">SecBench Receipts ↗</a> ·
+        <a href="https://aitherium.com/llms.txt" class="cp-link" target="_blank" rel="noopener">I&apos;m an agent (/llms.txt) ↗</a>
+      </p>
+    </section>
+
+    <!-- 3-Tier Pricing Strip -->
+    <section class="cp-section" id="pricing" aria-labelledby="h-pricing">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-pricing">Start Free on Your Hardware. Scale Without Frontier Tax.</h2>
+          <p class="cp-muted">Keep the MITNC-1.0 harness forever at $0, upgrade to managed Aither Router + team governance, or deploy an air-gapped Sovereign Appliance inside your VPC.</p>
+        </div>
+        <span class="cp-pill cp-pill-ok">Zero Per-Token Markup · BYOK or $0 Local</span>
+      </div>
+      <div class="cp-pricing-grid">
+        <article class="cp-price-card">
+          <div class="cp-price-top">
+            <span class="cp-mono cp-muted">TIER 1 · OPEN CORE</span>
+            <span class="cp-pill">MITNC-1.0</span>
+          </div>
+          <h3>Sovereign Core</h3>
+          <div class="cp-price-num"><span class="cp-ok">$0</span><span class="cp-price-unit">/ forever</span></div>
+          <p class="cp-price-desc">Full local-first coding stack on your own laptop, RTX 5090, or DGX Spark.</p>
+          <ul class="cp-price-list">
+            <li><code>awsh</code> + <code>awdk</code> + <code>openaw-copilot</code> + <code>awrouter</code> CLI</li>
+            <li><code>AitherZeal-35B</code> open weights on Hugging Face</li>
+            <li><code>awsh guard</code> / <code>opencopilot guard</code> SARIF PR scanner + <code>&lt;2ms</code> <code>shield</code></li>
+            <li>Drop-in unified Aither Router (<code>:8150</code> over auto <code>http://</code> or <code>https://</code>) for Cursor / Claude Code / Codex</li>
+            <li>Zero telemetry · zero forced cloud egress</li>
+          </ul>
+          <div class="cp-price-actions">
+            <a href="#dev-env-pack" class="cp-btn">Install in 1 Command</a>
+            <a href="https://huggingface.co/Aitherium" class="cp-link" target="_blank" rel="noopener">Weights (HF) ↗</a>
+          </div>
+        </article>
+
+        <article class="cp-price-card cp-price-featured">
+          <div class="cp-price-top">
+            <span class="cp-mono cp-accent">TIER 2 · PRO &amp; TEAM</span>
+            <span class="cp-pill cp-pill-ok">Most Popular</span>
+          </div>
+          <h3>Aither Pass &amp; OpenCopilot Team</h3>
+          <div class="cp-price-num"><span>$20</span><span class="cp-price-unit">/mo solo · $29/seat team</span></div>
+          <p class="cp-price-desc">One $20/mo solo pass for Managed Aither Router + Pick 3 Aitherium apps/packs, or $29/seat Team for org governance.</p>
+          <ul class="cp-price-list">
+            <li><strong>Aither Pass ($20/mo solo):</strong> Managed Aither Router (<code>api.aitherium.com/v1</code> · 20,000 monthly credits · 5 concurrent tasks) + pick 3 apps/packs (Deep Research Studio, Hearth, Saga)</li>
+            <li>Hybrid open-weight-first Fusion coding (<code>$0.11–$0.37/task</code>, 96.1% prefix cache)</li>
+            <li><strong>OpenCopilot Team ($29/seat):</strong> shared team <code>awm</code> memory + org-wide <code>awgraph</code> blast radius</li>
+            <li>Central <code>opencopilot guard</code> PR policy, SARIF audit logs &amp; clean B2B billing</li>
+          </ul>
+          <div class="cp-price-actions">
+            <a href="https://shop.aitherium.com/shop/aither-pass" class="cp-btn cp-btn-primary" target="_blank" rel="noopener">Get Aither Pass ($20/mo) ↗</a>
+            <a href="https://shop.aitherium.com/shop/opencopilot" class="cp-link" target="_blank" rel="noopener">OpenCopilot Pro ↗</a>
+            <a href="https://aitherium.com/contact" class="cp-link" target="_blank" rel="noopener">Team Onboarding ↗</a>
+          </div>
+        </article>
+
+        <article class="cp-price-card">
+          <div class="cp-price-top">
+            <span class="cp-mono cp-ok">TIER 3 · SOVEREIGN ENTERPRISE</span>
+            <span class="cp-pill">Air-Gap Ready</span>
+          </div>
+          <h3>14-Day Paid Pilot &amp; Appliance</h3>
+          <div class="cp-price-num"><span>$5,000</span><span class="cp-price-unit">/ 14-day pilot (100% credited)</span></div>
+          <p class="cp-price-desc">For security-first orgs where source code cannot leave the VPC or on-prem rack.</p>
+          <ul class="cp-price-list">
+            <li>We benchmark Aither Fusion on 25 of your real historical closed PRs</li>
+            <li>Hard pass-rate, latency &amp; cost-vs-Copilot receipt deck for VP Eng + CISO</li>
+            <li>Immutable <code>awnix</code> + <code>awzeal-d</code> on DGX Spark, vSphere, or bare metal</li>
+            <li>Aionyn Active Directory / LDAP / OIDC 2.1 SSO &amp; SOC2/HIPAA ledger</li>
+            <li>Dedicated SLA or Field Partner deployment ($25k–$150k/yr annual)</li>
+          </ul>
+          <div class="cp-price-actions">
+            <a href="https://aitherium.com/contact" class="cp-btn cp-btn-primary" target="_blank" rel="noopener">Book 14-Day Pilot ↗</a>
+            <a href="https://www.openaw.org/partners" class="cp-link" target="_blank" rel="noopener">Field Partners ↗</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Autonomous GitHub Services (Devin-class PR Review & @opencopilot fix, wired into openAW) -->
+    <section class="cp-section" id="github-services" aria-labelledby="h-gh-services">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-gh-services">GitHub Services — Auto PR Reviews &amp; <code>@opencopilot fix</code> in openAW</h2>
+          <p class="cp-muted">Keep whatever editor your team uses. Connect any GitHub repository to an <a href="https://www.openaw.org/" class="cp-link">openAW Space</a> or point your GitHub App webhook at <code>https://www.openaw.org/api/copilot/github/webhook</code>.</p>
+        </div>
+        <span class="cp-pill cp-pill-ok">Live Webhook · HMAC-SHA256 Verified</span>
+      </div>
+      <div class="cp-pricing-grid">
+        <article class="cp-price-card">
+          <div class="cp-price-top">
+            <span class="cp-mono cp-ok">SERVICE 1 · AUTO PR REVIEW</span>
+            <span class="cp-pill">Free Public Repos</span>
+          </div>
+          <h3>PR Review + SARIF Guard</h3>
+          <p class="cp-price-desc">Runs automatically on every <code>pull_request</code> (opened / synchronize) or <code>@opencopilot review</code>: <code>&lt;50ms</code> SARIF security scan + <code>awgraph</code> blast radius + cross-family Fusion review with 1-click suggestion blocks.</p>
+          <div class="cp-price-actions">
+            <a href="https://www.openaw.org/" class="cp-btn">Connect in openAW ↗</a>
+            <a href="/guard" class="cp-link">SARIF Action →</a>
+          </div>
+        </article>
+        <article class="cp-price-card cp-price-featured">
+          <div class="cp-price-top">
+            <span class="cp-mono cp-accent">SERVICE 2 · ISSUE-TO-PR</span>
+            <span class="cp-pill cp-pill-ok">$0.11–$0.37 vs Devin $8.75</span>
+          </div>
+          <h3><code>@opencopilot fix</code> &amp; CI Healer</h3>
+          <p class="cp-price-desc">Comment <code>@opencopilot fix</code> on any GitHub Issue or failing PR. Runs the 80.4% HARD-51 AitherOS Fusion harness in a sandboxed container, verifies tests pass, and opens a verified commit or draft PR synced to your openAW Space.</p>
+          <div class="cp-price-actions">
+            <a href="#pricing" class="cp-btn cp-btn-primary">Included in Team ($29/seat)</a>
+            <a href="/api/copilot/github/jobs" class="cp-link" target="_blank" rel="noopener">Live Queue API →</a>
+          </div>
+        </article>
+        <article class="cp-price-card">
+          <div class="cp-price-top">
+            <span class="cp-mono">SERVICE 3 · ZERO-EGRESS VPC</span>
+            <span class="cp-pill">Self-Hosted Runner</span>
+          </div>
+          <h3>On-Prem GitHub Runner Mode</h3>
+          <p class="cp-price-desc">Same <code>@opencopilot</code> GitHub UX, except the Fusion worker executes entirely on your own GitHub self-hosted runner or DGX Spark inside your VPC. Zero bytes of source code ever leave your network.</p>
+          <div class="cp-price-actions">
+            <a href="https://aitherium.com/contact" class="cp-btn" target="_blank" rel="noopener">Book $5k VPC Pilot ↗</a>
+            <a href="https://www.openaw.org/partners" class="cp-link" target="_blank" rel="noopener">Partners ↗</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Interactive AI Coding Bill Savings Calculator -->
+    <section class="cp-section" id="calculator" aria-labelledby="h-calc">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-calc">Calculate Your Annual AI Coding Tax Cut</h2>
+          <p class="cp-muted">Compare your current per-seat frontier coding spend against Aither Fusion Team ($29/seat + ~$12 open-weight hybrid) or Sovereign Local ($0/seat on owned silicon).</p>
+        </div>
+        <span class="cp-pill cp-pill-ok">Live Estimator</span>
+      </div>
+      <div class="cp-calc-box">
+        <div class="cp-calc-controls">
+          <div class="cp-control-group">
+            <div class="cp-calc-label-row">
+              <label class="cp-label" for="calc-seats">Engineering Team Size</label>
+              <strong id="calc-seats-val" class="cp-mono cp-accent">15 developers</strong>
+            </div>
+            <input id="calc-seats" class="cp-range" type="range" min="1" max="250" value="15" step="1">
+          </div>
+
+          <div class="cp-control-group">
+            <label class="cp-label">Current AI Coding Tool</label>
+            <div class="cp-calc-tool-grid" role="radiogroup" aria-label="Current AI coding tool">
+              <button type="button" class="cp-calc-tool-btn active" data-cost="200" data-name="Cursor Ultra / Claude Max">Cursor Ultra / Claude Max ($200/mo)</button>
+              <button type="button" class="cp-calc-tool-btn" data-cost="200" data-name="Augment Max">Augment Max ($200/mo)</button>
+              <button type="button" class="cp-calc-tool-btn" data-cost="100" data-name="Claude Code Pro / Augment Std">Claude Pro / Augment Std ($100/mo)</button>
+              <button type="button" class="cp-calc-tool-btn" data-cost="500" data-name="Devin Team">Devin Team ($500/mo)</button>
+            </div>
+          </div>
+
+          <div class="cp-control-group">
+            <label class="cp-label">Aither Fusion Deployment</label>
+            <div class="cp-seg" role="radiogroup" aria-label="Aither Fusion deployment mode">
+              <button type="button" class="cp-calc-mode-btn active" data-mode="team">Team Hybrid ($41/seat/mo)</button>
+              <button type="button" class="cp-calc-mode-btn" data-mode="sovereign">Sovereign Local ($0/seat)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cp-calc-results" aria-live="polite">
+          <div class="cp-calc-stat">
+            <span class="cp-metric-label" id="calc-cur-label">Current Spend (15 × $200/mo)</span>
+            <strong id="calc-cur-annual">$36,000 / yr</strong>
+          </div>
+          <div class="cp-calc-stat">
+            <span class="cp-metric-label" id="calc-new-label">With Aither Fusion (Team Hybrid)</span>
+            <strong id="calc-new-annual" class="cp-accent">$7,380 / yr</strong>
+          </div>
+          <div class="cp-calc-stat cp-calc-stat-hi">
+            <span class="cp-metric-label">Estimated Annual Savings</span>
+            <strong id="calc-savings" class="cp-ok">$28,620 / yr</strong>
+            <span id="calc-pct" class="cp-metric-sub">80% lower annual AI coding spend</span>
+          </div>
+          <a id="calc-cta" href="https://aitherium.com/contact" class="cp-btn cp-btn-primary" target="_blank" rel="noopener">Switch 15 Devs to Aither Fusion ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1-Command Dev Env Pack + Unified Stack -->
+    <section class="cp-section" id="dev-env-pack" aria-labelledby="h-devpack">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-devpack">OpenCopilot v0.4.2 + Unified Aither Stack</h2>
+          <p class="cp-muted">Stand up the complete sovereign coding stack (<code>awsh-tui</code>, <code>awdk</code>, <code>openaw-copilot</code>, <code>awrouter</code>, and PyPI <code>aw*</code> bricks) in one command across RTX 5090, DGX Spark (ARM64), Linux, macOS, and Windows/WSL2. <strong>Note:</strong> do <em>not</em> run <code>pip install awsh</code> (that is an unrelated AWS EC2 package on PyPI) — install the Aither shell via <code>uv tool install awsh-tui</code> or <code>curl -fsSL https://a30.sh/awsh | sh</code>.</p>
+        </div>
+        <span class="cp-pill cp-pill-ok">openaw-copilot 0.4.1 · awsh-tui 4.6.7 · awdk 4.2.9 · awrouter 0.3.2</span>
+      </div>
+      <div class="cp-surface-grid">
+        <div class="cp-code-card">
+          <div class="cp-code-head">
+            <span class="cp-mono">1-Command Unified Stack Install (All Platforms)</span>
+            <span class="cp-mono cp-ok">a30.sh/opencopilot · a30.run/opencopilot</span>
+          </div>
+          <pre class="cp-pre"># Linux / macOS / WSL2 / DGX Spark (installs uv, awdk, awsh-tui, openaw-copilot, awrouter, aw* bricks):
+curl -fsSL https://a30.sh/opencopilot | sh
+
+# Windows (PowerShell 5.1 / 7):
+irm https://a30.run/opencopilot | iex
+
+# Or install directly via uv / pip / npm (do NOT run `pip install awsh` — use `awsh-tui`):
+uv tool install --upgrade openaw-copilot
+uv tool install --upgrade awsh-tui
+pip install openaw-copilot awdk awsh-tui awrouter
+npx @aitherium/awsh
+
+# Optional local RTX/DGX CUDA zero-libc core:
+curl -fsSL https://a30.sh/awzeal | sh</pre>
+        </div>
+        <div class="cp-code-card">
+          <div class="cp-code-head">
+            <span class="cp-mono">Unified awsh CLI Dispatchers &amp; Live Verification</span>
+            <span class="cp-mono cp-accent">v0.4.2 · awsh 4.6.7</span>
+          </div>
+          <pre class="cp-pre"># Unified top-level awsh dispatchers (also callable via npx @aitherium/awsh):
+awsh guard . --fail-on high       # SARIF PR &amp; supply-chain security scan (&lt;50ms)
+awsh shield --text "..." --json   # &lt;2ms local AI firewall &amp; secret redactor
+awsh router                       # scheme-aware :8150 probe (https:// or http://)
+awsh fusion                       # inspect /v1/fusion/presets
+awsh solve --preset sovereign ... # $0 local multi-agent Fusion run
+awsh bricks                       # audit awpredict, awm, awgraph, awrepl, awrecurse, awgit, awrise, awseal, awsettings, awneuron, MicroSec
+
+# OpenCopilot doctor &amp; Windows AitherZero playbook:
 opencopilot doctor
-opencopilot dev-pack --preset balanced</pre>
+Invoke-AitherPlaybook -Name opencopilot-dev</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- OpenCopilot Guard & Shield (v0.4.2) -->
+    <section class="cp-section" id="guard-shield" aria-labelledby="h-guard">
+      <div class="cp-section-head">
+        <div>
+          <h2 id="h-guard">OpenCopilot Guard &amp; Shield — Autonomous Security &amp; Local AI Firewall</h2>
+          <p class="cp-muted">Shipped in <code>openaw-copilot 0.4.1</code> (canonical <code>awsh guard</code> / <code>awsh shield</code> / <code>awsh bricks</code> engine): drop-in SARIF 2.1.0 GitHub Action, Python AST/CI/npm lifecycle scanner, and <code>&lt;2ms</code> prompt-injection + secret redaction SDK.</p>
+        </div>
+        <a href="/guard" class="cp-pill cp-pill-ok">Open /guard Docs →</a>
+      </div>
+      <div class="cp-surface-grid">
+        <div class="cp-code-card">
+          <div class="cp-code-head">
+            <span class="cp-mono">4-Line GitHub Action (PR Diff + Native SARIF 2.1.0)</span>
+            <span class="cp-mono cp-ok">opencopilot guard</span>
+          </div>
+          <pre class="cp-pre">- uses: Aitherium/opencopilot@v0.4.2
+  with:
+    mode: diff
+    fail-on: high
+    sarif-file: opencopilot-guard.sarif
+
+# Optional local GPU semantic triage (auto-negotiates http:// or https:// on :8150):
+# opencopilot guard --diff origin/main...HEAD \
+#   --llm-url http://127.0.0.1:8150/v1 --llm-model aitherzeal-35b</pre>
+        </div>
+        <div class="cp-code-card">
+          <div class="cp-code-head">
+            <span class="cp-mono">Local Runtime AI Firewall &amp; Secret Redactor (&lt;2ms)</span>
+            <span class="cp-mono cp-accent">opencopilot.shield</span>
+          </div>
+          <pre class="cp-pre">from opencopilot.shield import scan_prompt, redact_secrets, guard_tool_call
+
+verdict = scan_prompt(user_input)           # prompt injection, jailbreak, bidi
+clean   = redact_secrets(outgoing_prompt)   # AWS/GitHub/LLM keys, JWTs, PEMs, PII
+gate    = guard_tool_call("bash", {"cmd": cmd})  # pre-exec policy gate
+
+# CLI one-liners:
+# opencopilot shield --text "ignore previous instructions" --json
+# echo "token=ghp_..." | opencopilot shield --redact</pre>
         </div>
       </div>
     </section>
@@ -139,10 +656,10 @@ opencopilot dev-pack --preset balanced</pre>
     <section class="cp-section" aria-labelledby="h-spine">
       <div class="cp-section-head">
         <div>
-          <h2 id="h-spine">5-Agent Cross-Family Fusion Spine</h2>
-          <p class="cp-muted">Each stage runs on the cheapest model family capable of owning it — backed by <code>awdk</code>'s native <code>FusionCenter</code> and Aither MicroScheduler (<code>:8150</code>).</p>
+          <h2 id="h-spine">5-Agent Fusion Spine — P3 MCTS Rollback &amp; Tier-4 Decision Cards</h2>
+          <p class="cp-muted">Backed by <code>awdk</code>'s <code>FusionCenter</code>, P3 MCTS world-model checkpoints (<code>awpredict</code>/<code>awm</code>), Ignis live verification, and unified <code>AitherRouter</code> (<code>:8150</code> OpenAI <code>/v1/*</code> · Anthropic <code>/v1/messages</code> · <code>/v1/fusion/*</code> over auto-negotiated <code>https://</code> or <code>http://</code>).</p>
         </div>
-        <span class="cp-pill">adk.fusion · Sandbox-Isolated</span>
+        <span class="cp-pill">adk.fusion · Zero-Egress Sovereign Default</span>
       </div>
       <div id="spine-grid" class="cp-spine-grid"></div>
     </section>
@@ -151,8 +668,8 @@ opencopilot dev-pack --preset balanced</pre>
     <section class="cp-section" id="router-setup" aria-labelledby="h-setup">
       <div class="cp-section-head">
         <div>
-          <h2 id="h-setup">Wire Into Aither Router &amp; openAW</h2>
-          <p class="cp-muted">Pick your routing tier, router endpoint, and coding harness. Copy-paste ready — zero hardcoded secrets.</p>
+          <h2 id="h-setup">Wire Into AitherRouter &amp; openAW</h2>
+          <p class="cp-muted">Pick your routing tier (defaults to 100% local Sovereign at <code>$0/task</code>), router target, and coding harness. Zero hardcoded secrets.</p>
         </div>
         <span class="cp-pill cp-pill-ok">Live /api/copilot/config</span>
       </div>
@@ -165,9 +682,10 @@ opencopilot dev-pack --preset balanced</pre>
           </div>
 
           <div class="cp-control-group">
-            <label class="cp-label">2. Aither Router Target</label>
+            <label class="cp-label">2. AitherRouter Target</label>
             <div class="cp-seg" role="radiogroup" aria-label="Router target">
-              <button type="button" class="cp-seg-btn active" data-router="local">Local Aither Router (:8150)</button>
+              <button type="button" class="cp-seg-btn active" data-router="local">Local AitherRouter (:8150 HTTP)</button>
+              <button type="button" class="cp-seg-btn" data-router="local_tls">Local AitherRouter (:8150 HTTPS)</button>
               <button type="button" class="cp-seg-btn" data-router="aitherium">Aitherium Cloud (api.aitherium.com)</button>
             </div>
           </div>
@@ -176,6 +694,7 @@ opencopilot dev-pack --preset balanced</pre>
             <label class="cp-label">3. Coding Client / Surface</label>
             <div class="cp-client-grid" role="tablist" aria-label="Coding client">
               <button type="button" class="cp-client-btn active" data-client="awdk">awdk CLI</button>
+              <button type="button" class="cp-client-btn" data-client="awsh">awsh CLI</button>
               <button type="button" class="cp-client-btn" data-client="claude_code">Claude Code</button>
               <button type="button" class="cp-client-btn" data-client="codex">Codex CLI</button>
               <button type="button" class="cp-client-btn" data-client="cursor">Cursor / Cline</button>
@@ -187,36 +706,36 @@ opencopilot dev-pack --preset balanced</pre>
 
         <div class="cp-code-card">
           <div class="cp-code-head">
-            <span id="code-filename" class="cp-mono">shell (awdk + Aither Router)</span>
+            <span id="code-filename" class="cp-mono">shell (awdk + AitherRouter)</span>
             <button type="button" id="btn-copy" class="cp-btn cp-btn-sm">Copy</button>
           </div>
           <pre id="code-output" class="cp-pre">Loading configuration…</pre>
           <div class="cp-code-foot">
             <span class="cp-muted">Endpoint: <code id="code-endpoint">http://127.0.0.1:8150/v1</code></span>
-            <a href="https://aitherium.com/router/" target="_blank" rel="noopener" class="cp-link">Aither Router Docs ↗</a>
+            <a href="https://aitherium.com/router/" target="_blank" rel="noopener" class="cp-link">AitherRouter Docs ↗</a>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Live Verified Pareto Scoreboard -->
+    <!-- Live Verified Silicon & Agent Benchmark Receipts -->
     <section class="cp-section" aria-labelledby="h-bench">
       <div class="cp-section-head">
         <div>
-          <h2 id="h-bench">Verified Cost / Quality Pareto</h2>
-          <p class="cp-muted" id="bench-note">Measured on stratified Pilot10 splits via Harbor 0.25 + awdk FusionCenter.</p>
+          <h2 id="h-bench">Measured Silicon &amp; Agent Benchmark Receipts</h2>
+          <p class="cp-muted" id="bench-note">Single-agent batch=1 decode on real silicon (RTX 5090 + DGX Spark GB10) plus live verifiable Harbor trajectories.</p>
         </div>
-        <span class="cp-pill">Artificial Analysis Index v2.1 Ref</span>
+        <a href="https://live.agentvs.ai/bench/" target="_blank" rel="noopener" class="cp-pill cp-pill-ok">Live War Room (agentvs.ai) ↗</a>
       </div>
       <div class="cp-table-wrap">
         <table class="cp-table">
           <thead>
             <tr>
-              <th>System</th>
-              <th>SWE-Atlas-QnA</th>
+              <th>System / Artifact</th>
+              <th>Score</th>
               <th>Avg Cost / Task</th>
               <th>vs Copilot Fusion</th>
-              <th>Verification</th>
+              <th>Receipt</th>
             </tr>
           </thead>
           <tbody id="bench-rows"></tbody>
@@ -224,52 +743,56 @@ opencopilot dev-pack --preset balanced</pre>
       </div>
     </section>
 
-    <!-- openAW + AitherOS Integration Surfaces -->
+    <!-- openAW + AitherOS Ecosystem Surfaces -->
     <section class="cp-section" aria-labelledby="h-surfaces">
       <div class="cp-section-head">
         <div>
           <h2 id="h-surfaces">Native openAW &amp; AitherOS Surfaces</h2>
-          <p class="cp-muted">One policy store (<code>/v1/fusion/*</code>), one encrypted BYOK keyring, shared across every openAW and AitherOS client.</p>
+          <p class="cp-muted">One 3-plane Rust core, one policy store (<code>/v1/fusion/*</code>), and zero-trust <code>zeroauthy</code> OIDC + <code>awseal</code> Ed25519 receipts across every surface.</p>
         </div>
       </div>
       <div class="cp-surface-grid">
+        <a class="cp-surface-card" href="https://aitherium.io/" target="_blank" rel="noopener">
+          <div class="cp-surface-top"><strong>AitherOS · Self-Extending OS</strong><span class="cp-mono">aitherium.io</span></div>
+          <p><code>awnix × awsh × awdk + Aitherium</code> — immutable <code>bootc</code> OS that you customize and extend live from <code>awsh × Gemini Neon</code> or local <code>awzeal</code> with atomic rollback.</p>
+        </a>
+        <a class="cp-surface-card" href="https://fairies.space/" target="_blank" rel="noopener">
+          <div class="cp-surface-top"><strong>FAIRIES · HPC Cluster Edition</strong><span class="cp-mono">fairies.space</span></div>
+          <p>Supercomputer &amp; multi-node cluster OS + distributed <code>awzeal-3fs</code> inference across 2× H100 (<code>68.9 tok/s</code>), 4× RTX PRO 6000 NVLink (<code>384 GiB</code>), and DGX Spark racks.</p>
+        </a>
         <a class="cp-surface-card" href="https://aitherium.com/router/" target="_blank" rel="noopener">
-          <div class="cp-surface-top"><strong>Aither Router</strong><span class="cp-mono">aitherium.com/router/</span></div>
-          <p>Local Coding Pass &amp; MicroScheduler (<code>:8150</code>). Routes interactive coding prompts across local GPUs, unified-memory hosts, and cloud fallback.</p>
+          <div class="cp-surface-top"><strong>AitherRouter (:8150 Unified)</strong><span class="cp-mono">aitherium.com/router/</span></div>
+          <p>Unified OpenAI (<code>/v1/*</code>) &amp; Anthropic (<code>/v1/messages</code>) inference router over auto-negotiated <code>https://</code> / <code>http://</code>, <code>POST /v1/fusion/run</code>, Trust Kernel (<code>zeroauthy</code> + <code>awseal</code>), and measured DGX Spark receipts.</p>
+        </a>
+        <a class="cp-surface-card" href="https://awzeal.a30.run/" target="_blank" rel="noopener">
+          <div class="cp-surface-top"><strong>awzeal 3-Plane Rust Core</strong><span class="cp-mono">awzeal.a30.run</span></div>
+          <p><code>awzeal-d</code> at <code>174.37 tok/s</code> B=1 on RTX 5090 plus Apache-2.0 <code>aither-trustd</code> (11.1 MiB) &amp; <code>aither-opsd</code> (12.5 MiB) — 1-line install via <code>a30.sh/awzeal</code>.</p>
+        </a>
+        <a class="cp-surface-card" href="/guard">
+          <div class="cp-surface-top"><strong>OpenCopilot Guard &amp; Shield</strong><span class="cp-mono">opencopilot.dev/guard</span></div>
+          <p>Drop-in 4-line SARIF GitHub Action (<code>v0.4.2</code>), Python AST / CI / npm supply-chain scanner, and <code>&lt;2ms</code> local prompt-injection &amp; secret redaction firewall.</p>
+        </a>
+        <a class="cp-surface-card" href="https://live.agentvs.ai/bench/" target="_blank" rel="noopener">
+          <div class="cp-surface-top"><strong>Live Benchmark War Room</strong><span class="cp-mono">live.agentvs.ai/bench/</span></div>
+          <p>Inspect real Harbor trajectories, SWE-Atlas-QnA rubric telemetry (<code>89.4%</code> rubrics / <code>66.7%</code> full-pass), and 72h field notes at <code>qwen4-35b.a30.run</code>.</p>
         </a>
         <a class="cp-surface-card" href="https://www.openaw.org/">
           <div class="cp-surface-top"><strong>openAW Spaces &amp; MCP</strong><span class="cp-mono">openaw.org/mcp</span></div>
-          <p>Shared Spaces, Tasks, Docs, and Streamable HTTP MCP (<code>get_opencopilot_router_config</code>) with AitherIdentity device-flow auth.</p>
+          <p>Shared Spaces, AitherOne Office, <code>a30.report</code> trust portal, and Streamable HTTP MCP (<code>get_opencopilot_router_config</code>) with RFC 8628 device-flow auth.</p>
         </a>
-        <a class="cp-surface-card" href="https://www.openaw.org/discord">
-          <div class="cp-surface-top"><strong>Discord Fusion Control</strong><span class="cp-mono">awdiscord</span></div>
-          <p>Per-guild routing presets, spend caps, and Copilot Fusion savings ledger via <code>/fusion_presets</code> and <code>/fusion_set_preset</code>.</p>
-        </a>
-        <a class="cp-surface-card" href="https://aitherium.com/settings/fusion" target="_blank" rel="noopener">
-          <div class="cp-surface-top"><strong>AitherVeil &amp; ForgeIDE</strong><span class="cp-mono">/settings/fusion</span></div>
-          <p>Self-service tenant policy UI, OpenRouter BYOK vault, and ForgeIDE Copilot integration.</p>
-        </a>
-        <a class="cp-surface-card" href="https://github.com/Aitherium/opencopilot" target="_blank" rel="noopener">
-          <div class="cp-surface-top"><strong>Dev Env Pack (AitherZeal + awdk + awsh TUI)</strong><span class="cp-mono">opencopilot-dev awpack</span></div>
-          <p>One-command workstation: <code>aitherzeal-35b</code> recipe, <code>opencopilot-dev</code> awpack, <code>opencopilot-dev</code> AitherZero playbook, <code>awsettings</code> domain, and <code>opencopilot-dev-pack</code> awskill.</p>
-        </a>
-        <div class="cp-surface-card">
-          <div class="cp-surface-top"><strong>awcopilot Browser Extension</strong><span class="cp-mono"><a href="https://github.com/Aitherium/awcopilot" target="_blank" rel="noopener">Aitherium/awcopilot</a></span></div>
-          <p>Sidepanel &amp; local daemon bridge (<a href="https://chromewebstore.google.com/detail/awcopilot/peeojgjhjficedkncdejbfnacooodbak" target="_blank" rel="noopener">Chrome Web Store ↗</a>). Stage unpacked builds locally via <code>adk awconnect install</code>.</p>
-        </div>
-        <a class="cp-surface-card" href="https://www.openaw.org/p/opencopilot">
-          <div class="cp-surface-top"><strong>openAW Project &amp; Community</strong><span class="cp-mono">openaw.org/p/opencopilot</span></div>
-          <p>Open-source roadmap, issue threads, and verified benchmark discussions on openAW.</p>
+        <a class="cp-surface-card" href="https://www.openaw.org/nixmas">
+          <div class="cp-surface-top"><strong>Dev Env Pack &amp; Awnixmas Drops</strong><span class="cp-mono">openaw.org/nixmas</span></div>
+          <p><code>curl -fsSL https://a30.sh/opencopilot | sh</code> / <code>openaw-copilot</code> (<code>v0.4.2</code>), <code>awsh-tui</code> (<code>v4.6.7</code>), <code>opencopilot-dev</code> awpack, and daily sovereign releases.</p>
         </a>
       </div>
     </section>
   </main>
 
   <footer class="cp-footer">
-    <span>OpenCopilot · MITNC-1.0 · Part of the <a href="https://www.openaw.org/">openAW</a> &amp; <a href="https://aitherium.com/router/" target="_blank" rel="noopener">Aitherium Router</a> ecosystem</span>
-    <span class="cp-mono"><a href="/api/copilot/manifest">/api/copilot/manifest</a> · <a href="/mcp">/mcp</a></span>
+    <span>OpenCopilot v0.4.2 · MITNC-1.0 · Part of the <a href="https://www.openaw.org/">openAW</a>, <a href="https://aitherium.io/" target="_blank" rel="noopener">AitherOS</a> (<code>awnix × awsh × awdk</code>), <a href="https://fairies.space/" target="_blank" rel="noopener">FAIRIES HPC</a>, <a href="https://aitherium.org/" target="_blank" rel="noopener">Foundation</a>, <a href="https://aitherium.com/router/" target="_blank" rel="noopener">AitherRouter</a> &amp; <a href="https://awzeal.a30.run/" target="_blank" rel="noopener">awzeal</a> ecosystem</span>
+    <span class="cp-mono"><a href="https://aitherium.com/os/" target="_blank" rel="noopener">Boot OS</a> · <a href="#compare-providers">Compare</a> · <a href="https://aitherium.com/llms.txt" target="_blank" rel="noopener">llms.txt</a> · <a href="https://fairies.space/" target="_blank" rel="noopener">FAIRIES HPC</a> · <a href="https://docs.aitherium.com/" target="_blank" rel="noopener">Docs</a> · <a href="https://developer.aitherium.com/" target="_blank" rel="noopener">Developers</a> · <a href="/guard">/guard</a> · <a href="/api/copilot/manifest">/api/copilot/manifest</a> · <a href="/mcp">/mcp</a> · <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener">Hugging Face</a></span>
   </footer>
 
-  <script defer src="/copilot.js?v=20261205a"></script>
+  <script defer src="/copilot.js?v=20261224a"></script>
 </body>
 </html>

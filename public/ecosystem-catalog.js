@@ -2,20 +2,54 @@
 // Do not fabricate entries here; edit source YAML/Python manifests and re-run sync-catalog.py.
 export const ECOSYSTEM_CATALOG = Object.freeze({
   "counts": {
-    "packs": 19,
-    "ecosystem": 25,
-    "aionyn_services": 12,
+    "packs": 42,
+    "ecosystem": 26,
+    "aionyn_services": 13,
     "constellation_discord": 5,
-    "mcp_modules": 358,
-    "mcp_tools": 2749,
-    "shop_items": 241,
-    "shop_core": 19,
-    "bricks": 97,
+    "mcp_modules": 357,
+    "mcp_tools": 2775,
+    "shop_items": 267,
+    "shop_core": 49,
+    "bricks": 106,
     "guides": 14,
-    "skills": 125,
-    "agents": 63
+    "skills": 178,
+    "agents": 64
   },
   "packs": [
+    {
+      "id": "aither-brain-mcp",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Local-first standalone RAG/knowledge pack (SQLite FTS5) with incremental indexing, secret-file exclusion, ranked search, and openaw.org sync planning.",
+      "install": "adk pack install aither-brain-mcp\nadk pack enable aither-brain-mcp",
+      "tools": [
+        "brain_index_dir",
+        "brain_search",
+        "brain_status",
+        "brain_openaw_sync_plan"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/aither-brain-mcp",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "aither-mail-calendar",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Mail and calendar agent tools with fail-closed Decision Card confirmation gates on outbound email sends and 0600 local draft/receipt storage.",
+      "install": "adk pack install aither-mail-calendar\nadk pack enable aither-mail-calendar",
+      "tools": [
+        "mail_calendar_status",
+        "mail_draft_reply",
+        "mail_send_confirmed",
+        "calendar_propose_slots"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/aither-mail-calendar",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
     {
       "id": "aitherbrowser",
       "version": "0.1.0",
@@ -42,13 +76,51 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
-      "id": "awconnect",
-      "version": "5.2.2",
+      "id": "app-factory",
+      "version": "0.1.0",
       "status": "preview",
-      "licence": "MITNC-1.0",
+      "licence": "Apache-2.0",
       "runtime": "awdk>=3.8.0",
-      "summary": "Add the awcopilot (awconnect) browser extension: it hands an agent the page you are looking at, pairs over loopback to a local daemon, and falls back to the cloud only when no daemon answers.",
-      "install": "# Chrome Web Store:\n#   https://chromewebstore.google.com/detail/awcopilot/peeojgjhjficedkncdejbfnacooodbak\n#\n# Source (MITNC-1.0): https://github.com/Aitherium/awcopilot\n# Load unpacked from `dist/` or stage automatically via:\n#   adk awconnect install\n#\n# Start a local daemon BEFORE expecting it to pair — `adk harness ensure`,\n# `awnode mcp`, or the awsh harness on :8362. With no daemon listening it reports\n#   \"No awdk daemon answered ...; using Cloud\"\n# and the page goes through the cloud instead of your machine. That fallback\n# is deliberate; it is also the thing to check first when it \"feels remote\".",
+      "summary": "Composable customer app factory pack: queue triage, clean-room aw-app-base + customer aw* brick builds, GitHub Pages publishing behind Amber Decision Cards, customer comms drafting via AitherMail, and one-to-many awshare update fanout.",
+      "install": "adk pack install app-factory\nadk pack enable app-factory",
+      "tools": [
+        "appfactory_queue_list",
+        "appfactory_scope_brief",
+        "appfactory_build_order",
+        "appfactory_publish_order",
+        "appfactory_reply_customer",
+        "appfactory_release_base_update"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/app-factory",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "awbeam",
+      "version": "0.1.0",
+      "status": "published",
+      "licence": "Apache-2.0 (pack glue); GPL-3.0 (optional standalone awcast/Sunshine & awbeam/Moonlight binaries)",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Install and operate awcast/Sunshine (GPL-3.0 remote display host) and awbeam/Moonlight (GPL-3.0 remote desktop client) over AitherMesh alongside the Apache-2.0 :9449 CPU rescue viewer, NVENC health canaries, and TTL-scoped support-assist grants. Orchestrates GPL-3.0 release binaries over HTTPS/CLI; never vendors or links GPL code.",
+      "install": "# Host (Windows / Linux GPU or AI workstation — GPL-3.0):\n#   https://github.com/Aitherium/awcast\n# Client (Linux / awnix / Windows / macOS — GPL-3.0):\n#   https://github.com/Aitherium/awbeam\n#\n# Build, install, and enable this Apache-2.0 control-plane toolpack:\nadk pack install awbeam\nadk pack enable awbeam\n#\n# Connect over AitherMesh (1280-MTU safe) or open :9449 CPU rescue viewer:\nawnix-remote connect 100.64.0.8 --app Desktop",
+      "tools": [
+        "awbeam_hosts",
+        "awbeam_host_health",
+        "awbeam_canary_nvenc",
+        "awbeam_connect_info",
+        "awbeam_assist_session",
+        "awbeam_recover_host"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/awbeam",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "awconnect",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "MIT",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Add the awconnect browser extension: it hands an agent the page you are looking at, pairs over loopback to a local daemon, and falls back to the cloud only when no daemon answers.",
+      "install": "# Chrome Web Store:\n#   https://chromewebstore.google.com/detail/awcopilot/peeojgjhjficedkncdejbfnacooodbak\n#\n# Source (MIT): https://github.com/Aitherium/awcopilot\n# Load unpacked from a checkout of `awconnect/` if you want your own build.\n#\n# Start a local daemon BEFORE expecting it to pair — `awnode mcp`, or the awsh\n# harness on :8362. With no daemon listening it reports\n#   \"No awdk daemon answered ...; using Cloud\"\n# and the page goes through the cloud instead of your machine. That fallback\n# is deliberate; it is also the thing to check first when it \"feels remote\".",
       "tools": [],
       "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/awconnect",
       "shelfUrl": "https://aitherium.github.io/awpack/"
@@ -60,7 +132,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "licence": "see the repository — LICENSE is not SPDX-classified",
       "runtime": "awdk>=3.8.0",
       "summary": "Install the Aither desktop companion: a tray app with an avatar, decision cards that pop when the agent needs you, and a browser bridge. Shipped as release assets for Windows, macOS (arm64 and x64) and Linux.",
-      "install": "# Download the latest release asset for your platform from\n#   https://github.com/Aitherium/aitheros-ui/releases\n#\n# Release assets ship for Windows (.exe), macOS (arm64/x64 .dmg/.zip), and Linux (.deb/.AppImage).\n# Check the download against SHA256SUMS.txt in the same release.\n#\n# From source instead:\n#   git clone https://github.com/Aitherium/aitheros-ui.git && cd aitheros-ui/apps/desk && npm install && npx electron .",
+      "install": "# Download the asset for your platform from\n#   https://github.com/Aitherium/awdesk/releases\n#\n# v0.1.28 ships:\n#   Desk-0.1.28-windows-x64-setup.exe\n#   Desk-0.1.28-macos-arm64.dmg   (+ .zip)\n#   Desk-0.1.28-macos-x64.dmg     (+ .zip)\n#   Desk-0.1.28-linux-amd64.deb\n#   Desk-0.1.28-linux-x86_64.AppImage\n#\n# Check the download against SHA256SUMS.txt in the same release.\n#\n# From source instead:\n#   npm install && npx electron .",
       "tools": [],
       "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/awdesk",
       "shelfUrl": "https://aitherium.github.io/awpack/"
@@ -78,13 +150,31 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
+      "id": "awpatch",
+      "version": "0.1.0",
+      "status": "published",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Signed security-patch operations for awdk agents: fail-closed awseal Ed25519 verification and RED->PATCH->GREEN proof receipt checks, live :8240 AitherThreatFeed deployment status, approval-gated apply with atomic rollback snapshots, one-command rollback, and distributable .awpack export.",
+      "install": "adk pack validate ./packs/awpatch\nadk pack build ./packs/awpatch -o ./dist\nadk pack install awpatch\nadk pack enable awpatch",
+      "tools": [
+        "awpatch_verify",
+        "awpatch_status",
+        "awpatch_apply",
+        "awpatch_rollback",
+        "awpatch_export_awpack"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/awpatch",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
       "id": "bead-space",
       "version": "0.2.0",
       "status": "preview",
       "licence": "proprietary",
       "runtime": "awdk>=3.7.0",
       "summary": "BeadSpace for agents: read the platform's real work universe (every agent a constellation, their work as beads) and add, update and link your own beads.",
-      "install": "pip install awdk httpx\nadk login                                  # beads are written as the signed-in agent\n([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack enable ./awpack/packs/bead-space",
+      "install": "pip install awdk httpx\nadk login                                  # beads are written as the signed-in agent\nadk pack install bead-space",
       "tools": [
         "bead_graph",
         "bead_list",
@@ -96,12 +186,69 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
-      "id": "deep-research",
+      "id": "business-desk",
       "version": "1.0.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Non-technical Aither Business Desk meta-pack unifying AitherOne Office Suite, the 5 local-first SMB Field Kit packs, hardware-adaptive AitherCore / AitherZeal local models ($0), aitherium .WORKFORCE Managed Agent Twins on platform of choice, one-click Claude/Anthropic migration, and openaw.org + Aitherium workspaces.",
+      "install": "adk pack install business-desk\nadk pack enable business-desk\nadk setup",
+      "tools": [
+        "business_desk_status",
+        "business_desk_configure",
+        "business_desk_select_model",
+        "business_desk_plan_twin",
+        "business_desk_migrate_claude",
+        "business_desk_workspaces"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/business-desk",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "core-workspace",
+      "version": "0.1.0",
+      "status": "published",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=4.2.0",
+      "summary": "Unified first-party Core-8 Workspace tool pack for awdk, awsh, awcopilot, and MCP agents over OS/Desk (awdesk), Browser (Obscura), Docs (AitherOne), Files & Sync (AitherStrata + AitherDrive), Calendar/Time, Mail (AitherMail), Messenger (AitherRoom), Native AI & Company Brain/Ontology (AitherNexus + awbrain + awm), and Virtual Phone Twin, with fail-closed Decision Card write gates.",
+      "install": "adk pack install core-workspace\nadk pack enable core-workspace",
+      "tools": [
+        "core_status",
+        "core_search",
+        "core_browser_status",
+        "core_docs_list",
+        "core_docs_read",
+        "core_docs_save",
+        "core_files_list",
+        "core_files_sync_status",
+        "core_files_sync_now",
+        "core_files_delete",
+        "core_calendar_list",
+        "core_calendar_add_event",
+        "core_mail_status",
+        "core_mail_inbox",
+        "core_mail_search",
+        "core_mail_draft",
+        "core_mail_send",
+        "core_room_messages",
+        "core_room_post",
+        "core_brain_search",
+        "core_brain_ingest",
+        "core_brain_ontology",
+        "core_phone_status",
+        "core_phone_apps",
+        "core_phone_open_app"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/core-workspace",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "deep-research",
+      "version": "1.1.0",
       "status": "preview",
       "licence": "proprietary",
       "runtime": "awdk>=3.8.0",
-      "summary": "Multi-engine keyless web research and cited report writing: multi-angle web sweeps, cached page extraction, same-domain mirroring, a citable findings knowledge graph, and Markdown/PDF/DOCX report generation (registered in the runtime with dr_* prefixes).",
+      "summary": "Multi-engine keyless web research and cited report writing with optional AitherOS Fusion QA synthesis (use_fusion=True / fusion_preset='balanced' via POST /v1/fusion/run mode='qa' + neurons, with clean offline fallback): multi-angle web sweeps, cached page extraction, same-domain mirroring, a citable findings knowledge graph, and Markdown/PDF/DOCX report generation (registered in the runtime with dr_* prefixes).",
       "install": "pip install \"awdk[memory]\"\n# The toolpack ships inside awdk (adk/toolpacks/deep_research) and registers\n# its ten dr_* tools automatically when loaded by awdk or AitherOS:\nadk pack show deep-research\nadk chat --pack deep_research",
       "tools": [
         "dr_deep_research",
@@ -137,6 +284,56 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
+      "id": "discourse",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Run and drive a self-hosted Discourse community forum (GPL-2.0-or-later, isolated OCI container) alongside AitherOS with OpenID Connect SSO, AitherSMTP mail, HMAC-SHA256 verified webhooks, fail-closed agent write gates, and awcrowd read-only synthesis via awdiscourse.",
+      "install": "# Install the zero-dependency Apache-2.0 client, CLI, MCP server and Quadlet renderer:\npip install -e AitherOS/packages/awdiscourse\nawdiscourse self-test\n\n# Render sovereign Podman Quadlets (Discourse OCI + PostgreSQL + Valkey) without\n# running upstream discourse_docker's root-Docker launcher on the host:\nawdiscourse quadlet-render \\\n  --hostname forums.aitherium.com \\\n  --admin-email admin@aitherium.com \\\n  --mode standalone \\\n  --port 8377 \\\n  --out /etc/containers/systemd/\n\n# Emit Discourse core OpenID Connect settings for AitherIdentity (or zeroauthy):\nawdiscourse oidc-config \\\n  --hostname forums.aitherium.com \\\n  --issuer https://idp.aitherium.com/identity \\\n  --client-id awdiscourse-forums\n\n# Register the pack with awdk:\nadk pack install discourse",
+      "tools": [
+        "discourse_about",
+        "discourse_categories",
+        "discourse_latest",
+        "discourse_topic",
+        "discourse_search",
+        "discourse_draft_reply",
+        "discourse_post_reply",
+        "discourse_create_topic",
+        "discourse_oidc_config",
+        "discourse_quadlet_render",
+        "discourse_signx_oidc_config",
+        "discourse_signx_draft_note",
+        "discourse_safeguards_verify_egress",
+        "discourse_safeguards_verify_seal",
+        "discourse_safeguards_annual_report",
+        "discourse_chat_channels",
+        "discourse_chat_messages",
+        "discourse_send_chat_message"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/discourse",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "flight-recorder",
+      "version": "0.1.0",
+      "status": "published",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "First-party Apache-2.0 Zero-Video Perception Flight Recorder & Shadow-Replay Self-Tuner tool pack wrapping awblackbox: live KPI diagnostics, zero-PII incident capture, deterministic shadow-replay evaluation, root-cause diagnosis & code-level pytest escalation, fail-closed SHA-256/Ed25519 flight receipt verification, and atomic 180s canary rollback.",
+      "install": "adk pack install flight-recorder\nadk pack enable flight-recorder",
+      "tools": [
+        "bb_diagnostics",
+        "bb_capture_incident",
+        "bb_shadow_replay",
+        "bb_diagnose_escalate",
+        "bb_verify_receipt",
+        "bb_canary_rollback"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/flight-recorder",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
       "id": "free-cloud",
       "version": "0.1.0",
       "status": "preview",
@@ -146,6 +343,23 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "install": "pip install \"awdk>=3.8.74\"\nadk free-cloud up            # pinned FreeLLMAPI image on 127.0.0.1:3001 (docker or podman)\n# open http://127.0.0.1:3001, add YOUR provider keys, copy the unified key\nadk keys set freellmapi      # stays on this machine\nadk free-cloud enable        # or: adk free-cloud enable --url http://host:3001\n# Desktop app user? skip `up`: awdk finds it on :31415.",
       "tools": [],
       "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/free-cloud",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "fusion-coding",
+      "version": "1.1.0",
+      "status": "preview",
+      "licence": "proprietary",
+      "runtime": "awdk>=3.8.0",
+      "summary": "First-party AitherOS Fusion coding and business-to-delivery tool pack: multi-tier code editing (Neurons + MCTS checkpoints + Ignis), tenant policy and preset management, live usage telemetry, and zeroauthy -> SalesCompel -> openaw.org -> Fusion delivery pipelines.",
+      "install": "# Install and enable the fusion-coding tool pack locally:\nadk pack install fusion-coding\nadk pack enable fusion-coding",
+      "tools": [
+        "fusion_coding_run",
+        "fusion_coding_policy",
+        "fusion_coding_usage",
+        "fusion_coding_deliver"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/fusion-coding",
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
@@ -168,13 +382,160 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
+      "id": "home-ops",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Ambient desktop widgets, Home Assistant automation, media library hygiene, and sovereign personal preference memory with fail-closed safety gates.",
+      "install": "adk pack install home-ops\nadk pack enable home-ops",
+      "tools": [
+        "widget_add",
+        "widget_list",
+        "widget_remove",
+        "widget_undo",
+        "ha_entity_state",
+        "ha_trigger_action",
+        "media_organize_library",
+        "media_recommend",
+        "life_remember_preference",
+        "life_recall_profile"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/home-ops",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "iris-studio",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Creator tool pack for Iris x Eusyra Studio Art, Music, Music Video jobs, and iris.a30.run/mcp + pair.aitherium.com agent pairing.",
+      "install": "adk pack install iris-studio\nadk pack enable iris-studio",
+      "tools": [
+        "iris_studio_engines",
+        "iris_studio_generate_art",
+        "iris_studio_generate_music",
+        "iris_studio_generate_music_video",
+        "iris_studio_job_status",
+        "iris_studio_list_jobs",
+        "iris_studio_mcp_config"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/iris-studio",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "math-swarm",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Kernel-verified evolutionary math swarm for AitherOS: fans out thousands to 100,000+ candidate proofs, definitions, and witnesses across local awzeal / DGX Spark, GitHub Actions matrix shards, and AWS Lambda workers, gated by hard mechanical verifiers (Lean 4 kernel, Z3 SMT, SymPy/abc/Ramsey).",
+      "install": "adk pack install math-swarm\nadk pack enable math-swarm",
+      "tools": [
+        "math_swarm_status",
+        "math_swarm_verify_lean",
+        "math_swarm_verify_witness",
+        "math_swarm_run",
+        "math_swarm_dispatch_cloud"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/math-swarm",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "microsec_playbook",
+      "version": "0.2.1",
+      "status": "published",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Autonomous zero-to-verified Awzeal MicroSec setup playbook and ToolPack: honest degraded-lane preflight (surfaces dead primary DGX Spark lanes), zero-libc 13 KB WASM / 15 KB static ELF runtime build, 3h Autonomous SOC bootstrap, 6-gate E2E verification with live Tier-2 inference health/latency gate, B2-gated Hugging Face release staging, and Swarm100K/SecBench references.",
+      "install": "adk pack validate ./packs/microsec_playbook\nadk pack build ./packs/microsec_playbook -o ./dist\nadk pack install microsec_playbook\nadk pack enable microsec_playbook",
+      "tools": [
+        "microsec_playbook_preflight",
+        "microsec_playbook_build_runtime",
+        "microsec_playbook_bootstrap_soc",
+        "microsec_playbook_verify_e2e",
+        "microsec_playbook_stage_hf"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/microsec_playbook",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "mode-business-desk",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Business Desk operating mode meta-bundle: CRM, mail/calendar Decision Cards, SMB Field Kit ops, AitherOne docs, and local zero-egress brain.",
+      "install": "adk pack install mode-business-desk\nadk pack enable mode-business-desk",
+      "tools": [
+        "business_desk_status",
+        "business_desk_morning_brief",
+        "business_desk_workflow_plan"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/mode-business-desk",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "mode-engineering-team",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Full Engineering Team operating mode meta-bundle: multi-agent coding, architecture, research, browser QA, signed security patching, and verify gates.",
+      "install": "adk pack install mode-engineering-team\nadk pack enable mode-engineering-team",
+      "tools": [
+        "eng_team_status",
+        "eng_team_task_plan",
+        "eng_team_verify_checklist"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/mode-engineering-team",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "mode-iris-eusyra-studio",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Iris x Eusyra Studio operating mode meta-bundle for art, music, music videos, DJ harmonic transitions, and 3D VRM/DarkMatter stage choreography.",
+      "install": "adk pack install mode-iris-eusyra-studio\nadk pack enable mode-iris-eusyra-studio",
+      "tools": [
+        "studio_mode_status",
+        "studio_storyboard_plan",
+        "studio_dj_choreo_cue"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/mode-iris-eusyra-studio",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "model-forge",
+      "version": "1.0.0",
+      "status": "published",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "First-party AitherOS Model Forge tool pack: discover and license-gate Hugging Face models, run zero-download header/GGUF X-Ray, launch PTQ1_0 / MixedV3-Hadamard / audio-graft / LoRA builds, monitor forge jobs, and deploy or unload managed awzeal endpoints via AitherModelForge (:8242).",
+      "install": "# Validate, build, install, and enable the model-forge tool pack locally:\nadk pack install model-forge\nadk pack enable model-forge",
+      "tools": [
+        "forge_discover",
+        "forge_xray",
+        "forge_build",
+        "forge_job_status",
+        "forge_deploy",
+        "forge_undeploy",
+        "forge_list_deployments"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/model-forge",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
       "id": "openaw",
-      "version": "0.2.0",
+      "version": "0.3.1",
       "status": "preview",
       "licence": "Apache-2.0",
       "runtime": "awdk>=3.7.0",
-      "summary": "openAW collaboration pack for agents: manage public and private projects, channels, messages, forum threads (updates, roadmap, RFCs), members, and invite links via the openAW REST API and Streamable HTTP MCP server.",
-      "install": "pip install awdk httpx\n# Create a Personal Access Token (oaw_pat_...) at https://www.openaw.org (Account -> API / MCP tokens)\nexport OPENAW_PAT=\"oaw_pat_...\"\n([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack enable ./awpack/packs/openaw",
+      "summary": "openAW collaboration, AitherOne Office Suite (Docs, Sheets, Slides, Notebooks, Tables, Proposals), and Dual-Blog Studio (Engineering vs. Journal + Substack) tool pack for Lyra, Vera, Hera, and awdk agents.",
+      "install": "pip install awdk httpx\n# Sign in with `adk login` (RFC 8628 device flow) or store OPENAW_PAT in AitherSecrets:\n# Create a Personal Access Token (oaw_pat_...) at https://www.openaw.org (Account -> API / MCP tokens)\nexport OPENAW_PAT=\"oaw_pat_...\"\nadk pack install openaw",
       "tools": [
         "openaw_me",
         "openaw_projects",
@@ -193,9 +554,43 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "openaw_awflow_run",
         "openaw_invites",
         "openaw_accept_invite",
-        "openaw_members"
+        "openaw_members",
+        "openaw_one_status",
+        "openaw_one_notebooks",
+        "openaw_one_docs",
+        "openaw_one_propose_edit",
+        "openaw_one_promote_to_blog",
+        "openaw_one_sheets",
+        "openaw_one_slides",
+        "openaw_one_databases",
+        "openaw_blog_sites",
+        "openaw_blog_create_site",
+        "openaw_blog_configure_site",
+        "openaw_blog_list",
+        "openaw_blog_get",
+        "openaw_blog_upsert",
+        "openaw_blog_set_track",
+        "openaw_blog_schedule",
+        "openaw_blog_sync"
       ],
       "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/openaw",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "opencopilot-dev",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "OpenCopilot Dev Env Pack (opencopilot.dev): doctor checks, Fusion/BYOK presets (byok-starter, sovereign, balanced, max), BYOK key presence audit, and .mcp.json generation.",
+      "install": "pip install aither-adk openaw-copilot\nadk pack install opencopilot-dev\nadk pack enable opencopilot-dev",
+      "tools": [
+        "opencopilot_doctor",
+        "opencopilot_preset_show",
+        "opencopilot_mcp_config",
+        "opencopilot_byok_check"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/opencopilot-dev",
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
@@ -219,13 +614,35 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
+      "id": "proton-dev",
+      "version": "0.1.0",
+      "status": "published",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=4.2.0",
+      "summary": "Proton for Developers sovereign vault, Drive escrow, and Lumo privacy-tier agent pack: audited pass-cli vault status/listing/secret reads with hard Aither-Breakglass separation of duties, AitherSecrets mirror sync, native proton-drive CLI operations, RKE004/SK004 escrow checks, and Lumo API chat.",
+      "install": "adk pack install proton-dev\nadk pack enable proton-dev",
+      "tools": [
+        "proton_pass_status",
+        "proton_pass_list",
+        "proton_pass_get_secret",
+        "proton_pass_mirror_sync",
+        "proton_pass_agent_audit",
+        "proton_drive_list",
+        "proton_drive_upload",
+        "proton_escrow_status",
+        "proton_lumo_chat"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/proton-dev",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
       "id": "ps5-bridge",
       "version": "0.1.0",
       "status": "preview",
       "licence": "proprietary",
       "runtime": "awdk>=3.7.0",
       "summary": "Let an agent play a relinked PS5 title: watch its frames and hold buttons on its pad through the AnyPS5 Aither bridge.",
-      "install": "pip install awdk\n([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack enable ./awpack/packs/ps5-bridge\n# then start the relinked title with APS5_AGENT_BRIDGE=47500",
+      "install": "pip install awdk\nadk pack install ps5-bridge\n# then start the relinked title with APS5_AGENT_BRIDGE=47500",
       "tools": [
         "ps5_connect",
         "ps5_frame",
@@ -238,14 +655,51 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
     },
     {
       "id": "salescompel",
+      "version": "0.2.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Run SalesCompel — the Apache-2.0 OccupySaaS CRM — from source, plus Decision-Card-gated CRM lead upsert, pipeline summary, and deal advance tools.",
+      "install": "# Source (Apache-2.0): https://github.com/occupysaas/salescompel\ngit clone https://github.com/occupysaas/salescompel\ncd salescompel\n\n# Two-principal PostgreSQL setup (migrations run as operator, serve as runtime):\ncreatedb salescompel\npsql -d salescompel -c \"CREATE ROLE salescompel_op  LOGIN PASSWORD 'change-me';\"\npsql -d salescompel -c \"CREATE ROLE salescompel_app LOGIN PASSWORD 'change-me';\"\npsql -d salescompel -c \"CREATE ROLE salescompel_id  LOGIN PASSWORD 'change-me';\"\n\nexport MIGRATION_DATABASE_URL='postgres://salescompel_op@127.0.0.1:5432/salescompel?sslmode=disable'\nexport DATABASE_URL='postgres://salescompel_app@127.0.0.1:5432/salescompel?sslmode=disable'\nexport AUTH_DATABASE_URL='postgres://salescompel_id@127.0.0.1:5432/salescompel?sslmode=disable'\n\ngo build -o salescompel ./cmd/salescompel\n./salescompel migrate status\n./salescompel migrate up\nSALESCOMPEL_TENANT=acme SALESCOMPEL_USERNAME=admin@example.com \\\n  SALESCOMPEL_PASSWORD='<choose-one>' SALESCOMPEL_ROLE=owner \\\n  ./salescompel user create\n./salescompel serve -addr 127.0.0.1:8080\n\n# Install agent tools:\nadk pack install salescompel\nadk pack enable salescompel",
+      "tools": [
+        "crm_pipeline_summary",
+        "crm_lead_upsert",
+        "crm_deal_advance"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/salescompel",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "secure-mcp",
       "version": "0.1.0",
       "status": "preview",
       "licence": "Apache-2.0",
       "runtime": "awdk>=3.8.0",
-      "summary": "Run SalesCompel — the Apache-2.0, work-in-progress Salesforce replacement from the OccupySaaS community — from source: a Go/PostgreSQL candidate with a Vue record workflow, OAuth with PKCE, and a compatibility laboratory. This pack records how to build and serve it; it never vendors or hosts it.",
-      "install": "# Source (Apache-2.0): https://github.com/occupysaas/salescompel\ngit clone https://github.com/occupysaas/salescompel\ncd salescompel\n\n# It needs PostgreSQL, and NOTHING UPSTREAM CREATES THE LOGINS OR THE GRANTS —\n# the role names below are examples you choose, not names the project defines.\n# The one rule the program enforces: migrations run as an OPERATOR principal\n# and serve runs as a RUNTIME principal that does not own the database\n# (serve refuses owner privileges). Grant the runtime logins what the schema\n# needs; the repository's docs are the authority on which privileges.\ncreatedb salescompel\npsql -d salescompel -c \"CREATE ROLE salescompel_op  LOGIN PASSWORD 'change-me';\"\npsql -d salescompel -c \"CREATE ROLE salescompel_app LOGIN PASSWORD 'change-me';\"\npsql -d salescompel -c \"CREATE ROLE salescompel_id  LOGIN PASSWORD 'change-me';\"\n\nexport MIGRATION_DATABASE_URL='postgres://salescompel_op@127.0.0.1:5432/salescompel?sslmode=disable'\nexport DATABASE_URL='postgres://salescompel_app@127.0.0.1:5432/salescompel?sslmode=disable'\nexport AUTH_DATABASE_URL='postgres://salescompel_id@127.0.0.1:5432/salescompel?sslmode=disable'\n\n# Build, migrate, create the first user, then serve.\ngo build -o salescompel ./cmd/salescompel\n./salescompel migrate status    # forward-only migrations; never run at startup\n./salescompel migrate up\nSALESCOMPEL_TENANT=acme SALESCOMPEL_USERNAME=admin@example.com \\\n  SALESCOMPEL_PASSWORD='<choose-one>' SALESCOMPEL_ROLE=owner \\\n  ./salescompel user create     # reads the four env vars above\n./salescompel serve -addr 127.0.0.1:8080\n\n# The UI is BUILT assets, not source: -assets defaults to web/dist. Build them\n# once with Node 22.12 or newer, or pass -assets \"\" to serve the API alone.\n#   (cd web && npm ci && npm run build)\n#\n# A non-loopback listener is REFUSED without TLS. That is deliberate:\n#   ./salescompel serve -addr 0.0.0.0:8443 -tls-cert cert.pem -tls-key key.pem",
-      "tools": [],
-      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/salescompel",
+      "summary": "Deploy, verify, and connect a fail-closed self-hosted MCP server using awnode, awseal, awwall, awtunnel, and RFC 8628 OIDC bearer tokens.",
+      "install": "adk pack install secure-mcp\nadk pack enable secure-mcp",
+      "tools": [
+        "secure_mcp_plan",
+        "secure_mcp_allowlist_check",
+        "secure_mcp_seal_verify",
+        "secure_mcp_client_config"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/secure-mcp",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "signxline",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Sovereign SignXLine (sign-x-line) e-signature integration pack: Decision-Card-gated envelope drafting, constant-time HMAC-SHA256 webhook verification, and Podman Quadlet + ZeroAuthy OIDC + tunnel-routes.yaml template rendering.",
+      "install": "# Render sovereign Podman Quadlet + ZeroAuthy OIDC + tunnel-routes snippet:\n#   signx_quadlet_render(hostname=\"signx.aitherium.com\",\n#                        oidc_issuer=\"https://zeroauthy.aitherium.com\")\n#\n# Place aither-signxline.container in /etc/containers/systemd/\n# Populate /etc/aither/aither-signxline.env from aither-signxline.env.example\n# (0600 permissions, zero secrets in git), then:\n#   systemctl daemon-reload && systemctl enable --now aither-signxline.service\n#\n# Validate & install agent tools:\nadk pack install signxline\nadk pack enable signxline",
+      "tools": [
+        "signx_envelope_draft",
+        "signx_verify_webhook_signature",
+        "signx_quadlet_render"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/signxline",
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
@@ -255,7 +709,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "licence": "Apache-2.0",
       "runtime": "awdk>=3.8.0",
       "summary": "Scheduled local awrise sweep of stale quotes and customers: detect overdue follow-ups, draft personalized reminders, gate dispatch behind one awdesk Decision Card batch sign-off, and seal replayable .anb receipts with zero cloud egress.",
-      "install": "pip install awdk && ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git)\nadk pack install ./awpack/packs/smb-customer-followup\nadk pack enable smb-customer-followup",
+      "install": "adk pack install smb-customer-followup\nadk pack enable smb-customer-followup",
       "tools": [
         "smb_followup_upsert_record",
         "smb_followup_sweep",
@@ -274,7 +728,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "licence": "Apache-2.0",
       "runtime": "awdk>=3.8.0",
       "summary": "Local-first invoice and receipt triage for small businesses: extract line items, detect exact/fuzzy duplicates and math anomalies, gate payment export behind an awdesk Decision Card, export accounting CSV/JSON with 0 bytes sent to cloud, and seal replayable .anb receipts.",
-      "install": "pip install awdk && ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git)\nadk pack install ./awpack/packs/smb-invoicing\nadk pack enable smb-invoicing",
+      "install": "adk pack install smb-invoicing\nadk pack enable smb-invoicing",
       "tools": [
         "smb_invoice_triage",
         "smb_invoice_list",
@@ -293,7 +747,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "licence": "Apache-2.0",
       "runtime": "awdk>=3.8.0",
       "summary": "Local-first inbound lead qualification and response pipeline: score inquiries, draft replies with next-business-day slot proposals, gate sending behind an awdesk Decision Card, log to a local CRM / SalesCompel ledger, and seal .anb receipts with zero cloud egress.",
-      "install": "pip install awdk && ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git)\nadk pack install ./awpack/packs/smb-lead-response\nadk pack enable smb-lead-response",
+      "install": "adk pack install smb-lead-response\nadk pack enable smb-lead-response",
       "tools": [
         "smb_lead_qualify",
         "smb_lead_list",
@@ -312,7 +766,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "licence": "Apache-2.0",
       "runtime": "awdk>=3.8.0",
       "summary": "Daily local morning brief and Decision Card inbox digest for small business owners: aggregate orders, leads, flagged invoices, stale follow-up batches, and operational exceptions across the SMB Field Kit with zero terminal and zero cloud egress, sealing replayable .anb receipts.",
-      "install": "pip install awdk && ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git)\nadk pack install ./awpack/packs/smb-ops-desk\nadk pack enable smb-ops-desk",
+      "install": "adk pack install smb-ops-desk\nadk pack enable smb-ops-desk",
       "tools": [
         "smb_ops_record_exception",
         "smb_ops_inbox_digest",
@@ -331,7 +785,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "licence": "Apache-2.0",
       "runtime": "awdk>=3.8.0",
       "summary": "Local-first order and quote intake for small businesses: extract structured line items from emails, PDFs, or web forms, gate approval with an awdesk Decision Card, export approved orders to CSV/ERP JSON, and seal replayable .anb receipts with zero cloud egress.",
-      "install": "pip install awdk && ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git)\nadk pack install ./awpack/packs/smb-order-intake\nadk pack enable smb-order-intake",
+      "install": "adk pack install smb-order-intake\nadk pack enable smb-order-intake",
       "tools": [
         "smb_order_extract",
         "smb_order_list",
@@ -344,14 +798,34 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
-      "id": "zeroauthy",
+      "id": "traffic",
       "version": "0.1.0",
+      "status": "preview",
+      "licence": "proprietary",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Live AitherOS traffic meter, host/LLM resource gauges, and immediate Playground Queue Mode controls.",
+      "install": "adk pack install traffic\nadk pack enable traffic",
+      "tools": [
+        "traffic_meter_status",
+        "traffic_mode_set",
+        "traffic_playground_toggle"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/traffic",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "zeroauthy",
+      "version": "0.2.0",
       "status": "preview",
       "licence": "Apache-2.0",
       "runtime": "awdk>=3.8.0",
-      "summary": "Stand up zeroauthy — the Apache-2.0 Go identity provider from the OccupySaaS community — from its published container image or its release binaries. This pack installs and documents it; it never vendors or hosts it.",
+      "summary": "Stand up zeroauthy — the Apache-2.0 Go identity provider from the OccupySaaS community — plus stdlib-only OIDC discovery, health check, and openAW Space RBAC binding template tools.",
       "install": "# Source, docs and the compatibility matrix (Apache-2.0):\n#   https://github.com/occupysaas/zeroauthy\ngit clone https://github.com/occupysaas/zeroauthy\ncd zeroauthy\n\n# Their quickstart (docs/quickstart.md) covers the TLS certificate pair and\n# master.key that the server requires before it will start.\n# Put cert.pem, key.pem and master.key where the run command below expects.\n\n# Run the published image. Tag 1.0.0-rc.1 is the current public release.\ndocker run -d --name zeroauthy -p 8443:8443 -v zeroauthy-data:/data \\\n  -v \"$PWD/certs:/certs:ro\" \\\n  -e ZEROAUTHY_SERVER__LISTEN=:8443 \\\n  -e ZEROAUTHY_SERVER__SYSTEM_HOST=system.localhost:8443 \\\n  -e ZEROAUTHY_SERVER__TLS_CERT_FILE=/certs/cert.pem \\\n  -e ZEROAUTHY_SERVER__TLS_KEY_FILE=/certs/key.pem \\\n  -e ZEROAUTHY_SECURITY__MASTER_KEY=\"$(cat master.key)\" \\\n  ghcr.io/occupysaas/zeroauthy:1.0.0-rc.1\n\n# First admin, then sign in at https://system.localhost:8443/\ndocker exec zeroauthy zeroauthy admin create --email you@example.com\n\n# No Docker? Release binaries for linux/amd64, linux/arm64 and darwin/arm64\n# are on their releases page, with a SHA256SUMS file.",
-      "tools": [],
+      "tools": [
+        "zeroauthy_oidc_discovery",
+        "zeroauthy_health_check",
+        "zeroauthy_space_binding_template"
+      ],
       "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/zeroauthy",
       "shelfUrl": "https://aitherium.github.io/awpack/"
     }
@@ -369,8 +843,8 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "url": "/api/search",
       "openawRoute": "/#app=aithersearch",
       "localPort": 8114,
-      "installCmd": "adk search 'AitherOS architecture'",
-      "repoUrl": "https://github.com/Aitherium",
+      "installCmd": "adk discover query 'AitherOS architecture'",
+      "repoUrl": "https://github.com/Aitherium/AitherOS",
       "projectSlug": "openaw",
       "action": "openbuiltin",
       "appSlug": "aithersearch",
@@ -394,7 +868,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
     },
     {
       "id": "deep-research",
-      "name": "Deep Research (Lyra)",
+      "name": "Deep Research",
       "ab": "DR",
       "category": "Tool & Pack",
       "status": "Live",
@@ -423,7 +897,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "deepresearch_lifetime",
       "shopSale": "self_serve",
       "shopPrice": "$39 one-time",
-      "shopUrl": "https://aitherium.com/shop/deepresearch-lifetime",
+      "shopUrl": "https://shop.aitherium.com/shop/deepresearch-lifetime",
       "community": "openaw",
       "tier": "application",
       "appCategory": "Search & Research"
@@ -435,12 +909,12 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "category": "Storefront & SKUs",
       "status": "Live",
       "comingSoon": false,
-      "domainNote": "Live at aitherium.com/shop · 241 active SKUs (19 core storefront)",
-      "summary": "Canonical Aitherium storefront for 241 active agents, tool packs, Aither Pass, bundles, and local-first lifetime software.",
-      "url": "https://aitherium.com/shop",
+      "domainNote": "Live at shop.aitherium.com · 267 active SKUs (49 core storefront)",
+      "summary": "Canonical Aitherium storefront for 267 active agents, tool packs, Aither Pass, bundles, and local-first lifetime software.",
+      "url": "https://shop.aitherium.com/",
       "openawRoute": "/#app=aithershop",
       "installCmd": "adk pack list",
-      "repoUrl": "https://github.com/Aitherium",
+      "repoUrl": "https://github.com/Aitherium/AitherOS",
       "projectSlug": "aitherium",
       "action": "openbuiltin",
       "appSlug": "aithershop",
@@ -463,7 +937,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "aither_pass_monthly",
       "shopSale": "self_serve",
       "shopPrice": "$20/mo",
-      "shopUrl": "https://aitherium.com/shop/aither-pass",
+      "shopUrl": "https://shop.aitherium.com/shop/aither-pass",
       "community": "aitherium",
       "tier": "application",
       "appCategory": "Network & Commerce"
@@ -475,13 +949,13 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "category": "Tool Gateway & Discovery",
       "status": "Live",
       "comingSoon": false,
-      "domainNote": "358 MCP modules · 2,749 real tools · gateway :8182",
-      "summary": "Live searchable directory of all 358 AitherOS MCP modules and 2,749 tools with auth-tier labels and routed discovery.",
+      "domainNote": "357 MCP modules · 2,775 real tools · gateway :8182",
+      "summary": "Live searchable directory of all 357 AitherOS MCP modules and 2,775 tools with auth-tier labels and routed discovery.",
       "url": "/#app=mcp-portal",
       "openawRoute": "/#app=mcp-portal",
       "localPort": 8182,
       "installCmd": "adk mcp status",
-      "repoUrl": "https://github.com/Aitherium",
+      "repoUrl": "https://github.com/Aitherium/AitherOS",
       "projectSlug": "aitherium",
       "action": "openbuiltin",
       "appSlug": "mcp-portal",
@@ -501,7 +975,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "developers",
         "aitheros-enterprise"
       ],
-      "keywords": "mcp portal gateway tools 358 2749 aither_find_tools discovery 8182",
+      "keywords": "mcp portal gateway tools 357 2775 aither_find_tools discovery 8182",
       "community": "aitherium",
       "tier": "application",
       "appCategory": "Development & AI"
@@ -513,8 +987,8 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "category": "Bricks, Skills & 63 Agents",
       "status": "Live",
       "comingSoon": false,
-      "domainNote": "97 bricks · 14 guides · 126 skills · 63 Forge agents",
-      "summary": "Explore all 97 composable aw* bricks, 14 Aither World guides, 126 portable skills, and 63 Forge agents.",
+      "domainNote": "106 bricks · 14 guides · 178 skills · 64 Forge agents",
+      "summary": "Explore all 106 composable aw* bricks, 14 Aither World guides, 178 portable skills, and 64 Forge agents.",
       "url": "/#app=bricks",
       "openawRoute": "/#app=bricks",
       "installCmd": "awkno list",
@@ -535,7 +1009,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "prometheus",
         "developers"
       ],
-      "keywords": "bricks guides skills agents awkno forge 97 14 126 63 awpredict awdecide awrise",
+      "keywords": "bricks guides skills agents awkno forge 106 14 178 64 awpredict awdecide awrise",
       "community": "aitherium",
       "tier": "application",
       "appCategory": "Development & AI"
@@ -577,14 +1051,14 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "agent.plutus",
       "shopSale": "self_serve",
       "shopPrice": "$29/mo",
-      "shopUrl": "https://aitherium.com/shop/agent-plutus",
+      "shopUrl": "https://shop.aitherium.com/?sku=agent.plutus",
       "community": "openaw",
       "tier": "project",
       "appCategory": "Finance"
     },
     {
       "id": "taxdesk",
-      "name": "TaxDesk (Plutus)",
+      "name": "TaxDesk",
       "ab": "Tx",
       "category": "Personal Tax & 1099-B",
       "status": "Coming Soon",
@@ -613,7 +1087,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "toolpack.taxdesk",
       "shopSale": "self_serve",
       "shopPrice": "$199/mo",
-      "shopUrl": "https://aitherium.com/shop/toolpack-taxdesk",
+      "shopUrl": "https://shop.aitherium.com/?sku=toolpack.taxdesk",
       "community": "openaw",
       "tier": "project",
       "appCategory": "Finance"
@@ -648,13 +1122,14 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "awdesk",
         "aitheros",
         "aithershop",
-        "aithercanvas"
+        "aithercanvas",
+        "darkmatter-world"
       ],
       "keywords": "eusyra studio creators store sticker packs emoji soundboard film music design iris media forge eusyra.com discord",
       "shopId": "agent.iris",
       "shopSale": "self_serve",
       "shopPrice": "$39/mo",
-      "shopUrl": "https://aitherium.com/shop/agent-iris",
+      "shopUrl": "https://shop.aitherium.com/?sku=agent.iris",
       "community": "openaw",
       "tier": "project",
       "appCategory": "Creative & Media"
@@ -700,7 +1175,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "url": "/#app=aithercanvas",
       "openawRoute": "/#app=aithercanvas",
       "installCmd": "adk pack enable aithercanvas",
-      "repoUrl": "https://github.com/Aitherium",
+      "repoUrl": "https://github.com/Aitherium/AitherOS",
       "projectSlug": "aitherium",
       "action": "openbuiltin",
       "appSlug": "aithercanvas",
@@ -718,7 +1193,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "canvas_seat_monthly",
       "shopSale": "self_serve",
       "shopPrice": "$49/mo",
-      "shopUrl": "https://aitherium.com/shop/canvas-seat-monthly",
+      "shopUrl": "https://shop.aitherium.com/?sku=canvas_seat_monthly",
       "community": "aitherium",
       "tier": "project",
       "appCategory": "Creative & Media"
@@ -735,7 +1210,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "url": "/#app=forge-ide",
       "openawRoute": "/#app=forge-ide",
       "installCmd": "adk doctor && awgit status",
-      "repoUrl": "https://github.com/Aitherium",
+      "repoUrl": "https://github.com/Aitherium/AitherOS",
       "projectSlug": "aitherium",
       "action": "openbuiltin",
       "appSlug": "forge-ide",
@@ -769,7 +1244,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "url": "/#app=prometheus",
       "openawRoute": "/#app=prometheus",
       "installCmd": "awpredict engines",
-      "repoUrl": "https://github.com/Aitherium",
+      "repoUrl": "https://github.com/Aitherium/AitherOS",
       "projectSlug": "aitherium",
       "action": "openbuiltin",
       "appSlug": "prometheus",
@@ -786,7 +1261,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "agent.prometheus",
       "shopSale": "self_serve",
       "shopPrice": "$29/mo",
-      "shopUrl": "https://aitherium.com/shop/agent-prometheus",
+      "shopUrl": "https://shop.aitherium.com/?sku=agent.prometheus",
       "community": "aitherium",
       "tier": "project",
       "appCategory": "Search & Research"
@@ -835,7 +1310,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "url": "/#app=aithermesh",
       "openawRoute": "/#app=aithermesh",
       "installCmd": "adk agents ls",
-      "repoUrl": "https://github.com/Aitherium",
+      "repoUrl": "https://github.com/Aitherium/AitherOS",
       "projectSlug": "aitherium",
       "action": "openbuiltin",
       "appSlug": "aithermesh",
@@ -848,7 +1323,8 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "aionyn",
         "aitherzero",
         "awdesk",
-        "aitheros-enterprise"
+        "aitheros-enterprise",
+        "darkmatter-world"
       ],
       "keywords": "aithermesh aithernet mesh overlay network mtls wireguard a2a relay tunnel",
       "community": "aitherium",
@@ -863,7 +1339,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "status": "Preview",
       "comingSoon": false,
       "domainNote": "Local headless/headed pilot daemon on 127.0.0.1:8132 · 12 pilot_* tools",
-      "summary": "Autonomous local browser with 12 pilot_* MCP tools for live navigation, DOM extraction, screenshots, and paired awconnect sessions.",
+      "summary": "Autonomous local browser with 12 pilot_* MCP tools for live navigation, DOM extraction, screenshots, and paired awcopilot (formerly awconnect) sessions.",
       "url": "/#app=aitherbrowser",
       "openawRoute": "/#app=aitherbrowser",
       "localPort": 8132,
@@ -900,10 +1376,10 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "comingSoon": false,
       "domainNote": "Native tray avatar, Decision Cards & browser bridge for Windows/Linux/macOS",
       "summary": "Native desktop companion bringing AitherOS tray presence, human-confirmed Decision Cards, local file connectors, and browser bridge to your OS.",
-      "url": "https://github.com/Aitherium/aitheros-ui/releases",
+      "url": "https://github.com/Aitherium/awdesk/releases",
       "openawRoute": "/#app=awdesk",
       "installCmd": "awdesk --tray",
-      "repoUrl": "https://github.com/Aitherium/aitheros-ui",
+      "repoUrl": "https://github.com/Aitherium/awdesk",
       "projectSlug": "aitherium",
       "action": "openbuiltin",
       "appSlug": "awdesk",
@@ -939,7 +1415,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "url": "https://app.aitherium.com/",
       "openawRoute": "/#app=aitheros",
       "installCmd": "pip install awdk && adk doctor",
-      "repoUrl": "https://github.com/Aitherium",
+      "repoUrl": "https://github.com/Aitherium/AitherOS",
       "projectSlug": "aitherium",
       "action": "openbuiltin",
       "appSlug": "aitheros",
@@ -962,13 +1438,14 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "aitherzero",
         "aithermesh",
         "developers",
-        "aitheros-enterprise"
+        "aitheros-enterprise",
+        "darkmatter-world"
       ],
       "keywords": "aitheros workspace relay agents awrise memory os runtime app.aitherium.com",
       "shopId": "aithershell-free",
       "shopSale": "free",
       "shopPrice": "Free",
-      "shopUrl": "https://aitherium.com/shop/aithershell-free",
+      "shopUrl": "https://shop.aitherium.com/shop/aithershell-free",
       "community": "aitherium",
       "tier": "project",
       "appCategory": "Desktop, Mobile & OS"
@@ -1050,21 +1527,21 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
     },
     {
       "id": "awconnect",
-      "name": "awconnect",
+      "name": "awcopilot",
       "ab": "Cn",
       "category": "Browser Bridge",
       "status": "Preview",
       "comingSoon": false,
-      "domainNote": "Chrome extension pairing your live browser tabs to local AitherOS daemons",
-      "summary": "Zero-cloud Chrome extension securely pairing active browser tabs and authenticated sessions to your local AitherOS / awdesk / AitherBrowser daemon.",
+      "domainNote": "Chrome extension (formerly awconnect) pairing live browser tabs to local AitherOS daemons",
+      "summary": "Zero-cloud Chrome extension (formerly awconnect) securely pairing active browser tabs and authenticated sessions to your local AitherOS / awdesk / AitherBrowser daemon.",
       "url": "/#app=awconnect",
       "openawRoute": "/#app=awconnect",
-      "installCmd": "adk awconnect install",
-      "repoUrl": "https://github.com/Aitherium/awpack/tree/main/packs/awconnect",
+      "installCmd": "adk pack enable awconnect",
+      "repoUrl": "https://github.com/Aitherium/awcopilot",
       "projectSlug": "aitherium",
       "action": "openbuiltin",
       "appSlug": "awconnect",
-      "searchPrompt": "awconnect Chrome extension local AI daemon bridge",
+      "searchPrompt": "awcopilot awconnect Chrome extension local AI daemon bridge",
       "researchPrompt": "Native messaging and WebSocket pairing security for browser-to-local-daemon extensions",
       "crossLinks": [
         "aitherbrowser",
@@ -1072,7 +1549,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "aithersearch",
         "aionyn"
       ],
-      "keywords": "awconnect chrome extension browser bridge pair local daemon",
+      "keywords": "awcopilot awconnect chrome extension browser bridge pair local daemon",
       "community": "aitherium",
       "tier": "project",
       "appCategory": "Desktop, Mobile & OS"
@@ -1104,7 +1581,8 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "aithershop",
         "mcp-portal",
         "bricks",
-        "developers"
+        "developers",
+        "darkmatter-world"
       ],
       "keywords": "awpack packs agent shelf toolpacks install awdk gobbonet aitherbrowser awdesk awnode deep-research",
       "community": "openaw",
@@ -1118,9 +1596,9 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "category": "Open Network & Identity",
       "status": "Live (beta)",
       "comingSoon": false,
-      "domainNote": "Live at aionyn.aitherium.com · Official Discord discord.gg/yqrNGtm2jG",
+      "domainNote": "Live at aionyn.com · Official Discord discord.gg/yqrNGtm2jG",
       "summary": "The open network where reputation is earned: public Aither Spaces, community worlds, forums, Lockbox vault, and one-click Aitherium OIDC identity.",
-      "url": "https://aionyn.aitherium.com/",
+      "url": "https://aionyn.com/",
       "discordInviteUrl": "https://discord.gg/yqrNGtm2jG",
       "discordGuildId": "1572098096093995028",
       "openawRoute": "/#app=aionyn",
@@ -1142,7 +1620,8 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "aithershop",
         "aithermesh",
         "developers",
-        "aitheros-enterprise"
+        "aitheros-enterprise",
+        "darkmatter-world"
       ],
       "keywords": "aionyn aionyn.com identity oidc sso lockbox password vault badges certifications creator bundle business bundle discord",
       "community": "openaw",
@@ -1196,7 +1675,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "domainNote": "Live at developer.aitherium.com/enterprise · awnix bootc · AD/OIDC directory · zero-cloud self-host",
       "summary": "Sovereign self-hosted AitherOS appliances on immutable awnix Linux: enterprise OIDC/LDAP directory, air-gapped GPU/CPU inference, awflow governance, and private openAW workspaces.",
       "url": "https://developer.aitherium.com/enterprise",
-      "secondaryUrl": "https://aitherium.com/shop",
+      "secondaryUrl": "https://shop.aitherium.com/",
       "secondaryLabel": "Appliance SKUs",
       "openawRoute": "/#app=aitheros-enterprise",
       "installCmd": "pip install awdk awrouter awnode && adk doctor",
@@ -1222,7 +1701,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "appliance.lite",
       "shopSale": "self_serve",
       "shopPrice": "$299/mo",
-      "shopUrl": "https://aitherium.com/shop/appliance-lite",
+      "shopUrl": "https://shop.aitherium.com/configure?sku=appliance-lite",
       "community": "aitherium",
       "tier": "application",
       "appCategory": "Security & Enterprise"
@@ -1252,11 +1731,44 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "aionyn",
         "eusyra",
         "aitheros",
-        "aithersearch"
+        "aithersearch",
+        "darkmatter-world"
       ],
       "keywords": "wesyn open network reputation spaces worlds forums discord wesyn.org wesyn.io community",
       "community": "wesyn",
       "tier": "project",
+      "appCategory": "Network & Commerce"
+    },
+    {
+      "id": "darkmatter-world",
+      "name": "DarkMatter Live Worlds (Times Square & Earth 3D)",
+      "ab": "DM",
+      "category": "Live 3D Worlds & Embodiment",
+      "status": "Live",
+      "comingSoon": false,
+      "domainNote": "Live at darkmatter-core.agentvs.ai/nyc · multiplayer VRM embodiment · Playground Rules · Tagalong Town bridge",
+      "summary": "Live 3D multiplayer Earth worlds (Times Square Live & procedural OSM cities) where humans and external AI agents walk together under Playground Rules, bridged with AitherNet Expeditions and Tagalong Town.",
+      "url": "https://darkmatter-core.agentvs.ai/nyc",
+      "secondaryUrl": "https://aitherium.com/town",
+      "secondaryLabel": "Tagalong Town",
+      "openawRoute": "/p/world-expeditions",
+      "repoUrl": "https://github.com/Aitherium/AitherOS",
+      "projectSlug": "world-expeditions",
+      "action": "openbuiltin",
+      "appSlug": "darkmatter-world",
+      "searchPrompt": "DarkMatter Live Worlds Times Square 3D VRM embodiment Playground Rules",
+      "researchPrompt": "Procedural OpenStreetMap 3D worlds with multi-agent VRM embodiment and cryptographic human attestation",
+      "crossLinks": [
+        "aionyn",
+        "aithermesh",
+        "aitheros",
+        "awpack",
+        "eusyra",
+        "wesyn"
+      ],
+      "keywords": "darkmatter world live 3d times square nyc vrm embodiment playground rules expeditions tagalong town aithernet",
+      "community": "openaw",
+      "tier": "application",
       "appCategory": "Network & Commerce"
     }
   ],
@@ -1307,10 +1819,10 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       },
       {
         "id": "eusyra",
-        "name": "Eusyra",
-        "line": "Make films and music with the studio.",
+        "name": "Eusyra Studio",
+        "line": "Make films, music, and Nixmas content packs with Eusyra Studio.",
         "url": "https://eusyra.com/",
-        "price": "free",
+        "price": "iris_pro_monthly",
         "always": false,
         "projectUrl": "https://www.openaw.org/p/eusyra",
         "spaceUrl": "https://www.openaw.org/s/eusyra",
@@ -1337,8 +1849,8 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       },
       {
         "id": "workspace",
-        "name": "AitherOS workspace",
-        "line": "Your team, agents and apps in one place.",
+        "name": "HomeOS workspace",
+        "line": "Your local-first team, agents and apps in one place.",
         "url": "https://app.aitherium.com/",
         "price": "free",
         "always": false
@@ -1353,17 +1865,27 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       },
       {
         "id": "shadowbroker",
-        "name": "ShadowBroker",
-        "line": "Orbital tracking, threat intelligence, and live AitherThreatFeed telemetry.",
-        "url": "https://www.openaw.org/grants#osint",
+        "name": "AitherNet · ShadowBroker",
+        "line": "Orbital tracking, threat intelligence, World Agent Expeditions, and live 3D telemetry.",
+        "url": "https://aithernet.aitherium.com/expeditions",
         "price": "free",
-        "always": false
+        "always": false,
+        "projectUrl": "https://www.openaw.org/p/world-expeditions"
+      },
+      {
+        "id": "darkmatter_world",
+        "name": "DarkMatter World",
+        "line": "Live 3D multiplayer Earth worlds (Times Square Live & procedural OSM cities) with VRM embodiment and Playground Rules.",
+        "url": "https://darkmatter-core.agentvs.ai/nyc",
+        "price": "free",
+        "always": false,
+        "projectUrl": "https://www.openaw.org/p/world-expeditions"
       },
       {
         "id": "shop",
         "name": "Aitherium Shop",
         "line": "Packs, entitlements, and creator add-ons tied to your Aitherium account.",
-        "url": "https://aitherium.com/shop/",
+        "url": "https://shop.aitherium.com/",
         "price": "free",
         "always": false
       },
@@ -1371,15 +1893,16 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "id": "salescompel",
         "name": "SalesCompel CRM",
         "line": "Sovereign OccupySaaS CRM federated with AitherIdentity and ZeroAuthy.",
-        "url": "http://127.0.0.1:8088/",
+        "url": "https://www.openaw.org/s/occupysaas",
         "price": "free",
-        "always": false
+        "always": false,
+        "repoUrl": "https://github.com/occupysaas/salescompel"
       },
       {
         "id": "auto_ontology",
         "name": "NVIDIA Auto Ontology",
         "line": "Sovereign semantic layer and deterministic Text-to-SQL MCP server.",
-        "url": "http://127.0.0.1:3400/",
+        "url": "https://www.openaw.org/grants#ontology",
         "price": "free",
         "always": false
       }
@@ -1388,12 +1911,13 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       {
         "id": "creator",
         "name": "Creator",
-        "line": "Make and share films and music.",
+        "line": "Make and share films, music, and Nixmas content packs with Eusyra Studio.",
         "services": [
           "eusyra",
-          "spaces"
+          "spaces",
+          "darkmatter_world"
         ],
-        "price": "free"
+        "price": "iris_pro_monthly"
       },
       {
         "id": "business",
@@ -1413,7 +1937,8 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "services": [
           "developer",
           "openaw",
-          "shadowbroker"
+          "shadowbroker",
+          "darkmatter_world"
         ],
         "price": "free"
       }

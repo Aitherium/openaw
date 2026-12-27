@@ -251,7 +251,10 @@ test('buildNixmasPayload redacts future days and unlocks past days deterministic
   assert.ok(payload.days[3].special_badge.includes('Ada Lovelace'))
   assert.ok(payload.days[3].title.includes('Ada Lovelace Day'))
   assert.ok(payload.days[3].title.includes("Aither's Birthday"))
-  assert.ok(payload.days[3].location_url.length > 0)
+  assert.equal(payload.days[3].location_url, 'https://blog.aitherium.com/blog/ada-lovelace-day-and-aithers-birthday')
+  assert.ok(payload.days[3].links.some((l) => l.url === 'https://blog.aitherium.com/blog/ada-lovelace-day-and-aithers-birthday'))
+  assert.ok(payload.days[3].links.some((l) => l.url === 'https://aitherium.com/router/'))
+  assert.ok(payload.days[3].links.some((l) => l.url === 'https://blog.aitherium.com/blog/six-pillars-thinkgate-aitherzeal-35b-sovereign-router'))
   assert.ok(payload.days[3].links.some((l) => l.url.includes('/s/aitherium')))
   // Before Dec 10 unlock, Day 4 keeps special badge & public teaser while redacting sealed body
   const beforeDec10 = buildNixmasPayload({ nowMs: Date.parse('2026-12-09T17:00:00Z') })
@@ -259,6 +262,7 @@ test('buildNixmasPayload redacts future days and unlocks past days deterministic
   assert.equal(beforeDec10.days[3].special, true)
   assert.ok(beforeDec10.days[3].special_badge.includes('Ada Lovelace'))
   assert.equal(beforeDec10.days[3].description, '')
+  assert.equal(beforeDec10.days[3].location_url, '')
   assert.deepEqual(beforeDec10.days[3].links, [])
   assert.equal(payload.days[4].unlocked, false)
   assert.equal(payload.days[4].description, '')
@@ -334,11 +338,18 @@ test('nixmas.html leads with the Advent Calendar before trailer, model drop, and
   assert.ok(gridIdx < specialIdx, 'Advent grid should precede the special-day banner')
   assert.ok(gridSectionIdx < trailerIdx, 'Advent calendar section should lead before #launch-trailer')
   assert.ok(trailerIdx < dropIdx, 'Launch trailer should appear before #aitherzeal-drop')
-  assert.ok(html.includes('Hearth Base Desktop'), 'nixmas.html should feature Hearth Base Desktop')
+  assert.ok(html.includes('HomeOS Base Desktop'), 'nixmas.html should feature HomeOS Base Desktop')
+  assert.ok(html.includes('HomeOS ($0 Free)'), 'nixmas.html should feature HomeOS ($0 Free)')
+  assert.equal(html.includes('Hearth ($0 Free)'), false, 'nixmas.html must not contain legacy Hearth ($0 Free) label')
+  assert.equal(html.includes('PREVIEW MODE'), false, 'nixmas.html must not embed PREVIEW MODE text in SSR HTML')
+  assert.equal(html.includes('0 / 25 unlocked'), false, 'nixmas.html must not flash hardcoded 0 / 25 unlocked before hydration')
   assert.equal(/Aither[Oo][Ss]\s+(WS|Home)/i.test(html), false, 'nixmas.html must not contain legacy Aitheros WS / Home label')
-  assert.ok(html.includes('id="swarm-bonus-drops"'), 'nixmas.html should expose the Swarm10K Bonus Drop & planned Swarm100K banner')
+  assert.ok(html.includes('id="swarm-bonus-drops"'), 'nixmas.html should expose the Swarm10K & Swarm100K Bonus Drops banner')
   assert.ok(html.includes('https://swarm10k.agentvs.ai/'), 'nixmas.html should link to live swarm10k visualizer')
-  assert.ok(html.includes('UPCOMING / PLANNED'), 'nixmas.html must explicitly mark Swarm100K as UPCOMING / PLANNED')
+  assert.ok(html.includes('https://huggingface.co/Aitherium/awzeal-microsec'), 'nixmas.html should link to Hugging Face awzeal-microsec runtime')
+  assert.ok(html.includes('https://swarm10k.a30.run/'), 'nixmas.html should link to swarm10k.a30.run receipts')
+  assert.ok(html.includes('DEC 18 BONUS DROP · DAY 12'), 'nixmas.html Day 12 card must stay synced with nixmas-data.js bonus drop')
+  assert.equal(html.includes('UPCOMING / PLANNED'), false, 'nixmas.html must not contradict verified Day 12 Swarm100K bonus drop with stale UPCOMING / PLANNED badge')
 })
 
 test('Day 2 (Dec 8) carries Swarm10K Bonus Drop without breaking awnix primary, and Day 12 (Dec 18) marks Swarm100K PLANNED', () => {
@@ -359,16 +370,23 @@ test('Day 2 (Dec 8) carries Swarm10K Bonus Drop without breaking awnix primary, 
   assert.equal(day2Live.unlocked, true)
   assert.equal(day2Live.title, 'Goodbye Windows, Hello awnix')
   assert.ok(day2Live.description.includes('Windows Goodbye'))
-  assert.ok(day2Live.description.includes('11,068'))
-  assert.ok(day2Live.description.includes('10.04s'))
+  assert.equal(day2Live.quick_cmd, 'irm a30.run/goodbye | iex')
   assert.ok(day2Live.bonus_drop && day2Live.bonus_drop.status === 'bonus')
   assert.equal(day2Live.bonus_drop.url, 'https://swarm10k.agentvs.ai/')
+  const day2BonusText = [day2Live.bonus_drop.title, day2Live.bonus_drop.summary, ...(day2Live.bonus_drop.highlights || [])].join('\n')
+  assert.ok(day2BonusText.includes('11,068'))
+  assert.ok(day2BonusText.includes('10.04s'))
+  assert.ok(day2BonusText.includes('awpatch'))
+  assert.equal(day2Live.description.includes('garg-jason'), false, 'public Day 2 prose must not leak internal tenant hostnames')
   assert.ok(day2Live.links.some((l) => l.url === 'https://swarm10k.agentvs.ai/'))
   assert.ok(day2Live.links.some((l) => l.url === 'https://blog.aitherium.com/blog/from-11068-zero-libc-agents-to-autonomous-soc-and-shadowbroker'))
-  assert.ok(day2Live.links.some((l) => l.url === 'https://www.openaw.org/grants#osint'))
+  assert.ok(day2Live.links.some((l) => l.url === 'https://aithernet.aitherium.com/'))
   assert.ok(day2Live.links.some((l) => l.url === 'https://live.agentvs.ai/?stage=swarm'))
   assert.ok(day2Live.links.some((l) => l.url === 'https://swarm10k.agentvs.ai/blog'))
   assert.ok(day2Live.links.some((l) => l.url === 'https://github.com/Aitherium/awrun/actions/runs/47960898340'))
+  assert.ok(day2Live.links.some((l) => l.url === 'https://huggingface.co/Aitherium/awzeal-microsec'))
+  assert.ok(day2Live.links.some((l) => l.url === 'https://huggingface.co/datasets/Aitherium/awzeal-microsec-11068-receipts'))
+  assert.ok(day2Live.links.some((l) => l.url === 'https://swarm10k.a30.run/'))
   assert.ok(day2Live.links.some((l) => l.url.includes('/blog/11068-zero-libc-security-agents-23-seconds-zero-dollars')))
   // Top 6 links rendered by nixmas-daily-discord carry primary awnix + all 5 full-stack Swarm10K links
   assert.equal(day2Live.location_url, 'https://aitherium.github.io/awnix/')
@@ -378,11 +396,9 @@ test('Day 2 (Dec 8) carries Swarm10K Bonus Drop without breaking awnix primary, 
   assert.ok(top6Urls.includes('https://aitherium.github.io/awnix/'))
   assert.ok(top6Urls.includes('https://swarm10k.agentvs.ai/'))
   assert.ok(top6Urls.includes('https://blog.aitherium.com/blog/from-11068-zero-libc-agents-to-autonomous-soc-and-shadowbroker'))
-  assert.ok(top6Urls.includes('https://www.openaw.org/grants#osint'))
+  assert.ok(top6Urls.includes('https://aithernet.aitherium.com/'))
   assert.ok(top6Urls.includes('https://live.agentvs.ai/?stage=swarm'))
   assert.ok(top6Urls.includes('https://github.com/Aitherium/awrun/actions/runs/47960898340'))
-  assert.ok(day2Live.description.includes('awpatch'))
-  assert.ok(day2Live.description.includes('garg-jason'))
 
   // Day 12 (Dec 18) sealed before Dec 18, and carries VERIFIED Swarm100K Math Bonus Drop when unlocked
   const day12Sealed = afterDec8.days[11]
@@ -391,6 +407,8 @@ test('Day 2 (Dec 8) carries Swarm10K Bonus Drop without breaking awnix primary, 
   assert.equal(day12Sealed.unlocked, false)
   assert.equal(day12Sealed.bonus_status, 'bonus')
   assert.equal(day12Sealed.bonus_drop, null)
+  assert.deepEqual(day12Sealed.highlights, [])
+  assert.equal(day12Sealed.quick_cmd, '')
 
   const afterDec18 = buildNixmasPayload({ nowMs: Date.parse('2026-12-18T16:05:00Z') })
   const day12Live = afterDec18.days[11]
@@ -399,4 +417,117 @@ test('Day 2 (Dec 8) carries Swarm10K Bonus Drop without breaking awnix primary, 
   assert.ok(day12Live.bonus_drop && day12Live.bonus_drop.status === 'bonus')
   assert.ok(/Swarm100K/i.test(day12Live.bonus_drop.title))
   assert.ok(/Lean 4\.36\.0/i.test(day12Live.bonus_drop.summary))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://huggingface.co/Aitherium/awzeal-microsec'))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://huggingface.co/datasets/Aitherium/awzeal-microsec-11068-receipts'))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://swarm10k.a30.run/'))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://aithernet.aitherium.com/'))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://live.agentvs.ai/?stage=swarm'))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://swarm100k.agentvs.ai/'))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://github.com/Aitherium/awrun/actions/runs/49527253768'))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://agentvs.ai/secbench'))
+  assert.ok(day12Live.links.some((l) => l.url.includes('AitherZeal-35B-v2-128E-PTQ1_0-MoTE.gguf')))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://github.com/Aitherium/awpack'))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://github.com/Aitherium/awnix/actions/runs/49527733426'))
+  assert.ok(day12Live.links.some((l) => l.url === 'https://a30.sh/microsec'))
+})
+
+test('Anti-wall-of-text readability gate across all 25 Nixmas drops and modal UI', () => {
+  const allUnlocked = buildNixmasPayload({ nowMs: Date.parse('2027-01-02T00:00:00Z') })
+  for (const d of allUnlocked.days) {
+    assert.ok(d.title.length <= 68, `Day ${d.day} title too long (${d.title.length} > 68)`)
+    assert.ok(d.teaser.length <= 110, `Day ${d.day} teaser too long (${d.teaser.length} > 110)`)
+    assert.ok(d.description.length <= 220, `Day ${d.day} description wall of text (${d.description.length} > 220)`)
+    assert.ok(d.deliverable.length <= 72, `Day ${d.day} deliverable too long (${d.deliverable.length} > 72)`)
+    for (const s of d.specs || []) {
+      assert.ok(s.length <= 38, `Day ${d.day} spec chip too long (${s.length} > 38): ${s}`)
+    }
+    for (const hl of d.highlights || []) {
+      assert.ok(hl.length <= 95, `Day ${d.day} highlight too long (${hl.length} > 95): ${hl}`)
+    }
+    if (d.bonus_drop) {
+      assert.ok(d.bonus_drop.title.length <= 72, `Day ${d.day} bonus title too long (${d.bonus_drop.title.length})`)
+      assert.ok(d.bonus_drop.summary.length <= 185, `Day ${d.day} bonus summary wall of text (${d.bonus_drop.summary.length} > 185)`)
+      for (const bhl of d.bonus_drop.highlights || []) {
+        assert.ok(bhl.length <= 95, `Day ${d.day} bonus highlight too long (${bhl.length} > 95): ${bhl}`)
+      }
+    }
+  }
+  const nixmasJs = readFileSync(join(PUBLIC_DIR, 'nixmas.js'), 'utf8')
+  assert.ok(nixmasJs.includes('modal-highlights'), 'nixmas.js should render structured highlight bullets')
+  assert.ok(nixmasJs.includes('modal-cmd-bar'), 'nixmas.js should render copyable quick_cmd bar')
+  assert.ok(nixmasJs.includes('modal-links-more'), 'nixmas.js should collapse secondary links past top 4')
+  assert.ok(nixmasJs.includes('modal-preview-wrap'), 'nixmas.js should render clickable pack preview image')
+  assert.ok(nixmasJs.includes('modal-primary-cta-row'), 'nixmas.js should surface primary drop CTA above secondary links')
+})
+
+test('Every Nixmas day (1-25) exposes direct functional drop links and Content Packs link to shop.aitherium.com', () => {
+  const allUnlocked = buildNixmasPayload({ nowMs: Date.parse('2027-01-02T00:00:00Z') })
+  for (const d of allUnlocked.days) {
+    assert.ok(
+      typeof d.location_url === 'string' && d.location_url.startsWith('https://'),
+      `Day ${d.day} must have an https location_url (got ${d.location_url})`
+    )
+    assert.ok(
+      Array.isArray(d.links) && d.links.length >= 2,
+      `Day ${d.day} must have at least 2 direct links (got ${(d.links || []).length})`
+    )
+    for (const l of d.links) {
+      assert.ok(l.label && l.url && l.url.startsWith('https://'), `Day ${d.day} has invalid link: ${JSON.stringify(l)}`)
+    }
+  }
+  const packExpectations = [
+    [5, 'https://shop.aitherium.com/shop/aither-holiday-mini-pack', 'https://aitherium.com/packs/holiday-mini/sheet.png'],
+    [10, 'https://shop.aitherium.com/shop/silly-discord-dev-reactions', 'https://aitherium.com/packs/silly-dev-reactions/sheet.png'],
+    [15, 'https://shop.aitherium.com/shop/aither-and-the-fairies-pack', 'https://aitherium.com/packs/aither-and-the-fairies/sheet.png'],
+    [20, 'https://shop.aitherium.com/shop/aither-social-media-pack', 'https://aitherium.com/packs/social/sheet.png'],
+  ]
+  for (const [dayNum, expectedShopUrl, expectedPreview] of packExpectations) {
+    const d = allUnlocked.days[dayNum - 1]
+    assert.equal(d.location_url, expectedShopUrl, `Day ${dayNum} location_url should point directly to shop`)
+    assert.equal(d.preview_image, expectedPreview, `Day ${dayNum} should expose its preview sheet`)
+    assert.ok(d.links.some((l) => l.url === expectedShopUrl), `Day ${dayNum} links should include ${expectedShopUrl}`)
+    assert.ok(d.links.some((l) => l.url === 'https://shop.aitherium.com/packs'), `Day ${dayNum} links should include /packs`)
+  }
+  const staleDb = new Map([['day-05', { id: 'ev-5', location_url: 'https://www.openaw.org/s/eusyra' }]])
+  const dec11 = buildNixmasPayload({ nowMs: Date.parse('2026-12-11T17:00:00Z'), dbByExternalId: staleDb })
+  assert.equal(dec11.days[4].location_url, 'https://shop.aitherium.com/shop/aither-holiday-mini-pack')
+  assert.ok(dec11.days[4].links.some((l) => l.url === 'https://shop.aitherium.com/shop/nixmas-content-pack-1'))
+})
+
+test('GET /nixmas SSR injects live unlocked count and HomeOS ($0 Free) copy with zero PREVIEW MODE / 0 / 25 flash', async () => {
+  await d1.exec(BASE_SCHEMA)
+  const env = makeEnv()
+  const expected = buildNixmasPayload({ nowMs: Date.now() })
+  const expectedPct = Math.min(100, Math.round((expected.unlocked_count / expected.total_days) * 100))
+
+  const res = await worker.fetch(new Request(`${ORIGIN}/nixmas`), env, {})
+  assert.equal(res.status, 200)
+  const html = await res.text()
+
+  assert.ok(html.includes('HomeOS ($0 Free)'), 'SSR HTML must advertise HomeOS ($0 Free)')
+  assert.equal(html.includes('Hearth ($0 Free)'), false, 'SSR HTML must not render legacy Hearth ($0 Free)')
+  assert.equal(html.includes('PREVIEW MODE'), false, 'SSR HTML must not contain PREVIEW MODE pre-hydration flash')
+  assert.ok(
+    html.includes(`${expected.unlocked_count} / ${expected.total_days} unlocked`),
+    `SSR HTML must render live unlock count (${expected.unlocked_count} / ${expected.total_days} unlocked)`
+  )
+  assert.ok(html.includes(`aria-valuenow="${expected.unlocked_count}"`), 'SSR progressbar aria-valuenow must match live unlock count')
+  assert.ok(html.includes(`style="width:${expectedPct}%"`), 'SSR progress-fill width must match live unlock percentage')
+  if (expected.unlocked_count > 0) {
+    assert.equal(html.includes('0 / 25 unlocked'), false, 'SSR HTML must not flash 0 / 25 unlocked when doors are unlocked')
+  }
+
+  // Fallback HTML must also advertise HomeOS ($0 Free) with zero Hearth / PREVIEW MODE
+  const fallbackRes = await worker.fetch(new Request(`${ORIGIN}/nixmas`), { APP_ORIGIN: ORIGIN }, {})
+  assert.equal(fallbackRes.status, 200)
+  const fallbackHtml = await fallbackRes.text()
+  assert.ok(fallbackHtml.includes('HomeOS ($0 Free)'))
+  assert.equal(fallbackHtml.includes('Hearth'), false)
+  assert.equal(fallbackHtml.includes('PREVIEW MODE'), false)
+
+  // API launch + Day 25 payload must also use HomeOS ($0 Free)
+  const allUnlocked = buildNixmasPayload({ nowMs: Date.parse('2027-01-02T00:00:00Z') })
+  assert.ok(allUnlocked.launch.title.includes('HomeOS ($0 Free)'))
+  assert.ok(allUnlocked.days[24].title.includes('HomeOS ($0 Free)'))
+  assert.equal(JSON.stringify(allUnlocked).includes('Hearth'), false, 'Nixmas API payload should have zero stale Hearth references')
 })

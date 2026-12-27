@@ -1,7 +1,85 @@
 /* openAW Universal Theme Engine & Nixmas Holiday Layer
  * Strict CSP compliant (zero inline styles), Obsidian hairline geometry.
- * Supports: dark (Obsidian), light (Daylight), nixmas (Holiday + Snow), frost (Winter + Snow), hearth (Fireside).
+ * Supports: aither (V1 Obsidian + Brushed Platinum + Ice Cyan), dark (Obsidian), light (Daylight), nixmas (Holiday + Snow), frost (Winter + Snow), hearth (Fireside).
  */
+
+/* ── Aither (V1 Logo Palette: Matte Obsidian #07080B + Brushed Platinum + Ice Cyan #5EC9CC) ── */
+html[data-theme="aither"] {
+  --bg: #07080B;
+  --surface: #0C0E13;
+  --surface-2: #12161E;
+  --surface-hover: #171D28;
+  --hairline: rgba(201, 214, 226, 0.11);
+  --hairline-strong: rgba(94, 201, 204, 0.28);
+  --ink: #EEF4F8;
+  --ink-2: #B4C2CF;
+  --ink-3: #758697;
+  --gold: #A8FAFF;
+  --gold-soft: rgba(94, 201, 204, 0.14);
+  --gold-line: rgba(94, 201, 204, 0.48);
+  --emerald: #5EC9CC;
+  --emerald-soft: rgba(94, 201, 204, 0.13);
+  --emerald-line: rgba(94, 201, 204, 0.44);
+  --berry: #8FD4E8;
+  --berry-soft: rgba(143, 212, 232, 0.12);
+  --berry-line: rgba(143, 212, 232, 0.36);
+  /* app.css / core.css / wesyn tokens */
+  --paper: #07080B;
+  --sheet: #0C0E13;
+  --rail: #07080B;
+  --side: #0A0D12;
+  --members: #0A0D12;
+  --main: #0C0E13;
+  --muted: #93A4B5;
+  --line: rgba(201, 214, 226, 0.12);
+  --hover: rgba(94, 201, 204, 0.08);
+  --active: rgba(94, 201, 204, 0.16);
+  --accent: #5EC9CC;
+  --accent-soft: rgba(94, 201, 204, 0.14);
+  --accent-ink: #05090D;
+  --on-accent: #05090D;
+  --ok: #5EC9CC;
+  --ok-soft: rgba(94, 201, 204, 0.14);
+  --err: #F26B78;
+  --danger: #E84855;
+  --danger-soft: rgba(232, 72, 85, 0.14);
+  --code-bg: #10151D;
+  --ctl: rgba(238, 244, 248, 0.48);
+  color-scheme: dark;
+}
+
+html[data-theme="aither"] .door-card,
+html[data-theme="aither"] .variant-card,
+html[data-theme="aither"] .countdown-card,
+html[data-theme="aither"] .launch-card,
+html[data-theme="aither"] .sbox,
+html[data-theme="aither"] .nixmas-home-hero,
+html[data-theme="aither"] .nixmas-home-timer,
+html[data-theme="aither"] .nixmas-home-drop,
+html[data-theme="aither"] .dw-home-card {
+  border-color: rgba(201, 214, 226, 0.14);
+  border-top-color: rgba(168, 250, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(230, 238, 245, 0.06);
+}
+
+html[data-theme="aither"] .entry-wrap {
+  background:
+    radial-gradient(900px 420px at 50% -80px, rgba(94, 201, 204, 0.20), transparent 68%),
+    radial-gradient(560px 300px at 82% 10%, rgba(168, 250, 255, 0.09), transparent 65%),
+    radial-gradient(520px 280px at 18% 12%, rgba(201, 214, 226, 0.08), transparent 65%),
+    var(--sheet);
+}
+
+html[data-theme="aither"] .entry-bar {
+  border-color: rgba(201, 214, 226, 0.18);
+  border-top-color: rgba(168, 250, 255, 0.36);
+}
+
+html[data-theme="aither"] .brand-badge {
+  border-color: rgba(94, 201, 204, 0.45);
+  background: rgba(94, 201, 204, 0.14);
+  color: #C8FCFF;
+}
 
 /* ── Nixmas (Christmas Pine-Obsidian + Warm Gold + Holly Emerald + Berry Crimson) ── */
 html[data-theme="nixmas"] {
@@ -288,7 +366,7 @@ html[data-theme="nixmas"] .oaw-garland {
 .oaw-theme-dock {
   position: fixed;
   right: 14px;
-  bottom: 14px;
+  bottom: calc(var(--aither-cbar-h, 0px) + 12px);
   z-index: 140;
   font-family: var(--sans, system-ui, -apple-system, sans-serif);
 }

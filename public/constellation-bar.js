@@ -13,8 +13,8 @@
   "registry": {
     "schema": 1,
     "harness_name": "awharness",
-    "public_bricks": 88,
-    "total_bricks": 97
+    "public_bricks": 92,
+    "total_bricks": 107
   },
   "pills": [
     {
@@ -24,6 +24,46 @@
       "hosts": [
         "aitherium.com",
         "www.aitherium.com"
+      ],
+      "excludePaths": [
+        "/os"
+      ]
+    },
+    {
+      "id": "aitheros",
+      "label": "AitherOS",
+      "href": "https://aitherium.io/",
+      "hosts": [
+        "aitherium.io",
+        "www.aitherium.io"
+      ]
+    },
+    {
+      "id": "liveos",
+      "label": "Live OS",
+      "href": "https://aitherium.com/os/",
+      "hosts": [
+        "aitherium.com",
+        "www.aitherium.com"
+      ],
+      "matchPaths": [
+        "/os"
+      ]
+    },
+    {
+      "id": "docs",
+      "label": "Docs",
+      "href": "https://docs.aitherium.com/",
+      "hosts": [
+        "docs.aitherium.com"
+      ]
+    },
+    {
+      "id": "developers",
+      "label": "Developers",
+      "href": "https://developer.aitherium.com/",
+      "hosts": [
+        "developer.aitherium.com"
       ]
     },
     {
@@ -46,15 +86,21 @@
       ],
       "excludePaths": [
         "/partners",
-        "/discord"
+        "/discord",
+        "/nixmas"
       ]
     },
     {
-      "id": "developers",
-      "label": "Developers",
-      "href": "https://developer.aitherium.com/",
+      "id": "nixmas",
+      "label": "Nixmas",
+      "href": "https://www.openaw.org/nixmas",
       "hosts": [
-        "developer.aitherium.com"
+        "openaw.org",
+        "www.openaw.org",
+        "openaw-preview.aitherium.com"
+      ],
+      "matchPaths": [
+        "/nixmas"
       ]
     },
     {
@@ -84,11 +130,21 @@
       ]
     },
     {
+      "id": "secbench",
+      "label": "SecBench",
+      "href": "https://agentvs.ai/secbench",
+      "hosts": [
+        "agentvs.ai",
+        "www.agentvs.ai",
+        "live.agentvs.ai"
+      ]
+    },
+    {
       "id": "shadowbroker",
       "label": "ShadowBroker",
-      "href": "https://www.openaw.org/grants#osint",
+      "href": "https://aithernet.aitherium.com/",
       "hosts": [
-        "shadowbroker.aitherium.com"
+        "aithernet.aitherium.com"
       ]
     },
     {
@@ -104,10 +160,10 @@
   "aionyn": {
     "id": "aionyn",
     "label": "Aionyn Vault",
-    "href": "https://aionyn.aitherium.com/",
+    "href": "https://aionyn.com/",
     "hosts": [
-      "aionyn.aitherium.com",
-      "aionyn.com"
+      "aionyn.com",
+      "aionyn.aitherium.com"
     ]
   }
 };
@@ -149,7 +205,58 @@
     return true;
   }
 
+  function shouldSuppress() {
+    try {
+      if (window.top && window.top !== window) return true;
+    } catch (_) {
+      return true;
+    }
+    var docEl = document.documentElement;
+    if (docEl && docEl.hasAttribute) {
+      if (docEl.hasAttribute("data-host") || docEl.hasAttribute("data-app-shell")) return true;
+    }
+    try {
+      var ua = (window.navigator && window.navigator.userAgent)
+        ? String(window.navigator.userAgent)
+        : ((typeof navigator !== "undefined" && navigator.userAgent) ? String(navigator.userAgent) : "");
+      if (/AitherAndroid|AitherAppShell|AitherOS\/Mobile/i.test(ua)) return true;
+    } catch (_) {}
+    try {
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+    } catch (_) {}
+    try {
+      if (document.querySelector && (document.querySelector("[data-os-phone-home]") || document.querySelector("[data-aither-os]"))) {
+        return true;
+      }
+    } catch (_) {}
+    var host = normHost(window.location ? window.location.hostname : "");
+    var path = String(window.location ? window.location.pathname : "/").toLowerCase();
+    if (path === "/os" || path.indexOf("/os/") === 0 || path === "/decide" || path.indexOf("/decide/") === 0) {
+      return true;
+    }
+    if (host === "app.aitherium.com" && typeof window.innerWidth === "number" && window.innerWidth < 900) {
+      return true;
+    }
+    return false;
+  }
+
+  function unmount() {
+    var existing = document.getElementById(HOST_ID);
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+    try {
+      if (document.documentElement && document.documentElement.style) {
+        document.documentElement.style.setProperty("--aither-cbar-h", "0px");
+      }
+    } catch (_) {}
+  }
+
   function mount() {
+    if (shouldSuppress()) {
+      unmount();
+      return;
+    }
     if (document.getElementById(HOST_ID)) return;
     var body = document.body;
     if (!body) return;
@@ -253,9 +360,56 @@
     } catch (_) {}
   }
 
+  function reconcile() {
+    if (shouldSuppress()) {
+      unmount();
+    } else {
+      mount();
+    }
+  }
+
+  function installWatchers() {
+    try {
+      if (window.history && typeof window.history.pushState === "function" && !window.__aitherCbarHistPatched) {
+        window.__aitherCbarHistPatched = true;
+        var origPush = window.history.pushState;
+        window.history.pushState = function () {
+          var r = origPush.apply(this, arguments);
+          reconcile();
+          return r;
+        };
+        var origReplace = window.history.replaceState;
+        if (typeof origReplace === "function") {
+          window.history.replaceState = function () {
+            var r = origReplace.apply(this, arguments);
+            reconcile();
+            return r;
+          };
+        }
+      }
+    } catch (_) {}
+    try {
+      if (window.addEventListener) {
+        window.addEventListener("popstate", reconcile);
+        window.addEventListener("resize", reconcile);
+      }
+    } catch (_) {}
+    try {
+      if (typeof MutationObserver === "function" && document.documentElement) {
+        var obs = new MutationObserver(reconcile);
+        obs.observe(document.documentElement, { attributes: true, subtree: true, childList: true });
+      }
+    } catch (_) {}
+  }
+
+  function boot() {
+    reconcile();
+    installWatchers();
+  }
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", mount, { once: true });
+    document.addEventListener("DOMContentLoaded", boot, { once: true });
   } else {
-    mount();
+    boot();
   }
 })();

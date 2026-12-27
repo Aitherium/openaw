@@ -241,7 +241,6 @@ after(() => db.close())
 const ENV = {
   APP_ORIGIN: ORIGIN,
   API_ORIGIN: 'https://api.aitherium.com',
-  SITE_ADMIN_LOGINS: 'david',
   MIN_GITHUB_ACCOUNT_DAYS: '7',
   DB: db,
   RL_WRITE: { async limit() { return { success: true } } },
@@ -499,10 +498,10 @@ test('GitHub account linking for Aionyn users: link flow, /api/me, conflict guar
   const stateCookie = (startRes.headers.get('set-cookie') || '').split(';')[0]
   assert.ok(state && stateCookie.startsWith('__Host-oaw_oauth='))
 
-  // Complete callback -> links GitHub ID 77777 (@aither-demo) to u_aionyn
+  // Complete callback -> links GitHub ID 77777 (@aither-wzns) to u_aionyn
   const mockFetch = async (url) => {
     if (String(url).includes('access_token')) return new Response(JSON.stringify({ access_token: 'ghu_mock' }), { status: 200 })
-    return new Response(JSON.stringify({ id: 77777, login: 'aither-demo', name: 'Demo User', avatar_url: 'https://avatars.githubusercontent.com/u/77777' }), { status: 200 })
+    return new Response(JSON.stringify({ id: 77777, login: 'aither-wzns', name: 'David', avatar_url: 'https://avatars.githubusercontent.com/u/77777' }), { status: 200 })
   }
   const cbUrl = new URL(`${ORIGIN}/auth/github/callback?code=abc123&state=${encodeURIComponent(state)}`)
   const cbRes = await githubCallback(new Request(cbUrl, {
@@ -511,11 +510,11 @@ test('GitHub account linking for Aionyn users: link flow, /api/me, conflict guar
   assert.equal(cbRes.status, 303)
   assert.equal(cbRes.headers.get('location'), '/?github_linked=1')
 
-  // /api/me now shows linked GitHub @aither-demo
+  // /api/me now shows linked GitHub @aither-wzns
   const meAfter = await (await apiReq('GET', '/api/me', { cookie: 'sess_aionyn' })).json()
   assert.equal(meAfter.user.github.linked, true)
   assert.equal(meAfter.user.github.native, false)
-  assert.equal(meAfter.user.github.login, 'aither-demo')
+  assert.equal(meAfter.user.github.login, 'aither-wzns')
 
   // Another user trying to link the SAME GitHub ID 77777 -> already_linked
   const start2 = await worker.fetch(new Request(`${ORIGIN}/auth/github/link/start`, {
@@ -665,13 +664,18 @@ test('REST API Bearer PAT auth, scope enforcement, OpenAPI/MCP discovery, and 14
     const oa = await oaRes.json()
     assert.equal(oa.openapi, '3.1.0')
     assert.ok(oa.paths['/api/projects'] && oa.paths['/mcp'] && oa.paths['/api/recall'] && oa.paths['/api/edge-runtime'] && oa.paths['/api/projects/{slug}/tasks'] && oa.paths['/api/projects/{slug}/tasks/sync-github'] && oa.paths['/api/projects/{slug}/docs'] && oa.paths['/api/projects/{slug}/events'] && oa.paths['/api/projects/{slug}/stream'] && oa.paths['/api/projects/{slug}/presence'] && oa.paths['/api/projects/{slug}/relay'] && oa.paths['/api/partners/kit'] && oa.paths['/api/partners/apply'] && oa.paths['/api/discord/roster'] && oa.paths['/api/discord/servers/validate'] && oa.paths['/api/discord/feedback'] && oa.paths['/api/law/read'] && oa.paths['/api/osint/news'] && oa.paths['/api/grantdesk/ontology'] && oa.paths['/api/one/status'] && oa.paths['/api/gigs'] && oa.paths['/api/blogs'])
-    assert.equal(oa['x-mcp'].tools.length, 91)
+    assert.ok(oa['x-mcp'].tools.length >= 120, `expected >= 120 MCP tools in OpenAPI, got ${oa['x-mcp'].tools.length}`)
+    assert.ok(oa['x-mcp'].tools.some((t) => t.name === 'gtm_overview'), 'OpenAPI x-mcp must include gtm_overview')
+    assert.ok(oa['x-mcp'].tools.some((t) => t.name === 'upsert_crm_deal'), 'OpenAPI x-mcp must include upsert_crm_deal')
+    assert.ok(oa.paths['/api/projects/{slug}/onboarding'])
 
     const mdRes = await req('GET', '/.well-known/mcp.json')
     assert.equal(mdRes.status, 200)
     const md = await mdRes.json()
     assert.equal(md.transport, 'streamable-http')
-    assert.equal(md.tools.length, 91)
+    assert.ok(md.tools.length >= 120, `expected >= 120 MCP tools in .well-known/mcp.json, got ${md.tools.length}`)
+    assert.ok(md.tools.some((t) => t.name === 'gtm_overview'), '.well-known/mcp.json must include gtm_overview')
+    assert.ok(md.tools.some((t) => t.name === 'upsert_crm_deal'), '.well-known/mcp.json must include upsert_crm_deal')
     assert.equal(md.developerPortal, 'https://developer.aitherium.com/')
     assert.equal(md.enterpriseDocs, 'https://developer.aitherium.com/enterprise')
 
@@ -1372,8 +1376,8 @@ test('Archive Search (private-isolated), Member Skill Profiles, and MediaWiki + 
 
     assert.equal((await req('DELETE', `/api/projects/${pubSlug}/wiki`, 's_lead')).status, 200)
 
-    // 8. Compute-backed Home endpoints (POST /api/search, /api/research, /api/app-build) require sign-in
-    for (const path of ['/api/search', '/api/research', '/api/app-build']) {
+    // 8. Compute-backed Home endpoints (POST /api/search, /api/research require immediate sign-in; /api/app-build requires sign-in after 2 free edge previews)
+    for (const path of ['/api/search', '/api/research']) {
       const anon = await worker.fetch(new Request(`${ORIGIN}${path}`, {
         method: 'POST',
         headers: { origin: ORIGIN, 'content-type': 'application/json' },
@@ -1383,6 +1387,21 @@ test('Archive Search (private-isolated), Member Skill Profiles, and MediaWiki + 
       const err = await anon.json()
       assert.equal(err.error.code, 'auth_required')
     }
+    for (let i = 0; i < 2; i++) {
+      const previewRes = await worker.fetch(new Request(`${ORIGIN}/api/app-build`, {
+        method: 'POST',
+        headers: { origin: ORIGIN, 'content-type': 'application/json' },
+        body: JSON.stringify({ prompt: 'hello' }),
+      }), tEnv, CTX)
+      assert.equal(previewRes.status, 200, `/api/app-build anonymous preview #${i + 1} should succeed`)
+    }
+    const blockedBuild = await worker.fetch(new Request(`${ORIGIN}/api/app-build`, {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt: 'hello' }),
+    }), tEnv, CTX)
+    assert.equal(blockedBuild.status, 401, '/api/app-build must require sign-in after anonymous preview quota')
+    assert.equal((await blockedBuild.json()).error.code, 'auth_required')
   } finally {
     db.close()
   }
@@ -2043,5 +2062,90 @@ test('Legacy project_world_meta table without world_link_json migrates idempoten
     assert.equal(spacesRes.status, 200, `GET /api/spaces failed on legacy project_world_meta: ${await spacesRes.clone().text()}`)
   } finally {
     legacyDb.close()
+  }
+})
+
+test('Native project onboarding: private isolation, owner upsert, member toggle, team progress & MCP tools', async () => {
+  const db = createSqliteD1()
+  try {
+    await db.exec(SCHEMA_SQL)
+    await db.batch([
+      db.prepare('INSERT INTO users (id, github_id, login, name) VALUES (?,?,?,?)').bind('u_ob_own', -901, 'david', 'David'),
+      db.prepare('INSERT INTO users (id, github_id, login, name) VALUES (?,?,?,?)').bind('u_ob_mem', -902, 'Rested-Mind', 'Jason'),
+      db.prepare('INSERT INTO users (id, github_id, login, name) VALUES (?,?,?,?)').bind('u_ob_out', -903, 'stranger', 'Stranger'),
+      db.prepare('INSERT INTO api_tokens (id, user_id, token_hash, name, scopes, expires_at) VALUES (?,?,?,?,?,?)')
+        .bind('t_ob_own', 'u_ob_own', sha256('oaw_pat_ob_owner_token_000001'), 'own', 'read write', '2029-01-01T00:00:00.000Z'),
+      db.prepare('INSERT INTO api_tokens (id, user_id, token_hash, name, scopes, expires_at) VALUES (?,?,?,?,?,?)')
+        .bind('t_ob_mem', 'u_ob_mem', sha256('oaw_pat_ob_member_token_000002'), 'mem', 'read write', '2029-01-01T00:00:00.000Z'),
+      db.prepare('INSERT INTO api_tokens (id, user_id, token_hash, name, scopes, expires_at) VALUES (?,?,?,?,?,?)')
+        .bind('t_ob_out', 'u_ob_out', sha256('oaw_pat_ob_outsider_token_000003'), 'out', 'read write', '2029-01-01T00:00:00.000Z'),
+    ])
+    const tEnv = { ...ENV, DB: db }
+    const req = async (m, p, bearer, body) => {
+      const res = await worker.fetch(new Request(`${ORIGIN}${p}`, {
+        method: m,
+        headers: {
+          ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
+          ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+      }), tEnv, CTX)
+      const data = await res.json().catch(() => null)
+      return { status: res.status, data }
+    }
+    const own = 'oaw_pat_ob_owner_token_000001'
+    const mem = 'oaw_pat_ob_member_token_000002'
+    const out = 'oaw_pat_ob_outsider_token_000003'
+
+    const cRes = await req('POST', '/api/projects', own, { name: 'Aitherium x Wesyn', slug: 'aitherium-wesyn', visibility: 'private' })
+    assert.equal(cRes.status, 201)
+    const addRes = await req('POST', '/api/projects/aitherium-wesyn/members', own, { login: 'Rested-Mind', role: 'contributor' })
+    assert.equal(addRes.status, 201)
+
+    // Outsider gets 404 on private project onboarding
+    const denyRes = await req('GET', '/api/projects/aitherium-wesyn/onboarding', out)
+    assert.equal(denyRes.status, 404)
+
+    // Owner configures onboarding checklist + starter packs
+    const putRes = await req('PUT', '/api/projects/aitherium-wesyn/onboarding', own, {
+      welcome_md: 'Welcome to **Aitherium x Wesyn**!',
+      starter_packs: ['wesyn', 'aitherbench', 'openaw'],
+      resources: [{ label: 'awzeal-core v1.2.0', url: 'https://github.com/Aitherium/awzeal-core/releases/tag/v1.2.0' }],
+      steps: [
+        { title: 'Sign in with adk login', command_hint: 'adk login', pack_id: 'wesyn' },
+        { title: 'Run AitherBench batch=1 proof', command_hint: 'wesyn bench --runs 1 --json', pack_id: 'aitherbench' },
+      ],
+    })
+    assert.equal(putRes.status, 200)
+    assert.equal(putRes.data.steps.length, 2)
+    assert.deepEqual(putRes.data.config.starter_packs, ['wesyn', 'aitherbench', 'openaw'])
+
+    // Member cannot PUT config (403), CAN toggle step completion (200)
+    const memPut = await req('PUT', '/api/projects/aitherium-wesyn/onboarding', mem, { welcome_md: 'nope' })
+    assert.equal(memPut.status, 403)
+    const step1 = putRes.data.steps[0].id
+    const tog = await req('POST', `/api/projects/aitherium-wesyn/onboarding/steps/${step1}/toggle`, mem, { completed: true, note: 'done' })
+    assert.equal(tog.status, 200)
+    assert.equal(tog.data.summary.completed, 1)
+    assert.equal(tog.data.summary.pct, 50)
+
+    // Owner sees @Rested-Mind 1/2 (50%) in members_progress
+    const ownView = await req('GET', '/api/projects/aitherium-wesyn/onboarding', own)
+    const jRow = ownView.data.members_progress.find((r) => r.login === 'Rested-Mind')
+    assert.ok(jRow)
+    assert.equal(jRow.completed, 1)
+    assert.equal(jRow.pct, 50)
+
+    // MCP tool get_project_onboarding works via POST /mcp
+    const mcp = await req('POST', '/mcp', mem, {
+      jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'get_project_onboarding', arguments: { project: 'aitherium-wesyn' } },
+    })
+    assert.equal(mcp.status, 200)
+    const payload = JSON.parse(mcp.data.result.content[0].text)
+    assert.equal(payload.summary.completed, 1)
+    assert.equal(payload.steps.length, 2)
+  } finally {
+    db.close()
   }
 })

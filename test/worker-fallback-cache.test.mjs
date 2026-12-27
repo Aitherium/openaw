@@ -156,4 +156,9 @@ test('Required public/ static page bundles exist on disk (blocks partial-worktre
   const appJs = readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8')
   assert.ok(appJs.includes('Countdown to Nixmas'), 'openaw.org homepage must render Countdown to Nixmas hero')
   assert.ok(appJs.includes('Enter 25 Days of Nixmas'), 'openaw.org homepage must direct visitors directly to /nixmas')
+  assert.equal(appJs.includes('class="theme-seg"'), false, 'app.js must not render a duplicate sidebar theme switcher alongside the universal #oaw-theme-dock')
+  assert.equal(appJs.includes('el.getAttribute("data-t") === "light" ? "light" : "dark"'), false, 'app.js must not coerce non-light themes to dark')
+
+  const themeCss = readFileSync(join(PUBLIC_DIR, 'openaw-themes.css'), 'utf8')
+  assert.ok(themeCss.includes('bottom: calc(var(--aither-cbar-h, 0px) + 12px)'), 'openaw-themes.css must clear the bottom constellation bar on desktop')
 })

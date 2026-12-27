@@ -31,6 +31,7 @@
 <script defer src="/constellation-bar.js?v=20261203h"></script>
 <script defer src="/openaw-themes.js?v=20261207a"></script>
 <script type="module" src="/discord.js?v=20261202c"></script>
+<script src="/webmcp.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main-content">Skip to content</a>
@@ -48,7 +49,7 @@
       <a class="is-current" href="/discord" aria-current="page">Discord Agents</a>
       <a href="/partners">Partners</a>
       <a href="/core">Core vs. Pro</a>
-      <a href="https://aitherium.com/shop" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
+      <a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
       <a class="btn btn-primary" href="#step-validate">Connect Server</a>
     </nav>
   </div>
@@ -190,7 +191,7 @@
         <div class="cserver-head">
           <div>
             <h3>Aionyn</h3>
-            <span class="cserver-domain">aionyn.aitherium.com</span>
+            <span class="cserver-domain">aionyn.com</span>
           </div>
           <span class="status-pill is-ok">Identity &amp; Vault</span>
         </div>
@@ -199,7 +200,7 @@
         <div class="cserver-actions">
           <a class="btn btn-primary btn-sm" href="https://discord.gg/yqrNGtm2jG" target="_blank" rel="noopener noreferrer">Join Discord ↗</a>
           <a class="btn btn-sm" href="/s/aionyn">s/aionyn</a>
-          <a class="btn btn-sm" href="https://aionyn.aitherium.com/" target="_blank" rel="noopener noreferrer">Portal ↗</a>
+          <a class="btn btn-sm" href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Portal ↗</a>
         </div>
       </article>
 
@@ -224,7 +225,7 @@
         <div class="cserver-head">
           <div>
             <h3>Eusyra</h3>
-            <span class="cserver-domain">eusyra.com</span>
+            <span class="cserver-domain">studio.aitherium.com</span>
           </div>
           <span class="status-pill is-ok">Creator Studio</span>
         </div>
@@ -233,7 +234,7 @@
         <div class="cserver-actions">
           <a class="btn btn-primary btn-sm" href="https://discord.gg/GMbqjgtGh7" target="_blank" rel="noopener noreferrer">Join Discord ↗</a>
           <a class="btn btn-sm" href="/s/eusyra">s/eusyra</a>
-          <a class="btn btn-sm" href="https://eusyra.com/" target="_blank" rel="noopener noreferrer">Studio ↗</a>
+          <a class="btn btn-sm" href="https://studio.aitherium.com/" target="_blank" rel="noopener noreferrer">Studio ↗</a>
         </div>
       </article>
     </div>
@@ -258,7 +259,7 @@
       </div>
       <div class="auth-gate-actions">
         <a class="btn btn-primary" href="/auth/aitherium/start?screen_hint=signup&amp;next=/discord" id="btn-signin-aionyn">Create / Sign In with Aionyn</a>
-        <a class="btn" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Aionyn Portal ↗</a>
+        <a class="btn" href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Aionyn Portal ↗</a>
       </div>
     </div>
 
@@ -509,8 +510,8 @@
           <div class="credits-strip" id="credits-strip">
             <span><strong>Pay-as-you-go Burst Credits:</strong> Need temporary extra GPU capacity without upgrading tiers? Top up anytime:</span>
             <div class="credits-links" id="credits-links">
-              <a class="btn btn-sm" href="https://aitherium.com/shop?sku=credits_10" target="_blank" rel="noopener noreferrer">$10 Hosted Credits ↗</a>
-              <a class="btn btn-sm" href="https://aitherium.com/shop?sku=credits_25" target="_blank" rel="noopener noreferrer">$25 Hosted Credits ↗</a>
+              <a class="btn btn-sm" href="https://shop.aitherium.com/?sku=credits_10" target="_blank" rel="noopener noreferrer">$10 Hosted Credits ↗</a>
+              <a class="btn btn-sm" href="https://shop.aitherium.com/?sku=credits_25" target="_blank" rel="noopener noreferrer">$25 Hosted Credits ↗</a>
             </div>
           </div>
         </div>
@@ -669,7 +670,7 @@ awdiscord run
               <span class="discord-time">Today · #engineering</span>
             </div>
             <p class="discord-msg-body">
-              Install <code>awwall</code> (<code>pip install awwall</code>), add allowed hosts with <code>awwall --policy-file ./client-policy.json allow &lt;host&gt;</code>, and verify with <code>awwall --policy-file ./client-policy.json check &lt;host&gt; -v</code>.
+              Inspect active egress rules with <code>awwall explain api.stripe.com</code> and <code>awwall explain exfil.untrusted.test</code>.
               Every unlisted outbound host is blocked fail-closed at the local daemon boundary before any tool call runs.
             </p>
             <div class="feedback-controls">
@@ -709,7 +710,7 @@ awdiscord run
       <a href="/discord">Discord Agents</a> ·
       <a href="/partners">Field Partners</a> ·
       <a href="/core">Core vs. Pro</a> ·
-      <a href="https://aitherium.com/shop" target="_blank" rel="noopener noreferrer">AitherShop</a> ·
+      <a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">AitherShop</a> ·
       <a href="/terms.html">Terms</a> ·
       <a href="/privacy.html">Privacy</a>
     </span>

@@ -210,7 +210,7 @@ test('ECOSYSTEM_CATALOG contains deep-research awpack and live ecosystem doors w
   const eusyra = ECOSYSTEM_CATALOG.ecosystem.find((e) => e.id === 'eusyra')
   const aionyn = ECOSYSTEM_CATALOG.ecosystem.find((e) => e.id === 'aionyn')
   assert.equal(eusyra.url, 'https://eusyra.com/')
-  assert.equal(aionyn.url, 'https://aionyn.aitherium.com/')
+  assert.equal(aionyn.url, 'https://aionyn.com/')
   assert.ok(Array.isArray(ECOSYSTEM_CATALOG.constellationDiscord) && ECOSYSTEM_CATALOG.constellationDiscord.length === 5, 'expected 5 Constellation Discord communities')
   // Strictly 3 top-level communities (openaw, aitherium, wesyn) + explicit tier & clean appCategory
   const validCommunities = new Set(['openaw', 'aitherium', 'wesyn'])
@@ -225,19 +225,24 @@ test('ECOSYSTEM_CATALOG contains deep-research awpack and live ecosystem doors w
   assert.equal(devs.community, 'aitherium')
 })
 
-test('GET /.well-known/assetlinks.json serves Digital Asset Links for org.openaw.app', async () => {
+test('GET /.well-known/assetlinks.json serves Digital Asset Links for AitherOS & openAW Android apps', async () => {
   const req = new Request('https://openaw-preview.aitherium.com/.well-known/assetlinks.json')
   const res = await worker.fetch(req, ENV, {})
   assert.equal(res.status, 200)
   const data = await res.json()
-  assert.ok(Array.isArray(data) && data.length === 1)
-  assert.equal(data[0].target.package_name, 'org.openaw.app')
-  assert.ok(data[0].relation.includes('delegate_permission/common.handle_all_urls'))
-  assert.ok(data[0].relation.includes('delegate_permission/common.get_login_creds'))
-  assert.equal(
-    data[0].target.sha256_cert_fingerprints[0],
-    'A5:5F:DD:95:F1:4C:FA:BE:19:4C:AA:78:A2:98:76:95:61:DC:4A:C5:FE:5E:8D:BB:9E:73:47:27:74:E8:1D:56',
-  )
+  assert.ok(Array.isArray(data) && data.length >= 2)
+  const pkgs = data.map((entry) => entry.target.package_name)
+  assert.ok(pkgs.includes('com.aitherium.aither'))
+  assert.ok(pkgs.includes('com.aitherium.aither.pack.openaw'))
+  assert.ok(pkgs.includes('org.openaw.app'))
+  for (const entry of data) {
+    assert.ok(entry.relation.includes('delegate_permission/common.handle_all_urls'))
+    assert.ok(entry.relation.includes('delegate_permission/common.get_login_creds'))
+    assert.equal(
+      entry.target.sha256_cert_fingerprints[0],
+      '89:1D:84:53:37:B0:E6:A1:58:B9:2A:10:0A:42:28:A0:F8:AD:EA:B5:60:E2:EC:BB:4F:91:CD:44:B9:8B:44:53',
+    )
+  }
 })
 
 test('POST /api/app-build rejects cross-origin requests with 403', async () => {
@@ -349,142 +354,15 @@ test('GET /app-sandbox.html serves isolated iframe CSP allowing generated app CS
 })
 
 test('Aionyn / Aitherium OIDC start + PKCE callback + activate-required handling', async () => {
-  // 1. /api/config advertises aitherium: true, aionyn_url, and turnstile_action
+  // 1. /api/config advertises aitherium: true and aionyn_url
   const cfgRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/api/config'), ENV, {})
   assert.equal(cfgRes.status, 200)
   const cfg = await cfgRes.json()
   assert.equal(cfg.aitherium, true)
-  assert.equal(cfg.aionyn_url, 'https://aionyn.aitherium.com/')
-  assert.equal(cfg.turnstile_action, null)
+  assert.equal(cfg.aionyn_url, 'https://aionyn.com/')
 
-  const cfgTsRes = await worker.fetch(
-    new Request('https://openaw-preview.aitherium.com/api/config'),
-    { ...ENV, TURNSTILE_SITE_KEY: 'test-site-key', TURNSTILE_ACTION: 'openaw_auth' },
-    {},
-  )
-  assert.equal(cfgTsRes.status, 200)
-  const cfgTs = await cfgTsRes.json()
-  assert.equal(cfgTs.turnstile_site_key, 'test-site-key')
-  assert.equal(cfgTs.turnstile_action, 'openaw_auth')
-
-  // 2a. GET and HEAD /auth/aitherium/start MUST redirect to the attestation modal without minting state cookies
-  const getStartRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start'), ENV, {})
-  assert.equal(getStartRes.status, 303)
-  assert.equal(getStartRes.headers.get('location'), '/#signin=1')
-  assert.equal(getStartRes.headers.get('set-cookie'), null)
-
-  const getSignupRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start?screen_hint=signup&next=/discord'), ENV, {})
-  assert.equal(getSignupRes.status, 303)
-  assert.equal(getSignupRes.headers.get('location'), '/#signup=1&next=%2Fdiscord')
-  assert.equal(getSignupRes.headers.get('set-cookie'), null)
-
-  for (const evilNext of ['/%5cevil.example/phish', '/\\evil.example/phish', '//evil.example/phish', '/foo%0d%0aevil']) {
-    const evilRes = await worker.fetch(
-      new Request(`https://openaw-preview.aitherium.com/auth/aitherium/start?next=${evilNext}`),
-      ENV,
-      {},
-    )
-    assert.equal(evilRes.status, 303, `evil next=${evilNext} must return 303`)
-    assert.equal(evilRes.headers.get('location'), '/#signin=1', `evil next=${evilNext} must be stripped from Location`)
-    assert.equal(evilRes.headers.get('set-cookie'), null, `evil next=${evilNext} must not set cookies`)
-  }
-
-  const headStartRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start', { method: 'HEAD' }), ENV, {})
-  assert.equal(headStartRes.status, 303)
-  assert.equal(headStartRes.headers.get('location'), '/#signin=1')
-  assert.equal(await headStartRes.text(), '')
-
-  // 2b. POST /auth/aitherium/start with Turnstile configured rejects missing cf-turnstile-response fail-closed,
-  //     accepts valid siteverify response matching action, and rejects action mismatch
-  const tsEnv = {
-    ...ENV,
-    TURNSTILE_SECRET: 'test-turnstile-secret',
-    TURNSTILE_SITE_KEY: 'test-site-key',
-    TURNSTILE_ACTION: 'openaw_auth',
-  }
-  const tsFailRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start', {
-    method: 'POST',
-    headers: { origin: 'https://openaw-preview.aitherium.com', 'content-type': 'application/x-www-form-urlencoded' },
-    body: 'age18=yes&terms=yes',
-  }), tsEnv, {})
-  assert.equal(tsFailRes.status, 303)
-  assert.equal(tsFailRes.headers.get('location'), '/?signin_error=bot_check_failed')
-  assert.equal(tsFailRes.headers.get('set-cookie'), null)
-
-  const origFetchForTs = globalThis.fetch
-  let mockTsAction = 'openaw_auth'
-  try {
-    globalThis.fetch = async (url) => {
-      if (String(url) === 'https://challenges.cloudflare.com/turnstile/v0/siteverify') {
-        return new Response(JSON.stringify({
-          success: true,
-          hostname: 'openaw-preview.aitherium.com',
-          action: mockTsAction,
-        }), { status: 200, headers: { 'content-type': 'application/json' } })
-      }
-      return origFetchForTs(url)
-    }
-
-    const tsOkRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start', {
-      method: 'POST',
-      headers: { origin: 'https://openaw-preview.aitherium.com', 'content-type': 'application/x-www-form-urlencoded' },
-      body: 'age18=yes&terms=yes&cf-turnstile-response=valid-turnstile-token-123456',
-    }), tsEnv, {})
-    assert.equal(tsOkRes.status, 303)
-    const tsOkLoc = new URL(tsOkRes.headers.get('location') || '')
-    assert.equal(tsOkLoc.origin + tsOkLoc.pathname, 'https://idp.aitherium.com/identity/oidc/authorize')
-    assert.match(tsOkRes.headers.get('set-cookie') || '', /^__Host-oaw_oauth=/)
-
-    mockTsAction = 'wrong_action'
-    const tsBadActRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start', {
-      method: 'POST',
-      headers: { origin: 'https://openaw-preview.aitherium.com', 'content-type': 'application/x-www-form-urlencoded' },
-      body: 'age18=yes&terms=yes&cf-turnstile-response=valid-turnstile-token-123456',
-    }), tsEnv, {})
-    assert.equal(tsBadActRes.status, 303)
-    assert.equal(tsBadActRes.headers.get('location'), '/?signin_error=bot_check_failed')
-    assert.equal(tsBadActRes.headers.get('set-cookie'), null)
-  } finally {
-    globalThis.fetch = origFetchForTs
-  }
-
-  // 2c. POST /auth/github/start self-host consistency: Turnstile-free works when both client ID + secret set,
-  //     fails closed when Turnstile configured without token, and returns not_configured if secret missing
-  const ghEnv = { ...ENV, GITHUB_CLIENT_ID: 'gh-test-id', GITHUB_CLIENT_SECRET: 'gh-test-secret' }
-  const ghOkRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/github/start', {
-    method: 'POST',
-    headers: { origin: 'https://openaw-preview.aitherium.com', 'content-type': 'application/x-www-form-urlencoded' },
-    body: 'age18=yes&terms=yes',
-  }), ghEnv, {})
-  assert.equal(ghOkRes.status, 303)
-  const ghLoc = new URL(ghOkRes.headers.get('location') || '')
-  assert.equal(ghLoc.origin + ghLoc.pathname, 'https://github.com/login/oauth/authorize')
-  assert.match(ghOkRes.headers.get('set-cookie') || '', /^__Host-oaw_oauth=/)
-
-  const ghTsFailRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/github/start', {
-    method: 'POST',
-    headers: { origin: 'https://openaw-preview.aitherium.com', 'content-type': 'application/x-www-form-urlencoded' },
-    body: 'age18=yes&terms=yes',
-  }), { ...ghEnv, TURNSTILE_SITE_KEY: 'test-site-key' }, {})
-  assert.equal(ghTsFailRes.status, 303)
-  assert.equal(ghTsFailRes.headers.get('location'), '/?signin_error=bot_check_failed')
-  assert.equal(ghTsFailRes.headers.get('set-cookie'), null)
-
-  const ghNoSecRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/github/start', {
-    method: 'POST',
-    headers: { origin: 'https://openaw-preview.aitherium.com', 'content-type': 'application/x-www-form-urlencoded' },
-    body: 'age18=yes&terms=yes',
-  }), { ...ENV, GITHUB_CLIENT_ID: 'gh-test-id' }, {})
-  assert.equal(ghNoSecRes.status, 303)
-  assert.equal(ghNoSecRes.headers.get('location'), '/?signin_error=not_configured')
-  assert.equal(ghNoSecRes.headers.get('set-cookie'), null)
-
-  // 2d. POST /auth/aitherium/start with age18=yes&terms=yes redirects to idp.aitherium.com with PKCE S256 & exact callback
-  const startRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start', {
-    method: 'POST',
-    headers: { origin: 'https://openaw-preview.aitherium.com', 'content-type': 'application/x-www-form-urlencoded' },
-    body: 'age18=yes&terms=yes',
-  }), ENV, {})
+  // 2. GET /auth/aitherium/start redirects to idp.aitherium.com with PKCE S256 & exact callback
+  const startRes = await worker.fetch(new Request('https://openaw-preview.aitherium.com/auth/aitherium/start'), ENV, {})
   assert.equal(startRes.status, 303)
   const loc = new URL(startRes.headers.get('location') || '')
   assert.equal(loc.origin + loc.pathname, 'https://idp.aitherium.com/identity/oidc/authorize')

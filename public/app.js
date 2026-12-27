@@ -368,7 +368,8 @@ function store(p){
   }
   return stores[p];
 }
-const _VALID_THEMES = new Set(["dark", "light", "nixmas", "frost", "hearth"]);
+const _THEME_ORDER = ["nixmas", "frost", "hearth", "dark", "light"];
+const _VALID_THEMES = new Set(_THEME_ORDER);
 const _savedTheme = (() => {
   try {
     if (window.OpenAWThemes && typeof window.OpenAWThemes.getTheme === "function") return window.OpenAWThemes.getTheme();
@@ -385,6 +386,13 @@ function setTheme(next) {
     try { localStorage.setItem("openaw.theme", state.theme); } catch (_) {}
     document.documentElement.setAttribute("data-theme", state.theme);
   }
+}
+function cycleTheme() {
+  const list = (window.OpenAWThemes && Array.isArray(window.OpenAWThemes.THEMES) && window.OpenAWThemes.THEMES.length)
+    ? window.OpenAWThemes.THEMES.map((t) => t.id)
+    : _THEME_ORDER;
+  const idx = list.indexOf(state.theme);
+  setTheme(list[(idx + 1) % list.length]);
 }
 window.addEventListener("openaw:themechange", (e) => {
   const next = e && e.detail && e.detail.theme;
@@ -472,31 +480,48 @@ const BRAND_LOGOS = {
   aither: "/logos/aitherium.svg",
   aionyn: "/logos/aionyn.svg",
   wesyn: "/logos/wesyn.svg",
-  eusyra: "/logos/eusyra.svg",
+  eusyra: "/logos/emblems/eusyra-studio.webp",
   "media-forge": "/logos/media-forge.svg",
   awpack: "/logos/awpack.svg",
-  "deep-research": "/logos/deep-research.svg",
+  "deep-research": "/logos/emblems/copilot-deep-research.webp",
   awdk: "/logos/awdk.svg",
   awnode: "/logos/awnode.svg",
   awdesk: "/logos/awdesk.svg",
   awsh: "/logos/awsh.svg",
-  awconnect: "/logos/awconnect.svg",
+  awconnect: "/logos/emblems/awconnect-extension.webp",
   awgit: "/logos/awgit.svg",
   aitherzero: "/logos/aitherzero.svg",
   plutus: "/logos/plutus.svg",
-  taxdesk: "/logos/taxdesk.svg",
+  taxdesk: "/logos/emblems/taxdesk.webp",
+  grantdesk: "/logos/emblems/grantdesk.webp",
+  "global-law": "/logos/emblems/global-law.webp",
+  "auto-ontology": "/logos/emblems/auto-ontology.webp",
+  aitherone: "/logos/emblems/aitherone.webp",
+  "business-desk": "/logos/emblems/copilot-business-ops.webp",
+  businessdesk: "/logos/emblems/copilot-business-ops.webp",
+  lockbox: "/logos/emblems/my-lockbox.webp",
+  strata: "/logos/emblems/strata-files.webp",
+  tasks: "/logos/emblems/tasks-roadmap.webp",
+  roadmap: "/logos/emblems/tasks-roadmap.webp",
+  blogs: "/logos/emblems/dual-blog-studio.webp",
+  daydream: "/logos/emblems/daydream.webp",
+  darkmatter: "/logos/emblems/darkmatter-engine.webp",
+  "darkmatter-engine": "/logos/emblems/darkmatter-engine.webp",
+  opencopilot: "/logos/emblems/opencopilot-awcopilot.webp",
+  awcopilot: "/logos/emblems/opencopilot-awcopilot.webp",
+  copilot: "/logos/emblems/opencopilot-awcopilot.webp",
   aitherbrowser: "/logos/aitherbrowser.svg",
   awnix: "/logos/awnix.svg",
-  aithersearch: "/logos/aithersearch.svg",
+  aithersearch: "/logos/emblems/aithersearch.webp",
   aitheros: "/logos/aitheros.svg",
   aithershop: "/logos/aithershop.svg",
   "mcp-portal": "/logos/mcp-portal.svg",
   bricks: "/logos/bricks.svg",
   aithercanvas: "/logos/aithercanvas.svg",
   "forge-ide": "/logos/forge-ide.svg",
-  prometheus: "/logos/prometheus.svg",
+  prometheus: "/logos/emblems/agents-prometheus.webp",
   aithermesh: "/logos/aithermesh.svg",
-  shadowbroker: "/logos/shadowbroker.svg",
+  shadowbroker: "/logos/emblems/shadowbroker-osint.webp",
   awzeal: "/logos/awnix.svg"
 };
 function brandIcon(key, fallback) {
@@ -553,14 +578,45 @@ function renderSide(){
     const dl = COMMUNITY_DISCORD[slug];
     const kindLabel = p.group_kind === "family" ? " · Family" : (p.visibility === "private" ? (p.group_kind === "team" ? " · Team" : " · Private") : (dl && slug !== "openaw" && slug !== "wesyn" ? " · Discord" : ""));
     const subSlug = 's/' + esc(slug) + kindLabel;
-    return '<button type="button" class="snav-item' + (extraClass ? (" " + extraClass) : "") + (on ? " on" : "") + '"' + (on ? ' aria-current="page"' : '') + ' data-act="project" data-p="' + esc(p.n) + '" title="' + esc(p.n) + '">' +
+    let rowHtml = '<button type="button" class="snav-item' + (extraClass ? (" " + extraClass) : "") + (on ? " on" : "") + '"' + (on ? ' aria-current="page"' : '') + ' data-act="project" data-p="' + esc(p.n) + '" title="' + esc(p.n) + '">' +
       ico +
       '<span class="snav-meta"><span class="snav-name">' + esc(p.n) + '</span><span class="snav-slug">' + subSlug + '</span></span>' +
       lock + (un ? '<span class="ct">' + un + '</span>' : '') + '</button>';
+    if (on && state.view !== "home") {
+      const spStore = store(p.n);
+      const textChans = (spStore._allChannels || allChannels(spStore)).filter((ch) => ch && ch.type === "text" && !ch.virtual);
+      if (textChans.length || isLead()) {
+        rowHtml += '<div class="snav-ch-list" aria-label="Space chat channels">' +
+          '<div class="snav-ch-head"><span>Chat Channels</span>' +
+          (isLead() ? '<button type="button" class="snav-ch-add" data-act="newforum" title="Create channel" aria-label="Create channel">＋</button>' : '') +
+          '</div>' +
+          textChans.map((ch) => {
+            const chOn = state.view === "channel" && state.channel === ch.id;
+            const chUn = (spStore.unread && spStore.unread[ch.id]) || 0;
+            return '<button type="button" class="snav-ch-item' + (chOn ? ' on' : '') + (chUn ? ' has-un' : '') + '" data-act="channel" data-c="' + esc(ch.id) + '" title="' + esc(ch.topic || ('#' + ch.name)) + '">' +
+              '<span class="ch-hash">#</span><span class="ch-nm">' + esc(ch.name) + '</span>' +
+              (chUn ? '<span class="ct">' + chUn + '</span>' : '') + '</button>';
+          }).join("") +
+          '</div>';
+      }
+    }
+    return rowHtml;
   };
-  const customTenants = standaloneSpaces().filter((x) => x.visibility === "private" || (ME && joined(x.n)));
-  const inOccupyChild = state.view !== "home" && curProjObj && isOccupySaasSpace(curProjObj);
-  const inAitherChild = state.view !== "home" && curProjObj && !isTopCommunity(curProjObj) && String(curProjObj.slug || "").toLowerCase().includes("aither");
+  const isFeaturedWorkspace = (p) => {
+    if (!p) return false;
+    if (p.visibility === "private") return true;
+    if (p.world_link && p.world_link.pinned) return true;
+    const sl = String(p.slug || p.n || "").toLowerCase();
+    return (sl === "aitherium" || sl === "occupysaas") && (joined(p.n) || p.role === "owner" || p.role === "lead");
+  };
+  const myPrivateWs = (API.on && ME)
+    ? PROJECTS.filter(isFeaturedWorkspace).sort((a, b) => String(a.n || "").localeCompare(String(b.n || "")))
+    : [];
+  const myJoinedPub = (API.on && ME)
+    ? PROJECTS.filter((p) => p && !isFeaturedWorkspace(p) && joined(p.n)).sort((a, b) => String(a.n || "").localeCompare(String(b.n || "")))
+    : [];
+  const myWsNames = new Set(myPrivateWs.concat(myJoinedPub).map((p) => p.n));
+  const visitingProj = (state.view !== "home" && curProjObj && !myWsNames.has(curProjObj.n)) ? curProjObj : null;
   const onHomeLanding = state.view === "home" && !HOME.runningAppSlug && state.homePage === "landing";
   const onUniverse = state.view === "home" && !HOME.runningAppSlug && state.homePage === "universe";
   const memberStrip = (API.on && ME)
@@ -568,6 +624,14 @@ function renderSide(){
       '<button type="button" class="snav-member-chip" data-act="opennotifs" title="Alerts & notifications">🔔 Alerts <span class="ct" id="notifBadge" hidden></span></button>' +
       '<button type="button" class="snav-member-chip" data-act="opendms" title="Direct messages">✉ DMs</button>' +
       '<button type="button" class="snav-member-chip" data-act="opennews" title="Aitherium Collective News Wire">📰 Wire</button>' +
+      '</div>' +
+      '<div class="snav-os-strip" aria-label="My AitherOS">' +
+      '<button type="button" class="snav-os-chip" data-act="openwsstore" title="Workspace App Store — install priced apps straight into your Workspace"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span>App Store</span></button>' +
+      '<button type="button" class="snav-os-chip" data-act="openwsagents" title="Agents, App Permissions, Managed Fleet &amp; Secure MCP"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3M9 10h.01M15 10h.01"/></svg><span>Agents &amp; MCP</span></button>' +
+      '<button type="button" class="snav-os-chip" data-act="openmyos" data-tab="lockbox" title="Personal encrypted Lockbox &amp; secrets"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Lockbox</span></button>' +
+      '<button type="button" class="snav-os-chip" data-act="openmyos" data-tab="strata" title="Strata Files &amp; tenant storage"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Strata</span></button>' +
+      '<button type="button" class="snav-os-chip" data-act="openmyos" data-tab="brain" title="Agent Brain, KB &amp; memory"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg><span>Brain</span></button>' +
+      '<button type="button" class="snav-os-chip" data-act="openmyos" data-tab="sessions" title="Agent sessions &amp; history"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Sessions</span></button>' +
       '</div>'
     : '';
   const footIdentity = (API.on && ME)
@@ -579,37 +643,39 @@ function renderSide(){
       '<button type="button" class="btn sm" data-act="mcp">mcp</button>' +
       '<button type="button" class="btn sm" data-act="signout">exit</button>' +
       '</div>'
-    : '<button type="button" class="user-foot-id" data-act="signin" title="Sign in or create free account"><span class="u-ic" aria-hidden="true">○</span><span>guest</span></button>';
+    : '<button type="button" class="user-foot-id" data-act="signin" title="Sign in or create free account"><span class="u-ic" aria-hidden="true">○</span><span>Sign in</span></button>';
+  let workspacesNav = '';
+  if (API.on && ME) {
+    workspacesNav =
+      '<div class="cat" style="margin-top:12px"><span>MY WORKSPACES</span>' +
+        '<button type="button" data-act="newproject" title="Create a new Workspace" aria-label="Create a new Workspace">＋</button>' +
+      '</div>' +
+      (myPrivateWs.length
+        ? myPrivateWs.map((t) => worldRow(t)).join("")
+        : '<div class="snav-empty-ws">No private workspaces yet. <button type="button" class="linkbtn" data-act="newproject">Create one</button></div>') +
+      (myJoinedPub.length
+        ? '<details class="snav-joined-pub"><summary class="cat" style="margin-top:8px;cursor:pointer;list-style:none"><span>JOINED WORLDS (' + myJoinedPub.length + ')</span><span style="opacity:.6">▾</span></summary>' +
+          myJoinedPub.map((t) => worldRow(t)).join("") + '</details>'
+        : '');
+  }
+  if (visitingProj) {
+    workspacesNav += '<div class="cat" style="margin-top:12px"><span>VISITING</span></div>' + worldRow(visitingProj, "", true);
+  }
   let h = '<div class="shead"><div class="shead-top">' +
     '<button type="button" class="shead-home" data-act="gohome" aria-label="openAW Home">' +
     '<img class="brand-ico" src="/logos/openaw.svg" alt="" style="width:26px;height:26px;border-radius:7px">' +
     '<span class="shead-title">openAW<span class="beta">BETA</span></span></button>' +
     '<button type="button" class="ibtn" data-act="search" title="Quick jump (' + KEY + ')" aria-label="Quick jump">' + IC_SEARCH + '</button>' +
     '</div></div><div class="sscroll">' +
-    '<button type="button" class="snav-item' + (onHomeLanding ? " on" : "") + '"' + (onHomeLanding ? ' aria-current="page"' : '') + ' data-act="gohome"><span class="snav-meta"><span class="snav-name">Home</span></span></button>' +
+    '<button type="button" class="snav-item' + (onHomeLanding ? " on" : "") + '"' + (onHomeLanding ? ' aria-current="page"' : '') + ' data-act="gohome"><span class="snav-meta"><span class="snav-name">' + (ME ? 'My Workspaces' : 'Home') + '</span></span></button>' +
     '<a class="snav-item snav-nixmas" href="/nixmas"><span class="snav-meta"><span class="snav-name">🎄 25 Days of Nixmas</span><span class="snav-slug">Daily drops · Dec 7–31</span></span><span class="snav-nixmas-pill">LIVE</span></a>' +
     memberStrip +
-    '<div class="cat" style="margin-top:12px"><span>WORLDS</span>' +
-      (ME ? '<button type="button" data-act="newproject" title="Create a new World or Private Tenant Workspace" aria-label="Create a new World">＋</button>' : '') +
-    '</div>' +
-    '<div class="snav-group">' +
-      worldRow(openawProj) +
-      '<div class="snav-children">' +
-        worldRow(aitheriumProj, "snav-child", inAitherChild) +
-        worldRow(wesynProj, "snav-child") +
-      '</div>' +
-    '</div>' +
-    worldRow(occupyProj, "", inOccupyChild) +
-    (customTenants.length ? customTenants.map((t) => worldRow(t)).join("") : '') +
+    workspacesNav +
     '<div class="snav-sep"></div>' +
-    '<button type="button" class="snav-hub-btn' + (onUniverse ? " on" : "") + '" data-act="openuniverse" title="Browse Worlds like planets in the AitherNet Universe & index.aitherium.com"><span class="snav-hub-ic" aria-hidden="true">✦</span><span class="snav-meta"><span class="snav-name">AitherNet Universe</span><span class="snav-slug">Worlds · index.aitherium.com</span></span><span class="snav-hub-chev" aria-hidden="true">›</span></button>' +
+    '<button type="button" class="snav-hub-btn' + (onUniverse ? " on" : "") + '" data-act="openuniverse" title="Browse all public Worlds in the AitherNet Universe"><span class="snav-hub-ic" aria-hidden="true">✦</span><span class="snav-meta"><span class="snav-name">Explore Universe</span><span class="snav-slug">Browse public worlds</span></span><span class="snav-hub-chev" aria-hidden="true">›</span></button>' +
     '</div><div class="user-foot">' +
     footIdentity +
-    '<div class="theme-seg" role="group" aria-label="Theme">' +
-      '<button type="button" class="' + (state.theme === "nixmas" ? "on" : "") + '" data-act="settheme" data-t="nixmas" aria-pressed="' + (state.theme === "nixmas" ? "true" : "false") + '">🎄 Nixmas</button>' +
-      '<button type="button" class="' + (state.theme === "dark" ? "on" : "") + '" data-act="settheme" data-t="dark" aria-pressed="' + (state.theme === "dark" ? "true" : "false") + '">Dark</button>' +
-      '<button type="button" class="' + (state.theme === "light" ? "on" : "") + '" data-act="settheme" data-t="light" aria-pressed="' + (state.theme === "light" ? "true" : "false") + '">Light</button>' +
-    '</div></div>';
+    '</div>';
   $("#side").innerHTML = h;
 }
 
@@ -619,8 +685,15 @@ function composer(ctx){
   if(!ctx.allowed) return '<div class="gate"><div>'+ctx.gate+(ctx.gateAct?' <a data-act="'+ctx.gateAct+'"'+(ctx.gateData||"")+'>'+ctx.gateLabel+'</a>':"")+'</div></div>';
   const q=state.quote?'<div class="qchip"><span>Replying to <b>'+esc(state.quote.w)+'</b>: '+esc(plain(state.quote.x).slice(0,70))+'</span><button data-act="clearquote" aria-label="Cancel reply">✕</button></div>':"";
   const typ=typeof renderTypingBarHtml==="function"?renderTypingBarHtml(store()):'<div class="rt-typing" id="rtTypingBar" aria-live="polite" hidden></div>';
-  return typ+q+'<form class="composer" id="composerForm"><textarea id="composer" rows="1" aria-label="'+esc(ctx.placeholder)+'" placeholder="'+esc(ctx.placeholder)+'" autocomplete="off">'+esc(state.draft)+'</textarea><button class="btn primary" type="submit">Send</button></form><div class="hint kb">Markdown · <code class="ic">`code`</code> · <code class="ic">```lang</code> blocks · <code class="ic">#123</code> links · <code class="ic">/issue 155</code> · <code class="ic">/pr 142</code> · Shift+Enter for a new line</div>';
+  const pending = Array.isArray(state.pendingImages) ? state.pendingImages : [];
+  const attachBar = pending.length
+    ? '<div class="composer-attach-bar" id="composerAttachBar">' + pending.map((img, idx) =>
+        '<span class="composer-attach-chip"><img src="' + esc(img.data_url) + '" alt="' + esc(img.name || 'image') + '"><span>' + esc((img.name || 'image').slice(0, 22)) + '</span><button type="button" data-act="rmattach" data-idx="' + idx + '" aria-label="Remove image">✕</button></span>'
+      ).join("") + '</div>'
+    : '';
+  return '<div class="composer-wrap">'+typ+q+attachBar+'<div class="mention-pop" id="mentionPop" hidden></div><form class="composer" id="composerForm"><input type="file" id="composerFile" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden><button type="button" class="composer-attach-btn" data-act="pickattach" title="Attach image (or paste screenshot with Ctrl+V)" aria-label="Attach image">📎</button><textarea id="composer" rows="1" aria-label="'+esc(ctx.placeholder)+'" placeholder="'+esc(ctx.placeholder)+'" autocomplete="off">'+esc(state.draft)+'</textarea><button class="btn primary" type="submit">Send</button></form><div class="hint kb">Markdown · <code class="ic">@mention</code> · paste screenshots · <code class="ic">#123</code> links · Shift+Enter for new line</div></div>';
 }
+const QUICK_EMOJIS = ["👍", "🔥", "🚀", "✅", "👀", "❤️", "😂", "🎉"];
 function msgHtml(m, opts){
   opts=opts||{};
   const r=m.role||roleOf(m.w);
@@ -637,15 +710,48 @@ function msgHtml(m, opts){
     const cp=m.crosspost;
     emb+='<div class="embed crosspost-embed"><div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><span class="chip y">⇄ Auto-Synced</span><button type="button" class="ref space-ref" data-act="openspaceref" data-slug="'+esc(cp.source_slug||"")+'">s/'+esc(cp.source_slug||"space")+'</button>'+(cp.source_channel_key?'<span class="chip">#'+esc(cp.source_channel_key)+'</span>':'')+(cp.filter_mode?'<span class="chip">'+esc(cp.filter_mode)+'</span>':'')+'</div>'+(cp.source_title?'<div class="et">'+esc(cp.source_title)+'</div>':'')+(cp.excerpt?'<div class="pmeta" style="margin-top:4px">'+esc(cp.excerpt)+'</div>':'')+'<div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-act="openspaceref" data-slug="'+esc(cp.source_slug||"")+'" data-ch="'+esc(cp.source_channel_key||"general")+'">Jump to s/'+esc(cp.source_slug||"space")+' →</button></div></div>';
   }
+  if(m.crm_deal){
+    emb+=renderCrmDealEmbed(m.crm_deal);
+  }
+  if(m.signx_receipt){
+    emb+=renderSignxReceiptEmbed(m.signx_receipt);
+  }
+  if(Array.isArray(m.images) && m.images.length){
+    emb+='<div class="msg-attachments">'+m.images.map((im)=>
+      '<button type="button" class="msg-img-btn" data-act="openimg" data-src="'+esc(im.data_url)+'" data-name="'+esc(im.name||'image')+'" title="Click to expand '+esc(im.name||'image')+'"><img src="'+esc(im.data_url)+'" alt="'+esc(im.name||'attachment')+'" loading="lazy"></button>'
+    ).join("")+'</div>';
+  }
   const pinned=m.pinned?'<div style="margin-top:4px"><span class="chip g">Pinned to updates</span></div>':"";
+  const isMine = (API.on && ME && m.w === ME.login) || (!API.on && m.w === "you");
+  const canDelete = isMine || isLead();
   let acts="";
   if(opts.canReply) acts+='<button data-act="reply" data-m="'+m.id+'">Reply</button>';
-  if(opts.canPin) acts+='<button data-act="pin" data-m="'+m.id+'">Pin to updates</button>';
-  if(opts.canReply) acts+='<button data-act="react" data-m="'+m.id+'">+1</button>';
+  if(opts.canReply) {
+    const pickerOpen = state.emojiPickerMsgId === m.id;
+    acts+='<span class="react-picker-wrap"><button type="button" data-act="pickemoji" data-m="'+m.id+'">☺ React</button>' +
+      (pickerOpen ? '<div class="react-picker" role="menu">' + QUICK_EMOJIS.map((em) => '<button type="button" data-act="react" data-m="'+m.id+'" data-emoji="'+esc(em)+'" title="React '+esc(em)+'">'+em+'</button>').join("") + '</div>' : '') +
+      '</span>';
+  }
+  if(isMine && m.sid) acts+='<button data-act="editmsg" data-m="'+m.id+'">Edit</button>';
+  if(canDelete && m.sid) acts+='<button data-act="deletemsg" data-m="'+m.id+'">Delete</button>';
+  if(opts.canPin) acts+='<button data-act="pin" data-m="'+m.id+'">Pin</button>';
   if(state.signedIn&&role()!=="visitor") acts+='<button data-act="crosslinkmsg" data-m="'+m.id+'">🔗 Cross-link</button>';
-  acts+='<button data-act="copylink" data-m="'+m.id+'">Copy link</button><button data-act="copymd" data-m="'+m.id+'">Copy Markdown</button>'+(state.signedIn&&role()!=="visitor"?'<button data-act="report" data-m="'+m.id+'">Report</button>':'');
-  const re=m.plus?'<div style="margin-top:4px"><button class="react'+(m.mine?" on":"")+'" data-act="react" data-m="'+m.id+'"'+(opts.canReply?"":" disabled")+'>+'+m.plus+'</button></div>':"";
-  return '<div class="msg" id="m-'+m.id+'" data-mid="'+m.id+'">'+avatar(m.w)+'<div><div><span class="who">'+esc(m.w)+'</span>'+badge(r)+'<span class="t">'+esc(m.t)+'</span></div>'+q+'<div class="x">'+md(m.x)+'</div>'+card+emb+pinned+re+'<div class="acts">'+acts+'</div></div></div>';
+  acts+='<button data-act="copylink" data-m="'+m.id+'">Copy link</button><button data-act="copymd" data-m="'+m.id+'">Copy MD</button>'+(state.signedIn&&role()!=="visitor"&&!isMine?'<button data-act="report" data-m="'+m.id+'">Report</button>':'');
+
+  const rmap = m.reactions && typeof m.reactions === "object" ? m.reactions : (m.plus ? { "+1": m.plus } : {});
+  const myList = Array.isArray(m.my_reactions) ? m.my_reactions : (m.mine ? ["+1"] : []);
+  const rEntries = Object.entries(rmap).filter(([, cnt]) => Number(cnt) > 0);
+  const re = rEntries.length
+    ? '<div class="react-bar">' + rEntries.map(([em, cnt]) => {
+        const active = myList.includes(em);
+        const label = em === "+1" ? "👍" : em;
+        return '<button type="button" class="react-pill'+(active?" on":"")+'" data-act="react" data-m="'+m.id+'" data-emoji="'+esc(em)+'"'+(opts.canReply?"":" disabled")+'><span>'+esc(label)+'</span><span class="rc">'+Number(cnt)+'</span></button>';
+      }).join("") + '</div>'
+    : '';
+  const bodyHtml = state.editingMsgId === m.id
+    ? '<div class="msg-edit-box"><textarea id="msgEditInput" rows="2">' + esc(state.editingMsgBody != null ? state.editingMsgBody : m.x) + '</textarea><div class="msg-edit-actions"><button type="button" class="btn sm primary" data-act="saveeditmsg" data-m="'+m.id+'">Save</button><button type="button" class="btn sm" data-act="canceleditmsg">Cancel</button><span class="fine">Enter to save · Esc to cancel</span></div></div>'
+    : (m.x ? '<div class="x">'+md(m.x)+'</div>' : '');
+  return '<div class="msg" id="m-'+m.id+'" data-mid="'+m.id+'">'+avatar(m.w)+'<div><div><span class="who">'+esc(m.w)+'</span>'+badge(r)+'<span class="t">'+esc(m.t)+'</span>'+(m.edited?'<span class="msg-edited">(edited)</span>':'')+'</div>'+q+bodyHtml+card+emb+pinned+re+'<div class="acts">'+acts+'</div></div></div>';
 }
 const SPACE_TAB_META = {
   updates: { label: "Feed", icon: "☰" },
@@ -692,6 +798,7 @@ function renderSpaceBanner(s){
     ((slug === "openaw" || slug === "aitherium") ? '<button type="button" class="space-more-it" data-act="opennews"><span>📰 News Wire</span></button>' : '') +
     '<button type="button" class="space-more-it" data-act="openarchive"><span>' + IC_SEARCH + ' Archive</span></button>' +
     '<button type="button" class="space-more-it" data-act="openprofiles"><span>✦ People Directory</span></button>' +
+    ((API.on && ME && (joined() || isLead())) ? '<button type="button" class="space-more-it" data-act="openbusinessstack"><span>◈ Business Stack</span><span class="m-ext">IdP · CRM · eSign</span></button>' : '') +
     relayMenuItem +
     ((dl || (p && p.repo) || (p && p.space_link && p.space_link.handle) || (p && p.wiki_link && p.wiki_link.base_url))
       ? '<div class="space-more-sec">Links</div>' +
@@ -709,6 +816,7 @@ function renderSpaceBanner(s){
   const actions =
     (notJoined() ? '<button type="button" class="btn sm primary" data-act="join" data-p="' + esc(p.n) + '">Join</button>' : '') +
     (!notJoined() && canPost() && rawChan("updates", s) ? '<button type="button" class="btn sm primary" data-act="newpost" data-target="updates">+ Post</button>' : '') +
+    ((API.on && ME && (joined() || isLead())) ? '<button type="button" class="btn sm biz-banner-btn" data-act="openbusinessstack" title="ZeroAuthy OIDC, SalesCompel CRM &amp; SignXLine eSign">◈ Business</button>' : '') +
     '<button type="button" class="srch" data-act="search" aria-label="Search or jump to (' + KEY + ')" title="Search (' + KEY + ')"><span class="srch-ic" aria-hidden="true">' + IC_SEARCH + '</span><span class="srch-lbl">search</span><kbd>' + KEY + '</kbd></button>' +
     '<details class="space-more"><summary class="ibtn space-more-btn" aria-label="More Space tools" title="More tools &amp; links">⋯</summary><div class="space-more-menu" role="menu">' + spaceMoreItems + '</div></details>';
   const crumbs = [{ label: "Home", act: "gohome" }];
@@ -736,6 +844,12 @@ function renderSpaceBanner(s){
   } else if (state.channel === "__chatter__") {
     crumbs.push({ label: p.n, act: "channel", attrs: 'data-c="updates"' });
     crumbs.push({ label: "Crosstalk" });
+  } else if (state.channel === "__gtm__") {
+    crumbs.push({ label: p.n, act: "channel", attrs: 'data-c="updates"' });
+    crumbs.push({ label: "GTM & RevOps" });
+  } else if (state.channel === "__dev__") {
+    crumbs.push({ label: p.n, act: "channel", attrs: 'data-c="updates"' });
+    crumbs.push({ label: "Dev & Repos" });
   } else if (state.channel === "__bricks__") {
     crumbs.push({ label: p.n, act: "channel", attrs: 'data-c="updates"' });
     crumbs.push({ label: "Periodic Table" });
@@ -743,7 +857,10 @@ function renderSpaceBanner(s){
     crumbs.push({ label: p.n });
   }
   const worldProjCount = worldProjectsFor(slug).length;
-  const worldAppCount = worldAppsFor(slug).length;
+  const liveAppCache = typeof getWorldAppsCache === "function" ? getWorldAppsCache(slug) : null;
+  const worldAppCount = (liveAppCache && Array.isArray(liveAppCache.apps) && liveAppCache.apps.length)
+    ? liveAppCache.apps.length
+    : worldAppsFor(slug).length;
   const crumbHtml = crumbs.length > 2 ? renderBreadcrumb(crumbs) : "";
   const deskBadges =
     '<span class="space-meta-desk">' +
@@ -753,7 +870,7 @@ function renderSpaceBanner(s){
     (p && p.space_link && p.space_link.aionyn_verified ? '<span class="aionyn-verified-chip" title="Aionyn verified identity">✦ Aionyn Verified</span>' : '') +
     (p && p.repo ? '<a class="chip" href="https://github.com/' + esc(p.repo) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">github/' + esc(p.repo) + ' ↗</a>' : '') +
     '</span>';
-  const deskSecIds = new Set(["welcome", "general", "dev"]);
+  const deskSecIds = new Set(["welcome", "general", "dev", "rules", "help"]);
   const secTabs = rawTabs.slice(1);
   const deskInlineTabs = secTabs.filter((c) => deskSecIds.has(c.id));
   const menuOnlyTabs = secTabs.filter((c) => !deskSecIds.has(c.id));
@@ -768,8 +885,14 @@ function renderSpaceBanner(s){
   const wikiBtn = ((p && p.wiki_link) || isLead())
     ? '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__wiki__" ? " on" : "") + '" data-act="openwikitab"><span class="ic" aria-hidden="true">📖</span><span>Wiki</span>' + (p && p.wiki_link && p.wiki_link.page_count ? '<span class="ct">' + p.wiki_link.page_count + '</span>' : '') + '</button>'
     : '';
-  const hasActiveSec = secTabs.some((c) => state.view !== "home" && activeKey === c.id) || state.channel === "__wiki__";
+  const moreOnlySpecial = new Set(["__onboarding__", "__bricks__", "__chatter__", "__gtm__", "__dev__", "__wiki__"]);
+  const hasActiveSec = secTabs.some((c) => state.view !== "home" && activeKey === c.id) || (state.view !== "home" && moreOnlySpecial.has(state.channel));
   const activeMenuLbl = (() => {
+    if (state.channel === "__onboarding__") return "Onboarding";
+    if (state.channel === "__bricks__") return (slug === "aitherium" || slug === "openaw") ? "Periodic Table" : "Elements & Pages";
+    if (state.channel === "__chatter__") return "Crosstalk";
+    if (state.channel === "__gtm__") return "GTM";
+    if (state.channel === "__dev__") return "Dev & Repos";
     if (state.channel === "__wiki__") return "Wiki";
     const found = secTabs.find((c) => state.view !== "home" && activeKey === c.id);
     if (!found) return "";
@@ -786,24 +909,27 @@ function renderSpaceBanner(s){
     (typeof renderRealtimeStrip === "function" ? renderRealtimeStrip(s, p) : '') +
     '<nav class="space-tabs" aria-label="World sections">' +
     rawTabs.slice(0, 1).map((c) => renderTabBtn(c, "")).join("") +
-    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__projects__" ? " on" : "") + '" data-act="channel" data-c="__projects__"><span class="ic" aria-hidden="true">📁</span><span>Projects</span>' + (worldProjCount ? '<span class="ct">' + worldProjCount + '</span>' : '') + '</button>' +
-    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__bricks__" ? " on" : "") + '" data-act="channel" data-c="__bricks__"><span class="ic" aria-hidden="true">⚛</span><span>' + ((slug === "aitherium" || slug === "openaw") ? 'Periodic Table' : 'Elements & Pages') + '</span>' + ((slug === "aitherium" || slug === "openaw") ? '<span class="ct">75</span>' : '') + '</button>' +
-    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__apps__" ? " on" : "") + '" data-act="channel" data-c="__apps__"><span class="ic" aria-hidden="true">↓</span><span>Apps</span>' + (worldAppCount ? '<span class="ct">' + worldAppCount + '</span>' : '') + '</button>' +
+    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__apps__" ? " on" : "") + '" data-act="channel" data-c="__apps__"><span class="ic" aria-hidden="true">◈</span><span>Apps &amp; Store</span></button>' +
+    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__agents__" ? " on" : "") + '" data-act="openagentstab"><span class="ic" aria-hidden="true">✦</span><span>Agents &amp; MCP</span></button>' +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__tasks__" ? " on" : "") + '" data-act="opentaskstab"><span class="ic" aria-hidden="true">☑</span><span>Tasks</span>' + (s.tasks && s.tasks.summary && (s.tasks.summary.total - s.tasks.summary.done) > 0 ? '<span class="ct">' + (s.tasks.summary.total - s.tasks.summary.done) + '</span>' : '') + '</button>' +
     '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__docs__" ? " on" : "") + '" data-act="opendocstab"><span class="ic" aria-hidden="true">📄</span><span>Docs</span>' + (s.docs && s.docs.docs && s.docs.docs.length > 0 ? '<span class="ct">' + s.docs.docs.length + '</span>' : '') + '</button>' +
-    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__chatter__" ? " on" : "") + '" data-act="openchattertab"><span class="ic" aria-hidden="true">⇄</span><span>Crosstalk</span>' + (s.crosslink && s.crosslink.chatterCounts && s.crosslink.chatterCounts.total > 0 ? '<span class="ct">' + s.crosslink.chatterCounts.total + '</span>' : '') + '</button>' +
-    deskInlineTabs.map((c) => renderTabBtn(c, "space-tab-sec")).join("") +
+    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__projects__" ? " on" : "") + '" data-act="channel" data-c="__projects__"><span class="ic" aria-hidden="true">📁</span><span>Projects</span>' + (worldProjCount ? '<span class="ct">' + worldProjCount + '</span>' : '') + '</button>' +
     '<details class="space-tabs-more"><summary class="space-tab' + (hasActiveSec ? " on" : "") + '">' + (activeMenuLbl ? esc(activeMenuLbl) + ' ▾' : 'More ▾') + '</summary><div class="space-tabs-menu" role="menu">' +
-    deskInlineTabs.map((c) => renderTabBtn(c, "space-tabs-menu-sec")).join("") +
-    menuOnlyTabs.map((c) => renderTabBtn(c, "")).join("") +
-    wikiBtn +
+    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__onboarding__" ? " on" : "") + '" data-act="openonboardingtab"><span class="ic" aria-hidden="true">🚀</span><span>Onboarding</span>' + (s.onboarding && s.onboarding.summary && s.onboarding.summary.remaining > 0 ? '<span class="ct">' + s.onboarding.summary.remaining + '</span>' : '') + '</button>' +
+    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__bricks__" ? " on" : "") + '" data-act="channel" data-c="__bricks__"><span class="ic" aria-hidden="true">⚛</span><span>' + ((slug === "aitherium" || slug === "openaw") ? 'Periodic Table' : 'Elements & Pages') + '</span>' + ((slug === "aitherium" || slug === "openaw") ? '<span class="ct">75</span>' : '') + '</button>' +
+    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__chatter__" ? " on" : "") + '" data-act="openchattertab"><span class="ic" aria-hidden="true">⇄</span><span>Crosstalk</span>' + (s.crosslink && s.crosslink.chatterCounts && s.crosslink.chatterCounts.total > 0 ? '<span class="ct">' + s.crosslink.chatterCounts.total + '</span>' : '') + '</button>' +
+    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__gtm__" ? " on" : "") + '" data-act="opengtmtab"><span class="ic" aria-hidden="true">◈</span><span>GTM</span></button>' +
+    '<button type="button" class="space-tab' + (state.view !== "home" && state.channel === "__dev__" ? " on" : "") + '" data-act="opendevtab"><span class="ic" aria-hidden="true">⌘</span><span>Dev &amp; Repos</span></button>' +
+    '<div class="space-tabs-menu-sep" role="separator"></div>' +
+    secTabs.map((c) => renderTabBtn(c, "")).join("") +
+    (wikiBtn ? wikiBtn : '') +
     (isLead() ? '<button type="button" class="space-tab" data-act="newforum" title="Add custom tab"><span class="ic" aria-hidden="true">＋</span><span>New Tab</span></button>' : '') +
     '</div></details>' +
     '</nav></header>';
 }
 const OCCUPYSAAS_FEATURED_VIDEO = {
   title: "ZeroAuthy & Clean-Room Software",
-  url: "https://receipts.aitherium.com/media/occupysaas/zero-authy-cleanroom.mp4",
+  url: "https://media.openaw.org/occupysaas/zero-authy-cleanroom.mp4",
   summary: "How clean-room engineering replaces proprietary SaaS lock-in with auditable, open-source software — featuring ZeroAuthy.",
   checklist: [
     "Document public protocols & workflows independently — never inspect proprietary source.",
@@ -949,20 +1075,37 @@ function renderSpaceAside(s){
   h += '</section>';
 
   const dl = discordLinkFor(p);
-  const wgid = dl && dl.widgetGuildId ? dl.widgetGuildId : "";
+  const dcache = typeof getWorldDiscordCache === "function" ? getWorldDiscordCache(slug) : null;
+  const dGuilds = (dcache && Array.isArray(dcache.guilds)) ? dcache.guilds : [];
+  const dBridges = (dcache && Array.isArray(dcache.bridges)) ? dcache.bridges : [];
+  const liveGuild = dGuilds[0] || null;
+  const effDl = liveGuild
+    ? {
+        name: liveGuild.server_name || (dl && dl.name) || p.n,
+        invite: liveGuild.invite_url || (dl && dl.invite) || "",
+        widgetGuildId: liveGuild.guild_id || (dl && dl.widgetGuildId) || "",
+        channelLabel: dBridges.length ? ("#" + dBridges[0].openaw_channel_key + " ⇄ Discord") : (dl && dl.channelLabel) || "Synced",
+        note: dBridges.length
+          ? (dBridges.length + " live channel bridge" + (dBridges.length === 1 ? "" : "s") + (dBridges.some((b) => b.sync_dms) ? " · DM bridge on" : ""))
+          : ((dl && dl.note) || ("Linked Discord server for s/" + slug + "."))
+      }
+    : dl;
+  const wgid = effDl && effDl.widgetGuildId ? effDl.widgetGuildId : "";
   h += '<section class="aside-card"' + (wgid ? ' data-discord-widget="' + esc(wgid) + '"' : '') + '><h4><span>Discord Sync</span>' +
-    (dl ? '<span class="chip g"><span class="dw-dot" aria-hidden="true"></span><span data-dw-count>Live</span></span>' : '<span class="chip">Optional</span>') + '</h4>';
-  if (dl) {
-    h += '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(dl.name) + '</b>' +
-      (dl.channelLabel ? '<span class="tenant-pill">' + esc(dl.channelLabel) + '</span>' : '') +
+    (effDl ? '<span class="chip g"><span class="dw-dot" aria-hidden="true"></span><span data-dw-count>Live</span></span>' : '<span class="chip">Optional</span>') + '</h4>';
+  if (effDl) {
+    h += '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><b>' + esc(effDl.name) + '</b>' +
+      (effDl.channelLabel ? '<span class="tenant-pill">' + esc(effDl.channelLabel) + '</span>' : '') +
       '<span class="tenant-pill" data-dw-voice hidden></span></div>' +
-      '<p class="fine" style="margin:0">' + esc(dl.note) + '</p>' +
+      '<p class="fine" style="margin:0">' + esc(effDl.note) + '</p>' +
       (wgid ? '<div class="dw-roster"><div class="dw-avatars" data-dw-avatars aria-label="Online Discord members"></div><span class="dw-names" data-dw-names></span></div>' : '') +
       '<div class="row" style="gap:6px;flex-wrap:wrap">' +
-      '<a class="btn sm primary" data-dw-invite href="' + esc(dl.invite) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Join Discord ↗</a>' +
+      (effDl.invite ? '<a class="btn sm primary" data-dw-invite href="' + esc(effDl.invite) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Join Discord ↗</a>' : '') +
+      (isLead() ? '<button type="button" class="btn sm" data-act="opendiscordmodal">⇄ Configure Bridge</button>' : '') +
       '</div>';
   } else {
-    h += '<p class="fine" style="margin:0">Link a Discord server via Aither bot (<code class="ic">/watch set openaw_sync:true openaw_slug:' + esc(slug) + '</code>) to auto-sync projects, roadmap, and threads here.</p>';
+    h += '<p class="fine" style="margin:0">Link a Discord server &amp; channel/DM bridge so members transition smoothly into <b>s/' + esc(slug) + '</b>.</p>' +
+      (isLead() ? '<div class="row" style="gap:6px;margin-top:6px"><button type="button" class="btn sm primary" data-act="opendiscordmodal">⇄ Link Discord Bridge</button></div>' : '');
   }
   h += '</section>';
 
@@ -1003,12 +1146,65 @@ function renderSpaceAside(s){
   h += '</aside>';
   return h;
 }
+function postShareUrl(p, cid) {
+  const origin = location.origin || "https://www.openaw.org";
+  const slug = slugOf(state.project) || "openaw";
+  const tid = (p && (p.sid || p.id)) || "";
+  if (p && p.sid) {
+    return origin + "/p/" + encodeURIComponent(slug) + "/t/" + encodeURIComponent(p.sid);
+  }
+  return origin + "/#p=" + encodeURIComponent(slug) + "&c=" + encodeURIComponent(cid || state.channel || "updates") + (tid ? "&t=" + encodeURIComponent(tid) : "");
+}
+function currentShareUrl() {
+  const origin = location.origin || "https://www.openaw.org";
+  if (state.view === "home") {
+    if (HOME && HOME.runningAppSlug) return origin + "/#app=" + encodeURIComponent(HOME.runningAppSlug);
+    if (state.modal && state.modal.type === "profileview" && state.modal.login) return origin + "/#u=" + encodeURIComponent(state.modal.login);
+    return origin + "/";
+  }
+  const slug = slugOf(state.project) || "openaw";
+  if (state.view === "post" && state.postId) {
+    const th = currentThread();
+    if (th && th.item) return postShareUrl(th.item, state.channel);
+    return origin + "/#p=" + encodeURIComponent(slug) + "&c=" + encodeURIComponent(state.channel || "updates") + "&t=" + encodeURIComponent(state.postId);
+  }
+  const ch = state.channel || "updates";
+  if (ch === "updates" || ch === "welcome") {
+    return origin + "/p/" + encodeURIComponent(slug);
+  }
+  return origin + "/#p=" + encodeURIComponent(slug) + "&c=" + encodeURIComponent(ch);
+}
+function syncShareableUrl() {
+  try {
+    if (location.hash && location.hash.indexOf("invite=") > -1) return;
+    let target = "/";
+    if (state.view === "home") {
+      if (HOME && HOME.runningAppSlug) target = "/#app=" + encodeURIComponent(HOME.runningAppSlug);
+      else if (state.modal && state.modal.type === "profileview" && state.modal.login) target = "/#u=" + encodeURIComponent(state.modal.login);
+      else target = "/";
+    } else if (state.project) {
+      const slug = slugOf(state.project) || "openaw";
+      const ch = state.channel || "updates";
+      const urlCh = ch === "__onboarding__" ? "onboarding" : ch === "__gtm__" ? "gtm" : ch === "__dev__" ? "dev" : ch;
+      if (state.view === "post" && state.postId) {
+        const th = currentThread();
+        const tid = (th && th.item && (th.item.sid || th.item.id)) || state.postId;
+        target = "/#p=" + encodeURIComponent(slug) + "&c=" + encodeURIComponent(urlCh) + "&t=" + encodeURIComponent(tid);
+      } else {
+        target = "/#p=" + encodeURIComponent(slug) + (urlCh && urlCh !== "updates" ? "&c=" + encodeURIComponent(urlCh) : "");
+      }
+    }
+    const cur = (location.pathname || "/") + (location.hash || "");
+    if (cur !== target) history.replaceState(null, "", target);
+  } catch (_) {}
+}
 function header(c, extra){
   extra=extra||{};
-  if(!extra.back && !extra.title) return "";
   const back = extra.back?'<button class="ibtn" data-act="back" aria-label="Back">← Back</button>':"";
-  const title = extra.title?extra.title:'<span>'+TYPE_ICON[c.type]+'</span><span class="n">'+esc(c.name)+'</span>';
-  return '<div class="mhead">'+back+'<div class="ttl">'+title+'</div><div class="sp"></div></div>';
+  const title = extra.title?extra.title:(c ? '<span>'+(TYPE_ICON[c.type]||'#')+'</span><span class="n">'+esc(c.name||state.project)+'</span>' : '<span class="n">'+esc(state.project)+'</span>');
+  const shareBtn = '<button type="button" class="ibtn" data-act="sharehere" title="Copy shareable link to this page">🔗 Share</button>';
+  if(!extra.back && !extra.title) return '<div class="mhead"><div class="ttl">'+title+'</div><div class="sp"></div>'+shareBtn+'</div>';
+  return '<div class="mhead">'+back+'<div class="ttl">'+title+'</div><div class="sp"></div>'+shareBtn+'</div>';
 }
 function postBar(){
   if(canPost()) return "";
@@ -1025,7 +1221,7 @@ function postCard(p, c, s, compact){
   return '<article class="post"><div class="vt"><button class="vb'+(v?" on":"")+'" data-act="vote" data-p="'+p.id+'"'+(canPost()?"":" disabled")+' aria-label="Upvote" title="'+(canPost()?"Upvote":"Contributors and leads vote")+'">▲</button><b>'+(p.votes+(v?1:0))+'</b></div>'+
     '<div class="pmain"><button class="ptitle" data-act="openpost" data-c="'+c.id+'" data-p="'+p.id+'">'+esc(p.title)+'</button>'+
     '<div class="row">'+tagChips(p)+'</div>'+(compact?"":'<div class="pprev">'+esc(plain(p.body))+'</div>')+
-    '<div class="pmeta" style="margin-top:6px">'+avatar(p.author,20)+'<span>'+esc(p.author)+'</span>'+badge(p.authorRole||roleOf(p.author))+'<span>· '+plural(rc(p),"reply","replies")+' · '+esc(p.t)+'</span></div></div></article>';
+    '<div class="pmeta" style="margin-top:6px">'+avatar(p.author,20)+'<span>'+esc(p.author)+'</span>'+badge(p.authorRole||roleOf(p.author))+'<span>· '+plural(rc(p),"reply","replies")+' · '+esc(p.t)+'</span><button type="button" class="linkbtn" data-act="sharelink" data-url="'+esc(postShareUrl(p, c.id))+'" style="margin-left:auto;font-size:11.5px" title="Copy direct link to this post">🔗 Share</button></div></div></article>';
 }
 
 /* ---------- views ---------- */
@@ -2195,16 +2391,17 @@ function worldAppsFor(slug) {
   const ecoApps = (eco.ecosystem || []).filter((x) => x.tier === "application");
   if (sl === "aitherium") {
     const out = [
+      { kind: "href", id: "business-desk", name: "Aither Business Desk", ab: "BD", desc: "Self-hosted AI staff ($0 local AitherCore), AitherOne Office Suite, Switch-from-Claude importer & aitherium .WORKFORCE Managed Agent Twins.", badge: "Free Local · Business", href: "/business", external: false },
       { kind: "href", id: "aitherone", name: "AitherOne", ab: "1", desc: "Collaborative notebooks, unified Markdown docs, Notion-style databases & agent proposals — free for openAW members through Aitherium.", badge: "Free · openAW", href: "/one", external: false },
       { kind: "href", id: "grantdesk", name: "GrantDesk (Vesta)", ab: "GD", desc: "Nonprofit grant radar (Grants.gov + IRS 990 + USAspending), 6-stage drafting & compliance audit gate — free for openAW members through Aitherium.", badge: "Free · openAW", href: "/grants", external: false },
       { kind: "act", id: "taxdesk", name: "TaxDesk (Plutus)", ab: "Tx", desc: "Privacy-first 1040, Schedule C, W-2/1099-B broker lot reconciliation & CPA-ready DOCX/XLSX packages.", badge: "Aitherium App", act: "openbuiltin", attrs: 'data-slug="taxdesk"' },
       { kind: "href", id: "global-law", name: "Global Law (lexifina)", ab: "§", desc: "Point-in-time statutes across ~200 jurisdictions (CC0-1.0) & statutory citation verifier.", badge: "Live", href: "/grants#law", external: false },
       { kind: "href", id: "auto-ontology", name: "Auto Ontology & Knowledge Graphs", ab: "◈", desc: "NVIDIA Auto Ontology (Apache Ossie YAML) semantic graph, verified SQL & unified KB/MCP.", badge: "Live", href: "/grants#ontology", external: false },
       { kind: "href", id: "shadowbroker", name: "ShadowBroker OSINT Leads", ab: "SB", desc: "Read-only geospatial & regional incident leads with mandatory primary-source corroboration.", badge: "Live", href: "/grants#osint", external: false },
-      { kind: "href", id: "aitherium", name: "Aither Android", ab: "An", desc: "Native Aither companion app for Android & Wear OS with voice, mesh & Decision Cards.", badge: "Latest ↗", href: "https://github.com/Aitherium/awdk/releases/latest", external: true },
+      { kind: "href", id: "aitherium", name: "Aither Android", ab: "An", desc: "Native Aither companion app for Android & Wear OS with voice, mesh & Decision Cards.", badge: "v1.9.39 ↗", href: "https://a30.run/android", external: true },
       { kind: "act", id: "aithersearch", name: "AitherSearch", ab: "AS", desc: "Open web search, AI synthesis, multi-page Deep Research & standalone App Builder.", badge: "Workbench", act: "opensearchwb", attrs: "" }
     ];
-    ecoApps.filter((x) => x.id !== "aithersearch" && x.id !== "taxdesk").forEach((item) => {
+    ecoApps.filter((x) => x.id !== "aithersearch" && x.id !== "taxdesk" && x.id !== "business-desk").forEach((item) => {
       out.push({
         kind: "act", id: item.id, name: item.name, ab: item.ab || item.name.slice(0, 2),
         desc: item.summary || item.tagline || "Aitherium application.",
@@ -2214,6 +2411,15 @@ function worldAppsFor(slug) {
       });
     });
     return out;
+  }
+  if (sl === "business-desk") {
+    return [
+      { kind: "href", id: "business-desk", name: "Aither Business Desk", ab: "BD", desc: "Self-hosted AI staff ($0 local AitherCore), 4-screen onboarding, Switch-from-Claude importer & .WORKFORCE Twins.", badge: "Launch →", href: "/business", external: false },
+      { kind: "href", id: "aitherone", name: "AitherOne Office Suite", ab: "1", desc: "Unified Docs, Sheets, Slides, Databases & collaborative proposals for your business workspace.", badge: "Free · openAW", href: "/one", external: false },
+      { kind: "href", id: "salescompel", name: "SalesCompel CRM", ab: "SC", desc: "Apache-2.0 self-hosted CRM for deals, leads, pipelines & automated customer follow-up.", badge: "CRM ↗", href: "https://crm.aitherium.com/", external: true },
+      { kind: "act", id: "taxdesk", name: "TaxDesk (Plutus)", ab: "Tx", desc: "Privacy-first 1040, Schedule C, W-2/1099-B broker lot reconciliation & CPA-ready exports.", badge: "Aitherium App", act: "openbuiltin", attrs: 'data-slug="taxdesk"' },
+      { kind: "act", id: "aithersearch", name: "AitherSearch & Deep Research", ab: "AS", desc: "Cited market research, vendor briefs, and standalone App Builder.", badge: "Workbench", act: "opensearchwb", attrs: "" }
+    ];
   }
   if (sl === "openaw") {
     return [
@@ -2268,7 +2474,7 @@ function worldAppsFor(slug) {
 }
 function renderDevContributorLadder() {
   return '<section class="dev-ladder" aria-label="Developer and Contributor Path">' +
-    '<div class="dev-ladder-head"><h2>Developer &amp; Contributor Path · openAW → awdk → aither-core</h2><span class="fine">Progressive onboarding — zero setup wall</span></div>' +
+    '<div class="dev-ladder-head"><h2>Developer &amp; Contributor Path · openAW → awsh → aither-core</h2><span class="fine">Progressive onboarding — zero setup wall</span></div>' +
     '<div class="dev-ladder-steps">' +
       '<a class="dev-step" href="https://developer.aitherium.com/" target="_blank" rel="noopener noreferrer">' +
         '<span class="dev-step-num">Step 1 · Docs &amp; SDKs</span>' +
@@ -2277,8 +2483,8 @@ function renderDevContributorLadder() {
       '</a>' +
       '<button type="button" class="dev-step" data-act="openbuiltin" data-slug="awnode">' +
         '<span class="dev-step-num">Step 2 · Build Locally</span>' +
-        '<b>awdk &amp; awnode</b>' +
-        '<span class="fine">Install <code class="ic">awdk</code>, author an <code class="ic">awpack</code> tool pack, and run local models + MCP.</span>' +
+        '<b>awsh &amp; awnode</b>' +
+        '<span class="fine">Install <code class="ic">awsh</code> (<code class="ic">a30.sh/awsh</code>), author an <code class="ic">awpack</code> tool pack, and run local models + MCP.</span>' +
       '</button>' +
       '<button type="button" class="dev-step" data-act="openopps" data-filter="security">' +
         '<span class="dev-step-num">Step 3 · Claim Work</span>' +
@@ -2322,12 +2528,35 @@ function renderWorldProjectsView(s, pm) {
 }
 function renderWorldAppsView(s, pm) {
   const slug = String((pm && (pm.slug || pm.n)) || "openaw").toLowerCase();
-  const items = worldAppsFor(slug);
+  const live = typeof getWorldAppsCache === "function" ? getWorldAppsCache(slug) : null;
+  const dbItems = (live && Array.isArray(live.apps)) ? live.apps : [];
+  const staticItems = worldAppsFor(slug);
+  const seenSlugs = new Set(dbItems.map((x) => String(x.slug || "").toLowerCase()));
+  const items = dbItems.map((a) => ({
+    kind: "href",
+    dbId: a.id,
+    itemKind: a.kind || "app",
+    scope: a.scope || "world",
+    tenantId: a.tenant_id || "",
+    canRemove: Boolean((live && live.can_manage_world) || (a.scope === "member" && ME && a.owner_user_id === ME.id)),
+    id: a.slug,
+    name: a.name,
+    ab: a.icon || (a.name || "AP").slice(0, 2),
+    desc: a.description || "Assigned workspace app/service.",
+    badge: a.badge || (a.scope === "member" ? "Personal" : (a.kind || "App")),
+    href: a.url || "#",
+    external: /^https?:\/\//i.test(a.url || "")
+  })).concat(staticItems.filter((it) => !seenSlugs.has(String(it.id || "").toLowerCase())));
   const savedApps = slug === "openaw" ? homeReadApps() : [];
+  const canAdd = Boolean(API.on && ME && (!live || live.can_manage_world || live.can_add_personal));
+  const tScope = (live && live.tenant_scope) || (pm && pm.world_link) || {};
   let h = '<div class="world-panel">' +
-    '<div class="hub-head"><div><h1>' + esc(pm.n) + ' · Apps &amp; Packages</h1><p>Downloads, workbenches, and installable packages published under the <b>' + esc(pm.n) + '</b> World.</p></div>' +
+    '<div class="hub-head"><div><h1>' + esc(pm.n) + ' · Apps, Services &amp; Plugins</h1>' +
+    '<p>Tenant- and workspace-scoped apps, services, and plugins assigned to <b>' + esc(pm.n) + '</b>' +
+    (tScope.tenant_id ? ' <span class="chip i" style="margin-left:4px">' + esc(tScope.tenant_id) + '</span>' : '') + '.</p></div>' +
     '<div class="row" style="gap:6px;flex-wrap:wrap">' +
-      '<button type="button" class="btn sm primary" data-act="opensearchwb">⌕ AitherSearch</button>' +
+      (canAdd ? '<button type="button" class="btn sm primary" data-act="openaddworldapp">+ Add App / Service / Plugin</button>' : '') +
+      '<button type="button" class="btn sm" data-act="opensearchwb">⌕ AitherSearch</button>' +
       '<button type="button" class="btn sm" data-act="openawpack">◫ awpack Shelf</button>' +
     '</div></div>';
   if (savedApps.length) {
@@ -2338,15 +2567,20 @@ function renderWorldAppsView(s, pm) {
   }
   if (items.length) {
     h += '<div class="hub-grid">' + items.map((it) => {
-      const inner = '<div class="hub-card-top">' + brandIcon(it.id, '<span class="snav-emblem">' + esc(it.ab.slice(0, 2).toUpperCase()) + '</span>') + '<b>' + esc(it.name) + '</b><span class="sp"></span><span class="chip g">' + esc(it.badge) + '</span></div>' +
+      const scopeChip = it.scope === "member" ? '<span class="chip y">Personal</span>' : (it.itemKind && it.itemKind !== "app" ? '<span class="chip">' + esc(it.itemKind) + '</span>' : '');
+      const rmBtn = it.dbId && it.canRemove
+        ? '<button type="button" class="btn sm" data-act="rmworldapp" data-appid="' + esc(it.dbId) + '" title="Remove from ' + esc(pm.n) + '" style="margin-left:4px;padding:2px 6px">×</button>'
+        : '';
+      const inner = '<div class="hub-card-top">' + brandIcon(it.id, '<span class="snav-emblem">' + esc(it.ab.slice(0, 2).toUpperCase()) + '</span>') + '<b>' + esc(it.name) + '</b><span class="sp"></span>' + scopeChip + '<span class="chip g">' + esc(it.badge) + '</span>' + rmBtn + '</div>' +
         '<div class="hub-card-desc">' + esc(it.desc) + '</div>';
       if (it.kind === "href") {
-        return '<a class="hub-card" href="' + esc(it.href) + '"' + (it.external ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + inner + '</a>';
+        return '<div class="hub-card" style="display:flex;flex-direction:column;gap:8px">' + inner +
+          '<div class="row" style="margin-top:auto"><a class="btn sm" href="' + esc(it.href) + '"' + (it.external ? ' target="_blank" rel="noopener noreferrer"' : '') + ' style="text-decoration:none">Open' + (it.external ? ' ↗' : ' →') + '</a></div></div>';
       }
       return '<button type="button" class="hub-card" data-act="' + esc(it.act) + '"' + (it.attrs ? (" " + it.attrs) : "") + '>' + inner + '</button>';
     }).join("") + '</div>';
   } else {
-    h += '<div class="empty">No packaged downloads published in ' + esc(pm.n) + ' yet.</div>';
+    h += '<div class="empty">No apps or services assigned to ' + esc(pm.n) + ' yet.' + (canAdd ? ' Click <b>+ Add App / Service / Plugin</b> to assign one.' : '') + '</div>';
   }
   if (slug === "aitherium" || slug === "openaw") {
     h += '<details class="hub-details"><summary>Enterprise, Docs &amp; Self-Hosting ▾</summary><div class="entry-quick-grid">' +
@@ -2379,6 +2613,10 @@ function renderMain(){
     $("#main").innerHTML = banner + '<div class="space-col" style="flex:1;border-right:0">' + renderDocsView(s, pm) + '</div>';
     return;
   }
+  if(state.channel==="__onboarding__"){
+    $("#main").innerHTML = banner + '<div class="space-col" style="flex:1;border-right:0">' + renderOnboardingView(s, pm) + '</div>';
+    return;
+  }
   if(state.channel==="__projects__"){
     $("#main").innerHTML = banner + '<div class="space-layout"><div class="space-col">' + renderWorldProjectsView(s, pm) + '</div>' + renderSpaceAside(s) + '</div>';
     return;
@@ -2390,11 +2628,90 @@ function renderMain(){
     return;
   }
   if(state.channel==="__apps__"){
-    $("#main").innerHTML = banner + '<div class="space-layout"><div class="space-col">' + renderWorldAppsView(s, pm) + '</div>' + renderSpaceAside(s) + '</div>';
+    const aSlug = String((pm && (pm.slug || pm.n)) || slugOf(state.project) || "openaw").toLowerCase();
+    $("#main").innerHTML = banner + '<div class="space-col" style="flex:1;border-right:0"><div id="wsAppsMount"></div></div>';
+    const aMount = $("#wsAppsMount");
+    if (aMount && window.OpenAWWorkspaceHub && typeof window.OpenAWWorkspaceHub.mountAppsStore === "function") {
+      window.OpenAWWorkspaceHub.mountAppsStore(aMount, {
+        slug: aSlug,
+        projectName: (pm && pm.n) || state.project || aSlug,
+        signedIn: !!(API.on && ME),
+        isLead: isLead(),
+        legacyHtml: typeof renderWorldAppsView === "function" ? renderWorldAppsView(s, pm) : "",
+        onSignIn: () => { state.authMode = "signin"; state.signedIn = false; state.modal = null; state.drawer = false; if (typeof renderSignin === "function") renderSignin(); else renderAll(); },
+        onOpenAgents: (subtab, installId) => {
+          state.view = "channel";
+          state.channel = "__agents__";
+          state._agentsSubtab = subtab || "agents";
+          state._agentsInstallId = installId || "";
+          state.post = null;
+          renderAll();
+        },
+      });
+    } else if (aMount) {
+      aMount.innerHTML = renderWorldAppsView(s, pm);
+    }
+    return;
+  }
+  if(state.channel==="__agents__"){
+    const agSlug = String((pm && (pm.slug || pm.n)) || slugOf(state.project) || "openaw").toLowerCase();
+    $("#main").innerHTML = banner + '<div class="space-col" style="flex:1;border-right:0"><div id="wsAgentsMount"></div></div>';
+    const agMount = $("#wsAgentsMount");
+    if (agMount && window.OpenAWWorkspaceHub && typeof window.OpenAWWorkspaceHub.mountAgentsMcp === "function") {
+      window.OpenAWWorkspaceHub.mountAgentsMcp(agMount, {
+        slug: agSlug,
+        projectName: (pm && pm.n) || state.project || agSlug,
+        signedIn: !!(API.on && ME),
+        isLead: isLead(),
+        initialSubtab: state._agentsSubtab || "agents",
+        focusInstallId: state._agentsInstallId || "",
+        onSignIn: () => { state.authMode = "signin"; state.signedIn = false; state.modal = null; state.drawer = false; if (typeof renderSignin === "function") renderSignin(); else renderAll(); },
+        onOpenApps: () => {
+          state.view = "channel";
+          state.channel = "__apps__";
+          state.post = null;
+          renderAll();
+        },
+      });
+      state._agentsSubtab = "";
+      state._agentsInstallId = "";
+    } else if (agMount) {
+      agMount.innerHTML = '<div class="empty">Loading Workspace Agents &amp; Secure MCP Control Plane…</div>';
+    }
     return;
   }
   if(state.channel==="__chatter__"){
     $("#main").innerHTML = banner + '<div class="space-layout"><div class="space-col">' + (typeof renderChatterView === "function" ? renderChatterView(s, pm) : '<div class="mbody"><div class="empty">Loading Chatter…</div></div>') + '</div>' + renderSpaceAside(s) + '</div>';
+    return;
+  }
+  if(state.channel==="__gtm__"){
+    const gSlug = String((pm && (pm.slug || pm.n)) || slugOf(state.project) || "openaw").toLowerCase();
+    $("#main").innerHTML = banner + '<div class="space-col" style="flex:1;border-right:0"><div id="gtmPanelMount"></div></div>';
+    const gMount = $("#gtmPanelMount");
+    if (gMount && window.OpenAWGtmPanel && typeof window.OpenAWGtmPanel.mount === "function") {
+      window.OpenAWGtmPanel.mount(gMount, {
+        slug: gSlug,
+        projectName: (pm && pm.n) || state.project || gSlug,
+        signedIn: !!(API.on && ME),
+        isLead: isLead(),
+        canWrite: canPost() || isLead(),
+        onSignIn: () => { state.authMode = "signin"; state.signedIn = false; state.modal = null; state.drawer = false; if (typeof renderSignin === "function") renderSignin(); else renderAll(); },
+        onToast: (msg) => toast(msg),
+      });
+    } else if (gMount) {
+      gMount.innerHTML = '<div class="empty">Loading Headless GTM &amp; RevOps Console…</div>';
+    }
+    return;
+  }
+  if(state.channel==="__dev__"){
+    const dSlug = String((pm && (pm.slug || pm.n)) || slugOf(state.project) || "openaw").toLowerCase();
+    $("#main").innerHTML = banner + '<div class="space-col" style="flex:1;border-right:0"><div id="devPanelMount"></div></div>';
+    const dMount = $("#devPanelMount");
+    if (dMount && window.OpenAWDevPanel && typeof window.OpenAWDevPanel.mount === "function") {
+      window.OpenAWDevPanel.mount(dMount, dSlug);
+    } else if (dMount) {
+      dMount.innerHTML = '<div class="empty">Loading Dev Workspaces &amp; GitHub Repos Console…</div>';
+    }
     return;
   }
   const c=chan(state.channel);
@@ -2462,7 +2779,7 @@ function commands(q){
   const s=store(), list=[];
   list.push({chip:"Command",cls:"y",title:"I want to contribute",sub:"post a contribution card",act:"cmd",k:"contrib"});
   list.push({chip:"Command",cls:"y",title:"Toggle compact density",sub:"denser message list",act:"cmd",k:"density"});
-  list.push({chip:"Command",cls:"y",title:"Toggle theme",sub:"light / dark",act:"cmd",k:"theme"});
+  list.push({chip:"Command",cls:"y",title:"Switch theme",sub:"Nixmas · Frost · Hearth · Obsidian · Daylight",act:"cmd",k:"theme"});
   list.push({chip:"Command",cls:"y",title:"Keyboard shortcuts",sub:"?",act:"cmd",k:"keys"});
   list.push({chip:"Command",cls:"y",title:"Browse projects",sub:"join or preview",act:"cmd",k:"discover"});
   if(state.project!=="openAW"&&joined())list.push({chip:"Command",cls:"y",title:"Leave "+state.project,sub:"you can rejoin any time",act:"cmd",k:"leave"});
@@ -2485,7 +2802,7 @@ function runItem(r){
   else if(r.act==="channel")go(r.c);
   else if(r.act==="projectgo")switchProject(r.p);
   else if(r.act==="cmd"){
-    if(r.k==="theme")setTheme(state.theme==="light"?"dark":"light");
+    if(r.k==="theme")cycleTheme();
     else if(r.k==="density")state.density=state.density==="compact"?"comfortable":"compact";
     else if(r.k==="keys")state.modal={type:"keys"};
     else if(r.k==="contrib"){go("contribute");state.modal={type:"contrib"};}
@@ -2534,7 +2851,11 @@ function renderModal(){
       '<div class="fld"><label for="pn1">Channel</label><select id="pn1" data-k="forum">'+forums.map(f=>'<option value="'+f.id+'"'+((m.forum||"updates")===f.id?" selected":"")+'>#'+esc(f.name)+'</option>').join("")+'</select></div>'+
       '<div class="fld"><label for="pn2">Title</label><input type="text" id="pn2" data-k="title" value="'+esc(m.title||"")+'"></div></div><div class="mf"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="createpin">Pin</button></div>';
   }else if(m.type==="newforum"){
-    h='<header><h3>Create a channel</h3>'+close+'</header><div class="mb"><div class="gate">☰ <div>Leads can add channels beyond #updates, #roadmap and #rfcs. Posting stays with contributors and leads; discussion follows the project setting.</div></div><div class="fld"><label for="nf1">Channel name</label><input type="text" id="nf1" data-k="name" value="'+esc(m.name||"")+'" placeholder="e.g. design-reviews"></div></div><div class="mf"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="createforum">Create</button></div>';
+    const chType = m.chanType || "text";
+    h='<header><h3>Create a channel</h3>'+close+'</header><div class="mb"><div class="gate"><div>Add a real-time <b>Live Chat</b> channel (like #leadership, #ops, #engineering) or a structured <b>Forum Board</b> to this Space.</div></div>'+
+      '<div class="fld"><label>Channel Type</label><div class="row" style="gap:6px"><button type="button" class="btn sm'+(chType==="text"?" primary":"")+'" data-act="chantype" data-t="text">💬 Live Chat</button><button type="button" class="btn sm'+(chType==="forum"?" primary":"")+'" data-act="chantype" data-t="forum">☰ Forum Board</button></div></div>'+
+      '<div class="fld"><label for="nf1">Channel name</label><input type="text" id="nf1" data-k="name" value="'+esc(m.name||"")+'" placeholder="'+(chType==="text"?"e.g. leadership, ops, releases":"e.g. design-reviews")+'"></div>'+
+      '<div class="fld"><label for="nf2">Topic (optional)</label><input type="text" id="nf2" data-k="topic" value="'+esc(m.topic||"")+'" placeholder="What is this channel for?"></div></div><div class="mf"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="createforum">Create channel</button></div>';
   }
   box.innerHTML=h; box.classList.add("show");
   if(m.type==="search"){const i=$("#sq");if(i&&!m.focused){i.focus();m.focused=true}}
@@ -2568,6 +2889,7 @@ function renderAll(){
   document.documentElement.setAttribute("data-theme",state.theme);
   document.body.classList.toggle("compact",state.density==="compact");
   renderRail();renderSide();renderMain();renderMembers();renderTabbar();renderModal();
+  syncShareableUrl();
   hydrateDiscordWidgets();
   $("#drawer").classList.toggle("open",state.drawer);
   $("#scrim").classList.toggle("show",state.drawer||!!state.modal||(state.members&&window.innerWidth<1100));
@@ -2610,7 +2932,7 @@ document.addEventListener("click",function(e){
     case "channel":go(el.getAttribute("data-c"));break;
     case "drawer":state.drawer=!state.drawer;renderAll();break;
     case "members":state.members=!state.members;if(window.innerWidth>=1100){$("#members").style.display=state.members?"":"none"}renderAll();break;
-    case "theme":setTheme(state.theme==="light"?"dark":"light");renderAll();break;
+    case "theme":cycleTheme();renderAll();break;
     case "signup":state.authMode="signup";state.signedIn=false;state.modal=null;state.drawer=false;renderAll();break;
     case "signin":state.authMode="signin";state.signedIn=false;state.modal=null;state.drawer=false;renderAll();break;
     case "authmode":state.authMode=(el.getAttribute("data-mode")||el.getAttribute("data-m"))==="signin"?"signin":"signup";renderSignin();break;
@@ -2636,7 +2958,7 @@ document.addEventListener("click",function(e){
     case "ref":{const f=feedByNum(+el.getAttribute("data-n"));if(f)openFeed(f.id);else toast("#"+el.getAttribute("data-n")+" is not in this mock repo");break}
     case "copycode":copy(el.closest(".code").querySelector("code").textContent,"Code copied");break;
     case "copycmd":copy(el.getAttribute("data-t"),"Command copied");break;
-    case "copylink":{const m=findMsg(+el.getAttribute("data-m"));const pSlug=(typeof slugOf==="function"?slugOf(state.project):state.project.toLowerCase());const mid=(m&&m.sid)?m.sid:el.getAttribute("data-m");const orig=(typeof window!=="undefined"&&window.location&&window.location.origin&&window.location.origin!=="null")?window.location.origin:"https://www.openaw.org";copy(orig+"/#p="+encodeURIComponent(pSlug)+"&c="+encodeURIComponent(state.channel)+(mid?"&m="+encodeURIComponent(mid):""),"Permalink copied");break}
+    case "copylink":copy("https://openaw.org/"+state.project.toLowerCase()+"/"+chan(state.channel).name+"/"+el.getAttribute("data-m"),"Permalink copied (mock URL)");break;
     case "copymd":{const m=findMsg(+el.getAttribute("data-m"));if(m)copy(m.x,"Markdown copied");break}
     case "react":{const m=findMsg(+el.getAttribute("data-m"));if(m){m.mine=!m.mine;m.plus=(m.plus||0)+(m.mine?1:-1);renderMain()}break}
     case "density":state.density=state.density==="compact"?"comfortable":"compact";renderAll();break;
@@ -2682,10 +3004,17 @@ document.addEventListener("click",function(e){
     case "vouch":s.vouched[el.getAttribute("data-a")]=true;renderModal();toast("Contributor verified (mock)");break;
   }
 });
-document.addEventListener("submit",function(e){if(e.target.id==="composerForm"){e.preventDefault();const v=(state.draft||"").trim();if(v)sendMessage(v)}});
+document.addEventListener("submit",function(e){if(e.target.id==="composerForm"){e.preventDefault();const v=(state.draft||"").trim();const hasImg=Array.isArray(state.pendingImages)&&state.pendingImages.length>0;if(v||hasImg)sendMessage(v)}});
 document.addEventListener("input",function(e){
   const t=e.target;
   if(t.id==="composer"){state.draft=t.value;t.style.height="auto";t.style.height=Math.min(t.scrollHeight,160)+"px"}
+  else if(t.id==="connExplorerQ"){
+    HOME.connExplorer.q=t.value;
+    renderConnectorExplorerList();
+    if(_connSearchTimer)clearTimeout(_connSearchTimer);
+    const val=t.value;
+    _connSearchTimer=setTimeout(()=>queryRemoteMcpConnectors(val),180);
+  }
   else if(t.getAttribute&&t.getAttribute("data-k")&&state.modal){
     state.modal[t.getAttribute("data-k")]=t.value;
     if(state.modal.type==="search"){state.modal.results=paletteItems(state.modal.q);state.modal.sel=0;updRes()}
@@ -2699,8 +3028,9 @@ document.addEventListener("change",function(e){
   else if(t.id==="statusSel"){const it=currentThread().item;it.tags=it.tags.filter(x=>["Open","Accepted","Rejected"].indexOf(x)<0);it.tags.push(t.value);renderMain();toast("RFC status set to "+t.value)}
   else if(t.getAttribute&&t.getAttribute("data-k")&&state.modal){state.modal[t.getAttribute("data-k")]=t.type==="checkbox"?!!t.checked:t.value}
 });
-$("#scrim").addEventListener("click",function(){state.drawer=false;state.members=false;state.modal=null;renderAll()});
+$("#scrim").addEventListener("click",function(){state.drawer=false;state.members=false;state.modal=null;if(HOME.connExplorer.open)closeConnectorExplorer();else renderAll()});
 document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&HOME.connExplorer.open){e.preventDefault();closeConnectorExplorer();return}
   if(!state.signedIn)return;
   const tag=(e.target&&e.target.tagName)||"", typing=/INPUT|TEXTAREA|SELECT/.test(tag);
   if((e.metaKey||e.ctrlKey)&&String(e.key).toLowerCase()==="k"){e.preventDefault();state.modal={type:"search",q:"",sel:0};renderAll();return}
@@ -2749,7 +3079,9 @@ const ago = (iso) => { const s = (Date.now() - Date.parse(iso)) / 1000; return s
 const errToast = (e) => toast(e && e.message ? e.message : "Something went wrong");
 
 function toMsg(m, pname) {
-  const o = { id: lid(m.id), sid: m.id, w: m.author.login, role: ROLE_MAP[m.author.role] || "member", t: fmtT(m.created_at), x: m.body, plus: m.reactions["+1"] || 0, mine: !!m.reacted };
+  const reactions = (m.reactions && typeof m.reactions === "object") ? Object.assign({}, m.reactions) : { "+1": 0 };
+  const myReactions = Array.isArray(m.my_reactions) ? m.my_reactions.slice() : (m.reacted ? ["+1"] : []);
+  const o = { id: lid(m.id), sid: m.id, w: m.author.login, role: ROLE_MAP[m.author.role] || "member", t: fmtT(m.created_at), x: m.body, plus: reactions["+1"] || 0, mine: myReactions.includes("+1"), reactions, my_reactions: myReactions, edited: !!m.edited_at };
   if (m.reply_to) o.quote = { w: m.reply_to.login, x: m.reply_to.body };
   const e = m.embed;
   if (e && e.type === "card") o.card = "Skills: " + (e.skills || "-") + " · Interested in: " + (e.interests || "-") + " · " + (e.hours || "-");
@@ -2760,6 +3092,15 @@ function toMsg(m, pname) {
   }
   if (e && e.type === "crosspost") {
     o.crosspost = e;
+  }
+  if (e && e.type === "crm_deal") {
+    o.crm_deal = e;
+  }
+  if (e && e.type === "signx_receipt") {
+    o.signx_receipt = e;
+  }
+  if (e && e.type === "attachments" && Array.isArray(e.images)) {
+    o.images = e.images;
   }
   return o;
 }
@@ -2898,7 +3239,48 @@ function onEvent(pname, c, d) {
       const th = list.find((x) => x.sid === m.thread_id);
       if (th) { (th.replies || th.msgs).push(msg); if (th.replyCount != null) th.replyCount++; }
     } else (s.msgs[c.id] = s.msgs[c.id] || []).push(msg);
+    const isFromOther = !ME || (m.author && m.author.login !== ME.login);
+    const viewingThis = pname === state.project && state.channel === c.id && state.view === "channel" && !document.hidden;
+    if (isFromOther) {
+      if (viewingThis) {
+        if (typeof markChannelRead === "function") markChannelRead(c.sid, m.id);
+      } else {
+        s.unread[c.id] = (s.unread[c.id] || 0) + 1;
+        renderSide();
+      }
+      if (typeof maybeFireDesktopAlert === "function") maybeFireDesktopAlert(pname, c, m, d.mentions || []);
+    }
     if (pname === state.project) rerender();
+  } else if (d.type === "message.updated" && d.message) {
+    const upd = d.message;
+    const list = (s.msgs[c.id] || []);
+    const target = list.find((x) => x.sid === upd.id);
+    if (target) {
+      target.x = upd.body;
+      target.edited = true;
+      if (pname === state.project) rerender();
+    }
+  } else if (d.type === "message.deleted" && d.message_id) {
+    if (d.thread_id) {
+      const tlist = c.type === "feed" ? s.feed : (s.posts[c.id] || []);
+      const th = tlist.find((x) => x.sid === d.thread_id);
+      if (th) {
+        const arr = th.replies || th.msgs || [];
+        const idx = arr.findIndex((x) => x.sid === d.message_id);
+        if (idx > -1) arr.splice(idx, 1);
+      }
+    } else if (Array.isArray(s.msgs[c.id])) {
+      s.msgs[c.id] = s.msgs[c.id].filter((x) => x.sid !== d.message_id);
+    }
+    if (pname === state.project) rerender();
+  } else if (d.type === "message.reacted" && d.message_id && d.reactions) {
+    const list = (s.msgs[c.id] || []);
+    const target = list.find((x) => x.sid === d.message_id);
+    if (target) {
+      target.reactions = Object.assign({}, d.reactions);
+      target.plus = Number(d.reactions["+1"] || 0);
+      if (pname === state.project) rerender();
+    }
   } else if ((d.type === "thread.created" || d.type === "thread.updated") && pname === state.project && state.view !== "post") {
     loadChannel(pname, c.id).then(rerender).catch(() => { /* ignore */ });
   }
@@ -2935,7 +3317,12 @@ switchProject = function (n) {
     const s = store(pname);
     if (!s.members) loadMembers(pname).then(() => { if (state.project === pname) rerender(); }).catch(() => {});
     if (rawChan("rules", s) && (!s._loadedKeys || !s._loadedKeys.rules)) loadChannel(pname, "rules").then(() => { if (state.project === pname) rerender(); }).catch(() => {});
-    return loadChannel(pname, state.channel).then(() => { if (state.project === pname) renderAll(); });
+    return loadChannel(pname, state.channel).then(() => {
+      if (state.project === pname) {
+        renderAll();
+        if (state.channel === "updates") maybeAutoLandOnboarding(pname);
+      }
+    });
   };
   if (store(pname)._channelsLoaded) after().catch(errToast);
   else loadChannels(pname).then(() => { if (state.project === pname) { renderAll(); return after(); } }).catch(errToast);
@@ -2943,16 +3330,20 @@ switchProject = function (n) {
 sendMessage = function (text) {
   if (!API.on) return _sendMessage(text);
   const s = store(), pname = state.project, c = chan(state.channel);
-  const sc = /^\/(issue|pr)\s+#?(\d+)\s*$/i.exec(text);
+  const sc = /^\/(issue|pr)\s+#?(\d+)\s*$/i.exec(text || "");
   if (sc) text = "#" + sc[2];
   let path, list, th = null;
   if (state.view === "post") { th = currentThread().item; path = "/api/threads/" + th.sid + "/messages"; list = th.replies || th.msgs; }
   else { path = "/api/channels/" + c.sid + "/messages"; list = s.msgs[c.id] = s.msgs[c.id] || []; }
-  const body = { body: text };
+  const body = { body: text || "" };
   if (state.quote && state.quote.sid) body.reply_to = state.quote.sid;
+  if (state.view !== "post" && Array.isArray(state.pendingImages) && state.pendingImages.length) {
+    body.attachments = state.pendingImages.slice(0, 4);
+  }
   apiFetch("POST", path, body).then((j) => {
     if (!sidMap.has(j.message.id)) { list.push(toMsg(j.message, pname)); if (th && th.replyCount != null) th.replyCount++; }
-    state.quote = null; state.draft = ""; state.focus = true;
+    state.quote = null; state.draft = ""; state.pendingImages = []; state.focus = true;
+    if (typeof markChannelRead === "function" && state.view !== "post" && c && c.sid) markChannelRead(c.sid, j.message.id);
     renderMain(); const b = $("#mbody"); if (b) b.scrollTop = b.scrollHeight;
   }).catch(errToast);
 };
@@ -2960,27 +3351,7 @@ sendMessage = function (text) {
 // ---------- sign-in & create-account screen (static markup in index.html) ----------
 // Aionyn / AitherIdentity (Email & Passkey via OIDC + PKCE) is the single front door;
 // optional GitHub OAuth lives strictly inside Account Settings (/auth/github/link/start).
-let turnstileWidgetId = null;
-function mountTurnstileIfVisible(opts) {
-  const box = document.getElementById("turnstile");
-  if (!box) return;
-  if (!API.cfg || !API.cfg.turnstile_site_key || state.signedIn) {
-    box.hidden = true;
-    return;
-  }
-  box.hidden = false;
-  if (!window.turnstile || typeof window.turnstile.render !== "function") return;
-  if (turnstileWidgetId === null) {
-    const renderOpts = {
-      sitekey: API.cfg.turnstile_site_key,
-      theme: box.getAttribute("data-theme") || "auto",
-      ...(API.cfg.turnstile_action ? { action: API.cfg.turnstile_action } : {})
-    };
-    turnstileWidgetId = window.turnstile.render(box, renderOpts);
-  } else if (opts && opts.reset && typeof window.turnstile.reset === "function") {
-    window.turnstile.reset(turnstileWidgetId);
-  }
-}
+function mountTurnstileIfVisible() {}
 window.__openawTurnstileReady = mountTurnstileIfVisible;
 
 renderSignin = function () {
@@ -3006,12 +3377,13 @@ renderSignin = function () {
   if (box) {
     const msgs = {
       attestation_required: "Please check both boxes below (18+ and Terms & Privacy Policy) to continue.",
-      bot_check_failed: "Human verification failed or expired. Please complete the verification check below and try again.",
+      bot_check_failed: "Please continue with Email / Passkey (Aionyn ID) above.",
       not_configured: "Sign-in is not configured on this server yet.",
       expired: "Your sign-in session expired. Please try again.",
       cancelled: "Sign-in was cancelled.",
       github_error: "GitHub repository linking could not finish. Please try again in Account Settings.",
       aitherium_error: "Email / Aionyn sign-in could not finish. Please try again.",
+      zeroauthy_error: "ZeroAuthy OIDC sign-in could not finish. Please try again.",
       aionyn_activate: "Approve openAW on the consent screen to finish activating your free account.",
       suspended: "This account is suspended."
     };
@@ -3026,11 +3398,7 @@ renderSignin = function () {
         : (isSignup ? "Create free account with Email / Passkey" : "Sign in with Email / Passkey (Aionyn ID)");
     }
   }
-  if (!state.signedIn) {
-    mountTurnstileIfVisible({ reset: err === "bot_check_failed" });
-  } else {
-    mountTurnstileIfVisible();
-  }
+  if (typeof syncZeroAuthySigninButton === "function") syncZeroAuthySigninButton();
 };
 
 // ---------- people panel ----------
@@ -3105,14 +3473,14 @@ renderModal = function () {
         : '<div class="pmeta">Optional post-login step: link your GitHub account solely to verify owned repositories and auto-verify merged PRs in openAW Spaces.</div>' +
           (canGh
             ? '<form method="post" action="/auth/github/link/start" style="margin-top:8px"><button class="btn primary sm" type="submit">Link GitHub for repo verification</button></form>'
-            : '<div class="gate" style="margin-top:8px"><div>GitHub OAuth is not configured on this instance. Set <code class="ic">GITHUB_CLIENT_ID</code> and <code class="ic">GITHUB_CLIENT_SECRET</code> in Wrangler secrets to enable repository linking.</div></div>')
+            : '<div class="gate" style="margin-top:8px"><div>GitHub repo linking is bound to production <b>openaw.org</b>.</div></div>')
       ) + '</div>' +
       '<div class="qi"><div class="row"><b>API &amp; MCP Tokens</b><span class="chip">agents &amp; CLI</span></div>' +
       '<div class="pmeta">Create personal <code class="ic">oaw_pat_…</code> tokens to manage projects, channels, and invites from Aither, Claude Code, or the <code class="ic">openaw</code> awpack.</div>' +
       '<div class="row" style="margin-top:8px"><button class="btn primary sm" type="button" data-act="mcp">Manage API / MCP tokens</button></div></div>' +
       '<div class="qi"><div class="row"><b>AitherOS Workspace Settings</b><span class="chip">external</span></div>' +
-      '<div class="pmeta">Manage AitherOS cloud workspace credentials, billing, and devices on <code class="ic">app.aitherium.com</code> (uses your Aionyn / Aitherium sign-in).</div>' +
-      '<div class="row" style="margin-top:8px"><a class="btn sm" href="https://app.aitherium.com/workspace/settings" target="_blank" rel="noopener noreferrer" style="text-decoration:none">AitherOS Settings ↗</a></div></div>' +
+      '<div class="pmeta">Manage AitherOS cloud workspace credentials, billing, and devices on <code class="ic">app.aitherium.com</code> (' + ((ME && ME.provider) === "aionyn" ? 'uses your active Aionyn / Aitherium session' : 'continues via GitHub SSO — no separate password needed') + ').</div>' +
+      '<div class="row" style="margin-top:8px"><a class="btn sm" href="/auth/aitherium/sso?next=%2Fworkspace%2Fsettings" target="_blank" rel="noopener noreferrer" style="text-decoration:none">AitherOS Settings ↗</a></div></div>' +
       '</div><div class="mf"><button class="btn" data-act="closemodal">Done</button></div>';
   } else if (m && m.type === "projsettings") {
     const pm = PROJECTS.find((x) => x.n === state.project) || { n: state.project, visibility: "public", rawRole: "lead" };
@@ -3376,7 +3744,7 @@ renderModal = function () {
       '<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">' +
       '<label class="btn sm" style="cursor:pointer;margin:0">↑ Import LinkedIn (PDF / ZIP / CSV)<input type="file" id="epLiFile" accept=".pdf,.zip,.csv,.txt,.md" style="display:none"></label>' +
       '<button type="button" class="btn sm" data-act="togglelipaste">' + (m.showLiPaste ? "Hide LinkedIn Paste" : "📋 Paste LinkedIn / Resume Text") + '</button>' +
-      '<a class="btn sm" href="https://aionyn.aitherium.com/?verify=awnest" target="_blank" rel="noopener noreferrer" style="text-decoration:none;margin-left:auto" title="Cryptographic human verification via awNest + Aionyn">🛡 Verify Human (awNest) ↗</a>' +
+      '<a class="btn sm" href="https://aionyn.com/?verify=awnest" target="_blank" rel="noopener noreferrer" style="text-decoration:none;margin-left:auto" title="Cryptographic human verification via awNest + Aionyn">🛡 Verify Human (awNest) ↗</a>' +
       '</div>' +
       '<div class="fine" style="margin-top:-2px">Optional &amp; non-destructive: upload LinkedIn <b>More → Save to PDF</b> (<code>.pdf</code>), Data Export (<code>.zip</code> / <code>.csv</code>), or paste text.</div>' +
       (m.showLiPaste ? '<div class="fld" style="margin:0"><textarea id="epLiPaste" data-k="li_paste_text" rows="4" placeholder="Paste your LinkedIn About / Experience / Skills text or CSV here…">' + esc(m.li_paste_text || "") + '</textarea>' +
@@ -3494,7 +3862,7 @@ renderModal = function () {
     const q = String(m.q || "").trim().toLowerCase();
     const nativeApps = [
       { id: "openaw-apk", iconKey: "openaw", name: "openAW for Android", ab: "oA", appCategory: "Desktop, Mobile & OS", community: "openaw", tier: "application", status: "v0.2.0 APK", href: "/downloads/openaw-0.2.0.apk", summary: "Installable openAW Android app (.apk)" },
-      { id: "aither-apk", iconKey: "aitherium", name: "Aither Android", ab: "Ai", appCategory: "Desktop, Mobile & OS", community: "aitherium", tier: "application", status: "Latest APK", href: "https://github.com/Aitherium/awdk/releases/latest", external: true, summary: "Native Aither Android phone & watch app" },
+      { id: "aither-apk", iconKey: "aitherium", name: "Aither Android", ab: "Ai", appCategory: "Desktop, Mobile & OS", community: "aitherium", tier: "application", status: "v1.9.39 APK", href: "https://a30.run/android", external: true, summary: "Native Aither Android phone & watch app" },
       { id: "family-apks", iconKey: "aionyn", name: "Aionyn · Wesyn · Eusyra APKs", ab: "⊞", appCategory: "Desktop, Mobile & OS", community: "openaw", tier: "application", status: "Android APKs", href: "https://github.com/Aitherium/awdk/releases/tag/family-android-v0.1.0", external: true, summary: "Companion Android APKs for Aionyn, Wesyn, and Eusyra" }
     ];
     const spaceProjects = nonCommunityProjects().filter((x) => x.visibility === "public").map((x) => ({
@@ -3593,7 +3961,7 @@ renderModal = function () {
   } else if (m && m.type === "pack") {
     const p = homeEco().packs.find((x) => x.id === m.id);
     if (!p) { state.modal = null; return finishModal(); }
-    const installCmd = p.install || ('pip install "git+https://github.com/Aitherium/awpack.git"\nawpack install ' + p.id);
+    const installCmd = p.install || ("pip install awpack\nawpack install " + p.id);
     box.innerHTML = '<header><h3 id="mt">awpack · ' + esc(p.id) + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
       '<div class="row"><span class="chip y">v' + esc(p.version) + '</span><span class="chip">' + esc(p.status) + '</span><span class="chip">' + esc(p.licence) + '</span><span class="chip i">' + esc(p.runtime) + '</span></div>' +
       '<p style="margin:0;font-size:14.5px;line-height:1.5">' + esc(p.summary) + '</p>' +
@@ -3624,7 +3992,7 @@ renderModal = function () {
       (item.domainNote ? '<div class="gate"><div>' + esc(item.domainNote) + '</div></div>' : '') +
       extra +
       '</div><div class="mf">' +
-      (item.id === "aionyn" && !ME ? '<button type="button" class="btn primary" data-act="signin">Sign in with Aionyn</button>' : '') +
+      (item.id === "aionyn" && !ME ? '<a class="btn primary" href="/auth/aitherium/start" style="text-decoration:none">Sign in with Aionyn</a>' : '') +
       (projMatch && projMatch.n !== "openAW" ? '<button class="btn" type="button" data-act="ecoopenproj" data-p="' + esc(projMatch.n) + '">openAW community</button>' : '') +
       (item.repoUrl ? '<a class="btn" href="' + esc(item.repoUrl) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub ↗</a>' : '') +
       (item.secondaryUrl ? '<a class="btn" href="' + esc(item.secondaryUrl) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">' + esc(item.secondaryLabel || "More") + ' ↗</a>' : '') +
@@ -3911,7 +4279,15 @@ document.addEventListener("click", function (e) {
     } break;
     case "react": stop(); {
       const m = findMsg(+el.getAttribute("data-m")); if (!m || !m.sid) break;
-      apiFetch("POST", "/api/messages/" + m.sid + "/react", {}).then((j) => { m.plus = j.reactions["+1"]; m.mine = j.reacted; renderMain(); }).catch(errToast);
+      const emoji = el.getAttribute("data-emoji") || "+1";
+      state.emojiPickerMsgId = null;
+      apiFetch("POST", "/api/messages/" + m.sid + "/react", { emoji }).then((j) => {
+        m.reactions = Object.assign({}, j.reactions || {});
+        m.my_reactions = Array.isArray(j.my_reactions) ? j.my_reactions.slice() : [];
+        m.plus = Number(m.reactions["+1"] || 0);
+        m.mine = !!j.reacted;
+        rerender();
+      }).catch(errToast);
     } break;
     case "reply": { const m = findMsg(+el.getAttribute("data-m")); if (m) setTimeout(() => { if (state.quote) state.quote.sid = m.sid; }, 0); } break;
     case "report": stop(); { const m = findMsg(+el.getAttribute("data-m")); if (m) { state.modal = { type: "report", sid: m.sid }; renderAll(); } } break;
@@ -3930,7 +4306,18 @@ document.addEventListener("click", function (e) {
         transcript: [{ login: m.msg.w, body: m.msg.x }] }).then(() => { m.msg.pinned = true; state.modal = null; renderAll(); toast("Pinned to #" + f.name); }).catch(errToast); break;
     }
     case "createforum": {
-      stop(); apiFetch("POST", "/api/projects/" + slugOf(pname) + "/channels", { name: state.modal.name || "" }).then(() => { state.modal = null; return loadChannels(pname); }).then(() => { renderAll(); toast("Channel created"); }).catch(errToast); break;
+      stop();
+      const chType = (state.modal && state.modal.chanType) || "text";
+      const chTopic = (state.modal && state.modal.topic) || "";
+      apiFetch("POST", "/api/projects/" + slugOf(pname) + "/channels", { name: state.modal.name || "", type: chType, topic: chTopic }).then((j) => {
+        const createdKey = j && j.channel && j.channel.key;
+        state.modal = null;
+        return loadChannels(pname).then(() => createdKey);
+      }).then((createdKey) => {
+        if (createdKey) go(createdKey);
+        else renderAll();
+        toast("#" + (createdKey || "channel") + " created");
+      }).catch(errToast); break;
     }
     case "tokcreate": stop(); apiFetch("POST", "/api/tokens", { name: "MCP client", scopes: el.getAttribute("data-s") }).then((j) => openTokens(j.token)).catch(errToast); break;
     case "tokrevoke": stop(); apiFetch("DELETE", "/api/tokens/" + el.getAttribute("data-t")).then(() => openTokens()).catch(errToast); break;
@@ -4038,7 +4425,7 @@ document.addEventListener("click", function (e) {
     }
     case "invsignup": stop(); {
       if (state.modal && state.modal.token) savePendingInvite(state.modal.token, true);
-      state.authMode = "signup"; state.modal = null; state.signedIn = false; renderSignin();
+      location.href = "/auth/aitherium/start?screen_hint=signup";
       break;
     }
     case "invsignin": stop(); {
@@ -4096,20 +4483,9 @@ document.addEventListener("submit", function (e) {
       else if (termsBox && !termsBox.checked) termsBox.focus();
       return;
     }
-    if (API.cfg && API.cfg.turnstile_site_key) {
-      const tsInput = form.querySelector('[name="cf-turnstile-response"]');
-      if (!tsInput || !String(tsInput.value || "").trim()) {
-        e.preventDefault();
-        mountTurnstileIfVisible();
-        if (errBox) {
-          errBox.textContent = "Please complete the human verification check below before continuing.";
-          errBox.hidden = false;
-        }
-        return;
-      }
-    }
     if (errBox) errBox.hidden = true;
-    form.action = "/auth/aitherium/start";
+    const submitterAction = e.submitter && e.submitter.getAttribute("formaction");
+    form.action = submitterAction === "/auth/zeroauthy/start" ? "/auth/zeroauthy/start" : "/auth/aitherium/start";
   }
 }, true);
 
@@ -4146,11 +4522,34 @@ const HOME_APPS_KEY = "openaw.apps.v1";
 const HOME_RECENT_MAX = 5;
 const HOME_SHOW_CAP = 5;
 const APP_CONNECTORS = [
-  { id: "search", label: "AitherSearch" },
-  { id: "deep_research", label: "Deep Research" },
-  { id: "identity", label: "Aitherium ID" },
-  { id: "awdesk_files", label: "Local Files (awdesk)" },
-  { id: "mediaforge", label: "Media Forge" },
+  { id: "search", label: "AitherSearch", kind: "core", desc: "Private web + OSINT search & AI synthesis via window.openaw.search()" },
+  { id: "deep_research", label: "Deep Research", kind: "core", desc: "Multi-page web sweep & cited synthesis via window.openaw.research()" },
+  { id: "identity", label: "Aitherium ID", kind: "core", desc: "Signed-in user identity & OIDC profile via window.openaw.me()" },
+  { id: "awdesk_files", label: "Local Files (awdesk)", kind: "core", desc: "Local workstation files & Decision Cards via awdesk bridge" },
+  { id: "mediaforge", label: "Media Forge", kind: "core", desc: "Image, video, 3D avatar & audio generation via Media Forge" },
+];
+const APP_SERVICES_CATALOG = [
+  { id: "service:plutus", label: "Plutus Markets", desc: "Virtual trading mirror, 6x6 World Model, and 1099-B lot tracking" },
+  { id: "service:taxdesk", label: "TaxDesk", desc: "Privacy-first 1040, Schedule C, and 1099-B broker reconciliation" },
+  { id: "service:eusyra", label: "Eusyra Studio", desc: "Image, film, music, and creator pack design studio" },
+  { id: "service:aitherbrowser", label: "AitherBrowser", desc: "Autonomous local browser with pilot_* MCP tools" },
+  { id: "service:aitheros", label: "AitherOS Workspace & Relay", desc: "Multi-agent OS, encrypted Relay rooms, and awrise autonomy" },
+  { id: "service:aithermail", label: "AitherMail", desc: "Sovereign email read, search, triage, and send via Proton Bridge" },
+  { id: "service:salescompel", label: "SalesCompel CRM", desc: "Open-source CRM pipelines, contacts, deals, and activities" },
+  { id: "service:awnix", label: "awnix Appliance", desc: "WSL2 AI distro and GPU appliance telemetry & controls" },
+  { id: "service:awzeal", label: "awzeal Edge Runtime", desc: "Tiny model inference across Cloudflare Edge, WebGPU, and CI" },
+  { id: "service:awnode", label: "awnode & awdk", desc: "Local hardware MCP body, GPU stats, and local LLM inference" },
+  { id: "service:awconnect", label: "awconnect", desc: "Browser tab pairing bridge to your local AitherOS daemon" },
+  { id: "service:awpack", label: "awpack Shelf", desc: "Versioned agent toolpacks with explicit contracts" },
+  { id: "service:aionyn", label: "Aionyn Network", desc: "Reputation spaces, forums, Lockbox vault, and OIDC SSO" },
+  { id: "service:wesyn", label: "Wesyn Library", desc: "Curated knowledge, guides, skills, blueprints, and packs" },
+  { id: "service:aithershop", label: "AitherShop", desc: "Storefront catalog for agents, toolpacks, bundles, and plans" },
+  { id: "service:mcp-portal", label: "MCP Portal", desc: "Unified discovery & gateway across 350+ MCP modules & 2,700+ tools" },
+  { id: "service:aithercanvas", label: "AitherCanvas", desc: "Spatial canvas, architecture diagrams, and visual boards" },
+  { id: "service:forge-ide", label: "ForgeIDE", desc: "Agentic coding IDE connected to MCP Portal and Bricks" },
+  { id: "service:prometheus", label: "Prometheus World Engine", desc: "awpredict world modeling, dream rollouts, and simulation" },
+  { id: "service:aitherzero", label: "AitherZero", desc: "Cross-platform PowerShell provisioning & workstation automation" },
+  { id: "service:aithermesh", label: "AitherMesh & AitherNet", desc: "Zero-trust encrypted WireGuard peer overlay & mesh nodes" },
 ];
 const PROJECT_FALLBACK_BLURB = {
   eusyra: "The Aitherium image, film, music, and pack design studio & store — built on Media Forge and Aither Spaces.",
@@ -4161,17 +4560,112 @@ const PROJECT_FALLBACK_BLURB = {
 };
 const HOME_GRANTS_KEY = "openaw.grants.v1";
 const APP_KINDS = [
-  { id: "app", label: "App", sample: "A clean Markdown notes app with live preview, persistent storage, and instant search" },
-  { id: "doc", label: "Doc", sample: "A product RFC & design document editor with editable sections, outline sidebar, word count, and Print/PDF + Download .md" },
-  { id: "sheet", label: "Sheet", sample: "A monthly budget & SaaS tracker spreadsheet with editable cells, =SUM and =AVG formulas, Add Row, and Export .csv" },
-  { id: "slides", label: "Slides", sample: "A 5-slide launch deck for openAW with arrow-key navigation, speaker notes toggle, slide counter, and Print/PDF" },
+  { id: "app", label: "App", cta: "Build App", sample: "A sleek interactive Kanban + Markdown notes workspace with search, tags, dark/light toggle, and persistent storage" },
+  { id: "doc", label: "Doc", cta: "Build Doc", sample: "A product RFC & architecture doc editor with outline sidebar, word count, Print/PDF, and Download .md" },
+  { id: "sheet", label: "Sheet", cta: "Build Sheet", sample: "A monthly budget & SaaS tracker spreadsheet with editable cells, =SUM and =AVG formulas, Add Row, and Export .csv" },
+  { id: "slides", label: "Slides", cta: "Build Slides", sample: "A 5-slide launch deck for openAW & AitherOS with arrow-key navigation, speaker notes toggle, slide counter, and Print/PDF" },
+  { id: "agent", label: "awdk Agent", cta: "Build Agent", sample: "A sovereign awdk GitHub & Research Agent that triages issues, recalls prior context via awm, and verifies fixes live" },
+  { id: "awpack", label: "awpack / Tools", cta: "Build awpack", sample: "An awdk toolpack with typed JSON Schema tools to query fleet health, run diagnostics, and emit structured reports" },
+  { id: "skill", label: "Skill (SKILL.md)", cta: "Build Skill", sample: "A reusable SKILL.md procedure for zero-downtime service rollouts with live verification gates and rollback checks" },
+  { id: "brick", label: "aw* Brick", cta: "Build aw* Brick", sample: "A composable aw* cognitive stack pipeline combining awfind discovery, awdecide gating, awflow execution, and awseal signing" },
+];
+const AW_STACK_BRICKS = [
+  { id: "brick:awm", label: "awm", desc: "Scoped persistent memory" },
+  { id: "brick:awgraph", label: "awgraph", desc: "AST semantic code call-graph" },
+  { id: "brick:awfind", label: "awfind", desc: "Local & web semantic search" },
+  { id: "brick:awdecide", label: "awdecide", desc: "Typed fail-closed decisions" },
+  { id: "brick:awflow", label: "awflow", desc: "Journaled multi-agent workflows" },
+  { id: "brick:awrise", label: "awrise", desc: "Scheduled autonomous wakes" },
+  { id: "brick:awrun", label: "awrun", desc: "Confined job runner & queue" },
+  { id: "brick:awseal", label: "awseal", desc: "Ed25519 provenance signing" },
+  { id: "brick:awzeal", label: "awzeal", desc: "Zero-libc edge/local inference" },
+];
+const APP_STARTER_PRESETS = {
+  app: [
+    { label: "MCP Ops Dashboard", prompt: "An interactive MCP & AitherOS Fleet Ops Dashboard with live search, status badges, dark mode, and JSON export", connectors: ["search", "mcp:aitheros"] },
+    { label: "AI Research Desk", prompt: "A two-pane AI Research Workspace that runs AitherSearch & Deep Research, saves citations to notes, and exports Markdown", connectors: ["search", "deep_research"] },
+    { label: "CRM Deal Tracker", prompt: "A clean SalesCompel-style CRM pipeline board with deal stages, revenue totals, search filter, and CSV export", connectors: ["service:salescompel"] },
+  ],
+  doc: [
+    { label: "Architecture RFC", prompt: "An engineering RFC editor with problem statement, alternatives table, rollout checklist, outline sidebar, and Markdown export", connectors: [] },
+    { label: "Runbook & SOP", prompt: "An incident response runbook editor with live checklist progress, severity badges, and Print/PDF", connectors: [] },
+  ],
+  sheet: [
+    { label: "SaaS Spend Tracker", prompt: "A SaaS & cloud spend spreadsheet with live =SUM/=AVG totals, category filter, Add Row, and CSV export", connectors: [] },
+    { label: "GPU Fleet Capacity", prompt: "A GPU VRAM & token throughput calculator sheet comparing local RTX/Spark nodes vs cloud spend", connectors: [] },
+  ],
+  slides: [
+    { label: "Product Launch Deck", prompt: "A 6-slide launch deck for a local-first AI platform with speaker notes, progress bar, and arrow-key navigation", connectors: [] },
+    { label: "Architecture Review", prompt: "A 5-slide technical architecture deck covering stack diagram, security model, benchmarks, and roadmap", connectors: [] },
+  ],
+  agent: [
+    { label: "PR & Issue Triage Agent", prompt: "A sovereign awdk agent that triages GitHub issues/PRs, checks awgraph blast radius, and posts a verified summary", connectors: ["mcp:github", "brick:awgraph", "brick:awm"] },
+    { label: "Deep Research Analyst", prompt: "An autonomous awdk research agent that sweeps sources via Deep Research, stores grounded claims in awm, and writes cited briefs", connectors: ["search", "deep_research", "brick:awm", "brick:awfind"] },
+    { label: "Mail & Ops Copilot", prompt: "A sovereign AitherMail + Calendar triage agent that summarizes priority messages and drafts replies gated by awdecide", connectors: ["service:aithermail", "brick:awdecide", "brick:awrise"] },
+  ],
+  awpack: [
+    { label: "Health & Telemetry Pack", prompt: "An awdk toolpack exposing typed fleet health, latency probe, and service status tools with JSON Schema validation", connectors: ["service:awnode", "brick:awrun"] },
+    { label: "Media Forge Asset Pack", prompt: "An awdk toolpack wrapping Media Forge image/video generation and asset verification with awseal signing", connectors: ["mediaforge", "brick:awseal"] },
+  ],
+  skill: [
+    { label: "Live-Proof Deploy Skill", prompt: "A SKILL.md skill enforcing pre-deploy diff checks, live HTTP 200 verification, and automatic rollback criteria", connectors: ["brick:awseal", "brick:awrun"] },
+    { label: "Codebase Onboarding Skill", prompt: "A SKILL.md skill using awfind and awgraph to map any unfamiliar monorepo in under 60 seconds", connectors: ["brick:awfind", "brick:awgraph"] },
+  ],
+  brick: [
+    { label: "Research→Decide→Run", prompt: "A composable aw* cognitive stack pipeline: awfind gathers evidence, awdecide scores risk fail-closed, awflow orchestrates awrun execution, awseal signs the output", connectors: ["brick:awfind", "brick:awdecide", "brick:awflow", "brick:awrun", "brick:awseal"] },
+    { label: "Autonomous Cron Loop", prompt: "An awrise scheduled autonomous loop with awm memory recall, awzeal local inference, and awdecide human escalation", connectors: ["brick:awrise", "brick:awm", "brick:awzeal", "brick:awdecide"] },
+  ],
+};
+const STUDIO_THEMES = [
+  { id: "wesyn", label: "Wesyn Paper" },
+  { id: "darkglass", label: "DarkGlass" },
+  { id: "terminal", label: "Terminal" },
+  { id: "enterprise", label: "Enterprise" },
+  { id: "editorial", label: "Editorial" },
+];
+const STUDIO_MODELS = [
+  { id: "auto", label: "Auto" },
+  { id: "awzeal-edge", label: "awzeal ($0)" },
+  { id: "aither-zeal-35b", label: "AitherZeal-35B" },
+  { id: "deepseek-v4", label: "DeepSeek-V4" },
+  { id: "fusion", label: "Fusion" },
 ];
 const HOME = {
   query: "",
   mode: "search", // "search" | "ai" | "research" | "build"
-  buildKind: "app", // "app" | "doc" | "sheet" | "slides"
+  buildKind: "app", // "app" | "doc" | "sheet" | "slides" | "agent" | "awpack" | "skill" | "brick"
+  buildTheme: "wesyn",
+  buildModel: "auto",
+  studioTab: "preview", // "preview" | "files" | "cli" | "ops"
+  studioViewport: "desktop", // "desktop" | "mobile"
+  studioFileIdx: 0,
+  studioErrors: [],
+  studioVisibility: "public",
+  studioPublishing: false,
+  studioVersions: [],
+  studioCloudProjects: [],
+  studioGrants: [],
+  studioOpsLoaded: false,
+  studioSpaceTarget: "",
   researchDepth: "quick", // "quick" | "standard"
   connectors: [],
+  connectorMeta: {},
+  connExplorer: {
+    open: false,
+    tab: "all", // "all" | "mcp" | "services" | "bricks"
+    q: "",
+    loading: false,
+    loaded: false,
+    mcpDomains: [],
+    mcpTotalModules: 0,
+    mcpTotalTools: 0,
+    bricks: [],
+    skills: [],
+    agents: [],
+    remoteDomains: null,
+    remoteQuery: "",
+    err: "",
+  },
   plusOpen: false,
   local: [],
   web: null,
@@ -4520,8 +5014,8 @@ const BUILTIN_APPS = {
     liveUrl: "https://developer.aitherium.com/",
     secondaryUrl: "https://developer.aitherium.com/dev-console",
     secondaryLabel: "Open Dev Console",
-    installCmd: "pip install awdk aitherium-awflow awkno && adk login",
-    repoUrl: "https://github.com/Aitherium/awdk",
+    installCmd: "curl -fsSL https://a30.sh/awsh | sh",
+    repoUrl: "https://github.com/Aitherium/awsh-tui",
     authNote: "One `adk login` (RFC 8628 device flow via AitherIdentity) mints a single Bearer token accepted by BOTH https://mcp.aitherium.com/mcp and https://www.openaw.org/mcp.",
     highlights: [
       "173 reference topics, 7 architecture pillars, 14 guides, and 102 composable aw* bricks",
@@ -4540,9 +5034,9 @@ const BUILTIN_APPS = {
     status: "Live",
     comingSoon: false,
     liveUrl: "https://developer.aitherium.com/enterprise",
-    secondaryUrl: "https://aitherium.com/shop",
+    secondaryUrl: "https://shop.aitherium.com/",
     secondaryLabel: "Browse Appliance SKUs",
-    installCmd: "pip install awdk awnode \"awrouter[serve]\" aitherium-awflow && adk doctor",
+    installCmd: "curl -fsSL https://a30.sh/awsh | sh",
     repoUrl: "https://github.com/Aitherium/awnix",
     authNote: "Zero telemetry leaves your perimeter: federate Windows Server Active Directory / Entra ID / Okta into AitherIdentity or run standalone Apache-2.0 zeroauthy + internal-CA mTLS.",
     highlights: [
@@ -4575,6 +5069,28 @@ const BUILTIN_APPS = {
     sampleSearch: "NVDA stock catalyst and Kalshi macro odds",
     sampleResearch: "NVDA semiconductor supply chain and Fed rate cut impact",
     crossLinks: ["taxdesk", "aithersearch", "deep-research", "aitherbrowser", "awdesk", "aionyn", "aitheros", "awnode", "awpack"]
+  },
+  "business-desk": {
+    slug: "business-desk",
+    name: "Aither Business Desk",
+    tagline: "Self-hosted first ($0 local) private AI staff, AitherOne Office Suite, zero-egress Switch-from-Claude importer, and aitherium .WORKFORCE Managed Agent Twins.",
+    status: "Free Local · Live",
+    comingSoon: false,
+    liveUrl: "/business",
+    secondaryUrl: "/one",
+    secondaryLabel: "Open AitherOne Office",
+    repoUrl: "https://github.com/Aitherium/aitheros-ui",
+    installCmd: "adk setup && adk pack install mode-business-desk && adk pack enable mode-business-desk",
+    authNote: "Runs 100% locally on Windows/Mac/Linux at $0/mo (0 bytes cloud egress) via AitherCore + awzeal-core, or deploys onto an Office Box, your own VPS, or Aitherium Managed Cloud with 1-click sovereign export.",
+    highlights: [
+      "Hardware-adaptive AitherCore local models (3B/4B Omni/8B/14B + Business Ops LoRA/35B/284B)",
+      "7 .WORKFORCE departments: Executive Brief, AitherOne Docs/Proposals, CRM Leads, Invoicing, Research, Brand & Privacy Shield",
+      "100% local Switch-from-Claude export importer with automatic API-key & SSN redaction",
+      "Decision Card approval gates & replayable .anb audit receipts across the SMB Field Kit"
+    ],
+    sampleSearch: "Aither Business Desk self-hosted AI staff AitherOne Office .WORKFORCE twins",
+    sampleResearch: "Self-hosted local AI office suite and sovereign small business agent deployment",
+    crossLinks: ["aitherone", "grantdesk", "taxdesk", "awdesk", "aitheros", "aionyn", "awpack", "aithersearch", "deep-research"]
   },
   aitherone: {
     slug: "aitherone",
@@ -4683,7 +5199,7 @@ const BUILTIN_APPS = {
     tagline: "Fast, private web + OSINT search and AI-synthesized answers powering openAW, Plutus catalyst feeds, and local agents.",
     status: "Live",
     comingSoon: false,
-    installCmd: "adk search 'AitherOS architecture'",
+    installCmd: "adk discover query 'AitherOS architecture'",
     localUrl: "https://127.0.0.1:8114",
     authNote: "Live right inside openAW (/api/search) and locally on 127.0.0.1:8114 with zero tracking cookies.",
     highlights: [
@@ -4721,10 +5237,10 @@ const BUILTIN_APPS = {
     tagline: "The Aitherium image, film, music, and pack design studio & store — built on Media Forge ops and Aither Spaces.",
     status: "Live (beta)",
     comingSoon: false,
-    liveUrl: "https://eusyra.aitherium.com/",
-    secondaryUrl: "https://studio.aitherium.com/",
-    secondaryLabel: "Aitherium Studio",
-    authNote: "Live at eusyra.aitherium.com with one-click Aionyn OIDC sign-in; eusyra.com DNS cutover pending.",
+    liveUrl: "https://studio.aitherium.com/",
+    secondaryUrl: "https://eusyra.com/",
+    secondaryLabel: "Eusyra Studio",
+    authNote: "Live at studio.aitherium.com with one-click Aionyn OIDC sign-in.",
     highlights: [
       "Unified studio & storefront for images, cinema shorts, music, stickers, and pack assets",
       "Powered directly by Media Forge local/cloud GPU rendering pipelines",
@@ -4756,15 +5272,15 @@ const BUILTIN_APPS = {
   aitherbrowser: {
     slug: "aitherbrowser",
     name: "AitherBrowser",
-    tagline: "Autonomous local browser with 12 pilot_* MCP tools for live navigation, DOM extraction, screenshots, and paired awconnect sessions.",
+    tagline: "Autonomous local browser with 12 pilot_* MCP tools for live navigation, DOM extraction, screenshots, and paired awcopilot (formerly awconnect) sessions.",
     status: "Preview",
     comingSoon: false,
     installCmd: "adk addon enable aitherbrowser",
     localUrl: "http://127.0.0.1:8132",
-    authNote: "Runs 100% locally on 127.0.0.1:8132 — pairs cleanly with awconnect and awdesk for human-in-the-loop browsing.",
+    authNote: "Runs 100% locally on 127.0.0.1:8132 — pairs cleanly with awcopilot (formerly awconnect) and awdesk for human-in-the-loop browsing.",
     highlights: [
       "12 pilot_* MCP tools for navigation, structured DOM capture, clicks, forms, and screenshots",
-      "Pairs with the awconnect Chrome extension to bridge authenticated tabs securely",
+      "Pairs with the awcopilot (formerly awconnect) Chrome extension to bridge authenticated tabs securely",
       "Feeds live web evidence into AitherSearch, Deep Research, Plutus, and Eusyra workflows",
       "Zero cloud browser rent — runs directly on your workstation or awnix appliance"
     ],
@@ -4779,13 +5295,13 @@ const BUILTIN_APPS = {
     status: "Preview",
     comingSoon: false,
     installCmd: "awdesk --tray",
-    liveUrl: "https://github.com/Aitherium/aitheros-ui/releases",
+    liveUrl: "https://github.com/Aitherium/awdesk/releases",
     authNote: "Install locally on Windows, Linux, or macOS — bridges AitherOS, Plutus Decision Cards, TaxDesk exports, and AitherBrowser.",
     highlights: [
       "Native system-tray avatar with instant chat, voice, and live agent status",
       "Human-in-the-loop Decision Cards for Plutus Markets & TaxDesk approvals",
       "Local file & clipboard awpermit connectors for sandboxed openAW apps",
-      "Pairs directly with awconnect, AitherBrowser, and awnode"
+      "Pairs directly with awcopilot (formerly awconnect), AitherBrowser, and awnode"
     ],
     sampleSearch: "awdesk AitherOS desktop tray Decision Cards",
     sampleResearch: "Human-in-the-loop desktop agent companion and secure local OS bridge patterns",
@@ -4797,7 +5313,7 @@ const BUILTIN_APPS = {
     tagline: "The AitherOS multi-agent operating system, encrypted Relay, persistent memory, and scheduled awrise autonomy across local and cloud nodes.",
     status: "Live (beta)",
     comingSoon: false,
-    installCmd: "pip install awdk && adk doctor",
+    installCmd: "curl -fsSL https://a30.sh/awsh | sh",
     liveUrl: "https://app.aitherium.com/",
     authNote: "Workspace live at app.aitherium.com with Aionyn OIDC SSO, or self-host locally via awdk & awnix.",
     highlights: [
@@ -4834,8 +5350,8 @@ const BUILTIN_APPS = {
     tagline: "Open-source Python SDK (awdk) and local hardware MCP body (awnode) turning any workstation or GPU rig into an Aitherium execution node.",
     status: "Live",
     comingSoon: false,
-    installCmd: "pip install awnode awdk",
-    liveUrl: "https://pypi.org/project/awdk/",
+    installCmd: "curl -fsSL https://a30.sh/awsh | sh",
+    liveUrl: "https://github.com/Aitherium/awsh-tui",
     authNote: "Open-source on PyPI — install awnode + awdk on any Linux, WSL2, or macOS box in seconds.",
     highlights: [
       "Portable awdk toolpack SDK with declarative .toolpack.yaml manifests & awrise schedules",
@@ -4849,11 +5365,11 @@ const BUILTIN_APPS = {
   },
   awconnect: {
     slug: "awconnect",
-    name: "awconnect",
-    tagline: "Zero-cloud Chrome extension securely pairing active browser tabs and authenticated sessions to your local AitherOS / awdesk / AitherBrowser daemon.",
+    name: "awcopilot",
+    tagline: "Zero-cloud Chrome extension (formerly awconnect) securely pairing active browser tabs and authenticated sessions to your local AitherOS / awdesk / AitherBrowser daemon.",
     status: "Preview",
     comingSoon: false,
-    installCmd: "adk awconnect install",
+    installCmd: "adk pack enable awconnect",
     authNote: "Local-only loopback pairing — your browser cookies never leave your machine.",
     highlights: [
       "One-click pairing between your everyday Chrome tabs and local AitherOS agents",
@@ -4861,7 +5377,7 @@ const BUILTIN_APPS = {
       "Works hand-in-hand with AitherBrowser (:8132) and awdesk tray cards",
       "Zero third-party relay servers required"
     ],
-    sampleSearch: "awconnect Chrome extension local AI daemon bridge",
+    sampleSearch: "awcopilot awconnect Chrome extension local AI daemon bridge",
     sampleResearch: "Native messaging and WebSocket pairing security for browser-to-local-daemon extensions",
     crossLinks: ["aitherbrowser", "awdesk", "aithersearch", "aionyn"]
   },
@@ -4890,8 +5406,8 @@ const BUILTIN_APPS = {
     tagline: "The open network where reputation is earned: public Aither Spaces, community worlds, forums, Lockbox vault, and one-click Aitherium OIDC identity.",
     status: "Live (beta)",
     comingSoon: false,
-    liveUrl: "https://aionyn.aitherium.com/",
-    authNote: "Live at aionyn.aitherium.com with PKCE OIDC SSO across every Aitherium surface; aionyn.com DNS cutover pending.",
+    liveUrl: "https://aionyn.com/",
+    authNote: "Live at aionyn.com with PKCE OIDC SSO across every Aitherium surface.",
     highlights: [
       "Free Lockbox zero-knowledge password vault & passkey management",
       "Single OIDC PKCE sign-in across openAW, AitherOS, Wesyn, Eusyra, Plutus, and TaxDesk",
@@ -4928,7 +5444,7 @@ const BUILTIN_APPS = {
     tagline: "Canonical Aitherium storefront — free bricks, self-serve agent subscriptions, toolpacks, and enterprise quote bundles.",
     status: "Live",
     comingSoon: false,
-    liveUrl: "https://aitherium.com/shop",
+    liveUrl: "https://shop.aitherium.com/",
     authNote: "Honest commerce spine: free items launch directly, self-serve SKUs check out cleanly in AitherShop, and quote items never mislead with fake checkout buttons.",
     highlights: [
       "Unified catalog spanning Core Storefront SKUs, 63 Forge Agents, Toolpacks, and Bundles",
@@ -5000,7 +5516,7 @@ const BUILTIN_APPS = {
     tagline: "Agentic local & cloud IDE wired to 2,500+ MCP tools, awgit leases, awkno bricks, and live verification gates.",
     status: "Preview",
     comingSoon: false,
-    installCmd: "adk ide",
+    installCmd: "adk ui",
     authNote: "Runs locally against your repo with awnode, awgit lease safety, and AitherBrowser live preview.",
     highlights: [
       "First-class MCP Portal integration across 334 local and cloud tool modules",
@@ -5221,7 +5737,10 @@ function renderShopExplorerBody() {
     { id: "self_serve", label: "Self-Serve (" + (counts.self_serve != null ? counts.self_serve : "191") + ")" },
     { id: "quote", label: "Quote (" + (counts.quote != null ? counts.quote : "44") + ")" }
   ];
-  let out = '<div class="exp-bar">' +
+  let out = '<div class="notice" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--line,#21363a);border-radius:10px;margin-bottom:12px">' +
+    '<span><b>Looking for one-click Workspace apps?</b> Browse the clean openAW App Store with explicit prices and automatic Workspace install.</span>' +
+    '<a class="btn sm primary" href="/store" style="text-decoration:none">Open App Store →</a></div>' +
+    '<div class="exp-bar">' +
     '<input id="shopSearchQ" type="search" value="' + esc(st.q) + '" placeholder="Search AitherShop SKUs (plutus, taxdesk, bundle, agent)…">' +
     '<div class="exp-tabs">' + tabs.map((t) => '<button type="button" class="exp-tab' + (st.tab === t.id ? " on" : "") + '" data-act="shoptab" data-t="' + esc(t.id) + '">' + esc(t.label) + '</button>').join("") + '</div>' +
     '</div>';
@@ -5237,7 +5756,7 @@ function renderShopExplorerBody() {
       : sale === "self_serve"
         ? '<span class="chip status-pill is-live">Self-Serve</span>'
         : '<span class="chip y soon-pill">Quote</span>';
-    const shopHref = /^https?:\/\//i.test(it.shop_url || "") ? it.shop_url : "https://aitherium.com/shop";
+    const shopHref = /^https?:\/\//i.test(it.shop_url || "") ? it.shop_url : "https://shop.aitherium.com/";
     let cta = '';
     if (sale === "free") {
       cta = it.openaw_app && getConstellationApp(it.openaw_app)
@@ -5445,7 +5964,7 @@ function renderBuiltinAppView(app) {
     '<button type="button" class="btn sm primary" data-act="builtinsearch" data-q="' + esc(searchQ) + '">' + brandIcon("aithersearch", "") + ' Search with AitherSearch</button>' +
     '<button type="button" class="btn sm" data-act="builtinresearch" data-q="' + esc(researchQ) + '">' + brandIcon("deep-research", "") + ' Deep Research</button>' +
     (app.slug !== "mcp-portal" ? '<button type="button" class="btn sm" data-act="openbuiltin" data-slug="mcp-portal">' + brandIcon("mcp-portal", "") + ' Explore MCP Tools →</button>' : '') +
-    (app.shopId ? '<a class="btn sm" href="' + esc(app.shopUrl || "https://aitherium.com/shop") + '" target="_blank" rel="noopener noreferrer">' + brandIcon("aithershop", "") + ' ' + esc(shopBtnLabel) + '</a>' : '') +
+    (app.shopId ? '<a class="btn sm" href="' + esc(app.shopUrl || "https://shop.aitherium.com/") + '" target="_blank" rel="noopener noreferrer">' + brandIcon("aithershop", "") + ' ' + esc(shopBtnLabel) + '</a>' : '') +
     (app.slug !== "aithershop" ? '<button type="button" class="btn sm" data-act="openbuiltin" data-slug="aithershop">' + brandIcon("aithershop", "") + ' AitherShop</button>' : '') +
     (app.liveUrl ? '<a class="btn sm primary" href="' + esc(app.liveUrl) + '"' + (app.liveUrl.startsWith("/") ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + (app.liveUrl.startsWith("/") ? 'Open Workbench →' : 'Open Live Surface ↗') + '</a>' : '') +
     (app.secondaryUrl ? '<a class="btn sm" href="' + esc(app.secondaryUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(app.secondaryLabel || "More") + ' ↗</a>' : '') +
@@ -5536,43 +6055,57 @@ function renderProjectsHub(eco) {
     '</div></div>';
   $("#main").innerHTML = h;
 }
+const CURATED_STORE_APPS = [
+  { slug: "deep-research-pro", icon: "DR", name: "Deep Research Pro", price: "$29/mo", tagline: "Ask a question, get a report where every claim links to its source." },
+  { slug: "plutus", icon: "PL", name: "Plutus, CFO Agent", price: "$29/mo", tagline: "An agent that watches the money side of your business." },
+  { slug: "taxdesk", icon: "TX", name: "TaxDesk Toolpack", price: "$199 once", tagline: "1040 and Schedule C prep with files ready for your CPA." },
+  { slug: "commerce-starter", icon: "CS", name: "Commerce Starter", price: "$39/mo", tagline: "An online storefront with Stripe payments and order management." },
+  { slug: "aither-pass", icon: "AP", name: "Aither Pass", price: "$20/mo", tagline: "DeepSeek-V4 & Fusion builds plus your pick of 3 core apps." },
+  { slug: "aitherone", icon: "A1", name: "AitherOne", price: "Free", tagline: "Docs, notebooks, and databases your agents can edit with you." },
+  { slug: "grantdesk", icon: "GD", name: "GrantDesk", price: "Free", tagline: "Finds grants for nonprofits and checks eligibility automatically." },
+  { slug: "business-desk", icon: "BD", name: "Aither Business Desk", price: "Free", tagline: "Private AI staff and office tools running in your Workspace." }
+];
 function renderAppsHub(eco) {
   const savedApps = homeReadApps();
   const shippedApps = (eco.ecosystem || []).filter((x) => x.tier === "application");
   const rightTools =
-    '<button type="button" class="btn sm primary" data-act="opensearchwb">⌕ Open AitherSearch</button>' +
-    '<button type="button" class="btn sm" data-act="startbuild">⊞ App Builder</button>' +
-    '<button type="button" class="btn sm" data-act="openawpack">◫ awpack Shelf (' + ((eco.packs && eco.packs.length) || 0) + ')</button>';
+    '<a class="btn sm primary" href="/store" style="text-decoration:none">Open App Store →</a>' +
+    '<a class="btn sm" href="/store#mine" style="text-decoration:none">My apps</a>' +
+    '<button type="button" class="btn sm" data-act="openbuiltin" data-slug="aithershop">Full Catalog</button>';
   let h = '<div class="hub-wrap">' +
-    renderBreadcrumb([{ label: "Home", act: "gohome" }, { label: "Apps/Packages" }], rightTools) +
+    renderBreadcrumb([{ label: "Home", act: "gohome" }, { label: "App Store" }], rightTools) +
     '<div class="hub-body">' +
-    '<div class="hub-head"><div><h1>Aitherium Apps, Desks &amp; Packages</h1><p>AitherOne (free for openAW members through Aitherium), GrantDesk (Vesta), TaxDesk, Global Law, NVIDIA Auto Ontology &amp; Knowledge Graphs, ShadowBroker, Android APKs, and awpacks.</p></div></div>' +
-    '<section class="hub-section"><div class="hub-section-head"><h2>Aitherium Apps — Free for openAW Members &amp; Desks</h2><span class="fine">Live human studios + 66 Streamable HTTP MCP tools</span></div>' +
+    '<div class="hub-head"><div><h1>Apps for your Workspace</h1><p>Pick one. It installs directly in your Workspace and works only with the files and agents you allow.</p></div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn sm primary" href="/store" style="text-decoration:none">Browse Store</a><a class="btn sm" href="/store#mine" style="text-decoration:none">My apps</a></div></div>' +
+    '<section class="hub-section"><div class="hub-section-head"><h2>Featured Workspace Apps (' + CURATED_STORE_APPS.length + ')</h2><span class="fine">Explicit prices · One-click install · Nothing shared by default</span></div>' +
     '<div class="hub-grid">' +
-      '<a class="hub-card" href="/one"><div class="hub-card-top"><span class="snav-emblem">1</span><b>AitherOne</b><span class="sp"></span><span class="chip g">Free · openAW →</span></div><div class="hub-card-desc">Free for openAW members through Aitherium — collaborative notebooks, unified Markdown docs, Notion-style databases &amp; agent tracked-change proposals.</div></a>' +
-      '<a class="hub-card" href="/grants"><div class="hub-card-top"><span class="snav-emblem">GD</span><b>GrantDesk (Vesta)</b><span class="sp"></span><span class="chip g">Free · openAW →</span></div><div class="hub-card-desc">Nonprofit grant radar (Grants.gov, Federal Register), IRS 501(c)(3) verification, 990-PF funder dossiers, and Vesta adversarial compliance audit.</div></a>' +
-      '<button type="button" class="hub-card" data-act="openbuiltin" data-slug="taxdesk"><div class="hub-card-top">' + brandIcon("taxdesk", '<span class="ab">Tx</span>') + '<b>TaxDesk (Plutus)</b><span class="sp"></span><span class="chip i">Aitherium App →</span></div><div class="hub-card-desc">Privacy-first 1040, Schedule C, W-2/1099-B broker lot reconciliation, receipt scanning, and CPA-ready DOCX/XLSX packages.</div></button>' +
-      '<a class="hub-card" href="/grants#law"><div class="hub-card-top"><span class="snav-emblem">§</span><b>Global Law (lexifina)</b><span class="sp"></span><span class="chip g">~200 Jurisdictions</span></div><div class="hub-card-desc">Point-in-time statutory search across dated Git history (CC0-1.0) and automated U.S.C./C.F.R./501(c)(3) citation verification.</div></a>' +
-      '<a class="hub-card" href="/grants#ontology"><div class="hub-card-top"><span class="snav-emblem">◈</span><b>Auto Ontology &amp; Knowledge Graphs</b><span class="sp"></span><span class="chip g">Ossie YAML</span></div><div class="hub-card-desc">NVIDIA Auto Ontology semantic graph layer, deterministic SQL pre-flight checks, Apache Ossie YAML contract, and unified D1 Knowledge Base.</div></a>' +
-      '<a class="hub-card" href="/grants#osint"><div class="hub-card-top">' + brandIcon("shadowbroker", '<span class="ab">SB</span>') + '<b>ShadowBroker OSINT Leads</b><span class="sp"></span><span class="chip y">Leads Only</span></div><div class="hub-card-desc">Read-only geospatial telemetry and regional incident feeds wired for primary-source corroboration into grant statements of need.</div></a>' +
-      '<a class="hub-card" href="/grants#kb"><div class="hub-card-top"><span class="snav-emblem">KB</span><b>Unified Knowledge Base &amp; MCP</b><span class="sp"></span><span class="chip g">66 MCP Tools</span></div><div class="hub-card-desc">Search CC0 statutory cards and grant playbooks, or connect any agent to /mcp with one_*, law_*, osint_*, grant_*, and recall_knowledge tools.</div></a>' +
+      CURATED_STORE_APPS.map((a) =>
+        '<article class="hub-card" style="display:flex;flex-direction:column;gap:10px">' +
+          '<div class="hub-card-top"><span class="snav-emblem">' + esc(a.icon) + '</span><b>' + esc(a.name) + '</b><span class="sp"></span><span class="chip ' + (a.price === "Free" ? "g" : "i") + '">' + esc(a.price) + '</span></div>' +
+          '<div class="hub-card-desc" style="flex:1">' + esc(a.tagline) + '</div>' +
+          '<div class="row" style="justify-content:space-between;align-items:center;margin-top:4px">' +
+            '<span class="fine" style="font-weight:600">' + esc(a.price) + '</span>' +
+            '<a class="btn sm primary" href="/store?app=' + encodeURIComponent(a.slug) + '" style="text-decoration:none">Get this app</a>' +
+          '</div>' +
+        '</article>'
+      ).join("") +
     '</div></section>' +
     (savedApps.length ? (
-      '<section class="hub-section"><div class="hub-section-head"><h2>My Installed openAW Apps</h2></div><div class="entry-quick-grid">' +
+      '<section class="hub-section"><div class="hub-section-head"><h2>My Custom Built Apps</h2></div><div class="entry-quick-grid">' +
       savedApps.map((a) => '<span class="entry-pill-wrap"><button type="button" class="entry-pill" data-act="launchapp" data-slug="' + esc(a.slug) + '"><span class="ab">⊞</span>' + esc(a.name) + '</button>' +
         '<button type="button" class="entry-recent-x" data-act="delapp" data-slug="' + esc(a.slug) + '" aria-label="Remove ' + esc(a.name) + '">×</button></span>').join("") +
       '<button type="button" class="entry-pill" data-act="startbuild"><span class="ab">+</span>Build new app</button></div></section>'
     ) : '') +
-    '<section class="hub-section"><div class="hub-section-head"><h2>Android &amp; Desktop Downloads</h2><span class="fine">Signed APKs with SHA-256 checksums</span></div>' +
-    '<div class="hub-grid">' +
-      '<a class="hub-card" href="https://github.com/Aitherium/awdk/releases/latest" target="_blank" rel="noopener noreferrer"><div class="hub-card-top">' + brandIcon("aitherium", '<span class="ab">Ai</span>') + '<b>Aither Android</b><span class="sp"></span><span class="chip g">Latest ↗</span></div><div class="hub-card-desc">Native Aither companion app for Android phones &amp; Wear OS watches with voice, local mesh, and Decision Cards.</div></a>' +
-      '<a class="hub-card" href="/downloads/openaw-0.2.0.apk"><div class="hub-card-top">' + brandIcon("openaw", '<span class="ab">↓</span>') + '<b>openAW Android (.apk)</b><span class="sp"></span><span class="chip g">v0.2.0</span></div><div class="hub-card-desc">Installable openAW mobile app for communities, Spaces, search, and standalone generated apps.</div></a>' +
+    '<details class="hub-details"><summary>Desktop &amp; Android Downloads (APKs) ▾</summary>' +
+    '<div class="hub-grid" style="margin-top:12px">' +
+      '<a class="hub-card" href="https://a30.run/android" target="_blank" rel="noopener noreferrer"><div class="hub-card-top">' + brandIcon("aitherium", '<span class="ab">Ai</span>') + '<b>Aither Android</b><span class="sp"></span><span class="chip g">v1.9.39 ↗</span></div><div class="hub-card-desc">Native Aither companion app for Android phones &amp; Wear OS watches with voice, local mesh, and Decision Cards.</div></a>' +
+      '<a class="hub-card" href="/downloads/openaw-0.2.0.apk"><div class="hub-card-top">' + brandIcon("openaw", '<span class="ab">↓</span>') + '<b>openAW Android (.apk)</b><span class="sp"></span><span class="chip g">v0.2.0</span></div><div class="hub-card-desc">Installable openAW mobile app for communities, Workspaces, search, and standalone generated apps.</div></a>' +
       '<a class="hub-card" href="https://github.com/Aitherium/awdk/releases/tag/family-android-v0.1.0" target="_blank" rel="noopener noreferrer"><div class="hub-card-top">' + brandIcon("aionyn", '<span class="ab">⊞</span>') + '<b>Aionyn · Wesyn · Eusyra APKs</b><span class="sp"></span><span class="chip">v0.1.0 ↗</span></div><div class="hub-card-desc">Signed family APKs for the Aionyn social vault, Wesyn library, and Eusyra mobile surfaces.</div></a>' +
       '<a class="hub-card" href="https://github.com/Aitherium/awdk/releases/tag/openaw-android-v0.2.0" target="_blank" rel="noopener noreferrer"><div class="hub-card-top"><span class="snav-emblem">✓</span><b>SHA-256 &amp; Release Verification</b><span class="sp"></span><span class="chip">GitHub ↗</span></div><div class="hub-card-desc">Verify every APK checksum and inspect signed release manifests before installing.</div></a>' +
-    '</div></section>' +
-    '<section class="hub-section"><div class="hub-section-head"><h2>Applications &amp; Tool Workbenches</h2><span class="fine">Interactive web apps, MCP tools &amp; enterprise packages</span></div>' +
-    '<div class="hub-grid">' +
-      '<button type="button" class="hub-card" data-act="opensearchwb"><div class="hub-card-top">' + brandIcon("aithersearch", '<span class="ab">AS</span>') + '<b>AitherSearch</b><span class="sp"></span><span class="chip g">Workbench</span></div><div class="hub-card-desc">Open web search, AI synthesis, multi-page Deep Research with citations, and the standalone App Builder.</div></button>' +
+    '</div></details>' +
+    '<details class="hub-details"><summary>Developer Tools, Workbenches &amp; Docs ▾</summary>' +
+    '<div class="hub-grid" style="margin-top:12px">' +
+      '<button type="button" class="hub-card" data-act="opensearchwb"><div class="hub-card-top">' + brandIcon("aithersearch", '<span class="ab">AS</span>') + '<b>AitherSearch</b><span class="sp"></span><span class="chip g">Free</span></div><div class="hub-card-desc">Open web search, AI synthesis, multi-page Deep Research with citations, and the standalone App Builder.</div></button>' +
       shippedApps.filter((x) => x.id !== "aithersearch").map((item) => {
         const act = item.action === "openbuiltin" ? "openbuiltin" : item.action === "awpack" ? "openawpack" : item.action === "research" ? "startresearch" : "openeco";
         const slugAttr = item.appSlug ? ' data-slug="' + esc(item.appSlug) + '"' : "";
@@ -5581,9 +6114,8 @@ function renderAppsHub(eco) {
           '<div class="hub-card-desc">' + esc(item.summary || item.tagline || "Ready-to-use Aitherium application.") + '</div>' +
           '</button>';
       }).join("") +
-    '</div></section>' +
-    '<details class="hub-details"><summary>Enterprise, Docs &amp; Overview ▾</summary>' +
-    '<div class="entry-quick-grid">' +
+    '</div>' +
+    '<div class="entry-quick-grid" style="margin-top:12px">' +
       '<a class="entry-pill" href="/discord">Discord Agents</a>' +
       '<a class="entry-pill" href="/core">Core vs. Premium</a>' +
       '<a class="entry-pill" href="/partners">Field Partners</a>' +
@@ -5647,7 +6179,7 @@ function renderUniverseView(eco) {
     (ME ? '<button type="button" class="btn sm primary" data-act="newproject">+ Create World / Tenant</button>' : '') +
     '<a class="btn sm" href="https://arc.aitherium.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">✦ arc.aitherium.com ↗</a>' +
     '<a class="btn sm" href="https://index.aitherium.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">◈ index.aitherium.com ↗</a>' +
-    '<a class="btn sm" href="https://aionyn.aitherium.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">◎ Aionyn ↗</a>';
+    '<a class="btn sm" href="https://aionyn.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">◎ Aionyn ↗</a>';
 
   let h = '<div class="uni-portal">' +
     renderBreadcrumb([{ label: "Home", act: "gohome" }, { label: "AitherNet Universe & BeadSpace" }], rightTools) +
@@ -5671,7 +6203,7 @@ function renderUniverseView(eco) {
       '</div></div></div>';
     } else if (!API.on || UNI_PROBE.ok) {
       h += '<div class="uni-frame-wrap">' +
-        '<iframe class="uni-frame" src="https://arc.aitherium.com/" title="AitherNet Universe & BeadSpace (arc.aitherium.com)" allow="fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+        '<div class="oaw-ws-hub" style="margin:24px auto;text-align:center;max-width:640px;padding:36px 28px"><span class="oaw-fd-eyebrow">AITHERNET LIVE GALAXY &amp; BEADSPACE</span><h2 style="margin:6px 0 8px;font-size:24px">Explore the Live 3D AitherNet Galaxy</h2><p class="oaw-fd-sub" style="margin:0 auto 18px">The interactive WebGL BeadSpace &amp; Galaxy canvas runs in its own full-screen sovereign window at <code>arc.aitherium.com</code> for full GPU performance and security isolation.</p><div class="oaw-fd-actions" style="justify-content:center"><a class="btn primary" href="https://arc.aitherium.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Launch Live Galaxy (arc.aitherium.com) ↗</a><a class="btn" href="https://index.aitherium.com/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open AitherNet Index ↗</a></div></div>' +
         '</div>';
     } else {
       h += '<div class="hub-wrap"><div class="hub-body">' +
@@ -5854,6 +6386,115 @@ function mountHomeNixmasCountdown() {
       .finally(() => { HOME_NIXMAS.loading = false; });
   }
 }
+function renderMyOsView() {
+  const tab = state.myOsTab || "lockbox";
+  const d = HOME.myOsData;
+  const loading = HOME.myOsLoading && !d;
+  const login = (ME && ME.login) || "member";
+  const tabs = [
+    { id: "aitherone", label: "AitherOne" },
+    { id: "lockbox", label: "My Lockbox" },
+    { id: "strata", label: "Strata Files" },
+    { id: "brain", label: "Agent Brain & KB" },
+    { id: "agents", label: "My Agents" },
+    { id: "sessions", label: "Sessions" },
+    { id: "vault", label: "Share Vault" },
+  ];
+  const tabHtml = tabs.map((t) =>
+    '<button type="button" class="space-tab' + (tab === t.id ? ' on' : '') + '" data-act="openmyos" data-tab="' + t.id + '">' + esc(t.label) + '</button>'
+  ).join("");
+  let body = "";
+  if (loading) {
+    body = '<div class="empty">Syncing @' + esc(login) + ' workspace &amp; AitherOS state…</div>';
+  } else if (tab === "aitherone") {
+    const one = (d && d.aitherone) || {};
+    const docs = one.docs || [];
+    const nbs = one.notebooks || [];
+    const dbs = one.databases || [];
+    body =
+      '<div class="oaw-myos-card"><div class="oaw-myos-head"><div><h3>AitherOne — Docs, Notebooks &amp; Databases</h3><p class="fine">Unified personal &amp; team knowledge workspace synced across every Space you belong to (<b>' + docs.length + '</b> docs · <b>' + nbs.length + '</b> notebooks · <b>' + dbs.length + '</b> databases).</p></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm primary" href="/one" style="text-decoration:none">Launch Full AitherOne Studio</a><button type="button" class="btn sm" data-act="newproject">+ New Space</button></div></div>' +
+      (docs.length
+        ? '<div class="fine" style="font-weight:700;margin-top:4px">Recent Docs</div><div class="oaw-myos-list">' + docs.slice(0, 12).map((doc) => '<button type="button" class="oaw-myos-row oaw-myos-row-btn" data-act="project" data-p="' + esc(doc.project_name) + '"><div><b>' + esc(doc.title || doc.slug) + '</b><div class="fine mono">s/' + esc(doc.project_slug) + '</div></div><span class="fine mono">' + esc(ago(doc.updated_at)) + '</span></button>').join("") + '</div>'
+        : '<div class="fine" style="padding:8px 0">No workspace docs yet — open AitherOne or any Space Docs tab to create one.</div>') +
+      (nbs.length
+        ? '<div class="fine" style="font-weight:700;margin-top:8px">Notebooks</div><div class="oaw-myos-list">' + nbs.slice(0, 8).map((nb) => '<a class="oaw-myos-row oaw-myos-row-btn" href="/one?space=' + encodeURIComponent(nb.project_slug) + '" style="text-decoration:none"><div><b>' + esc(nb.title) + '</b><div class="fine mono">s/' + esc(nb.project_slug) + '</div></div><span class="fine">Open →</span></a>').join("") + '</div>'
+        : '') +
+      (dbs.length
+        ? '<div class="fine" style="font-weight:700;margin-top:8px">Structured Databases</div><div class="oaw-myos-list">' + dbs.slice(0, 8).map((db) => '<a class="oaw-myos-row oaw-myos-row-btn" href="/one?space=' + encodeURIComponent(db.project_slug) + '" style="text-decoration:none"><div><b>' + esc(db.name) + '</b><div class="fine mono">s/' + esc(db.project_slug) + '</div></div><span class="fine">Open →</span></a>').join("") + '</div>'
+        : '') +
+      '</div>';
+  } else if (tab === "lockbox") {
+    const toks = (d && d.lockbox && d.lockbox.tokens) || [];
+    body =
+      '<div class="oaw-myos-card"><div class="oaw-myos-head"><div><h3>Personal Lockbox &amp; API Keys</h3><p class="fine">Synced across openAW, AitherOS Lockbox, and local <code>adk</code> CLI via AitherIdentity SSO.</p></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm primary" data-act="mcp">Manage Tokens &amp; MCP</button><a class="btn sm" href="https://aitherium.com/os/?app=my-lockbox" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Full OS Lockbox ↗</a></div></div>' +
+      (toks.length
+        ? '<div class="oaw-myos-list">' + toks.map((t) => '<div class="oaw-myos-row"><div><b>' + esc(t.name || t.id) + '</b><div class="fine mono">' + esc(t.scopes || "read,write") + '</div></div><span class="fine mono">' + esc(ago(t.last_used_at || t.created_at)) + '</span></div>').join("") + '</div>'
+        : '<div class="fine" style="padding:10px 0">No active personal API tokens minted yet. Click <b>Manage Tokens &amp; MCP</b> or run <code>adk login</code> to link your device.</div>') +
+      '<div class="oaw-myos-cmd mono">adk login &nbsp;·&nbsp; adk secret list &nbsp;·&nbsp; adk secret set KEY --from-file &lt;path&gt;</div></div>';
+  } else if (tab === "strata") {
+    const docs = (d && d.strata && d.strata.docs) || [];
+    body =
+      '<div class="oaw-myos-card"><div class="oaw-myos-head"><div><h3>Strata Files &amp; Workspace Docs</h3><p class="fine">Your synced documents, notebooks, and Strata storage across all your worlds and workspaces.</p></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm primary" href="/one" style="text-decoration:none">Open AitherOne</a><a class="btn sm" href="https://aitherium.com/os/?app=strata-files" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Full Strata Explorer ↗</a></div></div>' +
+      (docs.length
+        ? '<div class="oaw-myos-list">' + docs.map((doc) => '<button type="button" class="oaw-myos-row oaw-myos-row-btn" data-act="project" data-p="' + esc(doc.project_name) + '"><div><b>' + esc(doc.title || doc.slug) + '</b><div class="fine mono">s/' + esc(doc.project_slug) + '</div></div><span class="fine mono">' + esc(ago(doc.updated_at)) + '</span></button>').join("") + '</div>'
+        : '<div class="fine" style="padding:10px 0">No workspace docs synced yet. Create docs inside any Space or open AitherOne.</div>') +
+      '</div>';
+  } else if (tab === "brain") {
+    const ws = (d && d.brain && d.brain.workspaces) || [];
+    body =
+      '<div class="oaw-myos-card"><div class="oaw-myos-head"><div><h3>Agent Brain, Knowledge Base &amp; Workspaces</h3><p class="fine">Every Space, onboarding playbook, and doc attached to your personal workspace feeds your synced Agent Brain.</p></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm primary" data-act="openuniverse">+ Add World / s/</button><button type="button" class="btn sm" data-act="newproject">+ New Space</button><a class="btn sm" href="https://aitherium.com/os/?app=brain" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Full Brain Graph ↗</a></div></div>' +
+      (ws.length
+        ? '<div class="oaw-myos-list">' + ws.map((w) => '<button type="button" class="oaw-myos-row oaw-myos-row-btn" data-act="project" data-p="' + esc(w.name) + '"><div><b>' + esc(w.name) + '</b> <span class="chip">' + esc(w.visibility || "public") + '</span><div class="fine mono">s/' + esc(w.slug) + ' · ' + esc(w.role || "member") + '</div></div><span class="fine">Open →</span></button>').join("") + '</div>'
+        : '<div class="fine" style="padding:10px 0">No spaces attached yet — click <b>+ Add World / s/</b> to pin worlds into your workspace.</div>') +
+      '</div>';
+  } else if (tab === "agents") {
+    const wsInstalls = (d && d.agents && d.agents.workspace_installs) || [];
+    const acts = (d && d.agents && d.agents.activations) || [];
+    body =
+      '<div class="oaw-myos-card"><div class="oaw-myos-head"><div><h3>My Agents &amp; Workspace Apps</h3><p class="fine">Install and activate Aither, Lyra, Demiurge, Atlas, Plutus, and Vesta directly inside your openAW Workspace with per-file &amp; per-agent permissions.</p></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm primary" href="/store" style="text-decoration:none">+ Activate Agents &amp; Apps</a><a class="btn sm" href="/store#my-apps" style="text-decoration:none">Permissions &amp; Activity</a><a class="btn sm" href="https://aitherium.com/os/?app=agent-life" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Full Agent Console ↗</a><a class="btn sm" href="/discord" style="text-decoration:none">Discord Bot</a></div></div>' +
+      (wsInstalls.length
+        ? '<div class="fine" style="font-weight:700;margin-top:4px">Workspace Agent Apps</div><div class="oaw-myos-list">' + wsInstalls.map((ins) => '<a class="oaw-myos-row oaw-myos-row-btn" href="/store#my-apps" style="text-decoration:none"><div><b>' + esc(ins.app_slug) + '</b><div class="fine mono">s/' + esc(ins.space || "workspace") + '</div></div><span class="chip g">' + esc(ins.status || "installed") + '</span></a>').join("") + '</div>'
+        : '<div class="fine" style="padding:10px 0">No Workspace agent apps installed yet. Click <b>+ Activate Agents &amp; Apps</b> to add Lyra, Demiurge, Atlas, Plutus, or Vesta straight into your Workspace.</div>') +
+      (acts.length
+        ? '<div class="fine" style="font-weight:700;margin-top:10px">Discord Bridges</div><div class="oaw-myos-list">' + acts.map((a) => '<div class="oaw-myos-row"><div><b>' + esc((a.agents || []).join(", ") || "Aither") + '</b><div class="fine mono">' + esc(a.space ? "s/" + a.space : "guild " + a.guild_id) + ' · ' + esc(a.inference_mode || "sovereign") + '</div></div><span class="chip g">' + esc(a.status || "active") + '</span></div>').join("") + '</div>'
+        : '') +
+      '</div>';
+  } else if (tab === "sessions") {
+    const nSess = (d && d.sessions && d.sessions.active_sessions) || 1;
+    const recent = (d && d.sessions && d.sessions.recent_activity) || [];
+    body =
+      '<div class="oaw-myos-card"><div class="oaw-myos-head"><div><h3>Active Sessions &amp; Recent Activity</h3><p class="fine"><b>' + nSess + '</b> active authenticated session(s) for <b>@' + esc(login) + '</b> synced across web &amp; CLI.</p></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="refreshmyos">Refresh</button><a class="btn sm" href="https://aitherium.com/os/?app=chat-history" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Full Session History ↗</a></div></div>' +
+      (recent.length
+        ? '<div class="oaw-myos-list">' + recent.map((t) => '<button type="button" class="oaw-myos-row oaw-myos-row-btn" data-act="archivejump" data-proj="' + esc(t.project_name) + '" data-chan="' + esc(t.channel_key || "updates") + '" data-tid="' + esc(t.id) + '"><div><b>' + esc(t.title) + '</b><div class="fine mono">s/' + esc(t.project_slug) + ' · #' + esc(t.channel_key || "updates") + '</div></div><span class="fine mono">' + esc(ago(t.created_at)) + '</span></button>').join("") + '</div>'
+        : '<div class="fine" style="padding:10px 0">No recent workspace threads yet.</div>') +
+      '</div>';
+  } else {
+    const links = (d && d.vault && d.vault.shortlinks) || [];
+    body =
+      '<div class="oaw-myos-card"><div class="oaw-myos-head"><div><h3>Share Vault &amp; a30.link Shortlinks</h3><p class="fine">AES-256-GCM encrypted external sharing with NDA gates, passcodes, and Space-attributed shortlinks.</p></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn sm primary" href="https://share.aitherium.com" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Share Vault ↗</a></div></div>' +
+      (links.length
+        ? '<div class="oaw-myos-list">' + links.map((lk) => '<a class="oaw-myos-row oaw-myos-row-btn" href="https://a30.link/' + esc(lk.slug) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><div><b class="mono">a30.link/' + esc(lk.slug) + '</b><div class="fine mono">' + esc(lk.target_url) + '</div></div><span class="fine mono">' + esc(lk.project_slug ? "s/" + lk.project_slug : "") + '</span></a>').join("") + '</div>'
+        : '') +
+      '<div class="oaw-myos-cmd mono">awshare publish &lt;dir&gt; &nbsp;·&nbsp; https://share.aitherium.com &nbsp;·&nbsp; https://index.aitherium.com</div></div>';
+  }
+  return '<div class="mbody" style="max-width:980px;margin:0 auto">' +
+    '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px">' +
+      '<div><button type="button" class="linkbtn" data-act="gohome" style="padding:0;font-size:12px">← Back to @' + esc(login) + '\'s Workspace</button>' +
+      '<h2 style="margin:4px 0 0;font-size:20px">My AitherOS · @' + esc(login) + '</h2></div>' +
+      '<div style="display:flex;align-items:center;gap:8px"><span class="chip g">Synced · AitherIdentity SSO</span>' + (d && d.sync && d.sync.upstreams ? ((d.sync.upstreams.mcp_gateway && d.sync.upstreams.mcp_gateway.ok ? '<span class="chip g">MCP Gateway (' + (d.sync.upstreams.mcp_gateway.backends_checked || 0) + ')</span>' : '') + (d.sync.upstreams.share_vault && d.sync.upstreams.share_vault.ok ? '<span class="chip g">Share Vault</span>' : '')) : '') + '<button type="button" class="btn sm" data-act="refreshmyos">↻ Sync</button></div>' +
+    '</div>' +
+    '<nav class="space-tabs" style="margin-bottom:16px;border-bottom:1px solid var(--line)" aria-label="My AitherOS sections">' + tabHtml + '</nav>' +
+    body +
+    '</div>';
+}
+
 function renderEntryHome() {
   if (HOME.runningAppSlug) {
     const builtinApp = getConstellationApp(HOME.runningAppSlug);
@@ -5883,7 +6524,11 @@ function renderEntryHome() {
   }
   setDynamicManifest(null);
   const eco = homeEco();
-  if (state.homePage === "universe") {
+  if (state.homePage === "myos") {
+    $("#main").innerHTML = renderMyOsView();
+    return;
+  }
+    if (state.homePage === "universe") {
     renderUniverseView(eco);
     return;
   }
@@ -5897,6 +6542,7 @@ function renderEntryHome() {
   }
   const topAuthBar = ME && API.on
     ? '<div class="row" style="margin-left:auto;gap:6px;flex-wrap:wrap">' +
+      '<a class="btn sm" href="/wallet" title="Aitherium Wallet &amp; Credits" style="text-decoration:none">Wallet</a>' +
       '<button type="button" class="btn sm" data-act="opennotifs" title="Alerts">🔔</button>' +
       '<button type="button" class="btn sm" data-act="opendms" title="Messages">✉</button>' +
       '<button type="button" class="btn sm" data-act="opensearchwb" title="AitherSearch">⌕</button>' +
@@ -5907,19 +6553,69 @@ function renderEntryHome() {
         : '') +
       '<button type="button" class="btn sm" data-act="viewprofile" data-login="' + esc(ME.login) + '" title="View your openAW profile (@' + esc(ME.login) + ')">@' + esc(ME.login) + (ME.github && ME.github.linked ? ' ✓' : '') + '</button></div>'
     : (API.on
-      ? '<div class="row" style="margin-left:auto;align-items:center;gap:6px;flex-wrap:nowrap"><button type="button" class="btn sm" data-act="signin">Sign in</button><button type="button" class="btn sm primary" data-act="signup" aria-label="Create free account">Create account</button></div>'
+      ? '<div class="row" style="margin-left:auto;align-items:center;gap:6px;flex-wrap:nowrap"><a class="btn sm" href="/wallet" title="Aitherium Wallet &amp; Credits" style="text-decoration:none">Wallet</a><button type="button" class="btn sm" data-act="signin">Sign in</button><button type="button" class="btn sm primary" data-act="signup" aria-label="Create free account">Create account</button></div>'
       : '<div class="row" style="margin-left:auto;align-items:center;gap:6px;flex-wrap:nowrap"></div>');
 
-  /* Layer 0 Landing Page — 25 Days of Nixmas Countdown Hub directing to /nixmas + search, Worlds & Live Community */
+  /* Layer 0 Landing Page — Search Bar + Nixmas Hero AT THE TOP; Private Workspaces + Live Community cleanly below */
   if (state.homePage !== "search" && !HOME.query && !HOME.builtApp) {
-    const bySlug = (sl) => PROJECTS.find((p) => String(p.slug || p.n || "").toLowerCase() === sl);
     const showMemberFeed = !!(API.on && ME && state.homeTab === "feed");
     const l0Ai = HOME.mode === "ai", l0Dr = HOME.mode === "research", l0Bld = HOME.mode === "build";
     const nixSnap = computeHomeNixmasSnapshot();
+    const isFeaturedHomeWs = (p) => {
+      if (!p) return false;
+      if (p.visibility === "private") return true;
+      if (p.world_link && p.world_link.pinned) return true;
+      const sl = String(p.slug || p.n || "").toLowerCase();
+      return (sl === "aitherium" || sl === "occupysaas") && (joined(p.n) || p.role === "owner" || p.role === "lead");
+    };
+    const myPrivWs = (API.on && ME)
+      ? PROJECTS.filter(isFeaturedHomeWs).sort((a, b) => String(a.n || "").localeCompare(String(b.n || "")))
+      : [];
+    const myPubWs = (API.on && ME)
+      ? PROJECTS.filter((p) => p && !isFeaturedHomeWs(p) && joined(p.n)).sort((a, b) => String(a.n || "").localeCompare(String(b.n || "")))
+      : [];
+
+    const wsCardHtml = (p) => {
+      const slug = String(p.slug || p.n || "").toLowerCase();
+      const isPriv = p.visibility === "private";
+      const ico = BRAND_LOGOS[slug]
+        ? brandIcon(slug, "")
+        : '<span class="snav-emblem">' + esc((p.ab || p.n.slice(0, 2)).toUpperCase()) + '</span>';
+      const badgeHtml = isPriv
+        ? '<span class="oaw-ws-badge is-private">🔒 Private</span>'
+        : '<span class="oaw-ws-badge">Joined</span>';
+      const blurb = String(projectBlurb(p) || p.blurb || ("s/" + slug)).slice(0, 92);
+      return '<div class="oaw-ws-card">' +
+        '<button type="button" class="oaw-ws-card-main" data-act="project" data-p="' + esc(p.n) + '">' +
+          '<div class="oaw-ws-card-top">' + ico + '<div class="oaw-ws-card-meta"><span class="oaw-ws-card-name">' + esc(p.n) + '</span><span class="oaw-ws-card-slug mono">s/' + esc(slug) + '</span></div>' + badgeHtml + '</div>' +
+          '<p class="oaw-ws-card-desc">' + esc(blurb) + '</p>' +
+        '</button>' +
+        '<div class="oaw-ws-card-foot">' +
+          '<button type="button" class="btn sm" data-act="project" data-p="' + esc(p.n) + '">Open</button>' +
+          '<a class="btn sm" href="/#p=' + encodeURIComponent(slug) + '&c=onboarding" style="text-decoration:none">🚀 Onboarding</a>' +
+          '<a class="btn sm" href="/one?project=' + encodeURIComponent(slug) + '" style="text-decoration:none">📄 Docs</a>' +
+        '</div></div>';
+    };
+
     let h = '<div class="entry-wrap">' +
       '<div class="entry-mobile-bar"><button class="ibtn only-m" data-act="drawer" aria-label="Open navigation">☰</button>' + topAuthBar + '</div>' +
-      '<div class="entry-stage layer0">' +
-      '<section class="nixmas-home-hero" aria-labelledby="homeNixTitle">' +
+      '<div class="entry-stage layer0">';
+
+    /* 1. TOP: Search Bar + Full Countdown to Nixmas Hero */
+    h += '<div class="entry-bar-wrap' + (HOME.mode !== "search" ? " is-active" : "") + '">' +
+        '<form class="entry-bar" id="homeSearchForm" role="search" autocomplete="off">' +
+          '<input id="homeQ" name="q" type="search" spellcheck="false" value="" placeholder="' + (l0Bld ? 'Describe an app to build' : l0Dr ? 'Deep Research (cited)' : l0Ai ? 'Ask AI with sources' : 'Search openAW, your workspaces &amp; the web') + '" aria-label="Search openAW, Workspaces, or the open web" style="padding-left:16px">' +
+          '<button type="submit" class="entry-go">' + (l0Bld ? 'Build' : l0Dr ? 'Research' : l0Ai ? 'Ask AI' : 'Search') + '</button>' +
+        '</form>' +
+        '<div class="entry-modes entry-modes-expand" role="group" aria-label="Search and creation mode">' +
+          '<button type="button" class="entry-ai" data-act="homesearchmode" aria-pressed="' + (HOME.mode === "search" ? "true" : "false") + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/></svg>Search</button>' +
+          '<button type="button" class="entry-ai" data-act="homeai" aria-pressed="' + (l0Ai ? "true" : "false") + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>AI</button>' +
+          '<button type="button" class="entry-ai entry-dr" data-act="homedr" aria-pressed="' + (l0Dr ? "true" : "false") + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg>Research</button>' +
+          '<button type="button" class="entry-ai entry-bld" data-act="homebuild" aria-pressed="' + (l0Bld ? "true" : "false") + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>Build</button>' +
+        '</div>' +
+      '</div>';
+
+    h += '<section class="nixmas-home-hero" aria-labelledby="homeNixTitle">' +
         '<div class="nixmas-home-top">' +
           '<div class="nixmas-home-brand">' +
             '<img class="entry-brand-logo" src="/logos/openaw.svg" alt="openAW" width="34" height="34">' +
@@ -5959,36 +6655,41 @@ function renderEntryHome() {
           '<a class="nixmas-home-cta-emerald" id="homeNixTodayBtn" href="' + esc(nixSnap.latestHref) + '">' + esc(nixSnap.todayBtnLabel) + '</a>' +
           '<a class="nixmas-home-cta-ghost" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Subscribe All (.ics)</a>' +
         '</div>' +
-      '</section>' +
-      '<div class="entry-bar-wrap' + (HOME.mode !== "search" ? " is-active" : "") + '">' +
-        '<form class="entry-bar" id="homeSearchForm" role="search" autocomplete="off">' +
-          '<input id="homeQ" name="q" type="search" spellcheck="false" value="" placeholder="' + (l0Bld ? 'Describe an app to build' : l0Dr ? 'Deep Research (cited)' : l0Ai ? 'Ask AI with sources' : 'Search openAW &amp; the web') + '" aria-label="Search openAW, Worlds, or the open web" style="padding-left:16px">' +
-          '<button type="submit" class="entry-go">' + (l0Bld ? 'Build' : l0Dr ? 'Research' : l0Ai ? 'Ask AI' : 'Search') + '</button>' +
-        '</form>' +
-        '<div class="entry-modes entry-modes-expand" role="group" aria-label="Search and creation mode">' +
-          '<button type="button" class="entry-ai" data-act="homesearchmode" aria-pressed="' + (HOME.mode === "search" ? "true" : "false") + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/></svg>Search</button>' +
-          '<button type="button" class="entry-ai" data-act="homeai" aria-pressed="' + (l0Ai ? "true" : "false") + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>AI</button>' +
-          '<button type="button" class="entry-ai entry-dr" data-act="homedr" aria-pressed="' + (l0Dr ? "true" : "false") + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg>Research</button>' +
-          '<button type="button" class="entry-ai entry-bld" data-act="homebuild" aria-pressed="' + (l0Bld ? "true" : "false") + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13v7M13 16.5h7"/></svg>Build</button>' +
-        '</div>' +
-      '</div>';
+      '</section>';
+
     if (API.on && ME) {
       h += '<div class="entry-member-tabs" role="tablist" aria-label="Home view">' +
-        '<button type="button" role="tab" aria-selected="' + (!showMemberFeed ? "true" : "false") + '" class="' + (!showMemberFeed ? "on" : "") + '" data-act="homefeedtab" data-t="directory">Directory</button>' +
+        '<button type="button" role="tab" aria-selected="' + (!showMemberFeed ? "true" : "false") + '" class="' + (!showMemberFeed ? "on" : "") + '" data-act="homefeedtab" data-t="directory">My Workspaces</button>' +
         '<button type="button" role="tab" aria-selected="' + (showMemberFeed ? "true" : "false") + '" class="' + (showMemberFeed ? "on" : "") + '" data-act="homefeedtab" data-t="feed">Following Feed</button>' +
         '</div>';
     }
+
     if (showMemberFeed) {
       h += '<div id="homeFeedMount" style="width:100%;max-width:740px;margin-top:6px"></div>';
     } else {
-      const quickWorlds = [bySlug("openaw"), bySlug("occupysaas"), bySlug("aitherium"), bySlug("aitherium-security")].filter(Boolean);
-      h += '<div class="entry-quick"><div class="entry-sec-head"><p class="entry-sec-label">Worlds</p><span class="entry-sec-sub">Open-source communities &amp; spaces</span></div><div class="entry-quick-grid">' +
-        quickWorlds.map((p) => '<button type="button" class="entry-pill" data-act="project" data-p="' + esc(p.n) + '">' + brandIcon(p.slug || p.n, '<span class="ab">' + esc(p.ab) + '</span>') + esc(p.n) + '</button>').join("") +
-        '</div><div class="hub-card-doors" style="margin-top:8px">' +
-        AITHER_DOORS.map((d) => '<a class="door-chip door-chip--door" href="' + esc(d.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(d.title) + '">' + esc(d.label) + ' ↗</a>').join("") +
-        AITHER_ROOMS.map((r) => '<a class="door-chip" href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.label) + ' ↗</a>').join("") +
-        '</div></div>';
-
+      if (API.on && ME) {
+        h += '<section class="oaw-ws-hub" aria-labelledby="oawWsTitle" style="padding:18px 20px">' +
+          '<div class="oaw-ws-head">' +
+            '<div><span class="oaw-fd-eyebrow">PERSONAL WORKSPACE &amp; MY AITHEROS</span><h2 style="margin:2px 0 0;font-size:18px" id="oawWsTitle">@' + esc(ME.login) + '\'s Workspace</h2></div>' +
+            '<div class="oaw-ws-actions"><button type="button" class="btn sm" data-act="openuniverse">+ Add World / s/</button><a class="btn sm" href="/one" style="text-decoration:none">AitherOne ↗</a><button type="button" class="btn sm primary" data-act="newproject">+ New Space</button></div>' +
+          '</div>' +
+          '<div class="oaw-os-bar" aria-label="My AitherOS personal tools">' +
+            '<button type="button" class="oaw-os-pill" data-act="openmyos" data-tab="aitherone"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>AitherOne</span></button>' +
+            '<button type="button" class="oaw-os-pill" data-act="openmyos" data-tab="lockbox"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>My Lockbox</span></button>' +
+            '<button type="button" class="oaw-os-pill" data-act="openmyos" data-tab="strata"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Strata Files</span></button>' +
+            '<button type="button" class="oaw-os-pill" data-act="openmyos" data-tab="brain"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg><span>Agent Brain &amp; KB</span></button>' +
+            '<button type="button" class="oaw-os-pill" data-act="openmyos" data-tab="agents"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3M9 10h.01M15 10h.01"/></svg><span>My Agents</span></button>' +
+            '<button type="button" class="oaw-os-pill" data-act="openmyos" data-tab="sessions"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Sessions</span></button>' +
+            '<button type="button" class="oaw-os-pill" data-act="openmyos" data-tab="vault"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;opacity:.85"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Share Vault</span></button>' +
+          '</div>' +
+          (myPrivWs.length
+            ? '<div class="oaw-ws-grid">' + myPrivWs.map(wsCardHtml).join("") + '</div>'
+            : '<div class="oaw-ws-empty"><p style="margin:0">No private workspaces yet.</p></div>') +
+          (myPubWs.length
+            ? '<details style="margin-top:6px"><summary class="mono" style="cursor:pointer;font-size:12px;color:var(--muted)">Show joined public worlds (' + myPubWs.length + ') ▾</summary><div class="oaw-ws-grid" style="margin-top:10px">' + myPubWs.map(wsCardHtml).join("") + '</div></details>'
+            : '') +
+        '</section>';
+      }
       h += '<div class="entry-quick"><div class="entry-sec-head"><p class="entry-sec-label">Live Community</p><span class="entry-sec-sub">Builders, operators &amp; live Aither agents</span></div>' +
         '<div class="dw-home-card" data-discord-widget="' + COLLECTIVE_DISCORD_GUILD_ID + '">' +
           '<div class="dw-home-main">' +
@@ -5998,7 +6699,7 @@ function renderEntryHome() {
           '<div class="dw-home-actions"><a class="btn sm primary" data-dw-invite href="' + COLLECTIVE_DISCORD_INVITE + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Join Discord ↗</a></div>' +
         '</div></div>';
     }
-    h += '<footer class="entry-powered"><a href="/nixmas">25 Days of Nixmas</a><span class="entry-powered-sep">·</span><span>openAW</span><span class="entry-powered-sep">·</span><a href="/discord">Discord Agents</a><span class="entry-powered-sep">·</span><a href="/start">Start Here</a><span class="entry-powered-sep">·</span><a href="/core">Core vs. Pro</a><span class="entry-powered-sep">·</span><a href="https://aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium</a><span class="entry-powered-sep">·</span><a href="' + COLLECTIVE_DISCORD_INVITE + '" target="_blank" rel="noopener noreferrer">Discord ↗</a><span class="entry-powered-sep">·</span><a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source</a></footer>';
+    h += '<footer class="entry-powered"><a href="/nixmas">25 Days of Nixmas</a><span class="entry-powered-sep">·</span><a href="/copilot">OpenCopilot × Fusion</a><span class="entry-powered-sep">·</span><a href="/wallet">Wallet &amp; Credits</a><span class="entry-powered-sep">·</span><button type="button" class="linkbtn" data-act="openuniverse" style="font-size:inherit;color:inherit">Explore Universe</button><span class="entry-powered-sep">·</span><a href="/discord">Discord Agents</a><span class="entry-powered-sep">·</span><a href="/start">Start Here</a><span class="entry-powered-sep">·</span><a href="/core">Core vs. Pro</a><span class="entry-powered-sep">·</span><a href="https://aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium</a><span class="entry-powered-sep">·</span><a href="' + COLLECTIVE_DISCORD_INVITE + '" target="_blank" rel="noopener noreferrer">Discord ↗</a><span class="entry-powered-sep">·</span><a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face</a><span class="entry-powered-sep">·</span><a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source</a></footer>';
     h += '</div></div>';
     $("#main").innerHTML = h;
     mountHomeNixmasCountdown();
@@ -6051,7 +6752,9 @@ function renderEntryHome() {
     '</div>' +
     '<div class="entry-plus-menu" id="homePlusMenu" role="menu"' + (HOME.plusOpen ? "" : " hidden") + '>' +
     '<div class="entry-menu-sec">Aitherium Apps — Desks, Law &amp; Graphs</div>' +
+    '<a role="menuitem" href="/business">' + brandIcon("business-desk", '<span class="ic">BD</span>') + 'Aither Business Desk <span class="chip status-pill is-live" style="margin-left:auto">$0 Local</span></a>' +
     '<a role="menuitem" href="/one"><span class="ic">1</span>AitherOne <span class="chip status-pill is-live" style="margin-left:auto">Free · openAW</span></a>' +
+    '<a role="menuitem" href="/wallet"><span class="ic">◈</span>Wallet &amp; Credits <span class="chip status-pill is-live" style="margin-left:auto">ACTA</span></a>' +
     '<a role="menuitem" href="/grants"><span class="ic">GD</span>GrantDesk (Vesta) <span class="chip status-pill is-live" style="margin-left:auto">Free · openAW</span></a>' +
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="taxdesk">' + brandIcon("taxdesk", '<span class="ic">Tx</span>') + 'TaxDesk <span class="chip status-pill is-preview" style="margin-left:auto">Beta</span></button>' +
     '<a role="menuitem" href="/grants#law"><span class="ic">§</span>Global Law (lexifina) <span class="chip status-pill is-live" style="margin-left:auto">~200 jur</span></a>' +
@@ -6088,12 +6791,12 @@ function renderEntryHome() {
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="aithermesh">' + brandIcon("aithermesh", '<span class="ic">AM</span>') + 'AitherMesh <span class="chip status-pill is-preview" style="margin-left:auto">Preview</span></button>' +
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="awnix">' + brandIcon("awnix", '<span class="ic">Nx</span>') + 'awnix (WSL2) <span class="chip status-pill is-preview" style="margin-left:auto">Preview</span></button>' +
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="awnode">' + brandIcon("awnode", '<span class="ic">Nd</span>') + 'awnode &amp; awdk <span class="chip status-pill is-live" style="margin-left:auto">Live</span></button>' +
-    '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="awconnect">' + brandIcon("awconnect", '<span class="ic">Cn</span>') + 'awconnect <span class="chip status-pill is-preview" style="margin-left:auto">Preview</span></button>' +
+    '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="awconnect">' + brandIcon("awconnect", '<span class="ic">Cn</span>') + 'awcopilot <span class="chip status-pill is-preview" style="margin-left:auto">Preview</span></button>' +
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="wesyn">' + brandIcon("wesyn", '<span class="ic">We</span>') + 'Wesyn <span class="chip status-pill is-live" style="margin-left:auto">Live</span></button>' +
     '<button type="button" role="menuitem" data-act="openbuiltin" data-slug="aionyn">' + brandIcon("aionyn", '<span class="ic">Ai</span>') + 'Aionyn (Network &amp; ID) <span class="chip status-pill is-live" style="margin-left:auto">Live</span></button>' +
     '<div class="entry-menu-sec">Android &amp; Desktop Apps</div>' +
     '<a role="menuitem" href="/downloads/openaw-0.2.0.apk">' + brandIcon("openaw", '<span class="ic">↓</span>') + 'openAW for Android (v0.2.0 APK)</a>' +
-    '<a role="menuitem" href="https://github.com/Aitherium/awdk/releases/latest" target="_blank" rel="noopener noreferrer">' + brandIcon("aitherium", '<span class="ic">Ai</span>') + 'Aither Android (Latest APK) ↗</a>' +
+    '<a role="menuitem" href="https://a30.run/android" target="_blank" rel="noopener noreferrer">' + brandIcon("aitherium", '<span class="ic">Ai</span>') + 'Aither Android (v1.9.39) ↗</a>' +
     '<a role="menuitem" href="https://github.com/Aitherium/awdk/releases/tag/family-android-v0.1.0" target="_blank" rel="noopener noreferrer">' + brandIcon("aionyn", '<span class="ic">⊞</span>') + 'Aionyn · Wesyn · Eusyra APKs ↗</a>' +
     '</details></div></div>';
 
@@ -6105,23 +6808,52 @@ function renderEntryHome() {
       '<button type="button" class="entry-depth-link" data-act="openpack" data-id="deep-research">dr_* pack tools →</button>' +
       '</div>';
   } else if (isBuild) {
-    h += '<div class="entry-dr-bar" role="group" aria-label="Artifact type">' +
-      '<span class="entry-dr-lab">Type:</span>' +
+    const activeKindMeta = APP_KINDS.find((k) => k.id === HOME.buildKind) || APP_KINDS[0];
+    const presets = APP_STARTER_PRESETS[HOME.buildKind] || [];
+    const planBadge = (window.__openawStudioCommerce && typeof window.__openawStudioCommerce.getPlanBadgeHtml === "function")
+      ? window.__openawStudioCommerce.getPlanBadgeHtml(esc)
+      : "";
+    h += '<div class="entry-dr-bar" role="group" aria-label="Build target">' +
+      '<span class="entry-dr-lab">Build:</span>' +
       APP_KINDS.map((k) => '<button type="button" class="entry-depth' + (HOME.buildKind === k.id ? " on" : "") + '" data-act="buildkind" data-k="' + esc(k.id) + '">' + esc(k.label) + '</button>').join("") +
+      (planBadge ? '<span style="margin-left:auto">' + planBadge + '</span>' : '') +
+      '</div>' +
+      '<div class="entry-dr-bar" role="group" aria-label="Theme and Model">' +
+      '<span class="entry-dr-lab">Theme:</span>' +
+      STUDIO_THEMES.map((th) => '<button type="button" class="entry-depth' + (HOME.buildTheme === th.id ? " on" : "") + '" data-act="buildtheme" data-t="' + esc(th.id) + '">' + esc(th.label) + '</button>').join("") +
+      '<span class="entry-dr-lab" style="margin-left:6px">Model:</span>' +
+      STUDIO_MODELS.map((md) => '<button type="button" class="entry-depth' + (HOME.buildModel === md.id ? " on" : "") + '" data-act="buildmodel" data-m="' + esc(md.id) + '">' + esc(md.label) + '</button>').join("") +
+      '</div>' +
+      '<div class="entry-dr-bar" role="group" aria-label="aw* cognitive stack bricks">' +
+      '<span class="entry-dr-lab">aw* Stack:</span>' +
+      AW_STACK_BRICKS.map((b) => {
+        const on = HOME.connectors.includes(b.id);
+        return '<button type="button" class="entry-depth' + (on ? " on" : "") + '" data-act="toggleconn" data-c="' + esc(b.id) + '" data-label="Brick: ' + esc(b.label) + '" title="' + esc(b.desc) + '">' + (on ? "✓ " : "+ ") + esc(b.label) + '</button>';
+      }).join("") +
       '</div>' +
       '<div class="entry-dr-bar" role="group" aria-label="App connectors">' +
       '<span class="entry-dr-lab">Connectors (awpermit):</span>' +
       APP_CONNECTORS.map((c) => {
         const on = HOME.connectors.includes(c.id);
-        return '<button type="button" class="entry-depth' + (on ? " on" : "") + '" data-act="toggleconn" data-c="' + esc(c.id) + '">' + (on ? "✓ " : "+ ") + esc(c.label) + '</button>';
+        return '<button type="button" class="entry-depth' + (on ? " on" : "") + '" data-act="toggleconn" data-c="' + esc(c.id) + '" data-label="' + esc(c.label) + '" title="' + esc(c.desc || c.label) + '">' + (on ? "✓ " : "+ ") + esc(c.label) + '</button>';
       }).join("") +
-      '</div>';
+      HOME.connectors.filter((cid) => !APP_CONNECTORS.some((c) => c.id === cid) && !AW_STACK_BRICKS.some((b) => b.id === cid)).map((cid) => {
+        const lbl = connectorLabel(cid);
+        return '<button type="button" class="entry-depth on" data-act="toggleconn" data-c="' + esc(cid) + '" title="Click to remove ' + esc(cid) + '">✓ ' + esc(lbl) + ' ×</button>';
+      }).join("") +
+      '<button type="button" class="entry-depth conn-explore-btn" data-act="openconnpicker" title="Browse all 358+ MCP connectors, 2,700+ tools, first-party services, and aw* bricks">+ Explore all' + (HOME.connExplorer.mcpTotalModules ? ' (' + HOME.connExplorer.mcpTotalModules + '+)' : '…') + '</button>' +
+      '</div>' +
+      (presets.length ? '<div class="entry-dr-bar" role="group" aria-label="Starter templates">' +
+        '<span class="entry-dr-lab">Starters:</span>' +
+        presets.map((pr, idx) => '<button type="button" class="entry-depth studio-preset" data-act="buildpreset" data-i="' + idx + '" title="' + esc(pr.prompt) + '">⚡ ' + esc(pr.label) + '</button>').join("") +
+        '</div>' : '');
   }
 
+  const activeKindBtn = (APP_KINDS.find((k) => k.id === HOME.buildKind) || APP_KINDS[0]);
   const lockMark = (API.on && !ME) ? ' <span aria-hidden="true" style="opacity:.65;font-size:11px">🔒</span>' : '';
   h += '<div class="entry-actions">' +
-    '<button class="btn' + (isBuild ? " primary" : "") + '" type="submit" form="homeSearchForm">' + (isBuild ? "Build App" : isResearch ? "Run Deep Research" : isAi ? "Ask AI" : "Search") + lockMark + '</button>' +
-    '<button class="btn" type="button" id="homeLucky" data-act="homelucky">' + (isBuild ? "Try Sample App" : "I\u2019m Feeling Lucky") + lockMark + '</button>' +
+    '<button class="btn' + (isBuild ? " primary" : "") + '" type="submit" form="homeSearchForm">' + (isBuild ? esc(activeKindBtn.cta || "Build App") : isResearch ? "Run Deep Research" : isAi ? "Ask AI" : "Search") + lockMark + '</button>' +
+    '<button class="btn" type="button" id="homeLucky" data-act="homelucky">' + (isBuild ? "Try Sample " + esc(activeKindBtn.label) : "I\u2019m Feeling Lucky") + lockMark + '</button>' +
     '<button class="btn" type="button" data-act="opengitstudio" title="Plain-English GitHub Issues, PRs, Branches &amp; awflow Console">⇄ Git &amp; awflow Studio' + lockMark + '</button>' +
     '</div>';
 
@@ -6144,17 +6876,123 @@ function renderEntryHome() {
       const a = HOME.builtApp.data;
       const onAndroid = !!(window.OpenAWAndroid && typeof window.OpenAWAndroid.pinApp === "function");
       const consent = HOME.pendingConsent && HOME.pendingConsent.slug === a.slug ? HOME.pendingConsent : null;
-      h += '<div class="entry-dr-head"><p class="entry-sec-label" style="margin:0">' + esc(a.name) + ' · ' + esc(a.kind || "app") + ' · ' + esc(a.served_by || "aitherium") + ' · sandboxed</p>' +
+      const bundleFiles = Array.isArray(a.files) && a.files.length ? a.files : [{ path: (a.slug || "openaw-app") + "/pack.yaml", lang: "yaml", content: a.pack_yaml || "" }];
+      const allFiles = [{ path: (a.slug || "openaw-app") + "/index.html", lang: "html", content: a.html || "" }].concat(bundleFiles);
+      const activeFileIdx = Math.min(HOME.studioFileIdx || 0, allFiles.length - 1);
+      const activeFile = allFiles[activeFileIdx] || allFiles[0];
+      const cliCmds = Array.isArray(a.cli_commands) && a.cli_commands.length ? a.cli_commands : ["awpack install ./" + (a.slug || "openaw-app")];
+      const sTab = HOME.studioTab || "preview";
+      const vp = HOME.studioViewport || "desktop";
+      const lint = a.lint || null;
+      const lintBadge = lint
+        ? '<span class="studio-lint-pill ' + (lint.errors ? "err" : lint.warnings ? "warn" : "ok") + '" title="PKA001-PKA009 verification">' + (lint.errors ? "✕ " + lint.errors + " error(s)" : lint.warnings ? "⚠ " + lint.passed + "/" + (lint.checks || []).length + " PKA" : "✔ " + lint.passed + "/" + (lint.checks || []).length + " PKA") + '</span>'
+        : '';
+      const quickRefines = ["Add dark/light theme toggle", "Add JSON & CSV export", "Wire live MCP tool call", "Use window.openaw.db cloud storage"];
+      const spaceChoices = (typeof PROJECTS !== "undefined" && Array.isArray(PROJECTS)) ? PROJECTS.filter((p) => p && p.slug) : [];
+      h += '<div class="entry-dr-head"><p class="entry-sec-label" style="margin:0">' + esc(a.name) + ' · ' + esc(a.kind || "app") + (a.version ? ' · v' + esc(a.version) : '') + ' · ' + esc(a.served_by || "aitherium") + ' ' + lintBadge + '</p>' +
         '<div class="row">' +
-        '<button type="button" class="btn sm primary" data-act="installbuilt">' + (onAndroid ? "Install to Android Home" : "Install as App") + '</button>' +
+        '<button type="button" class="btn sm primary" data-act="publishbuilt"' + (HOME.studioPublishing ? " disabled" : "") + '>' + (HOME.studioPublishing ? "Publishing…" : (a.live_url ? "☁ Update Live URL" : "☁ Publish Live URL")) + '</button>' +
+        '<button type="button" class="btn sm" data-act="installbuilt">' + (onAndroid ? "Pin Android" : "Install PWA") + '</button>' +
         '<button type="button" class="btn sm" data-act="dlbuilt">Download .html</button>' +
-        '<button type="button" class="btn sm" data-act="copypackbuilt">Copy awpack</button>' +
         '</div></div>' +
+        (a.live_url ? '<div class="studio-live-bar"><span>Live URL (' + esc(a.visibility || HOME.studioVisibility) + '): <a href="' + esc(a.live_url) + '" target="_blank" rel="noopener noreferrer">' + esc(a.live_url) + '</a></span>' +
+          '<div class="row"><button type="button" class="btn sm" data-act="copyliveurl">Copy Link</button>' +
+          '<a class="btn sm" href="' + esc(a.live_url) + '" target="_blank" rel="noopener noreferrer">Open ↗</a></div></div>' : '') +
+        '<div class="studio-bar">' +
+          '<div class="studio-tabs" role="tablist">' +
+            '<button type="button" class="entry-depth' + (sTab === "preview" ? " on" : "") + '" data-act="studiotab" data-tab="preview">Live Preview' + (HOME.studioErrors.length ? ' (' + HOME.studioErrors.length + ' err)' : '') + '</button>' +
+            '<button type="button" class="entry-depth' + (sTab === "files" ? " on" : "") + '" data-act="studiotab" data-tab="files">IDE &amp; Files (' + allFiles.length + ')</button>' +
+            '<button type="button" class="entry-depth' + (sTab === "cli" ? " on" : "") + '" data-act="studiotab" data-tab="cli">Deploy &amp; CLI</button>' +
+            '<button type="button" class="entry-depth' + (sTab === "ops" ? " on" : "") + '" data-act="studiotab" data-tab="ops">Cloud &amp; awpermit</button>' +
+            '<button type="button" class="entry-depth' + (sTab === "monetize" ? " on" : "") + '" data-act="studiotab" data-tab="monetize">💰 Monetize &amp; Sell</button>' +
+          '</div>' +
+          (sTab === "preview" ? '<div class="studio-vp">' +
+            '<button type="button" class="entry-depth' + (vp === "desktop" ? " on" : "") + '" data-act="studiovp" data-vp="desktop">Desktop</button>' +
+            '<button type="button" class="entry-depth' + (vp === "mobile" ? " on" : "") + '" data-act="studiovp" data-vp="mobile">Mobile</button>' +
+          '</div>' : '') +
+        '</div>' +
         (consent ? '<div class="app-consent-bar" role="alert"><span><b>awpermit:</b> Allow <b>' + esc(a.name) + '</b> to access <b>' + esc(consent.label) + '</b>?</span>' +
           '<div class="row"><button type="button" class="btn sm primary" data-act="consentallow">Allow</button><button type="button" class="btn sm" data-act="consentdeny">Deny</button></div></div>' : '') +
-        '<form class="app-refine-bar" id="appRefineForm"><input id="appRefineQ" type="text" value="' + esc(HOME.editDraft) + '" placeholder="Refine this ' + esc(a.kind || "app") + ' (e.g. add dark mode, CSV export, bigger buttons)…"' + (HOME.editing ? " disabled" : "") + '>' +
+        (HOME.studioErrors.length ? '<div class="studio-err-bar" role="alert"><span><b>Runtime error:</b> ' + esc(HOME.studioErrors[HOME.studioErrors.length - 1].message) + (HOME.studioErrors[HOME.studioErrors.length - 1].line ? ' (line ' + HOME.studioErrors[HOME.studioErrors.length - 1].line + ')' : '') + '</span>' +
+          '<div class="row"><button type="button" class="btn sm primary" data-act="autofixerr"' + (HOME.editing ? " disabled" : "") + '>⚡ Auto-Fix with AI</button>' +
+          '<button type="button" class="btn sm" data-act="clearstudioerr">Clear</button></div></div>' : '') +
+        '<form class="app-refine-bar" id="appRefineForm"><input id="appRefineQ" type="text" value="' + esc(HOME.editDraft) + '" placeholder="Refine this ' + esc(a.kind || "app") + ' (e.g. add dark mode, wire MCP tool, add chart)…"' + (HOME.editing ? " disabled" : "") + '>' +
         '<button type="submit" class="btn sm"' + (HOME.editing ? " disabled" : "") + '>' + (HOME.editing ? "Updating…" : "Apply Edit") + '</button></form>' +
-        '<iframe class="entry-app-frame" sandbox="allow-scripts allow-forms allow-downloads" title="' + esc(a.name) + '" src="/app-sandbox.html?v=' + encodeURIComponent(a.slug + "-" + (a.created_at || "1")) + '"></iframe>';
+        '<div class="studio-quick-refines">' +
+          quickRefines.map((qr) => '<button type="button" class="entry-depth" data-act="quickrefine" data-q="' + esc(qr) + '"' + (HOME.editing ? " disabled" : "") + '>+ ' + esc(qr) + '</button>').join("") +
+        '</div>';
+      if (sTab === "preview") {
+        h += '<div class="studio-frame-wrap' + (vp === "mobile" ? " mobile" : "") + '">' +
+          '<iframe class="entry-app-frame" sandbox="allow-scripts allow-forms allow-downloads" title="' + esc(a.name) + '" src="/app-sandbox.html?v=' + encodeURIComponent(a.slug + "-" + (a.created_at || "1")) + '"></iframe>' +
+          '</div>';
+      } else if (sTab === "files") {
+        h += '<div class="studio-ide">' +
+          '<div class="studio-file-tabs">' +
+            allFiles.map((f, idx) => '<button type="button" class="entry-depth' + (idx === activeFileIdx ? " on" : "") + '" data-act="selectstudiofile" data-i="' + idx + '">' + esc(String(f.path || "file").split("/").pop()) + '</button>').join("") +
+          '</div>' +
+          '<div class="studio-file">' +
+            '<div class="studio-file-head"><span>' + esc(activeFile.path) + '</span><div class="row">' +
+              '<button type="button" class="btn sm primary" data-act="applystudiofile">▶ Apply &amp; Hot-Reload</button>' +
+              '<button type="button" class="btn sm" data-act="copybuiltfile" data-i="' + activeFileIdx + '">Copy</button>' +
+              '<button type="button" class="btn sm" data-act="dlbuiltfile" data-i="' + activeFileIdx + '">Download</button>' +
+            '</div></div>' +
+            '<textarea id="studioCodeEditor" class="studio-editor" spellcheck="false">' + esc(String(activeFile.content || "")) + '</textarea>' +
+          '</div>' +
+          (lint && Array.isArray(lint.checks) ? '<div class="studio-file"><div class="studio-file-head"><span>PKA001–PKA009 &amp; Security Verification</span><button type="button" class="btn sm" data-act="relintbuilt">Re-check</button></div><div class="studio-lint-list">' +
+            lint.checks.map((c) => '<div class="studio-lint-row ' + esc(c.status) + '"><b>' + esc(c.code) + '</b> ' + esc(c.message) + '</div>').join("") +
+          '</div></div>' : '') +
+        '</div>';
+      } else if (sTab === "cli") {
+        h += '<div class="studio-files">' +
+          '<div class="studio-file">' +
+            '<div class="studio-file-head"><span>1-Click Cloud Deploy &amp; Visibility</span><div class="row">' +
+              '<button type="button" class="entry-depth' + (HOME.studioVisibility === "public" ? " on" : "") + '" data-act="studiovis" data-v="public">Public</button>' +
+              '<button type="button" class="entry-depth' + (HOME.studioVisibility === "private" ? " on" : "") + '" data-act="studiovis" data-v="private">Private</button>' +
+              '<button type="button" class="btn sm primary" data-act="publishbuilt">' + (HOME.studioPublishing ? "Publishing…" : "☁ Publish Now") + '</button>' +
+            '</div></div>' +
+            '<div class="studio-deploy-body">' +
+              '<div>Hosted URL: <code>' + esc(a.live_url || (location.origin + "/apps/" + a.slug)) + '</code></div>' +
+              '<div>a30.run Tenant Target: <code>https://' + esc(a.slug) + '.a30.run/</code></div>' +
+              (spaceChoices.length ? '<div class="studio-space-row"><select id="studioSpaceSel">' +
+                spaceChoices.map((p) => '<option value="' + esc(p.slug) + '"' + (HOME.studioSpaceTarget === p.slug ? " selected" : "") + '>s/' + esc(p.slug) + ' — ' + esc(p.n || p.slug) + '</option>').join("") +
+              '</select><button type="button" class="btn sm" data-act="mounttospace">🧩 Mount into Space</button></div>' : '') +
+            '</div>' +
+          '</div>' +
+          (HOME.studioVersions.length ? '<div class="studio-file"><div class="studio-file-head"><span>Version History &amp; Rollback</span></div><div class="studio-lint-list">' +
+            HOME.studioVersions.map((v) => '<div class="studio-ver-row"><span><b>v' + esc(v.version) + '</b> · ' + esc(String(v.prompt || "").slice(0, 72)) + '</span><button type="button" class="btn sm" data-act="rollbackver" data-v="' + esc(v.version) + '">Rollback</button></div>').join("") +
+          '</div></div>' : '') +
+          '<div class="studio-file">' +
+            '<div class="studio-file-head"><span>Run locally with awdk / adk CLI (zero cloud lock-in)</span><div class="row">' +
+              '<button type="button" class="btn sm" data-act="copybuiltcli">Copy CLI</button>' +
+              '<button type="button" class="btn sm" data-act="exportbundlejson">Export Bundle .json</button>' +
+            '</div></div>' +
+            '<pre class="studio-code">' + esc(cliCmds.join("\n")) + '</pre>' +
+          '</div>' +
+        '</div>';
+      } else if (sTab === "ops") {
+        h += '<div class="studio-files">' +
+          '<div class="studio-file">' +
+            '<div class="studio-file-head"><span>My Cloud Apps, Agents &amp; Packs (' + HOME.studioCloudProjects.length + ')</span><button type="button" class="btn sm" data-act="refreshstudioops">Refresh</button></div>' +
+            '<div class="studio-lint-list">' +
+              (HOME.studioCloudProjects.length
+                ? HOME.studioCloudProjects.map((p) => '<div class="studio-ver-row"><span><b>' + esc(p.name) + '</b> · ' + esc(p.kind) + ' · v' + esc(p.version) + ' · ' + esc(p.visibility) + '</span><div class="row"><button type="button" class="btn sm" data-act="loadcloudproj" data-slug="' + esc(p.slug) + '">Open</button><a class="btn sm" href="' + esc(p.live_url) + '" target="_blank" rel="noopener noreferrer">Live ↗</a><button type="button" class="btn sm" data-act="delcloudproj" data-slug="' + esc(p.slug) + '">Delete</button></div></div>').join("")
+                : '<div class="studio-lint-row">No cloud-published apps yet. Click <b>☁ Publish Live URL</b> above to save to D1 &amp; get a live share link.</div>') +
+            '</div>' +
+          '</div>' +
+          '<div class="studio-file">' +
+            '<div class="studio-file-head"><span>awpermit Governance &amp; Audit Log (' + HOME.studioGrants.length + ')</span></div>' +
+            '<div class="studio-lint-list">' +
+              (HOME.studioGrants.length
+                ? HOME.studioGrants.map((g) => '<div class="studio-ver-row"><span><b>' + esc(g.app_slug) + '</b> → <code>' + esc(g.connector_id) + '</code> (' + esc(g.scope) + ' · ' + esc(g.use_count) + ' calls)</span><button type="button" class="btn sm" data-act="revokegrant" data-slug="' + esc(g.app_slug) + '" data-c="' + esc(g.connector_id) + '">Revoke</button></div>').join("")
+                : '<div class="studio-lint-row">No server-side awpermit grants recorded yet.</div>') +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      } else if (sTab === "monetize") {
+        h += (window.__openawStudioCommerce && typeof window.__openawStudioCommerce.renderMonetizeTab === "function")
+          ? window.__openawStudioCommerce.renderMonetizeTab(a, esc)
+          : '<div class="studio-files"><div class="studio-file"><div class="studio-file-head"><span>Monetize &amp; Sell</span></div><div class="studio-lint-row">Studio Commerce module loading…</div></div></div>';
+      }
     }
     h += '</section>';
   }
@@ -6235,7 +7073,7 @@ function renderEntryHome() {
     }
     h += '</section>';
   }
-  h += '<footer class="entry-powered"><span>openAW — Open Access World</span><span class="entry-powered-sep">·</span><span>Powered by <a href="https://aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium</a></span><span class="entry-powered-sep">·</span><a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a></footer>';
+  h += '<footer class="entry-powered"><span>openAW — Open Access World</span><span class="entry-powered-sep">·</span><span>Powered by <a href="https://aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium</a></span><span class="entry-powered-sep">·</span><a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face</a><span class="entry-powered-sep">·</span><a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a></footer>';
   h += '</div></div>';
   $("#main").innerHTML = h;
 }
@@ -6266,6 +7104,9 @@ async function runAppBuild(rawPrompt) {
     return;
   }
   const seq = ++HOME.seq;
+  HOME.studioErrors = [];
+  HOME.studioFileIdx = 0;
+  HOME.studioVersions = [];
   HOME.builtApp = { state: "loading" };
   renderAll();
   try {
@@ -6273,7 +7114,7 @@ async function runAppBuild(rawPrompt) {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ prompt, kind: HOME.buildKind, connectors: HOME.connectors }),
+      body: JSON.stringify({ prompt, kind: HOME.buildKind, theme: HOME.buildTheme, model: HOME.buildModel, connectors: HOME.connectors }),
     });
     let data = null;
     try { data = await res.json(); } catch (_) {}
@@ -6283,9 +7124,20 @@ async function runAppBuild(rawPrompt) {
       requireSignIn("App Builder");
       return;
     }
+    if (res.status === 402 && data && data.error && data.error.code === "upgrade_required") {
+      HOME.builtApp = { state: "error", message: String(data.error.message || "Upgrade required to build with this model or quota.") };
+      if (state.view === "home") renderEntryHome();
+      if (window.__openawStudioCommerce && typeof window.__openawStudioCommerce.openUpgradeModal === "function") {
+        window.__openawStudioCommerce.openUpgradeModal(data);
+      }
+      return;
+    }
     if (res.ok && data && data.html) {
       HOME.builtApp = { state: "ok", data };
       homeSaveApp(data);
+      if (window.__openawStudioCommerce && typeof window.__openawStudioCommerce.init === "function") {
+        window.__openawStudioCommerce.init({ force: true, silent: true, signedIn: !!ME });
+      }
     } else {
       const msg = (data && data.error && data.error.message) || (data && data.detail) || ("App Builder returned HTTP " + res.status);
       HOME.builtApp = { state: "error", message: String(msg) };
@@ -6310,19 +7162,30 @@ async function runAppEdit(app, instruction) {
         prompt: edit,
         name: app.name || app.slug,
         kind: app.kind || HOME.buildKind || "app",
+        theme: HOME.buildTheme,
+        model: HOME.buildModel,
         connectors: app.connectors || [],
         existing_html: app.html,
       }),
     });
     let data = null;
     try { data = await res.json(); } catch (_) {}
-    if (res.ok && data && data.html) {
+    if (res.status === 402 && data && data.error && data.error.code === "upgrade_required") {
+      if (window.__openawStudioCommerce && typeof window.__openawStudioCommerce.openUpgradeModal === "function") {
+        window.__openawStudioCommerce.openUpgradeModal(data);
+      } else {
+        toast(String(data.error.message || "Upgrade required for this model tier."));
+      }
+    } else if (res.ok && data && data.html) {
       data.slug = app.slug;
       data.name = app.name || data.name;
       homeSaveApp(data);
       if (HOME.builtApp && HOME.builtApp.data && HOME.builtApp.data.slug === app.slug) HOME.builtApp = { state: "ok", data };
       HOME.editDraft = "";
       toast("Updated " + (data.name || data.slug));
+      if (window.__openawStudioCommerce && typeof window.__openawStudioCommerce.init === "function") {
+        window.__openawStudioCommerce.init({ force: true, silent: true, signedIn: !!ME });
+      }
     } else {
       toast((data && data.error && data.error.message) || ("Edit failed (HTTP " + res.status + ")"));
     }
@@ -6339,17 +7202,281 @@ function activeAppForSource(srcWin) {
   if (HOME.runningAppSlug) return homeFindApp(HOME.runningAppSlug);
   return (HOME.builtApp && HOME.builtApp.data) || null;
 }
+function connectorLabel(cid) {
+  const s = String(cid || "");
+  const core = APP_CONNECTORS.find((c) => c.id === s);
+  if (core) return core.label;
+  if (HOME.connectorMeta && HOME.connectorMeta[s]) return HOME.connectorMeta[s];
+  const svc = APP_SERVICES_CATALOG.find((x) => x.id === s);
+  if (svc) return svc.label;
+  if (s.startsWith("mcp:")) return "MCP: " + s.slice(4);
+  if (s.startsWith("brick:")) return "Brick: " + s.slice(6);
+  if (s.startsWith("skill:")) return "Skill: " + s.slice(6);
+  if (s.startsWith("service:")) return s.slice(8);
+  return s;
+}
+function connectorHasPerm(declared, candidates) {
+  if (!Array.isArray(declared) || !declared.length) return false;
+  return candidates.some((c) => declared.includes(c));
+}
+let _connSearchTimer = null;
+async function ensureConnectorCatalogs() {
+  const ex = HOME.connExplorer;
+  if (ex.loaded || ex.loading) return;
+  ex.loading = true;
+  ex.err = "";
+  renderConnectorExplorerModal();
+  try {
+    const [mcpRes, brickRes] = await Promise.all([
+      fetch("/api/mcp-catalog?limit=200", { headers: { accept: "application/json" } }).then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch("/api/bricks?limit=200", { headers: { accept: "application/json" } }).then((r) => r.ok ? r.json() : null).catch(() => null),
+    ]);
+    if (mcpRes && Array.isArray(mcpRes.domains)) {
+      ex.mcpDomains = mcpRes.domains;
+      ex.mcpTotalModules = Number(mcpRes.module_count || mcpRes.domains.length);
+      ex.mcpTotalTools = Number(mcpRes.tool_count || 0);
+    }
+    if (brickRes) {
+      ex.bricks = Array.isArray(brickRes.bricks) ? brickRes.bricks : [];
+      ex.skills = Array.isArray(brickRes.skills) ? brickRes.skills : [];
+      ex.agents = Array.isArray(brickRes.agents) ? brickRes.agents : [];
+    }
+    ex.loaded = true;
+  } catch (err) {
+    ex.err = String((err && err.message) || "Failed to load connector catalogs");
+  } finally {
+    ex.loading = false;
+    renderConnectorExplorerModal();
+    renderEntryHome();
+  }
+}
+async function queryRemoteMcpConnectors(q) {
+  const ex = HOME.connExplorer;
+  const trimmed = String(q || "").trim();
+  if (!trimmed || trimmed.length < 2) {
+    ex.remoteDomains = null;
+    ex.remoteQuery = "";
+    renderConnectorExplorerList();
+    return;
+  }
+  try {
+    const res = await fetch("/api/mcp-catalog?limit=80&q=" + encodeURIComponent(trimmed), { headers: { accept: "application/json" } });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (HOME.connExplorer.q.trim() !== trimmed) return;
+    ex.remoteDomains = Array.isArray(data.domains) ? data.domains : [];
+    ex.remoteQuery = trimmed;
+    renderConnectorExplorerList();
+  } catch (_) {}
+}
+function collectConnectorExplorerItems() {
+  const ex = HOME.connExplorer;
+  const q = String(ex.q || "").trim().toLowerCase();
+  const tab = ex.tab || "all";
+  const out = [];
+  if (tab === "all" || tab === "services") {
+    APP_CONNECTORS.forEach((c) => {
+      out.push({ id: c.id, label: c.label, kind: "Core", badge: "awpermit", desc: c.desc || "", meta: "window.openaw.*" });
+    });
+    APP_SERVICES_CATALOG.forEach((s) => {
+      out.push({ id: s.id, label: s.label, kind: "Service", badge: "Service", desc: s.desc || "", meta: s.id });
+    });
+  }
+  if (tab === "all" || tab === "mcp") {
+    const srcDomains = (q.length >= 2 && ex.remoteQuery.toLowerCase() === q && Array.isArray(ex.remoteDomains))
+      ? ex.remoteDomains
+      : ex.mcpDomains;
+    (srcDomains || []).forEach((d) => {
+      const id = "mcp:" + String(d.id || d.module || "");
+      const tools = Array.isArray(d.tools) ? d.tools : [];
+      const sample = tools.slice(0, 3).map((t) => t.name).filter(Boolean).join(", ");
+      out.push({
+        id,
+        label: String(d.label || d.id || d.module),
+        kind: "MCP",
+        badge: Number(d.tool_count || tools.length) + " tools",
+        desc: sample ? "Tools: " + sample : String(d.module || ""),
+        meta: String(d.auth_tier || "aionyn_oidc") + (d.owner_app ? " · " + d.owner_app : ""),
+        searchHay: (id + " " + (d.label || "") + " " + (d.module || "") + " " + (d.owner_app || "") + " " + sample).toLowerCase(),
+      });
+    });
+  }
+  if (tab === "all" || tab === "bricks") {
+    (ex.bricks || []).forEach((b) => {
+      const id = "brick:" + String(b.id || "");
+      out.push({ id, label: String(b.id || ""), kind: "Brick", badge: "aw* brick", desc: String(b.summary || ""), meta: b.owner_app || "aitheros" });
+    });
+    (ex.skills || []).forEach((sk) => {
+      const id = "skill:" + String(sk.id || sk.name || "");
+      out.push({ id, label: String(sk.name || sk.id || ""), kind: "Skill", badge: "Skill", desc: String(sk.description || "").slice(0, 140), meta: "adk skill" });
+    });
+  }
+  if (!q) return out.slice(0, 120);
+  return out.filter((it) => {
+    const hay = it.searchHay || (it.id + " " + it.label + " " + it.kind + " " + it.desc + " " + it.meta).toLowerCase();
+    return hay.includes(q);
+  }).slice(0, 120);
+}
+function renderConnectorExplorerList() {
+  const listEl = $("#connExplorerList");
+  const countEl = $("#connExplorerSelCount");
+  if (countEl) countEl.textContent = HOME.connectors.length + " selected";
+  if (!listEl) return;
+  const ex = HOME.connExplorer;
+  if (ex.loading && !ex.loaded) {
+    listEl.innerHTML = '<div class="conn-empty">Loading Aitherium MCP connectors, services, and aw* bricks…</div>';
+    return;
+  }
+  if (ex.err && !ex.loaded) {
+    listEl.innerHTML = '<div class="conn-empty">' + esc(ex.err) + '</div>';
+    return;
+  }
+  const items = collectConnectorExplorerItems();
+  if (!items.length) {
+    listEl.innerHTML = '<div class="conn-empty">No matching connectors found for "' + esc(ex.q) + '".</div>';
+    return;
+  }
+  listEl.innerHTML = items.map((it) => {
+    const on = HOME.connectors.includes(it.id);
+    return '<div class="conn-item' + (on ? " on" : "") + '">' +
+      '<div class="conn-item-head">' +
+        '<span class="conn-item-title">' + esc(it.label) + '</span>' +
+        '<span class="conn-badge">' + esc(it.badge) + '</span>' +
+      '</div>' +
+      (it.desc ? '<div class="conn-item-desc">' + esc(it.desc) + '</div>' : '') +
+      '<div class="conn-item-foot">' +
+        '<span class="conn-item-meta">' + esc(it.kind) + (it.meta ? ' · ' + esc(it.meta) : '') + '</span>' +
+        '<button type="button" class="entry-depth' + (on ? " on" : "") + '" data-act="toggleconn" data-c="' + esc(it.id) + '" data-label="' + esc(it.label) + '">' + (on ? "✓ Added" : "+ Add") + '</button>' +
+      '</div>' +
+    '</div>';
+  }).join("");
+}
+function renderConnectorExplorerModal() {
+  const ex = HOME.connExplorer;
+  if (!ex.open) return;
+  const box = $("#modal"), sc = $("#scrim");
+  if (!box || !sc) return;
+  const tabs = [
+    { id: "all", label: "All" },
+    { id: "mcp", label: "MCP Connectors" + (ex.mcpTotalModules ? " (" + ex.mcpTotalModules + ")" : "") },
+    { id: "services", label: "Services (" + (APP_CONNECTORS.length + APP_SERVICES_CATALOG.length) + ")" },
+    { id: "bricks", label: "Bricks & Skills" + (ex.bricks.length ? " (" + (ex.bricks.length + ex.skills.length) + ")" : "") },
+  ];
+  box.innerHTML =
+    '<header><h3>Explore Connectors &amp; Services (awpermit)</h3>' +
+      '<span class="conn-sel-pill" id="connExplorerSelCount">' + HOME.connectors.length + ' selected</span>' +
+      '<button type="button" class="ibtn" data-act="closeconnpicker" aria-label="Close">✕</button></header>' +
+    '<div class="mb conn-modal-body">' +
+      '<input id="connExplorerQ" class="conn-search" type="search" value="' + esc(ex.q) + '" placeholder="Search 350+ MCP connectors, 2,700+ tools, AitherOS services, aw* bricks…" autocomplete="off">' +
+      '<div class="conn-tabs" role="tablist">' +
+        tabs.map((t) => '<button type="button" class="entry-depth' + (ex.tab === t.id ? " on" : "") + '" data-act="conntab" data-tab="' + esc(t.id) + '">' + esc(t.label) + '</button>').join("") +
+      '</div>' +
+      '<div class="conn-grid" id="connExplorerList"></div>' +
+    '</div>' +
+    '<div class="mf">' +
+      '<span class="conn-foot-note">Declared connectors are embedded in awpack.yaml &amp; gated by awpermit at runtime.</span>' +
+      (HOME.connectors.length ? '<button type="button" class="btn sm" data-act="connclear">Clear all</button>' : '') +
+      '<button type="button" class="btn sm primary" data-act="closeconnpicker">Done</button>' +
+    '</div>';
+  box.classList.add("show", "conn-modal");
+  sc.classList.add("show");
+  renderConnectorExplorerList();
+}
+function openConnectorExplorer() {
+  HOME.connExplorer.open = true;
+  renderConnectorExplorerModal();
+  ensureConnectorCatalogs();
+  const inp = $("#connExplorerQ");
+  if (inp) inp.focus();
+}
+function closeConnectorExplorer() {
+  HOME.connExplorer.open = false;
+  const box = $("#modal"), sc = $("#scrim");
+  if (box) box.classList.remove("show", "conn-modal");
+  if (sc && !state.modal && !state.drawer) sc.classList.remove("show");
+  renderEntryHome();
+}
 function requestAppConsent(slug, cid) {
   if (homeHasGrant(slug, cid)) return Promise.resolve(true);
-  const meta = APP_CONNECTORS.find((c) => c.id === cid);
-  const label = meta ? meta.label : cid;
+  const label = connectorLabel(cid);
   return new Promise((resolve) => {
     HOME.pendingConsent = { slug, connector: cid, label, resolve };
     renderEntryHome();
   });
 }
+async function refreshStudioOps(slugForVersions) {
+  try {
+    const [pRes, gRes, vRes] = await Promise.all([
+      fetch("/api/studio/projects", { credentials: "same-origin", headers: { accept: "application/json" } }).then((r) => r.ok ? r.json() : null).catch(() => null),
+      fetch("/api/studio/grants", { credentials: "same-origin", headers: { accept: "application/json" } }).then((r) => r.ok ? r.json() : null).catch(() => null),
+      slugForVersions ? fetch("/api/studio/projects/" + encodeURIComponent(slugForVersions) + "/versions", { credentials: "same-origin", headers: { accept: "application/json" } }).then((r) => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null),
+    ]);
+    if (pRes && Array.isArray(pRes.projects)) HOME.studioCloudProjects = pRes.projects;
+    if (gRes && Array.isArray(gRes.grants)) HOME.studioGrants = gRes.grants;
+    if (vRes && Array.isArray(vRes.versions)) HOME.studioVersions = vRes.versions;
+    HOME.studioOpsLoaded = true;
+    renderEntryHome();
+  } catch (_) {}
+}
+async function publishBuiltApp(app) {
+  if (!app || HOME.studioPublishing) return;
+  if (!requireSignIn("Cloud Publish")) return;
+  HOME.studioPublishing = true;
+  renderEntryHome();
+  try {
+    const res = await fetch("/api/studio/projects", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        slug: app.slug,
+        name: app.name,
+        kind: app.kind || HOME.buildKind || "app",
+        theme: app.theme || HOME.buildTheme || "wesyn",
+        model: app.model_tier || HOME.buildModel || "auto",
+        prompt: app.prompt || HOME.query || "",
+        connectors: app.connectors || [],
+        html: app.html,
+        pack_yaml: app.pack_yaml || "",
+        files: app.files || [],
+        cli_commands: app.cli_commands || [],
+        visibility: HOME.studioVisibility || "public",
+        served_by: app.served_by || "aitherium",
+      }),
+    });
+    const j = await res.json().catch(() => null);
+    if (res.status === 402 && j && j.error && j.error.code === "upgrade_required") {
+      if (window.__openawStudioCommerce && typeof window.__openawStudioCommerce.openUpgradeModal === "function") {
+        window.__openawStudioCommerce.openUpgradeModal(Object.assign({ app_slug: app.slug }, j));
+      } else {
+        toast(String(j.error.message || "Upgrade required to publish this project."));
+      }
+    } else if (res.ok && j && j.project) {
+      const merged = Object.assign({}, app, j.project, { lint: j.lint || app.lint });
+      HOME.builtApp = { state: "ok", data: merged };
+      homeSaveApp(merged);
+      toast("Published live at " + merged.live_url);
+      refreshStudioOps(merged.slug);
+    } else {
+      toast((j && j.error && j.error.message) || ("Publish failed (HTTP " + res.status + ")"));
+    }
+  } catch (_) {
+    toast("Publish failed — network error");
+  } finally {
+    HOME.studioPublishing = false;
+    renderEntryHome();
+  }
+}
 window.addEventListener("message", async function (e) {
   const d = e && e.data;
+  if (d && d.__openaw_err === 1) {
+    const app = activeAppForSource(e.source);
+    if (app) {
+      HOME.studioErrors = HOME.studioErrors.concat([{ message: String(d.message || "Runtime error"), line: Number(d.line || 0), at: Date.now() }]).slice(-8);
+      renderEntryHome();
+    }
+    return;
+  }
   if (d && d.__openaw_sandbox_ready === 1) {
     const app = activeAppForSource(e.source);
     if (app && app.html) {
@@ -6389,10 +7516,121 @@ window.addEventListener("message", async function (e) {
       toast((d.args && d.args.title ? d.args.title + ": " : "") + String((d.args && d.args.body) || ""));
       return reply({ result: true });
     }
-    const permMap = { search: "aithersearch", research: "deep-research", me: "aitherium-id" };
-    const need = permMap[d.method];
-    if (!need) return reply({ error: "unknown_method" });
-    if (!Array.isArray(app.connectors) || !app.connectors.includes(need)) {
+    if (d.method === "commerce.plans") {
+      const r = await fetch("/api/studio/plans", { credentials: "same-origin", headers: { accept: "application/json" } });
+      const j = await r.json().catch(() => null);
+      return r.ok ? reply({ result: j }) : reply({ error: (j && j.error && j.error.message) || ("plans_http_" + r.status) });
+    }
+    if (d.method === "commerce.track") {
+      const evType = String((d.args && (d.args.event_type || d.args.event)) || "app_referral").trim();
+      const metaObj = (d.args && d.args.meta && typeof d.args.meta === "object") ? d.args.meta : {};
+      const r = await fetch("/api/studio/funnel", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({
+          event_type: evType,
+          sku_id: String(metaObj.sku_id || metaObj.sku || ""),
+          app_slug: app.slug,
+          meta: metaObj,
+        }),
+      });
+      const j = await r.json().catch(() => null);
+      return r.ok ? reply({ result: j }) : reply({ error: (j && j.error && j.error.message) || ("funnel_http_" + r.status) });
+    }
+    if (d.method === "commerce.checkout") {
+      const sku = String((d.args && (d.args.sku || d.args.sku_id)) || "aither_pass_monthly").trim();
+      const sc = window.__openawStudioCommerce;
+      const shopUrl = (sc && typeof sc.getShopUrlForSku === "function")
+        ? sc.getShopUrlForSku(sku)
+        : "https://shop.aitherium.com/shop/aither-pass";
+      if (sc && typeof sc.trackFunnel === "function") {
+        sc.trackFunnel("checkout_click", { sku_id: sku, app_slug: app.slug, via: "openaw_sdk" });
+      }
+      if (sc && typeof sc.openUpgradeModal === "function") {
+        sc.openUpgradeModal({ reason: "sdk_checkout", recommended_sku: sku, app_slug: app.slug });
+      } else {
+        try { window.open(shopUrl, "_blank", "noopener,noreferrer"); } catch (_) {}
+      }
+      return reply({ result: { ok: true, sku, shop_url: shopUrl } });
+    }
+    if (d.method === "db.get" || d.method === "db.set" || d.method === "db.del" || d.method === "db.list") {
+      const r = await fetch("/api/studio/db", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ app_slug: app.slug, op: d.method.slice(3), key: d.args && d.args.key, value: d.args && d.args.value }),
+      });
+      const j = await r.json().catch(() => null);
+      if (r.status === 402 && j && j.error && j.error.code === "upgrade_required" && window.__openawStudioCommerce && typeof window.__openawStudioCommerce.openUpgradeModal === "function") {
+        window.__openawStudioCommerce.openUpgradeModal(Object.assign({ app_slug: app.slug }, j));
+      }
+      return r.ok ? reply({ result: j && j.result !== undefined ? j.result : j }) : reply({ error: (j && j.error && j.error.message) || ("db_http_" + r.status) });
+    }
+    if (d.method === "ai.ask") {
+      const ok = await requestAppConsent(app.slug, "ai");
+      if (!ok) return reply({ error: "awpermit_denied: user declined ai" });
+      const r = await fetch("/api/studio/ai", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ app_slug: app.slug, prompt: d.args && d.args.prompt, system: d.args && d.args.system, model: d.args && d.args.model }),
+      });
+      const j = await r.json().catch(() => null);
+      if (r.status === 402 && j && j.error && j.error.code === "upgrade_required" && window.__openawStudioCommerce && typeof window.__openawStudioCommerce.openUpgradeModal === "function") {
+        window.__openawStudioCommerce.openUpgradeModal(Object.assign({ app_slug: app.slug }, j));
+      }
+      return r.ok ? reply({ result: j }) : reply({ error: (j && j.error && j.error.message) || ("ai_http_" + r.status) });
+    }
+    const permMap = {
+      search: ["search", "aithersearch"],
+      research: ["deep_research", "deep-research"],
+      me: ["identity", "aitherium-id"],
+    };
+    if (d.method === "mcp.discover") {
+      const hasMcp = Array.isArray(app.connectors) && app.connectors.some((c) => c === "mcp" || c.startsWith("mcp:") || c.startsWith("service:") || c.startsWith("brick:"));
+      if (!hasMcp) return reply({ error: "awpermit_denied: app did not declare any MCP/service connector" });
+      const ok = await requestAppConsent(app.slug, "mcp:discover");
+      if (!ok) return reply({ error: "awpermit_denied: user declined mcp:discover" });
+      const r = await fetch("/api/mcp-discover", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ query: String((d.args && d.args.query) || ""), limit: Number((d.args && d.args.limit) || 20) }),
+      });
+      const j = await r.json().catch(() => null);
+      return r.ok ? reply({ result: j }) : reply({ error: "mcp_discover_http_" + r.status });
+    }
+    if (d.method === "mcp.call") {
+      const toolName = String((d.args && d.args.tool) || "").trim();
+      if (!toolName || !/^[a-z0-9_.:/-]{1,96}$/i.test(toolName)) return reply({ error: "invalid_tool_name" });
+      const declared = Array.isArray(app.connectors) ? app.connectors : [];
+      const prefix = toolName.split(/[_:./-]/)[0].toLowerCase();
+      const matchedConn = declared.find((c) => {
+        const lc = String(c).toLowerCase();
+        return lc === "mcp:*" || lc === "mcp" || lc === toolName.toLowerCase() || lc === "mcp:" + prefix || lc === "service:" + prefix || lc === "brick:" + prefix || lc.endsWith(":" + toolName.toLowerCase());
+      });
+      if (!matchedConn) return reply({ error: "awpermit_denied: app did not declare a connector for " + toolName });
+      const ok = await requestAppConsent(app.slug, matchedConn);
+      if (!ok) return reply({ error: "awpermit_denied: user declined " + matchedConn });
+      const r = await fetch("/api/studio/mcp-call", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ app_slug: app.slug, connector: matchedConn, tool: toolName, arguments: (d.args && d.args.arguments && typeof d.args.arguments === "object") ? d.args.arguments : {} }),
+      });
+      const j = await r.json().catch(() => null);
+      if (r.status === 402 && j && j.error && j.error.code === "upgrade_required" && window.__openawStudioCommerce && typeof window.__openawStudioCommerce.openUpgradeModal === "function") {
+        window.__openawStudioCommerce.openUpgradeModal(Object.assign({ app_slug: app.slug }, j));
+      }
+      if (!r.ok) return reply({ error: (j && j.error && j.error.message) || ("mcp_http_" + r.status) });
+      if (j && j.error) return reply({ error: String(j.error.message || j.error.code || "mcp_error") });
+      return reply({ result: j && j.result !== undefined ? j.result : j });
+    }
+    const needList = permMap[d.method];
+    if (!needList) return reply({ error: "unknown_method" });
+    const need = needList[0];
+    if (!connectorHasPerm(app.connectors, needList)) {
       return reply({ error: "awpermit_denied: app did not declare connector " + need });
     }
     const ok = await requestAppConsent(app.slug, need);
@@ -6403,12 +7641,18 @@ window.addEventListener("message", async function (e) {
     if (d.method === "search") {
       const r = await fetch("/api/search", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ query: String((d.args && d.args.query) || ""), mode: "quick", synthesize: true }) });
       const j = await r.json().catch(() => null);
-      return r.ok ? reply({ result: j }) : reply({ error: "search_http_" + r.status });
+      if (r.status === 402 && j && j.error && j.error.code === "upgrade_required" && window.__openawStudioCommerce && typeof window.__openawStudioCommerce.openUpgradeModal === "function") {
+        window.__openawStudioCommerce.openUpgradeModal(Object.assign({ app_slug: app.slug }, j));
+      }
+      return r.ok ? reply({ result: j }) : reply({ error: (j && j.error && j.error.message) || ("search_http_" + r.status) });
     }
     if (d.method === "research") {
       const r = await fetch("/api/research", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify({ query: String((d.args && d.args.query) || ""), depth: (d.args && d.args.depth) === "standard" ? "standard" : "quick" }) });
       const j = await r.json().catch(() => null);
-      return r.ok ? reply({ result: j }) : reply({ error: "research_http_" + r.status });
+      if (r.status === 402 && j && j.error && j.error.code === "upgrade_required" && window.__openawStudioCommerce && typeof window.__openawStudioCommerce.openUpgradeModal === "function") {
+        window.__openawStudioCommerce.openUpgradeModal(Object.assign({ app_slug: app.slug }, j));
+      }
+      return r.ok ? reply({ result: j }) : reply({ error: (j && j.error && j.error.message) || ("research_http_" + r.status) });
     }
   } catch (err) {
     reply({ error: String((err && err.message) || err || "rpc_error") });
@@ -6498,6 +7742,11 @@ async function runHomeSearch(rawQuery, forcedMode) {
         HOME.research = null;
         requireSignIn("Deep Research");
         return;
+      } else if (res.status === 402 && data && data.error && data.error.code === "upgrade_required") {
+        HOME.research = { state: "error", message: String(data.error.message || "Deep Research daily limit reached.") };
+        if (window.__openawStudioCommerce && typeof window.__openawStudioCommerce.openUpgradeModal === "function") {
+          window.__openawStudioCommerce.openUpgradeModal(data);
+        }
       } else if (res.ok && data) {
         HOME.research = { state: "ok", data };
       } else if (res.status === 429) {
@@ -6528,6 +7777,11 @@ async function runHomeSearch(rawQuery, forcedMode) {
         HOME.web = null;
         requireSignIn("openAW Search");
         return;
+      } else if (res.status === 402 && data && data.error && data.error.code === "upgrade_required") {
+        HOME.web = { state: "error", message: String(data.error.message || "Daily search limit reached.") };
+        if (window.__openawStudioCommerce && typeof window.__openawStudioCommerce.openUpgradeModal === "function") {
+          window.__openawStudioCommerce.openUpgradeModal(data);
+        }
       } else if (res.ok && data) {
         HOME.web = { state: "ok", data };
       } else if (res.status === 429) {
@@ -6625,11 +7879,64 @@ document.addEventListener("click", function (e) {
     return;
   }
   const a = el.getAttribute("data-act");
+  if (a === "pinmicrosite") {
+    e.preventDefault(); e.stopPropagation();
+    const sSlug = el.getAttribute("data-slug") || slugOf(state.project) || "openaw";
+    const msUrl = "https://" + encodeURIComponent(sSlug) + ".microsite.sh/";
+    apiFetch("POST", "/api/projects/" + encodeURIComponent(sSlug) + "/custom-pages", {
+      slug: "microsite",
+      title: "Microsite",
+      icon: "🚀",
+      mode: "url",
+      external_url: msUrl,
+    }).then(() => {
+      toast("Pinned " + msUrl + " to Elements & Pages!");
+      renderAll();
+    }).catch((err) => errToast(err));
+    return;
+  }
+    if (a === "sharehere" || a === "sharelink") {
+    e.preventDefault(); e.stopPropagation();
+    const u = (a === "sharelink" && el.getAttribute("data-url")) ? el.getAttribute("data-url") : currentShareUrl();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(u).then(() => toast("Link copied: " + u)).catch(() => { try { window.prompt("Copy link:", u); } catch (_) {} });
+    } else {
+      try { window.prompt("Copy link:", u); } catch (_) {}
+    }
+    return;
+  }
   if (a === "gohome") { e.preventDefault(); e.stopPropagation(); state.view = "home"; state.homePage = "landing"; HOME.runningAppSlug = null; HOME.query = ""; HOME.builtApp = null; state.drawer = false; state.modal = null; HOME.plusOpen = false; try { if (location.hash) history.replaceState(null, "", "/"); } catch (_) {} renderAll(); }
-  else if (a === "settheme") { e.preventDefault(); e.stopPropagation(); setTheme(el.getAttribute("data-t") === "light" ? "light" : "dark"); renderAll(); }
+  else if (a === "settheme") { e.preventDefault(); e.stopPropagation(); const t = String(el.getAttribute("data-t") || "").trim().toLowerCase(); if (_VALID_THEMES.has(t)) setTheme(t); renderAll(); }
   else if (a === "openprojectshub") { e.preventDefault(); e.stopPropagation(); state.view = "home"; state.homePage = "projects"; HOME.runningAppSlug = null; HOME.query = ""; HOME.builtApp = null; state.drawer = false; state.modal = null; renderAll(); }
   else if (a === "openappshub") { e.preventDefault(); e.stopPropagation(); state.view = "home"; state.homePage = "apps"; HOME.runningAppSlug = null; HOME.query = ""; HOME.builtApp = null; state.drawer = false; state.modal = null; renderAll(); }
-  else if (a === "openuniverse") {
+  else if (a === "openmyos") {
+    e.preventDefault(); e.stopPropagation();
+    const tab = el.getAttribute("data-tab") || "lockbox";
+    state.view = "home"; state.homePage = "myos"; state.myOsTab = tab;
+    HOME.runningAppSlug = null; state.drawer = false; state.modal = null;
+    if (!HOME.myOsData && API.on && ME) {
+      HOME.myOsLoading = true;
+      apiFetch("GET", "/api/my/os-sync").then((j) => {
+        HOME.myOsLoading = false;
+        HOME.myOsData = j || null;
+        if (state.view === "home" && state.homePage === "myos") renderEntryHome();
+      }).catch(() => {
+        HOME.myOsLoading = false;
+        if (state.view === "home" && state.homePage === "myos") renderEntryHome();
+      });
+    }
+    renderAll();
+  }
+  else if (a === "refreshmyos") {
+    e.preventDefault(); e.stopPropagation();
+    HOME.myOsData = null; HOME.myOsLoading = true;
+    renderEntryHome();
+    apiFetch("GET", "/api/my/os-sync").then((j) => {
+      HOME.myOsLoading = false; HOME.myOsData = j || null;
+      if (state.view === "home" && state.homePage === "myos") renderEntryHome();
+    }).catch(() => { HOME.myOsLoading = false; if (state.view === "home" && state.homePage === "myos") renderEntryHome(); });
+  }
+    else if (a === "openuniverse") {
     e.preventDefault(); e.stopPropagation();
     state.view = "home"; state.homePage = "universe"; state.uniFilter = "worlds"; HOME.runningAppSlug = null; HOME.query = ""; HOME.builtApp = null; state.drawer = false; state.modal = null;
     renderAll();
@@ -6764,12 +8071,30 @@ document.addEventListener("click", function (e) {
     const k = el.getAttribute("data-k");
     if (APP_KINDS.some((x) => x.id === k)) { HOME.buildKind = k; renderEntryHome(); }
   }
+  else if (a === "buildtheme") {
+    e.preventDefault(); e.stopPropagation();
+    const t = el.getAttribute("data-t");
+    if (STUDIO_THEMES.some((x) => x.id === t)) { HOME.buildTheme = t; renderEntryHome(); }
+  }
+  else if (a === "buildmodel") {
+    e.preventDefault(); e.stopPropagation();
+    const m = el.getAttribute("data-m");
+    if (STUDIO_MODELS.some((x) => x.id === m)) { HOME.buildModel = m; renderEntryHome(); }
+  }
   else if (a === "consentallow" || a === "consentdeny") {
     e.preventDefault(); e.stopPropagation();
     const c = HOME.pendingConsent;
     HOME.pendingConsent = null;
     if (c) {
-      if (a === "consentallow") homeGrantConnector(c.slug, c.connector);
+      if (a === "consentallow") {
+        homeGrantConnector(c.slug, c.connector);
+        fetch("/api/studio/grants", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ app_slug: c.slug, connector_id: c.connector, scope: "allow" }),
+        }).catch(() => {});
+      }
       c.resolve(a === "consentallow");
     }
     renderEntryHome();
@@ -6777,12 +8102,268 @@ document.addEventListener("click", function (e) {
   else if (a === "toggleconn") {
     e.preventDefault(); e.stopPropagation();
     const cid = el.getAttribute("data-c");
+    const lbl = el.getAttribute("data-label");
     if (cid) {
-      HOME.connectors = HOME.connectors.includes(cid)
-        ? HOME.connectors.filter((x) => x !== cid)
-        : HOME.connectors.concat([cid]);
+      if (lbl) HOME.connectorMeta[cid] = lbl;
+      if (HOME.connectors.includes(cid)) {
+        HOME.connectors = HOME.connectors.filter((x) => x !== cid);
+      } else {
+        if (HOME.connectors.length >= 24) {
+          toast("Maximum 24 connectors per app");
+          return;
+        }
+        HOME.connectors = HOME.connectors.concat([cid]);
+      }
       renderEntryHome();
+      if (HOME.connExplorer.open) renderConnectorExplorerList();
     }
+  }
+  else if (a === "openconnpicker") {
+    e.preventDefault(); e.stopPropagation();
+    openConnectorExplorer();
+  }
+  else if (a === "closeconnpicker") {
+    e.preventDefault(); e.stopPropagation();
+    closeConnectorExplorer();
+  }
+  else if (a === "conntab") {
+    e.preventDefault(); e.stopPropagation();
+    const tab = el.getAttribute("data-tab") || "all";
+    HOME.connExplorer.tab = tab;
+    renderConnectorExplorerModal();
+  }
+  else if (a === "connclear") {
+    e.preventDefault(); e.stopPropagation();
+    HOME.connectors = [];
+    renderEntryHome();
+    if (HOME.connExplorer.open) renderConnectorExplorerModal();
+  }
+  else if (a === "buildpreset") {
+    e.preventDefault(); e.stopPropagation();
+    const idx = Number(el.getAttribute("data-i") || "0");
+    const list = APP_STARTER_PRESETS[HOME.buildKind] || [];
+    const pr = list[idx];
+    if (pr) {
+      if (Array.isArray(pr.connectors)) {
+        pr.connectors.forEach((cid) => {
+          if (!HOME.connectors.includes(cid) && HOME.connectors.length < 24) HOME.connectors = HOME.connectors.concat([cid]);
+        });
+      }
+      HOME.query = pr.prompt;
+      const inp = $("#homeQ");
+      if (inp) inp.value = pr.prompt;
+      runAppBuild(pr.prompt);
+    }
+  }
+  else if (a === "studiotab") {
+    e.preventDefault(); e.stopPropagation();
+    const tab = el.getAttribute("data-tab") || "preview";
+    HOME.studioTab = tab;
+    renderEntryHome();
+    if (tab === "ops" || tab === "cli") {
+      const a0 = HOME.builtApp && HOME.builtApp.data;
+      refreshStudioOps(a0 ? a0.slug : "");
+    } else if (tab === "monetize" && window.__openawStudioCommerce && typeof window.__openawStudioCommerce.init === "function") {
+      window.__openawStudioCommerce.init({ signedIn: !!ME });
+    }
+  }
+  else if (a === "studiovp") {
+    e.preventDefault(); e.stopPropagation();
+    HOME.studioViewport = el.getAttribute("data-vp") || "desktop";
+    renderEntryHome();
+  }
+  else if (a === "studiovis") {
+    e.preventDefault(); e.stopPropagation();
+    HOME.studioVisibility = el.getAttribute("data-v") === "private" ? "private" : "public";
+    renderEntryHome();
+  }
+  else if (a === "publishbuilt") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    if (a0) publishBuiltApp(a0);
+  }
+  else if (a === "copyliveurl") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    if (a0 && a0.live_url) copy(a0.live_url, "Live URL copied");
+  }
+  else if (a === "clearstudioerr") {
+    e.preventDefault(); e.stopPropagation();
+    HOME.studioErrors = [];
+    renderEntryHome();
+  }
+  else if (a === "autofixerr") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    const lastErr = HOME.studioErrors[HOME.studioErrors.length - 1];
+    if (a0 && lastErr) {
+      HOME.studioErrors = [];
+      runAppEdit(a0, "Fix this runtime error cleanly without breaking existing features: " + lastErr.message + (lastErr.line ? " (line " + lastErr.line + ")" : ""));
+    }
+  }
+  else if (a === "selectstudiofile") {
+    e.preventDefault(); e.stopPropagation();
+    HOME.studioFileIdx = Number(el.getAttribute("data-i") || "0");
+    renderEntryHome();
+  }
+  else if (a === "applystudiofile") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    const ed = $("#studioCodeEditor");
+    if (!a0 || !ed) return;
+    const val = ed.value;
+    const idx = HOME.studioFileIdx || 0;
+    if (idx === 0) {
+      a0.html = val;
+      a0.created_at = new Date().toISOString();
+    } else {
+      const files = Array.isArray(a0.files) ? a0.files : [];
+      if (files[idx - 1]) {
+        files[idx - 1].content = val;
+        if (/pack\.yaml$/i.test(files[idx - 1].path || "")) a0.pack_yaml = val;
+      }
+    }
+    homeSaveApp(a0);
+    fetch("/api/studio/lint", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug: a0.slug, kind: a0.kind, html: a0.html, pack_yaml: a0.pack_yaml, files: a0.files, connectors: a0.connectors }),
+    }).then((r) => r.ok ? r.json() : null).then((j) => {
+      if (j && j.lint) a0.lint = j.lint;
+      renderEntryHome();
+    }).catch(() => renderEntryHome());
+    toast("Applied edits & hot-reloaded preview");
+  }
+  else if (a === "relintbuilt") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    if (!a0) return;
+    fetch("/api/studio/lint", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ slug: a0.slug, kind: a0.kind, html: a0.html, pack_yaml: a0.pack_yaml, files: a0.files, connectors: a0.connectors }),
+    }).then((r) => r.ok ? r.json() : null).then((j) => {
+      if (j && j.lint) { a0.lint = j.lint; renderEntryHome(); toast("PKA001-PKA009 checks updated"); }
+    }).catch(() => toast("Lint check failed"));
+  }
+  else if (a === "mounttospace") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    const sel = $("#studioSpaceSel");
+    const spaceSlug = sel ? sel.value : "";
+    if (!a0 || !spaceSlug) return;
+    HOME.studioSpaceTarget = spaceSlug;
+    fetch("/api/projects/" + encodeURIComponent(spaceSlug) + "/custom-pages", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: a0.name || a0.slug, page_slug: a0.slug, icon: "🧩", mode: "html", html_body: a0.html }),
+    }).then((r) => r.json().then((j) => ({ ok: r.ok, j }))).then(({ ok, j }) => {
+      if (ok) toast("Mounted into Space s/" + spaceSlug);
+      else toast((j && j.error && j.error.message) || "Mount failed (Space lead/owner required)");
+    }).catch(() => toast("Mount failed"));
+  }
+  else if (a === "rollbackver") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    const ver = Number(el.getAttribute("data-v") || "0");
+    if (!a0 || !ver) return;
+    fetch("/api/studio/projects/" + encodeURIComponent(a0.slug) + "/rollback", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ version: ver }),
+    }).then((r) => r.json().then((j) => ({ ok: r.ok, j }))).then(({ ok, j }) => {
+      if (ok && j && j.project) {
+        HOME.builtApp = { state: "ok", data: j.project };
+        homeSaveApp(j.project);
+        toast("Rolled back to v" + ver + " (now v" + j.project.version + ")");
+        refreshStudioOps(j.project.slug);
+      } else toast((j && j.error && j.error.message) || "Rollback failed");
+    }).catch(() => toast("Rollback failed"));
+  }
+  else if (a === "exportbundlejson") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    if (a0) downloadTextFile((a0.slug || "openaw-bundle") + ".studio.json", JSON.stringify(a0, null, 2), "application/json;charset=utf-8");
+  }
+  else if (a === "refreshstudioops") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    refreshStudioOps(a0 ? a0.slug : "");
+  }
+  else if (a === "loadcloudproj") {
+    e.preventDefault(); e.stopPropagation();
+    const slug = el.getAttribute("data-slug");
+    if (!slug) return;
+    fetch("/api/studio/projects/" + encodeURIComponent(slug), { credentials: "same-origin", headers: { accept: "application/json" } })
+      .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+      .then(({ ok, j }) => {
+        if (ok && j && j.project) {
+          HOME.mode = "build";
+          HOME.buildKind = j.project.kind || "app";
+          HOME.connectors = Array.isArray(j.project.connectors) ? j.project.connectors : [];
+          HOME.builtApp = { state: "ok", data: j.project };
+          HOME.studioTab = "preview";
+          HOME.studioErrors = [];
+          renderEntryHome();
+          toast("Loaded " + j.project.name + " (v" + j.project.version + ")");
+        }
+      }).catch(() => toast("Could not load cloud project"));
+  }
+  else if (a === "delcloudproj") {
+    e.preventDefault(); e.stopPropagation();
+    const slug = el.getAttribute("data-slug");
+    if (!slug) return;
+    fetch("/api/studio/projects/" + encodeURIComponent(slug), { method: "DELETE", credentials: "same-origin" })
+      .then((r) => { if (r.ok) { toast("Deleted " + slug); refreshStudioOps(""); } else toast("Delete failed"); })
+      .catch(() => toast("Delete failed"));
+  }
+  else if (a === "revokegrant") {
+    e.preventDefault(); e.stopPropagation();
+    const slug = el.getAttribute("data-slug");
+    const cid = el.getAttribute("data-c");
+    if (!slug || !cid) return;
+    fetch("/api/studio/grants", {
+      method: "DELETE",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ app_slug: slug, connector_id: cid }),
+    }).then((r) => {
+      if (r.ok) {
+        try {
+          const g = homeReadGrants();
+          if (Array.isArray(g[slug])) g[slug] = g[slug].filter((x) => x !== cid);
+          localStorage.setItem(HOME_GRANTS_KEY, JSON.stringify(g));
+        } catch (_) {}
+        toast("Revoked " + cid + " from " + slug);
+        refreshStudioOps("");
+      }
+    }).catch(() => toast("Revoke failed"));
+  }
+  else if (a === "quickrefine") {
+    e.preventDefault(); e.stopPropagation();
+    const q = el.getAttribute("data-q") || "";
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    if (a0 && q) runAppEdit(a0, q);
+  }
+  else if (a === "copybuiltfile" || a === "dlbuiltfile") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    if (!a0) return;
+    const bundleFiles = Array.isArray(a0.files) && a0.files.length ? a0.files : [{ path: (a0.slug || "openaw-app") + "/pack.yaml", lang: "yaml", content: a0.pack_yaml || "" }];
+    const allFiles = [{ path: (a0.slug || "openaw-app") + "/index.html", lang: "html", content: a0.html || "" }].concat(bundleFiles);
+    const f = allFiles[Number(el.getAttribute("data-i") || "0")];
+    if (!f) return;
+    if (a === "copybuiltfile") copy(f.content || "", f.path + " copied");
+    else downloadTextFile(String(f.path || "file.txt").split("/").pop(), f.content || "", "text/plain;charset=utf-8");
+  }
+  else if (a === "copybuiltcli") {
+    e.preventDefault(); e.stopPropagation();
+    const a0 = HOME.builtApp && HOME.builtApp.data;
+    if (a0 && Array.isArray(a0.cli_commands)) copy(a0.cli_commands.join("\n"), "adk CLI commands copied");
   }
   else if (a === "installbuilt") {
     e.preventDefault(); e.stopPropagation();
@@ -7686,6 +9267,155 @@ document.addEventListener("click", function (e) {
     state.post = null;
     loadWorkspaceDocs(slugOf(state.project));
   }
+  else if (a === "openonboardingtab") {
+    e.preventDefault(); e.stopPropagation();
+    state.view = "channel";
+    state.channel = "__onboarding__";
+    state.post = null;
+    loadWorkspaceOnboarding(slugOf(state.project));
+  }
+  else if (a === "opengtmtab") {
+    e.preventDefault(); e.stopPropagation();
+    state.view = "channel";
+    state.channel = "__gtm__";
+    state.post = null;
+    renderAll();
+  }
+  else if (a === "opendevtab") {
+    e.preventDefault(); e.stopPropagation();
+    state.view = "channel";
+    state.channel = "__dev__";
+    state.post = null;
+    renderAll();
+  }
+  else if (a === "openagentstab") {
+    e.preventDefault(); e.stopPropagation();
+    state.view = "channel";
+    state.channel = "__agents__";
+    state.post = null;
+    renderAll();
+  }
+  else if (a === "openwsstore") {
+    e.preventDefault(); e.stopPropagation();
+    if (state.view === "home") {
+      window.location.href = "/store";
+      return;
+    }
+    state.view = "channel";
+    state.channel = "__apps__";
+    state.post = null;
+    renderAll();
+  }
+  else if (a === "openwsagents") {
+    e.preventDefault(); e.stopPropagation();
+    if (state.view === "home") {
+      state.homePage = "myos";
+      state.myOsTab = "agents";
+      renderAll();
+      return;
+    }
+    state.view = "channel";
+    state.channel = "__agents__";
+    state.post = null;
+    renderAll();
+  }
+  else if (a === "toggleonboardstep") {
+    e.preventDefault(); e.stopPropagation();
+    const stepId = el.dataset.step;
+    const slug = slugOf(state.project);
+    if (stepId && slug) {
+      apiFetch("POST", "/api/projects/" + encodeURIComponent(slug) + "/onboarding/steps/" + encodeURIComponent(stepId) + "/toggle", {})
+        .then((j) => {
+          const os = ensureOnboardingStore(store());
+          Object.assign(os, j, { loaded: true, loading: false });
+          renderAll();
+        })
+        .catch(errToast);
+    }
+  }
+  else if (a === "onboardaddstep") {
+    e.preventDefault(); e.stopPropagation();
+    const titleEl = $("#obNewTitle");
+    const descEl = $("#obNewDesc");
+    const cmdEl = $("#obNewCmd");
+    const packEl = $("#obNewPack");
+    const title = titleEl ? titleEl.value.trim() : "";
+    if (!title) { toast("Enter a step title"); return; }
+    const slug = slugOf(state.project);
+    apiFetch("POST", "/api/projects/" + encodeURIComponent(slug) + "/onboarding/steps", {
+      title,
+      description_md: descEl ? descEl.value.trim() : "",
+      command_hint: cmdEl ? cmdEl.value.trim() : "",
+      pack_id: packEl ? packEl.value.trim() : ""
+    })
+      .then((j) => {
+        const os = ensureOnboardingStore(store());
+        Object.assign(os, j, { loaded: true, loading: false });
+        toast("Added onboarding step");
+        renderAll();
+      })
+      .catch(errToast);
+  }
+  else if (a === "onboarddelstep") {
+    e.preventDefault(); e.stopPropagation();
+    const stepId = el.dataset.step;
+    const slug = slugOf(state.project);
+    if (stepId && slug) {
+      apiFetch("DELETE", "/api/projects/" + encodeURIComponent(slug) + "/onboarding/steps/" + encodeURIComponent(stepId))
+        .then((j) => {
+          const os = ensureOnboardingStore(store());
+          Object.assign(os, j, { loaded: true, loading: false });
+          toast("Removed onboarding step");
+          renderAll();
+        })
+        .catch(errToast);
+    }
+  }
+  else if (a === "onboardcopy") {
+    e.preventDefault(); e.stopPropagation();
+    const txt = el.dataset.copy || "";
+    if (txt && navigator.clipboard) {
+      navigator.clipboard.writeText(txt).then(() => toast("Copied command")).catch(() => toast("Copy failed"));
+    }
+  }
+  else if (a === "onboardtoggleedit") {
+    e.preventDefault(); e.stopPropagation();
+    const os = ensureOnboardingStore(store());
+    os.editingConfig = !os.editingConfig;
+    renderAll();
+  }
+  else if (a === "onboardcanceledit") {
+    e.preventDefault(); e.stopPropagation();
+    const os = ensureOnboardingStore(store());
+    os.editingConfig = false;
+    renderAll();
+  }
+  else if (a === "onboardsaveconfig") {
+    e.preventDefault(); e.stopPropagation();
+    const slug = slugOf(state.project);
+    if (!slug) return;
+    const os = ensureOnboardingStore(store());
+    const enabledEl = $("#obEditEnabled");
+    const welcomeEl = $("#obEditWelcome");
+    const packsEl = $("#obEditPacks");
+    const enabled = enabledEl ? !!enabledEl.checked : ((os.config && os.config.enabled) !== false);
+    const welcome_md = welcomeEl ? welcomeEl.value : ((os.config && os.config.welcome_md) || "");
+    const packsRaw = packsEl ? packsEl.value : "";
+    const starter_packs = packsRaw.split(/[\s,]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const resources = (os.config && Array.isArray(os.config.resources)) ? os.config.resources : [];
+    apiFetch("PUT", "/api/projects/" + encodeURIComponent(slug) + "/onboarding", {
+      enabled,
+      welcome_md,
+      starter_packs,
+      resources
+    })
+      .then((j) => {
+        Object.assign(os, j, { loaded: true, loading: false, editingConfig: false });
+        toast("Saved onboarding settings");
+        renderAll();
+      })
+      .catch(errToast);
+  }
   else if (a === "docopen") {
     e.preventDefault(); e.stopPropagation();
     const docSlug = el.dataset.doc;
@@ -8026,7 +9756,56 @@ document.addEventListener("keydown", function (e) {
 });
 
 // ---------- boot ----------
+function bindStudioCommerce() {
+  const sc = window.__openawStudioCommerce;
+  if (!sc || typeof sc.bindDomEvents !== "function") return;
+  sc.bindDomEvents({
+    getBuiltApp: () => (HOME.builtApp && HOME.builtApp.data) || null,
+    isSignedIn: () => !!ME,
+    requireSignIn: (label) => requireSignIn(label),
+    toast: (msg) => toast(msg),
+    rerender: () => {
+      if (state.view === "home") renderEntryHome();
+    },
+    onRemixSlug: async (slug, listing) => {
+      if (!slug) return;
+      HOME.mode = "build";
+      state.view = "home";
+      state.homePage = "landing";
+      try {
+        const r = await fetch("/api/studio/projects/" + encodeURIComponent(slug), {
+          credentials: "same-origin",
+          headers: { accept: "application/json" },
+        });
+        const j = r.ok ? await r.json().catch(() => null) : null;
+        if (j && j.project) {
+          HOME.buildKind = j.project.kind || "app";
+          HOME.buildTheme = j.project.theme || "wesyn";
+          HOME.connectors = Array.isArray(j.project.connectors) ? j.project.connectors : [];
+          HOME.builtApp = { state: "ok", data: j.project };
+          HOME.studioTab = "preview";
+          renderAll();
+          toast("Loaded " + (j.project.name || slug) + " for Remix");
+          return;
+        }
+      } catch (_) {}
+      if (listing) {
+        if (APP_KINDS.some((k) => k.id === listing.kind)) HOME.buildKind = listing.kind;
+        if (Array.isArray(listing.connectors) && listing.connectors.length) {
+          HOME.connectors = listing.connectors.slice(0, 24);
+        }
+        HOME.query = listing.prompt || ("Build a remix of " + listing.title + ": " + (listing.summary || ""));
+        HOME.studioTab = "preview";
+        renderAll();
+        const inp = $("#homeQ");
+        if (inp) { inp.value = HOME.query; inp.focus(); }
+        toast("Prefilled Remix template for " + listing.title + " — click Build to generate!");
+      }
+    },
+  });
+}
 async function boot() {
+  bindStudioCommerce();
   const demo = /[?&]demo\b/.test(location.search) || location.protocol === "file:";
   let meRes = null, projRes = null;
   if (!demo) {
@@ -8113,7 +9892,7 @@ async function boot() {
         if (n) {
           state.project = n; state.view = "channel"; state.channel = "updates";
           renderAll();
-          loadChannel(n, "updates").then(() => renderAll()).catch(() => {});
+          loadChannel(n, "updates").then(() => { renderAll(); maybeAutoLandOnboarding(n); }).catch(() => {});
         } else {
           openRemote(slug, "updates", null);
         }
@@ -8196,6 +9975,36 @@ async function deepLink(first) {
     renderAll();
     return;
   }
+  if (h.get("remix")) {
+    const rSlug = h.get("remix");
+    HOME.mode = "build";
+    state.view = "home";
+    state.homePage = "landing";
+    state.signedIn = true;
+    renderAll();
+    fetch("/api/studio/projects/" + encodeURIComponent(rSlug), { credentials: "same-origin", headers: { accept: "application/json" } })
+      .then((r) => r.ok ? r.json() : null)
+      .then((j) => {
+        if (j && j.project) {
+          HOME.buildKind = j.project.kind || "app";
+          HOME.buildTheme = j.project.theme || "wesyn";
+          HOME.connectors = Array.isArray(j.project.connectors) ? j.project.connectors : [];
+          HOME.builtApp = { state: "ok", data: j.project };
+          HOME.studioTab = "preview";
+          renderAll();
+          toast("Loaded " + j.project.name + " for Remix");
+        }
+      }).catch(() => {});
+    return;
+  }
+  if (h.get("mode") === "build") {
+    HOME.mode = "build";
+    state.view = "home";
+    state.homePage = "landing";
+    state.signedIn = true;
+    renderAll();
+    return;
+  }
   const pRaw = h.get("p");
   const target = pRaw && nameOf(pRaw);
   if (pRaw && !target) {
@@ -8222,7 +10031,12 @@ async function deepLink(first) {
   if (reqC === "roadmap") state.channel = "welcome";
   else if (reqC === "tasks" || reqC === "__tasks__") state.channel = "__tasks__";
   else if (reqC === "docs" || reqC === "__docs__") state.channel = "__docs__";
+  else if (reqC === "onboarding" || reqC === "__onboarding__") state.channel = "__onboarding__";
   else if (reqC === "crosstalk" || reqC === "chatter" || reqC === "__chatter__") state.channel = "__chatter__";
+  else if (reqC === "gtm" || reqC === "__gtm__") state.channel = "__gtm__";
+  else if (reqC === "dev" || reqC === "__dev__") state.channel = "__dev__";
+  else if (reqC === "agents" || reqC === "__agents__") state.channel = "__agents__";
+  else if (reqC === "apps" || reqC === "store" || reqC === "__apps__") state.channel = "__apps__";
   else if (reqC === "rfcs") { state.channel = "dev"; state.devTab = "rfcs"; }
   else if (reqC === "contribute") state.channel = "updates";
   else state.channel = reqC || "updates";
@@ -8244,8 +10058,15 @@ async function deepLink(first) {
         await loadWorkspaceDocs(slugOf(state.project), { docSlug: h.get("doc") || undefined, reloadCurrent: true });
         return;
       }
+      if (state.channel === "__onboarding__") {
+        await loadWorkspaceOnboarding(slugOf(state.project));
+        return;
+      }
       if (state.channel === "__chatter__") {
         if (typeof loadSpaceCrosslinkData === "function") await loadSpaceCrosslinkData(slugOf(state.project), { forceChatter: true });
+        return;
+      }
+      if (state.channel === "__gtm__" || state.channel === "__dev__" || state.channel === "__agents__" || state.channel === "__apps__") {
         return;
       }
       if (!chan(state.channel)) state.channel = "updates";
@@ -8254,6 +10075,9 @@ async function deepLink(first) {
       if (rawChan("rules", sp) && (!sp._loadedKeys || !sp._loadedKeys.rules)) loadChannel(state.project, "rules").then(() => rerender()).catch(() => {});
       await loadChannel(state.project, state.channel);
       renderAll();
+      if (!reqC && !h.get("t") && !h.get("post") && state.channel === "updates") {
+        maybeAutoLandOnboarding(state.project);
+      }
     } else {
       // Background-load openAW hub updates so local ranking on Home has real D1 posts ready.
       loadChannel(state.project, "updates").catch(() => {});
@@ -8281,7 +10105,7 @@ if(window.innerWidth>=1100){$("#members").style.display="none"}
   if(Array.from(h.keys()).length&&h.get("signin")!=="1")state.signedIn=true;
   if(h.get("project")&&PROJECTS.some(p=>p.n===h.get("project")))state.project=h.get("project");
   if(h.get("role")&&ROLE_LABEL[h.get("role")])state.roles[state.project]=h.get("role");
-  if(h.get("theme"))setTheme(h.get("theme")==="dark"?"dark":"light");
+  if(h.get("theme")){const ht=String(h.get("theme")||"").trim().toLowerCase();if(_VALID_THEMES.has(ht))setTheme(ht);}
   if(h.get("drawer"))state.drawer=true;
   if(h.get("density"))state.density=h.get("density");
   if(h.get("joined"))h.get("joined").split(",").forEach(n=>state.joined[n]=true);
@@ -8321,9 +10145,221 @@ function ensureRealtimeStore(s) {
 function currentRtChannel() {
   if (state.channel === "__tasks__") return "tasks";
   if (state.channel === "__docs__") return "docs";
+  if (state.channel === "__onboarding__") return "onboarding";
   if (state.channel === "__wiki__") return "wiki";
   if (state.channel === "__chatter__") return "crosstalk";
   return String(state.channel || "general").replace(/^#/, "") || "general";
+}
+
+const _onboardingAutoLanded = new Set();
+
+function _onboardingAutoLandKey(slug) {
+  const login = (ME && ME.login) ? String(ME.login).toLowerCase() : "";
+  return "openaw_onboard_autolanded_v1:" + login + ":" + String(slug || "").toLowerCase();
+}
+
+function _hasOnboardingAutoLanded(slug) {
+  const key = _onboardingAutoLandKey(slug);
+  if (_onboardingAutoLanded.has(key)) return true;
+  try {
+    if (window.sessionStorage && window.sessionStorage.getItem(key) === "1") {
+      _onboardingAutoLanded.add(key);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function _markOnboardingAutoLanded(slug) {
+  const key = _onboardingAutoLandKey(slug);
+  _onboardingAutoLanded.add(key);
+  try {
+    if (window.sessionStorage) window.sessionStorage.setItem(key, "1");
+  } catch (_) {}
+}
+
+async function maybeAutoLandOnboarding(pname) {
+  if (!API.on || !ME || !pname) return;
+  const slug = slugOf(pname);
+  if (!slug || _hasOnboardingAutoLanded(slug)) return;
+  const isMember = !!(state.joined[pname] || (state.roles[pname] && state.roles[pname] !== "visitor"));
+  if (!isMember) return;
+  if (state.project !== pname || state.view !== "channel" || state.channel !== "updates") return;
+  const s = store(pname);
+  const os = ensureOnboardingStore(s);
+  try {
+    if (!os.loaded) {
+      const j = await apiFetch("GET", "/api/projects/" + encodeURIComponent(slug) + "/onboarding");
+      Object.assign(os, j, { loaded: true, loading: false, error: null });
+    }
+  } catch (_) {
+    return;
+  }
+  const cfg = os.config || {};
+  const sum = os.summary || { total: 0, completed: 0, remaining: 0, pct: 0 };
+  const hasContent = sum.total > 0 || !!(cfg.welcome_md && cfg.welcome_md.trim()) || (Array.isArray(cfg.starter_packs) && cfg.starter_packs.length > 0);
+  if (cfg.enabled === false || !hasContent || sum.completed > 0) {
+    if (state.project === pname && state.view === "channel") renderSide();
+    return;
+  }
+  _markOnboardingAutoLanded(slug);
+  if (state.project !== pname || state.view !== "channel" || state.channel !== "updates") return;
+  state.channel = "__onboarding__";
+  renderAll();
+}
+
+function ensureOnboardingStore(s) {
+  if (!s.onboarding) {
+    s.onboarding = {
+      loaded: false,
+      loading: false,
+      editingConfig: false,
+      can_edit: false,
+      config: { enabled: true, welcome_md: "", starter_packs: [], resources: [] },
+      steps: [],
+      summary: { total: 0, completed: 0, remaining: 0, pct: 0 },
+      members_progress: []
+    };
+  }
+  return s.onboarding;
+}
+
+async function loadWorkspaceOnboarding(slug) {
+  const s = store();
+  const os = ensureOnboardingStore(s);
+  os.loading = true;
+  renderAll();
+  try {
+    const j = await apiFetch("GET", "/api/projects/" + encodeURIComponent(slug) + "/onboarding");
+    Object.assign(os, j, { loaded: true, loading: false });
+  } catch (err) {
+    os.loading = false;
+    os.error = String(err && err.message ? err.message : err);
+  }
+  renderAll();
+}
+
+function renderOnboardingView(s, pm) {
+  const os = ensureOnboardingStore(s);
+  const slug = slugOf(state.project);
+  if (!os.loaded && !os.loading && !os.error) {
+    loadWorkspaceOnboarding(slug);
+  }
+  if (os.loading && !os.loaded) {
+    return '<div class="mbody" style="max-width:920px;margin:0 auto;padding:24px"><div class="empty">Loading project onboarding…</div></div>';
+  }
+  if (os.error && !os.loaded) {
+    return '<div class="mbody" style="max-width:920px;margin:0 auto;padding:24px"><div class="empty">Could not load project onboarding: ' + esc(os.error) + '</div></div>';
+  }
+  const cfg = os.config || {};
+  const sum = os.summary || { total: 0, completed: 0, remaining: 0, pct: 0 };
+  const packs = Array.isArray(cfg.starter_packs) ? cfg.starter_packs : [];
+  const resources = Array.isArray(cfg.resources) ? cfg.resources : [];
+  const steps = Array.isArray(os.steps) ? os.steps : [];
+  const members = Array.isArray(os.members_progress) ? os.members_progress : [];
+  const packCmd = packs.length ? packs.map((p) => "adk pack install " + p + " && adk pack enable " + p).join(" && ") : "";
+
+  const headerHtml =
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px">' +
+      '<div><h2 style="margin:0;font-size:20px">🚀 Project Onboarding · ' + esc((pm && pm.name) || slug) + '</h2>' +
+      '<div class="fine" style="margin-top:4px">' + sum.completed + ' of ' + sum.total + ' steps completed (' + sum.pct + '%)</div></div>' +
+      '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+        (os.can_edit ? '<button type="button" class="btn sm" data-act="onboardtoggleedit">' + (os.editingConfig ? 'Close Editor' : 'Edit Welcome &amp; Packs') + '</button>' : '') +
+        '<div style="min-width:160px;width:200px"><div style="height:8px;background:rgba(255,255,255,.08);border-radius:999px;overflow:hidden"><div style="height:100%;width:' + sum.pct + '%;background:#10b981;transition:width .2s"></div></div></div>' +
+      '</div>' +
+    '</div>';
+
+  const configEditorHtml = (os.can_edit && os.editingConfig)
+    ? '<div id="obConfigEditor" class="card" style="padding:14px 16px;margin-bottom:14px;border:1px solid rgba(16,185,129,.45);border-radius:10px;background:rgba(16,185,129,.04)">' +
+        '<h3 style="margin:0 0 10px 0;font-size:15px">Edit Onboarding Welcome &amp; Starter Packs</h3>' +
+        '<div style="display:grid;gap:10px">' +
+          '<label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">' +
+            '<input id="obEditEnabled" type="checkbox"' + (cfg.enabled !== false ? ' checked' : '') + ' />' +
+            '<span>Enable project onboarding (auto-land newly invited / 0-step members)</span>' +
+          '</label>' +
+          '<div>' +
+            '<label for="obEditWelcome" class="fine" style="display:block;margin-bottom:4px">Welcome message (Markdown)</label>' +
+            '<textarea id="obEditWelcome" class="inp" rows="5" style="width:100%" placeholder="## Welcome to the project!&#10;&#10;Share repo links, setup notes, and who to ping for help.">' + esc(cfg.welcome_md || "") + '</textarea>' +
+          '</div>' +
+          '<div>' +
+            '<label for="obEditPacks" class="fine" style="display:block;margin-bottom:4px">Recommended awdk starter packs (comma-separated)</label>' +
+            '<input id="obEditPacks" class="inp" style="width:100%" value="' + esc(packs.join(", ")) + '" placeholder="e.g., wesyn, aither-core, openaw" />' +
+          '</div>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" class="btn pri" data-act="onboardsaveconfig">Save Settings</button>' +
+            '<button type="button" class="btn" data-act="onboardcanceledit">Cancel</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    : '';
+
+  const welcomeHtml = cfg.welcome_md
+    ? '<div class="card" style="padding:14px 16px;margin-bottom:14px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02)"><div class="md-body">' + md(cfg.welcome_md) + '</div></div>'
+    : '';
+
+  const packsHtml = packs.length
+    ? '<div class="card" style="padding:12px 16px;margin-bottom:14px;border:1px solid var(--line);border-radius:10px">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>Recommended awdk Agent Packs (' + packs.length + ')</b>' +
+        '<button type="button" class="btn sm" data-act="onboardcopy" data-copy="' + esc(packCmd) + '">Copy install command</button></div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">' + packs.map((pk) => '<span class="chip">' + esc(pk) + '</span>').join("") + '</div>' +
+        '<pre style="margin:0;padding:8px 10px;border-radius:6px;background:#07080B;overflow-x:auto"><code>' + esc(packCmd) + '</code></pre>' +
+      '</div>'
+    : '';
+
+  const resourcesHtml = resources.length
+    ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px">' +
+        resources.map((r) => '<a class="btn sm" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.label) + ' ↗</a>').join("") +
+      '</div>'
+    : '';
+
+  const stepsHtml = steps.length
+    ? steps.map((st, i) =>
+        '<div class="card" style="padding:14px 16px;margin-bottom:10px;border:1px solid ' + (st.completed ? 'rgba(16,185,129,.45)' : 'var(--line)') + ';border-radius:10px;background:' + (st.completed ? 'rgba(16,185,129,.05)' : 'rgba(255,255,255,.015)') + '">' +
+          '<div style="display:flex;align-items:flex-start;gap:12px">' +
+            '<button type="button" class="btn sm" data-act="toggleonboardstep" data-step="' + esc(st.id) + '" style="min-width:34px;font-weight:700">' + (st.completed ? '✓' : (i + 1)) + '</button>' +
+            '<div style="flex:1;min-width:0">' +
+              '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+                '<b style="' + (st.completed ? 'text-decoration:line-through;opacity:.75' : '') + '">' + esc(st.title) + '</b>' +
+                (st.pack_id ? '<span class="chip">pack: ' + esc(st.pack_id) + '</span>' : '') +
+                (st.doc_url ? '<a class="fine" href="' + esc(st.doc_url) + '" target="_blank" rel="noopener">Docs ↗</a>' : '') +
+                (os.can_edit ? '<button type="button" class="btn sm" data-act="onboarddelstep" data-step="' + esc(st.id) + '" style="margin-left:auto;opacity:.7">Remove</button>' : '') +
+              '</div>' +
+              (st.description_md ? '<div class="fine" style="margin-top:6px;white-space:pre-wrap">' + esc(st.description_md) + '</div>' : '') +
+              (st.command_hint ? '<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><pre style="flex:1;margin:0;padding:7px 10px;border-radius:6px;background:#07080B;overflow-x:auto"><code>' + esc(st.command_hint) + '</code></pre><button type="button" class="btn sm" data-act="onboardcopy" data-copy="' + esc(st.command_hint) + '">Copy</button></div>' : '') +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      ).join("")
+    : '<div class="empty">No onboarding steps configured yet.' + (os.can_edit ? ' Add the first step below.' : '') + '</div>';
+
+  const teamHtml = (os.can_edit && members.length)
+    ? '<div class="card" style="padding:14px 16px;margin-top:18px;border:1px solid var(--line);border-radius:10px">' +
+        '<h3 style="margin:0 0 10px 0;font-size:15px">Team Onboarding Progress</h3>' +
+        '<div style="display:grid;gap:8px">' +
+        members.map((m) =>
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)">' +
+            '<span><b>@' + esc(m.login) + '</b> <span class="chip">' + esc(m.role) + '</span></span>' +
+            '<span class="fine">' + m.completed + '/' + m.total + ' (' + m.pct + '%)</span>' +
+          '</div>'
+        ).join("") +
+        '</div></div>'
+    : '';
+
+  const editorHtml = os.can_edit
+    ? '<div class="card" style="padding:14px 16px;margin-top:18px;border:1px solid var(--line);border-radius:10px">' +
+        '<h3 style="margin:0 0 10px 0;font-size:15px">Add Onboarding Step</h3>' +
+        '<div style="display:grid;gap:8px">' +
+          '<input id="obNewTitle" class="inp" placeholder="Step title (e.g., Run wesyn zeal setup)" />' +
+          '<textarea id="obNewDesc" class="inp" rows="2" placeholder="Instructions / verification notes"></textarea>' +
+          '<input id="obNewCmd" class="inp" placeholder="CLI command hint (optional)" />' +
+          '<input id="obNewPack" class="inp" placeholder="awdk pack ID (optional, e.g. wesyn)" />' +
+          '<div><button type="button" class="btn pri" data-act="onboardaddstep">Add Step</button></div>' +
+        '</div></div>'
+    : '';
+
+  return '<div class="mbody" style="max-width:920px;margin:0 auto;padding:22px 20px">' +
+    headerHtml + configEditorHtml + welcomeHtml + packsHtml + resourcesHtml + stepsHtml + teamHtml + editorHtml +
+  '</div>';
 }
 
 function renderTypingBarHtml(s) {
@@ -8374,6 +10410,10 @@ function renderRealtimeStrip(s, p) {
     relayHtml = '<span class="rt-relay muted" title="No AitherRelay room bound">⇄ Relay · Local</span>';
   }
 
+  const alertsOn = typeof window !== "undefined" && localStorage.getItem("oaw_desktop_alerts") === "1" && typeof Notification !== "undefined" && Notification.permission === "granted";
+  const alertBtn = (API.on && ME)
+    ? '<button type="button" class="notif-toggle-btn' + (alertsOn ? ' on' : '') + '" data-act="togglealerts" title="' + (alertsOn ? 'Desktop mention alerts active' : 'Enable browser desktop notifications for @mentions & live chat') + '">' + (alertsOn ? '🔔 Alerts On' : '🔕 Enable Alerts') + '</button>'
+    : '';
   return '<div class="rt-strip" id="rtStrip" data-slug="' + esc(slug) + '">' +
     '<div class="rt-strip-left">' +
       '<span class="rt-pill ' + modeCls + '"><span class="rt-dot"></span>' + modeLbl + '</span>' +
@@ -8382,7 +10422,7 @@ function renderRealtimeStrip(s, p) {
         pills +
       '</div>' +
     '</div>' +
-    '<div class="rt-strip-right">' + relayHtml + '</div>' +
+    '<div class="rt-strip-right">' + alertBtn + relayHtml + '</div>' +
   '</div>';
 }
 
@@ -8701,6 +10741,199 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   e.stopPropagation();
   openRelayModal();
+});
+
+const WORLD_APPS_CACHE = {};
+const WORLD_DISCORD_CACHE = {};
+
+function getWorldAppsCache(slug) {
+  const sl = String(slug || "").toLowerCase();
+  if (!sl || !API.on) return null;
+  const hit = WORLD_APPS_CACHE[sl];
+  if (!hit) {
+    WORLD_APPS_CACHE[sl] = { loading: true, apps: [], catalog_presets: [] };
+    apiFetch("GET", "/api/projects/" + encodeURIComponent(sl) + "/apps")
+      .then((j) => {
+        WORLD_APPS_CACHE[sl] = Object.assign({ loading: false }, j || {});
+        if (slugOf(state.project) === sl) render();
+      })
+      .catch(() => { WORLD_APPS_CACHE[sl] = { loading: false, apps: [], catalog_presets: [] }; });
+  }
+  return WORLD_APPS_CACHE[sl];
+}
+
+function getWorldDiscordCache(slug) {
+  const sl = String(slug || "").toLowerCase();
+  if (!sl || !API.on) return null;
+  const hit = WORLD_DISCORD_CACHE[sl];
+  if (!hit) {
+    WORLD_DISCORD_CACHE[sl] = { loading: true, guilds: [], bridges: [] };
+    apiFetch("GET", "/api/projects/" + encodeURIComponent(sl) + "/discord-bridges")
+      .then((j) => {
+        WORLD_DISCORD_CACHE[sl] = Object.assign({ loading: false }, j || {});
+        if (slugOf(state.project) === sl) render();
+      })
+      .catch(() => { WORLD_DISCORD_CACHE[sl] = { loading: false, guilds: [], bridges: [] }; });
+  }
+  return WORLD_DISCORD_CACHE[sl];
+}
+
+function openAddWorldAppModal() {
+  const existing = $("#oawAppBackdrop");
+  if (existing) existing.remove();
+  const slug = slugOf(state.project);
+  const cache = WORLD_APPS_CACHE[slug] || {};
+  const canWorld = Boolean(cache.can_manage_world || isLead());
+  const presets = Array.isArray(cache.catalog_presets) ? cache.catalog_presets : [];
+  const presetOpts = '<option value="">— Custom app, service, or plugin —</option>' +
+    presets.map((pr, idx) => '<option value="' + idx + '">' + esc(pr.name) + ' (' + esc(pr.kind) + ')</option>').join("");
+
+  const wrap = document.createElement("div");
+  wrap.className = "rt-modal-backdrop";
+  wrap.id = "oawAppBackdrop";
+  wrap.innerHTML =
+    '<div class="rt-modal" role="dialog" aria-modal="true" aria-label="Assign App, Service or Plugin">' +
+      '<div class="rt-modal-head"><h3>⊞ Add App / Service / Plugin — s/' + esc(slug) + '</h3><button type="button" class="btn sm" id="oawAppClose">✕</button></div>' +
+      '<form id="oawAppForm" style="display:flex;flex-direction:column;gap:10px">' +
+        '<div class="rt-field"><label for="oawAppPreset">Quick Preset (Aitherium Catalog)</label><select id="oawAppPreset">' + presetOpts + '</select></div>' +
+        '<div class="rt-field"><label for="oawAppScope">Visibility Scope</label><select id="oawAppScope" name="scope">' +
+          (canWorld ? '<option value="world">World-wide (everyone in s/' + esc(slug) + ')</option><option value="project">Sub-project scoped</option>' : '') +
+          '<option value="member"' + (canWorld ? '' : ' selected') + '>Personal (just me in s/' + esc(slug) + ')</option>' +
+        '</select></div>' +
+        '<div class="rt-field"><label for="oawAppKind">Type</label><select id="oawAppKind" name="kind">' +
+          '<option value="app">App</option><option value="service">Service</option><option value="plugin">Plugin</option><option value="pack">awpack</option><option value="link">Link</option>' +
+        '</select></div>' +
+        '<div class="rt-field"><label for="oawAppName">Name</label><input id="oawAppName" name="name" required placeholder="e.g. GargTracker"></div>' +
+        '<div class="rt-field"><label for="oawAppUrl">URL (https:// or /path)</label><input id="oawAppUrl" name="url" required placeholder="https://garg.aitherium.com/?app=gargtracker"></div>' +
+        '<div class="rt-field"><label for="oawAppBadge">Badge</label><input id="oawAppBadge" name="badge" placeholder="Tenant App / Service / Plugin"></div>' +
+        '<div class="rt-field"><label for="oawAppDesc">Description</label><input id="oawAppDesc" name="description" placeholder="Short plain-English summary"></div>' +
+        '<div class="rt-modal-foot"><button type="button" class="btn sm" id="oawAppCancel">Cancel</button><button type="submit" class="btn sm primary">Assign to s/' + esc(slug) + '</button></div>' +
+      '</form>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.addEventListener("click", (ev) => {
+    if (ev.target === wrap || ev.target.id === "oawAppClose" || ev.target.id === "oawAppCancel") close();
+  });
+  const sel = $("#oawAppPreset");
+  if (sel) {
+    sel.addEventListener("change", () => {
+      const pr = presets[Number(sel.value)];
+      if (!pr) return;
+      $("#oawAppKind").value = pr.kind || "app";
+      $("#oawAppName").value = pr.name || "";
+      $("#oawAppUrl").value = pr.url || "";
+      $("#oawAppBadge").value = pr.badge || "";
+      $("#oawAppDesc").value = pr.description || "";
+    });
+  }
+  const form = $("#oawAppForm");
+  if (form) {
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      apiFetch("POST", "/api/projects/" + encodeURIComponent(slug) + "/apps", {
+        scope: String(fd.get("scope") || (canWorld ? "world" : "member")),
+        kind: String(fd.get("kind") || "app"),
+        name: String(fd.get("name") || "").trim(),
+        url: String(fd.get("url") || "").trim(),
+        badge: String(fd.get("badge") || "").trim(),
+        description: String(fd.get("description") || "").trim()
+      }).then((j) => {
+        delete WORLD_APPS_CACHE[slug];
+        getWorldAppsCache(slug);
+        toast("Assigned " + (j.app && j.app.name ? j.app.name : "app") + " to s/" + slug);
+        close();
+      }).catch(errToast);
+    });
+  }
+}
+
+function openDiscordBridgeModal() {
+  const existing = $("#oawDiscordBackdrop");
+  if (existing) existing.remove();
+  const slug = slugOf(state.project);
+  const cache = WORLD_DISCORD_CACHE[slug] || { guilds: [], bridges: [] };
+  const bridges = cache.bridges || [];
+  const rowsHtml = bridges.length
+    ? '<div class="rt-bind-list">' + bridges.map((b) =>
+        '<div class="rt-bind-row"><div><b>' + esc(b.guild_name || b.guild_id) + '</b> <span class="mono">#' + esc(b.openaw_channel_key) + ' ⇄ ' + esc(b.discord_channel_name || b.discord_channel_id || "guild") + '</span> <span class="rt-relay-mode">(' + esc(b.direction) + (b.sync_dms ? ' · DMs' : '') + ')</span></div>' +
+        '<button type="button" class="btn sm" data-db-remove="' + esc(b.id) + '">Remove</button></div>'
+      ).join("") + '</div>'
+    : '<div class="fine">No Discord channel bridges configured for s/' + esc(slug) + ' yet.</div>';
+
+  const wrap = document.createElement("div");
+  wrap.className = "rt-modal-backdrop";
+  wrap.id = "oawDiscordBackdrop";
+  wrap.innerHTML =
+    '<div class="rt-modal" role="dialog" aria-modal="true" aria-label="Discord Bridge">' +
+      '<div class="rt-modal-head"><h3>💬 Discord ⇄ openAW Bridge — s/' + esc(slug) + '</h3><button type="button" class="btn sm" id="oawDbClose">✕</button></div>' +
+      rowsHtml +
+      '<form id="oawDbForm" style="display:flex;flex-direction:column;gap:10px;margin-top:8px">' +
+        '<div class="rt-field"><label for="dbGuildId">Discord Server (Guild) ID</label><input id="dbGuildId" name="guild_id" required placeholder="e.g. 1470279244113510466"></div>' +
+        '<div class="rt-field"><label for="dbGuildName">Server Name</label><input id="dbGuildName" name="guild_name" required value="' + esc(state.project || slug) + '"></div>' +
+        '<div class="rt-field"><label for="dbInvite">Discord Invite URL (optional)</label><input id="dbInvite" name="invite_url" placeholder="https://discord.gg/..."></div>' +
+        '<div class="rt-field"><label for="dbChanKey">openAW Channel</label><input id="dbChanKey" name="openaw_channel_key" value="general" placeholder="general"></div>' +
+        '<div class="rt-field"><label for="dbHook">Outbound Discord Webhook URL (optional, https://discord.com/api/webhooks/...)</label><input id="dbHook" name="webhook_url" placeholder="https://discord.com/api/webhooks/..."></div>' +
+        '<div class="rt-field"><label><input type="checkbox" name="sync_dms" value="1"> Enable opt-in Discord DM ⇄ openAW DM sync</label></div>' +
+        '<div class="rt-modal-foot"><button type="button" class="btn sm" id="oawDbCancel">Cancel</button><button type="submit" class="btn sm primary">Save Discord Bridge</button></div>' +
+      '</form>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.addEventListener("click", (ev) => {
+    if (ev.target === wrap || ev.target.id === "oawDbClose" || ev.target.id === "oawDbCancel") close();
+    const rm = ev.target && ev.target.getAttribute && ev.target.getAttribute("data-db-remove");
+    if (rm) {
+      apiFetch("DELETE", "/api/projects/" + encodeURIComponent(slug) + "/discord-bridges/" + encodeURIComponent(rm))
+        .then(() => {
+          delete WORLD_DISCORD_CACHE[slug];
+          getWorldDiscordCache(slug);
+          toast("Discord bridge removed");
+          close();
+        }).catch(errToast);
+    }
+  });
+  const form = $("#oawDbForm");
+  if (form) {
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      apiFetch("POST", "/api/projects/" + encodeURIComponent(slug) + "/discord-bridges", {
+        guild_id: String(fd.get("guild_id") || "").trim(),
+        guild_name: String(fd.get("guild_name") || "").trim(),
+        invite_url: String(fd.get("invite_url") || "").trim(),
+        openaw_channel_key: String(fd.get("openaw_channel_key") || "general").trim(),
+        webhook_url: String(fd.get("webhook_url") || "").trim(),
+        direction: "bidirectional",
+        sync_dms: Boolean(fd.get("sync_dms"))
+      }).then(() => {
+        delete WORLD_DISCORD_CACHE[slug];
+        getWorldDiscordCache(slug);
+        toast("Discord bridge saved for s/" + slug);
+        close();
+      }).catch(errToast);
+    });
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const addBtn = e.target && e.target.closest ? e.target.closest('[data-act="openaddworldapp"]') : null;
+  if (addBtn) { e.preventDefault(); e.stopPropagation(); openAddWorldAppModal(); return; }
+  const rmBtn = e.target && e.target.closest ? e.target.closest('[data-act="rmworldapp"]') : null;
+  if (rmBtn) {
+    e.preventDefault(); e.stopPropagation();
+    const slug = slugOf(state.project);
+    const appId = rmBtn.getAttribute("data-appid");
+    if (slug && appId) {
+      apiFetch("DELETE", "/api/projects/" + encodeURIComponent(slug) + "/apps/" + encodeURIComponent(appId))
+        .then(() => { delete WORLD_APPS_CACHE[slug]; getWorldAppsCache(slug); toast("App removed"); })
+        .catch(errToast);
+    }
+    return;
+  }
+  const dbBtn = e.target && e.target.closest ? e.target.closest('[data-act="opendiscordmodal"]') : null;
+  if (dbBtn) { e.preventDefault(); e.stopPropagation(); openDiscordBridgeModal(); }
 });
 
 document.addEventListener("input", (e) => {
@@ -9332,7 +11565,7 @@ function renderPeriodicBricksView(spaceSlug) {
       '</div>' +
     '</div>' +
     '<div id="periodic-editor-slot" style="display:none;margin-bottom:16px"></div>' +
-    '<div id="custom-pages-bar" style="display:none;margin-bottom:16px"></div>' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:10px 14px;border:1px solid rgba(0,229,255,.25);border-radius:10px;background:rgba(0,229,255,.04)"><span style="font-size:12.5px;color:var(--muted,#9ca3af)"><strong style="color:#00e5ff">microsite.sh</strong> · Launch an itemized <strong>$1/piece</strong> AI microsite + <strong>Eusyra Sticker Pack</strong> via <strong>Aither Copilot Fusion</strong> (or <code>irm microsite.sh | iex</code>)</span><span style="display:inline-flex;gap:6px;flex-wrap:wrap"><a class="btn sm" href="https://microsite.sh/?slug=' + encodeURIComponent(spaceSlug) + '&source=openaw" target="_blank" rel="noopener noreferrer" style="background:#00e5ff;color:#07080b;font-weight:700;text-decoration:none">Launch Microsite ($1/piece) ↗</a><button type="button" class="btn sm" data-act="pinmicrosite" data-slug="' + esc(spaceSlug) + '" title="Pin your deployed microsite as a live Space tab">Pin Microsite Tab</button></span></div><div id="custom-pages-bar" style="display:none;margin-bottom:16px"></div>' +
     '<div id="custom-page-stage" style="display:none;margin-bottom:18px"></div>' +
     '<div id="custom-elements-section" style="display:none;margin-bottom:20px">' +
       '<h3 style="font-size:14px;margin:0 0 8px;color:#38bdf8">Custom Space Elements</h3>' +
@@ -9427,7 +11660,7 @@ function hydratePeriodicBricks(spaceSlug) {
             '<div style="font-size:12px;color:#38bdf8"><strong>Free Member Custom Shortlink (a30.link)</strong> · Auto-attributed to s/' + esc(spaceSlug) + '</div>' +
             '<div style="display:grid;grid-template-columns:180px 1fr;gap:8px">' +
               '<input name="slug" required maxlength="40" placeholder="my-slug (a30.link/my-slug)" style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
-              '<input name="target_url" value="' + esc(((typeof window !== "undefined" && window.location && window.location.origin && window.location.origin !== "null") ? window.location.origin : "https://www.openaw.org") + '/s/' + spaceSlug) + '" placeholder="https://..." style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
+              '<input name="target_url" value="https://www.openaw.org/s/' + esc(spaceSlug) + '" placeholder="https://..." style="padding:6px 8px;border-radius:5px;border:1px solid var(--border,#2a3140);background:#07080b;color:inherit" />' +
             '</div>' +
             '<div style="display:flex;gap:6px;align-items:center"><button type="submit" class="btn sm primary">Mint Free a30.link</button><button type="button" class="btn sm" id="btn-cancel-sl">Cancel</button><span id="sl-msg" style="font-size:12px;color:var(--muted,#8a94a6)"></span></div>' +
           '</form>';
@@ -9568,6 +11801,837 @@ function hydratePeriodicBricks(spaceSlug) {
     }
   });
 }
+/* ========== Business-Grade Spaces Chat Extensions (Discord-Exit UX) ========== */
+let _swReg = null;
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").then((reg) => { _swReg = reg; }).catch(() => {});
+  navigator.serviceWorker.addEventListener("message", (ev) => {
+    if (ev.data && ev.data.type === "openaw.navigate" && ev.data.url) {
+      try {
+        const u = new URL(ev.data.url, location.origin);
+        if (u.hash) location.hash = u.hash;
+      } catch (_) {}
+    }
+  });
+}
+
+function markChannelRead(channelSid, messageId) {
+  if (!API.on || !ME || !channelSid) return;
+  apiFetch("POST", "/api/channels/" + encodeURIComponent(channelSid) + "/read", messageId ? { message_id: messageId } : {}).catch(() => {});
+}
+
+function refreshUnreadSummary() {
+  if (!API.on || !ME) return;
+  apiFetch("GET", "/api/unread/summary").then((j) => {
+    if (!j || !j.spaces) return;
+    let changed = false;
+    Object.keys(j.spaces).forEach((slug) => {
+      const pname = nameOf(slug);
+      if (!pname) return;
+      const sp = store(pname);
+      const next = Object.assign({}, (j.spaces[slug] && j.spaces[slug].channels) || {});
+      if (state.view === "channel" && state.project === pname && next[state.channel]) {
+        delete next[state.channel];
+      }
+      if (JSON.stringify(sp.unread || {}) !== JSON.stringify(next)) {
+        sp.unread = next;
+        changed = true;
+      }
+    });
+    const nb = $("#notifBadge");
+    if (nb && typeof j.notifications_unread === "number") {
+      nb.textContent = j.notifications_unread > 99 ? "99+" : String(j.notifications_unread);
+      nb.hidden = j.notifications_unread <= 0;
+    }
+    if (changed) renderSide();
+  }).catch(() => {});
+}
+
+function maybeFireDesktopAlert(pname, c, m, mentions) {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  const enabled = localStorage.getItem("oaw_desktop_alerts") === "1";
+  const mentionedMe = ME && Array.isArray(mentions) && mentions.some((x) => String(x).toLowerCase() === String(ME.login).toLowerCase());
+  if (!enabled && !mentionedMe) return;
+  if (!document.hidden && pname === state.project && state.channel === c.id) return;
+  const title = (mentionedMe ? "@" + (m.author ? m.author.login : "someone") + " mentioned you in " : "") + "#" + c.name + " · " + pname;
+  const body = (m.author ? m.author.login + ": " : "") + String(m.body || "(image)").slice(0, 140);
+  const url = "/#p=" + encodeURIComponent(slugOf(pname) || pname) + "&c=" + encodeURIComponent(c.id);
+  if (_swReg && _swReg.showNotification) {
+    _swReg.showNotification(title, { body, icon: "/icon-192.png", tag: "oaw-" + c.sid, data: { url } }).catch(() => {});
+  } else {
+    try {
+      const n = new Notification(title, { body, icon: "/icon-192.png", tag: "oaw-" + c.sid });
+      n.onclick = () => { window.focus(); location.hash = url.replace(/^\//, ""); n.close(); };
+    } catch (_) {}
+  }
+}
+
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\/(png|jpeg|jpg|webp|gif)$/i.test(file.type || "")) {
+      return reject(new Error("Only PNG, JPEG, WebP, or GIF images are supported"));
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read image file"));
+    reader.onload = () => {
+      const rawUrl = String(reader.result || "");
+      if (file.type === "image/gif" || rawUrl.length <= 240000) {
+        if (rawUrl.length > 350000) return reject(new Error("GIF exceeds 260 KB limit"));
+        return resolve({ kind: "image", data_url: rawUrl, name: file.name || "screenshot.png" });
+      }
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image data"));
+      img.onload = () => {
+        const maxDim = 1280;
+        let w = img.naturalWidth || img.width || 800;
+        let h = img.naturalHeight || img.height || 600;
+        if (w > maxDim || h > maxDim) {
+          const scale = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * scale));
+          h = Math.max(1, Math.round(h * scale));
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx2 = canvas.getContext("2d");
+        ctx2.drawImage(img, 0, 0, w, h);
+        let out = canvas.toDataURL("image/webp", 0.78);
+        if (!out.startsWith("data:image/webp") || out.length > 340000) {
+          out = canvas.toDataURL("image/jpeg", 0.74);
+        }
+        if (out.length > 350000) {
+          out = canvas.toDataURL("image/jpeg", 0.55);
+        }
+        if (out.length > 350000) return reject(new Error("Image is still too large after compression"));
+        resolve({ kind: "image", data_url: out, name: file.name || "screenshot.jpg", width: w, height: h });
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function addPendingImageFiles(files) {
+  const list = Array.from(files || []).slice(0, 4);
+  if (!list.length) return;
+  state.pendingImages = Array.isArray(state.pendingImages) ? state.pendingImages : [];
+  Promise.all(list.map((f) => compressImageFile(f).catch((e) => { toast(e.message); return null; }))).then((results) => {
+    const added = results.filter(Boolean);
+    if (!added.length) return;
+    state.pendingImages = state.pendingImages.concat(added).slice(0, 4);
+    rerender();
+  });
+}
+
+// @mention autocomplete state
+let _mentionItems = [];
+let _mentionSel = 0;
+let _mentionRange = null;
+
+function hideMentionPop() {
+  const pop = $("#mentionPop");
+  if (pop) pop.hidden = true;
+  _mentionItems = [];
+  _mentionRange = null;
+}
+
+function updateMentionPop(ta) {
+  const pop = $("#mentionPop");
+  if (!pop || !ta) return;
+  const pos = ta.selectionStart || 0;
+  const before = ta.value.slice(0, pos);
+  const m = /(?:^|[\s(>\[])@([a-zA-Z0-9_-]{0,32})$/.exec(before);
+  if (!m) { hideMentionPop(); return; }
+  const needle = m[1].toLowerCase();
+  const s = store();
+  const members = (s.members && Array.isArray(s.members.members)) ? s.members.members : [];
+  const candidates = [];
+  if (isLead()) {
+    candidates.push({ login: "channel", role: "notify Space" });
+    candidates.push({ login: "here", role: "notify online" });
+  }
+  members.forEach((mm) => {
+    if (mm && mm.login) candidates.push({ login: mm.login, role: mm.role || "member" });
+  });
+  const matches = candidates.filter((c) => !needle || c.login.toLowerCase().includes(needle)).slice(0, 8);
+  if (!matches.length) { hideMentionPop(); return; }
+  _mentionItems = matches;
+  _mentionSel = Math.min(_mentionSel, matches.length - 1);
+  _mentionRange = { start: pos - m[1].length - 1, end: pos };
+  pop.innerHTML = matches.map((c, idx) =>
+    '<button type="button" class="mention-item' + (idx === _mentionSel ? ' sel' : '') + '" data-act="pickmention" data-idx="' + idx + '">' +
+    '<span>@' + esc(c.login) + '</span><span class="m-role">' + esc(c.role) + '</span></button>'
+  ).join("");
+  pop.hidden = false;
+}
+
+function applyMentionChoice(idx) {
+  const ta = $("#composer");
+  const choice = _mentionItems[idx];
+  if (!ta || !choice || !_mentionRange) return;
+  const val = ta.value;
+  const insert = "@" + choice.login + " ";
+  ta.value = val.slice(0, _mentionRange.start) + insert + val.slice(_mentionRange.end);
+  const nextPos = _mentionRange.start + insert.length;
+  ta.setSelectionRange(nextPos, nextPos);
+  state.draft = ta.value;
+  hideMentionPop();
+  ta.focus();
+}
+
+// Wrap channel navigation to persist read cursor automatically
+const _chatGo = go;
+go = function (cid) {
+  _chatGo(cid);
+  const s = store();
+  const c = rawChan(cid, s) || allChannels(s).find((x) => x.id === cid);
+  if (c && c.sid && (c.type === "text" || c.type === "info")) {
+    const msgs = s.msgs[c.id] || [];
+    const lastSid = msgs.length ? msgs[msgs.length - 1].sid : null;
+    markChannelRead(c.sid, lastSid);
+  }
+};
+
+document.addEventListener("click", function (ev) {
+  const el = ev.target.closest("[data-act]");
+  if (!el) {
+    if (state.emojiPickerMsgId && !ev.target.closest(".react-picker-wrap")) {
+      state.emojiPickerMsgId = null;
+      rerender();
+    }
+    return;
+  }
+  const act = el.getAttribute("data-act");
+  if (act === "chantype" && state.modal && state.modal.type === "newforum") {
+    ev.stopImmediatePropagation();
+    state.modal.chanType = el.getAttribute("data-t") || "text";
+    renderModal();
+  } else if (act === "pickemoji") {
+    ev.stopImmediatePropagation();
+    const mid = +el.getAttribute("data-m");
+    state.emojiPickerMsgId = state.emojiPickerMsgId === mid ? null : mid;
+    rerender();
+  } else if (act === "editmsg") {
+    ev.stopImmediatePropagation();
+    const mid = +el.getAttribute("data-m");
+    const m = findMsg(mid);
+    if (!m) return;
+    state.editingMsgId = mid;
+    state.editingMsgBody = m.x;
+    rerender();
+    const inp = $("#msgEditInput");
+    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+  } else if (act === "canceleditmsg") {
+    ev.stopImmediatePropagation();
+    state.editingMsgId = null;
+    state.editingMsgBody = null;
+    rerender();
+  } else if (act === "saveeditmsg") {
+    ev.stopImmediatePropagation();
+    const mid = +el.getAttribute("data-m");
+    const m = findMsg(mid);
+    const inp = $("#msgEditInput");
+    const nextBody = inp ? inp.value.trim() : "";
+    if (!m || !m.sid || !nextBody) { toast("Message cannot be empty"); return; }
+    apiFetch("PATCH", "/api/messages/" + m.sid, { body: nextBody }).then((j) => {
+      if (j && j.message) { m.x = j.message.body; m.edited = true; }
+      state.editingMsgId = null;
+      state.editingMsgBody = null;
+      rerender();
+      toast("Message updated");
+    }).catch(errToast);
+  } else if (act === "deletemsg") {
+    ev.stopImmediatePropagation();
+    const mid = +el.getAttribute("data-m");
+    const m = findMsg(mid);
+    if (!m || !m.sid) return;
+    if (!window.confirm("Delete this message?")) return;
+    apiFetch("DELETE", "/api/messages/" + m.sid).then(() => {
+      const s = store();
+      if (state.view === "post") {
+        const th = currentThread().item;
+        if (th) {
+          const arr = th.replies || th.msgs || [];
+          const idx = arr.findIndex((x) => x.sid === m.sid);
+          if (idx > -1) arr.splice(idx, 1);
+        }
+      } else if (Array.isArray(s.msgs[state.channel])) {
+        s.msgs[state.channel] = s.msgs[state.channel].filter((x) => x.sid !== m.sid);
+      }
+      rerender();
+      toast("Message deleted");
+    }).catch(errToast);
+  } else if (act === "pickattach") {
+    ev.stopImmediatePropagation();
+    const fi = $("#composerFile");
+    if (fi) fi.click();
+  } else if (act === "rmattach") {
+    ev.stopImmediatePropagation();
+    const idx = +el.getAttribute("data-idx");
+    if (Array.isArray(state.pendingImages)) {
+      state.pendingImages.splice(idx, 1);
+      rerender();
+    }
+  } else if (act === "openimg") {
+    ev.stopImmediatePropagation();
+    const src = el.getAttribute("data-src");
+    if (!src) return;
+    const lb = document.createElement("div");
+    lb.className = "img-lightbox";
+    lb.innerHTML = '<img src="' + esc(src) + '" alt="' + esc(el.getAttribute("data-name") || "image") + '">';
+    lb.addEventListener("click", () => lb.remove());
+    document.body.appendChild(lb);
+  } else if (act === "pickmention") {
+    ev.stopImmediatePropagation();
+    applyMentionChoice(+el.getAttribute("data-idx"));
+  } else if (act === "togglealerts") {
+    ev.stopImmediatePropagation();
+    if (typeof Notification === "undefined") { toast("This browser does not support desktop notifications"); return; }
+    const curOn = localStorage.getItem("oaw_desktop_alerts") === "1" && Notification.permission === "granted";
+    if (curOn) {
+      localStorage.setItem("oaw_desktop_alerts", "0");
+      patchRealtimeDom();
+      toast("Desktop alerts muted");
+    } else if (Notification.permission === "granted") {
+      localStorage.setItem("oaw_desktop_alerts", "1");
+      patchRealtimeDom();
+      toast("Desktop alerts enabled for @mentions & live chat");
+    } else {
+      Notification.requestPermission().then((perm) => {
+        if (perm === "granted") {
+          localStorage.setItem("oaw_desktop_alerts", "1");
+          patchRealtimeDom();
+          toast("Desktop alerts enabled");
+        } else {
+          toast("Notification permission denied by browser");
+        }
+      });
+    }
+  }
+}, true);
+
+document.addEventListener("change", function (ev) {
+  if (ev.target && ev.target.id === "composerFile") {
+    addPendingImageFiles(ev.target.files);
+    ev.target.value = "";
+  }
+});
+
+document.addEventListener("paste", function (ev) {
+  if (!ev.target || ev.target.id !== "composer") return;
+  const items = (ev.clipboardData && ev.clipboardData.items) ? Array.from(ev.clipboardData.items) : [];
+  const imgFiles = items.filter((it) => it.kind === "file" && it.type && it.type.startsWith("image/")).map((it) => it.getAsFile()).filter(Boolean);
+  if (imgFiles.length) {
+    ev.preventDefault();
+    addPendingImageFiles(imgFiles);
+  }
+});
+
+document.addEventListener("input", function (ev) {
+  if (ev.target && ev.target.id === "composer") {
+    updateMentionPop(ev.target);
+  } else if (ev.target && ev.target.id === "msgEditInput") {
+    state.editingMsgBody = ev.target.value;
+  }
+});
+
+document.addEventListener("keydown", function (ev) {
+  if (ev.target && ev.target.id === "msgEditInput") {
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      state.editingMsgId = null;
+      state.editingMsgBody = null;
+      rerender();
+    } else if (ev.key === "Enter" && !ev.shiftKey) {
+      ev.preventDefault();
+      const saveBtn = document.querySelector('[data-act="saveeditmsg"]');
+      if (saveBtn) saveBtn.click();
+    }
+    return;
+  }
+  if (ev.target && ev.target.id === "composer" && _mentionItems.length > 0) {
+    if (ev.key === "ArrowDown") { ev.preventDefault(); _mentionSel = (_mentionSel + 1) % _mentionItems.length; updateMentionPop(ev.target); return; }
+    if (ev.key === "ArrowUp") { ev.preventDefault(); _mentionSel = (_mentionSel - 1 + _mentionItems.length) % _mentionItems.length; updateMentionPop(ev.target); return; }
+    if (ev.key === "Tab" || ev.key === "Enter") { ev.preventDefault(); ev.stopImmediatePropagation(); applyMentionChoice(_mentionSel); return; }
+    if (ev.key === "Escape") { ev.preventDefault(); hideMentionPop(); return; }
+  }
+}, true);
+
+setTimeout(refreshUnreadSummary, 1600);
+setInterval(refreshUnreadSummary, 30000);
+
+/* ===== Obsidian Business Stack: CRM Deal Card, SignXLine Verified Receipt Card, ZeroAuthy Sign-In & Space Business Stack Modal ===== */
+function formatUsdAmount(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return "";
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n % 1 === 0 ? 0 : 2 }).format(n);
+  } catch {
+    return "$" + n.toLocaleString();
+  }
+}
+
+function stageToneClass(stage) {
+  const s = String(stage || "").toLowerCase();
+  if (s === "closed_won" || s === "won" || s === "signed" || s === "completed") return "ok";
+  if (s === "closed_lost" || s === "lost" || s === "declined" || s === "voided" || s === "expired") return "err";
+  if (s === "negotiation" || s === "proposal" || s === "contract" || s === "sent" || s === "pending") return "warn";
+  return "info";
+}
+
+function formatStageLabel(stage) {
+  return String(stage || "open").replace(/[_-]+/g, " ").trim();
+}
+
+function truncSha256(digest) {
+  const d = String(digest || "").trim();
+  if (!d) return "";
+  if (d.length <= 28) return d;
+  return d.slice(0, 16) + "…" + d.slice(-10);
+}
+
+function safeHttpsHref(raw, fallback) {
+  const s = String(raw || "").trim();
+  if (/^https:\/\//i.test(s)) return s;
+  return fallback || "";
+}
+
+function renderCrmDealEmbed(deal) {
+  if (!deal || typeof deal !== "object") return "";
+  const title = deal.title || deal.deal_title || deal.external_deal_id || deal.deal_id || "CRM Deal";
+  const account = deal.account_name || deal.account || "";
+  const stage = deal.stage || "prospecting";
+  const amountText = deal.amount_usd != null && deal.amount_usd !== "" ? formatUsdAmount(deal.amount_usd) : (deal.amount != null ? formatUsdAmount(deal.amount) : "");
+  const crmHref = safeHttpsHref(deal.crm_url, "https://crm.aitherium.com/");
+  const clientSpace = String(deal.client_space_slug || "").trim().toLowerCase();
+  const dealRef = deal.external_deal_id || deal.deal_id || deal.id || "";
+  return (
+    '<div class="biz-embed biz-crm" data-embed-type="crm_deal">' +
+      '<div class="biz-embed-head">' +
+        '<div class="biz-embed-tags">' +
+          '<span class="biz-pill warn">SalesCompel CRM</span>' +
+          '<span class="biz-pill ' + stageToneClass(stage) + '">' + esc(formatStageLabel(stage)) + '</span>' +
+          (dealRef ? '<span class="biz-pill">' + esc(dealRef) + '</span>' : '') +
+        '</div>' +
+        (amountText ? '<span class="biz-deal-amount">' + esc(amountText) + '</span>' : '') +
+      '</div>' +
+      '<div class="biz-embed-title">' + esc(title) + '</div>' +
+      '<div class="biz-embed-meta">' +
+        (account ? '<span>Account: <b>' + esc(account) + '</b></span>' : '') +
+        (deal.owner_login ? '<span>Owner: <b>@' + esc(deal.owner_login) + '</b></span>' : '') +
+        (clientSpace ? '<span>Client Space: <b>s/' + esc(clientSpace) + '</b></span>' : '') +
+      '</div>' +
+      '<div class="biz-embed-actions">' +
+        (crmHref ? '<a class="btn sm" href="' + esc(crmHref) + '" target="_blank" rel="noopener noreferrer">Open in SalesCompel ↗</a>' : '') +
+        (clientSpace ? '<button type="button" class="btn sm primary" data-act="openspaceref" data-slug="' + esc(clientSpace) + '">Open Client Space s/' + esc(clientSpace) + ' →</button>' : '') +
+        '<button type="button" class="btn sm" data-act="openbusinessstack" data-tab="crm">◈ Business Stack</button>' +
+      '</div>' +
+    '</div>'
+  );
+}
+
+function renderSignxReceiptEmbed(rcpt) {
+  if (!rcpt || typeof rcpt !== "object") return "";
+  const title = rcpt.document_title || rcpt.title || rcpt.document_id || "eSign Document";
+  const status = rcpt.status || "signed";
+  const verified = rcpt.verified !== false;
+  const signerName = rcpt.signer_name || "";
+  const signerEmail = rcpt.signer_email || "";
+  const signerLabel = signerName && signerEmail ? (signerName + " <" + signerEmail + ">") : (signerName || signerEmail);
+  const digest = String(rcpt.sha256_digest || "").trim();
+  const linkedDeal = String(rcpt.linked_deal_id || "").trim();
+  const signedAt = rcpt.signed_at ? fmtT(rcpt.signed_at) : "";
+  return (
+    '<div class="biz-embed biz-signx" data-embed-type="signx_receipt">' +
+      '<div class="biz-embed-head">' +
+        '<div class="biz-embed-tags">' +
+          (verified ? '<span class="biz-pill ok">✓ Verified HMAC</span>' : '<span class="biz-pill warn">SignXLine</span>') +
+          '<span class="biz-pill ' + stageToneClass(status) + '">' + esc(formatStageLabel(status)) + '</span>' +
+          (linkedDeal ? '<span class="biz-pill info">Deal: ' + esc(linkedDeal) + '</span>' : '') +
+        '</div>' +
+        (signedAt ? '<span class="biz-muted">' + esc(signedAt) + '</span>' : '') +
+      '</div>' +
+      '<div class="biz-embed-title">' + esc(title) + '</div>' +
+      '<div class="biz-embed-meta">' +
+        (signerLabel ? '<span>Signer: <b>' + esc(signerLabel) + '</b></span>' : '') +
+        (rcpt.document_id ? '<span>Doc ID: <code class="ic">' + esc(rcpt.document_id) + '</code></span>' : '') +
+      '</div>' +
+      (digest
+        ? '<div class="biz-sha-row"><span class="biz-sha-lbl">SHA-256</span><code class="biz-sha" title="' + esc(digest) + '">' + esc(truncSha256(digest)) + '</code><button type="button" class="btn sm" data-act="copycmd" data-t="' + esc(digest) + '" style="margin-left:auto">Copy</button></div>'
+        : '') +
+      '<div class="biz-embed-actions">' +
+        '<button type="button" class="btn sm" data-act="openbusinessstack" data-tab="signx">◈ View Envelopes</button>' +
+      '</div>' +
+    '</div>'
+  );
+}
+
+let _zaDiscoveryCache = null;
+let _zaDiscoveryPromise = null;
+function syncZeroAuthySigninButton() {
+  const btn = $("#si-zeroauthy-btn");
+  if (!btn || !API.on) return;
+  const apply = (data) => {
+    const enabled = !!(data && data.enabled);
+    btn.hidden = !enabled;
+    if (enabled && data.issuer) {
+      btn.title = "Sign in with ZeroAuthy OIDC (" + data.issuer + ")";
+    }
+  };
+  if (_zaDiscoveryCache !== null) { apply(_zaDiscoveryCache); return; }
+  if (!_zaDiscoveryPromise) {
+    _zaDiscoveryPromise = fetch("/api/integrations/zeroauthy/discovery", { headers: { accept: "application/json" } })
+      .then((r) => r.ok ? r.json() : { enabled: false })
+      .catch(() => ({ enabled: false }))
+      .then((d) => { _zaDiscoveryCache = d || { enabled: false }; return _zaDiscoveryCache; });
+  }
+  _zaDiscoveryPromise.then(apply);
+}
+
+const _bizStackState = { open: false, tab: "overview", slug: "", loading: false, data: null };
+
+function closeBusinessStackModal() {
+  _bizStackState.open = false;
+  const el = $("#bizStackBackdrop");
+  if (el) el.remove();
+}
+
+async function fetchBusinessStackData(slug) {
+  const lead = isLead();
+  const safeGet = async (path) => {
+    try {
+      return await apiFetch("GET", path);
+    } catch (err) {
+      return { _error: err && err.message ? err.message : "unavailable" };
+    }
+  };
+  const [discovery, zaBinding, crmBinding, crmDeals, signxBinding, signxEnvelopes] = await Promise.all([
+    safeGet("/api/integrations/zeroauthy/discovery"),
+    lead ? safeGet("/api/projects/" + encodeURIComponent(slug) + "/integrations/zeroauthy") : Promise.resolve({ _leadOnly: true }),
+    lead ? safeGet("/api/projects/" + encodeURIComponent(slug) + "/integrations/salescompel") : Promise.resolve({ _leadOnly: true }),
+    safeGet("/api/projects/" + encodeURIComponent(slug) + "/crm/deals"),
+    lead ? safeGet("/api/projects/" + encodeURIComponent(slug) + "/integrations/signx") : Promise.resolve({ _leadOnly: true }),
+    safeGet("/api/projects/" + encodeURIComponent(slug) + "/signx/envelopes")
+  ]);
+  return { discovery, zaBinding, crmBinding, crmDeals, signxBinding, signxEnvelopes };
+}
+
+function renderBusinessStackModal() {
+  let backdrop = $("#bizStackBackdrop");
+  if (!_bizStackState.open) {
+    if (backdrop) backdrop.remove();
+    return;
+  }
+  if (!backdrop) {
+    backdrop = document.createElement("div");
+    backdrop.id = "bizStackBackdrop";
+    backdrop.className = "rt-modal-backdrop";
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop) closeBusinessStackModal();
+    });
+    document.body.appendChild(backdrop);
+  }
+  const slug = _bizStackState.slug || slugOf(state.project) || "openaw";
+  const tab = _bizStackState.tab || "overview";
+  const lead = isLead();
+  const d = _bizStackState.data || {};
+  const origin = window.location.origin;
+
+  const zaBind = (d.zaBinding && (d.zaBinding.binding || d.zaBinding.integration || d.zaBinding)) || {};
+  const zaEnabled = !!(zaBind.enabled || (d.discovery && d.discovery.enabled));
+  const zaIssuer = zaBind.issuer || (d.discovery && d.discovery.issuer) || "https://zeroauthy.aitherium.com";
+
+  const crmBind = (d.crmBinding && (d.crmBinding.binding || d.crmBinding.integration || d.crmBinding)) || {};
+  const deals = (d.crmDeals && Array.isArray(d.crmDeals.deals)) ? d.crmDeals.deals : [];
+  const crmWebhook = origin + "/api/projects/" + encodeURIComponent(slug) + "/integrations/salescompel/webhook";
+
+  const sxBind = (d.signxBinding && (d.signxBinding.binding || d.signxBinding.integration || d.signxBinding)) || {};
+  const envelopes = (d.signxEnvelopes && Array.isArray(d.signxEnvelopes.envelopes)) ? d.signxEnvelopes.envelopes : [];
+  const signxWebhook = origin + "/api/projects/" + encodeURIComponent(slug) + "/integrations/signx/webhook";
+
+  const totalPipelineUsd = deals.reduce((acc, item) => acc + (Number(item.amount_usd || item.amount || 0) || 0), 0);
+  const signedCount = envelopes.filter((ev) => String(ev.status || "").toLowerCase() === "signed").length;
+
+  let bodyHtml = "";
+  if (_bizStackState.loading) {
+    bodyHtml = '<div class="empty">Loading live ZeroAuthy, SalesCompel CRM, and SignXLine status…</div>';
+  } else {
+    const summaryCards =
+      '<div class="biz-summary-grid">' +
+        '<div class="biz-stat-card">' +
+          '<span class="biz-k">ZeroAuthy OIDC IdP</span>' +
+          '<span class="biz-v">' + (zaBind.enabled ? 'Space Bound' : (zaEnabled ? 'Provider Active' : 'Not Configured')) + '</span>' +
+          '<span class="biz-muted">' + esc(zaIssuer) + '</span>' +
+        '</div>' +
+        '<div class="biz-stat-card">' +
+          '<span class="biz-k">SalesCompel CRM Deals</span>' +
+          '<span class="biz-v">' + deals.length + ' deals · ' + esc(formatUsdAmount(totalPipelineUsd)) + '</span>' +
+          '<span class="biz-muted">' + (crmBind.enabled ? 'Webhook active → #' + esc(crmBind.target_channel_key || 'general') : 'Webhook ' + (crmBind.has_webhook_secret || crmBind.webhook_secret_configured ? 'armed' : 'standby')) + '</span>' +
+        '</div>' +
+        '<div class="biz-stat-card">' +
+          '<span class="biz-k">SignXLine eSign</span>' +
+          '<span class="biz-v">' + envelopes.length + ' envelopes (' + signedCount + ' signed)</span>' +
+          '<span class="biz-muted">' + (sxBind.auto_advance_crm ? 'Auto-closes linked CRM deals' : 'HMAC-SHA256 verified receipts') + '</span>' +
+        '</div>' +
+      '</div>';
+
+    const zaSection =
+      '<section class="biz-sec">' +
+        '<div class="biz-sec-head">' +
+          '<h4>ZeroAuthy OIDC &amp; Space RBAC Sync</h4>' +
+          '<div class="row">' +
+            '<span class="biz-pill ' + (zaBind.enabled ? 'ok' : (zaEnabled ? 'info' : '')) + '">' + (zaBind.enabled ? 'Enabled' : (zaEnabled ? 'Discovery Ready' : 'Standby')) + '</span>' +
+            '<a class="btn sm" href="https://zeroauthy.aitherium.com/admin/" target="_blank" rel="noopener noreferrer">ZeroAuthy Admin ↗</a>' +
+          '</div>' +
+        '</div>' +
+        '<div class="biz-embed-meta">' +
+          '<span>Issuer: <code class="ic">' + esc(zaIssuer) + '</code></span>' +
+          (zaBind.client_id ? '<span>Client ID: <code class="ic">' + esc(zaBind.client_id) + '</code></span>' : '') +
+          (zaBind.role_claim ? '<span>Role Claim: <code class="ic">' + esc(zaBind.role_claim) + '</code></span>' : '') +
+          '<span>Auto-provision: <b>' + (zaBind.auto_provision ? 'On' : 'Off') + '</b></span>' +
+        '</div>' +
+        (lead
+          ? '<form id="bizZaForm" class="biz-list">' +
+              '<div class="biz-form-grid">' +
+                '<div class="rt-field"><label>OIDC Issuer (https://)</label><input name="issuer" value="' + esc(zaBind.issuer || zaIssuer) + '" placeholder="https://zeroauthy.aitherium.com"></div>' +
+                '<div class="rt-field"><label>Client ID</label><input name="client_id" value="' + esc(zaBind.client_id || "openaw") + '" placeholder="openaw"></div>' +
+                '<div class="rt-field"><label>Role Claim</label><input name="role_claim" value="' + esc(zaBind.role_claim || "groups") + '" placeholder="groups"></div>' +
+                '<div class="rt-field"><label>Role Map JSON</label><input name="role_map_json" value="' + esc(typeof zaBind.role_map === "object" && zaBind.role_map ? JSON.stringify(zaBind.role_map) : (zaBind.role_map_json || '{"admin":"lead","member":"member"}')) + '"></div>' +
+              '</div>' +
+              '<div class="row" style="justify-content:space-between">' +
+                '<div class="row">' +
+                  '<label class="biz-muted"><input type="checkbox" name="auto_provision"' + (zaBind.auto_provision !== false ? ' checked' : '') + '> Auto-provision Space members</label>' +
+                  '<label class="biz-muted"><input type="checkbox" name="enabled"' + (zaBind.enabled ? ' checked' : '') + '> Enabled</label>' +
+                '</div>' +
+                '<button type="submit" class="btn sm primary">Save ZeroAuthy Binding</button>' +
+              '</div>' +
+            '</form>'
+          : '<div class="biz-muted">Space leads/owners can configure ZeroAuthy OIDC claim-to-role bindings.</div>') +
+      '</section>';
+
+    const crmSection =
+      '<section class="biz-sec">' +
+        '<div class="biz-sec-head">' +
+          '<h4>SalesCompel CRM Pipeline &amp; Deals</h4>' +
+          '<div class="row">' +
+            '<span class="biz-pill ' + (crmBind.enabled ? 'ok' : 'warn') + '">' + (crmBind.enabled ? 'Connected' : 'Configure') + '</span>' +
+            '<a class="btn sm" href="' + esc(safeHttpsHref(crmBind.crm_url, "https://crm.aitherium.com/")) + '" target="_blank" rel="noopener noreferrer">Open SalesCompel ↗</a>' +
+          '</div>' +
+        '</div>' +
+        '<div class="biz-webhook-box">' +
+          '<span class="biz-sha-lbl">Webhook</span>' +
+          '<code>' + esc(crmWebhook) + '</code>' +
+          '<button type="button" class="btn sm" data-act="copycmd" data-t="' + esc(crmWebhook) + '">Copy URL</button>' +
+        '</div>' +
+        (deals.length
+          ? '<div class="biz-list">' + deals.map((dl) => {
+              const amt = dl.amount_usd != null ? formatUsdAmount(dl.amount_usd) : "";
+              const csSlug = String(dl.client_space_slug || "").trim().toLowerCase();
+              return '<div class="biz-row">' +
+                '<div class="biz-row-top">' +
+                  '<div class="biz-embed-tags">' +
+                    '<b>' + esc(dl.title || dl.external_deal_id || dl.id) + '</b>' +
+                    '<span class="biz-pill ' + stageToneClass(dl.stage) + '">' + esc(formatStageLabel(dl.stage)) + '</span>' +
+                    (dl.external_deal_id ? '<span class="biz-pill">' + esc(dl.external_deal_id) + '</span>' : '') +
+                  '</div>' +
+                  (amt ? '<span class="biz-deal-amount">' + esc(amt) + '</span>' : '') +
+                '</div>' +
+                '<div class="biz-embed-meta">' +
+                  (dl.account_name ? '<span>Account: <b>' + esc(dl.account_name) + '</b></span>' : '') +
+                  (dl.owner_login ? '<span>Owner: <b>@' + esc(dl.owner_login) + '</b></span>' : '') +
+                  (dl.signx_envelope_id ? '<span>eSign: <code class="ic">' + esc(dl.signx_envelope_id) + '</code></span>' : '') +
+                  (csSlug ? '<button type="button" class="btn sm" data-act="openspaceref" data-slug="' + esc(csSlug) + '">Client Space s/' + esc(csSlug) + ' →</button>' : '') +
+                '</div>' +
+              '</div>';
+            }).join("") + '</div>'
+          : '<div class="biz-muted">No CRM deals synced to s/' + esc(slug) + ' yet.</div>') +
+        (lead
+          ? '<details><summary class="biz-muted" style="cursor:pointer">Configure SalesCompel Binding (Lead Only)</summary>' +
+              '<form id="bizCrmForm" class="biz-list" style="margin-top:8px">' +
+                '<div class="biz-form-grid">' +
+                  '<div class="rt-field"><label>CRM URL (https://)</label><input name="crm_url" value="' + esc(crmBind.crm_url || "https://crm.aitherium.com/") + '"></div>' +
+                  '<div class="rt-field"><label>Tenant Slug</label><input name="tenant_slug" value="' + esc(crmBind.tenant_slug || slug) + '"></div>' +
+                  '<div class="rt-field"><label>Target Channel</label><input name="target_channel_key" value="' + esc(crmBind.target_channel_key || "general") + '"></div>' +
+                  '<div class="rt-field"><label>Webhook Secret (leave blank to keep)</label><input type="password" name="webhook_secret" placeholder="' + (crmBind.has_webhook_secret || crmBind.webhook_secret_configured ? '•••••••• (configured)' : 'Set HMAC-SHA256 secret') + '"></div>' +
+                '</div>' +
+                '<div class="row" style="justify-content:space-between">' +
+                  '<div class="row">' +
+                    '<label class="biz-muted"><input type="checkbox" name="auto_create_client_space"' + (crmBind.auto_create_client_space ? ' checked' : '') + '> Auto-create private Client Space on closed_won</label>' +
+                    '<label class="biz-muted"><input type="checkbox" name="enabled"' + (crmBind.enabled !== false ? ' checked' : '') + '> Enabled</label>' +
+                  '</div>' +
+                  '<button type="submit" class="btn sm primary">Save CRM Binding</button>' +
+                '</div>' +
+              '</form>' +
+            '</details>'
+          : '') +
+      '</section>';
+
+    const signxSection =
+      '<section class="biz-sec">' +
+        '<div class="biz-sec-head">' +
+          '<h4>SignXLine Verified eSign Envelopes</h4>' +
+          '<div class="row">' +
+            '<span class="biz-pill ' + (sxBind.enabled ? 'ok' : 'info') + '">' + (sxBind.enabled ? 'HMAC Armed' : 'Ready') + '</span>' +
+            '<a class="btn sm" href="' + esc(safeHttpsHref(sxBind.signx_url, "https://github.com/Aitherium/signxline")) + '" target="_blank" rel="noopener noreferrer">SignXLine ↗</a>' +
+          '</div>' +
+        '</div>' +
+        '<div class="biz-webhook-box">' +
+          '<span class="biz-sha-lbl">Webhook</span>' +
+          '<code>' + esc(signxWebhook) + '</code>' +
+          '<button type="button" class="btn sm" data-act="copycmd" data-t="' + esc(signxWebhook) + '">Copy URL</button>' +
+        '</div>' +
+        (envelopes.length
+          ? '<div class="biz-list">' + envelopes.map((ev) => {
+              const dig = String(ev.sha256_digest || "").trim();
+              const isSigned = String(ev.status || "").toLowerCase() === "signed";
+              return '<div class="biz-row">' +
+                '<div class="biz-row-top">' +
+                  '<div class="biz-embed-tags">' +
+                    '<b>' + esc(ev.document_title || ev.document_id || ev.id) + '</b>' +
+                    '<span class="biz-pill ' + stageToneClass(ev.status) + '">' + (isSigned ? '✓ ' : '') + esc(formatStageLabel(ev.status)) + '</span>' +
+                    (ev.linked_deal_id ? '<span class="biz-pill info">Deal: ' + esc(ev.linked_deal_id) + '</span>' : '') +
+                  '</div>' +
+                  (ev.signed_at ? '<span class="biz-muted">' + esc(fmtT(ev.signed_at)) + '</span>' : '') +
+                '</div>' +
+                '<div class="biz-embed-meta">' +
+                  ((ev.signer_name || ev.signer_email) ? '<span>Signer: <b>' + esc([ev.signer_name, ev.signer_email].filter(Boolean).join(" · ")) + '</b></span>' : '') +
+                  (ev.document_id ? '<span>Doc: <code class="ic">' + esc(ev.document_id) + '</code></span>' : '') +
+                '</div>' +
+                (dig ? '<div class="biz-sha-row"><span class="biz-sha-lbl">SHA-256</span><code class="biz-sha" title="' + esc(dig) + '">' + esc(truncSha256(dig)) + '</code><button type="button" class="btn sm" data-act="copycmd" data-t="' + esc(dig) + '" style="margin-left:auto">Copy</button></div>' : '') +
+              '</div>';
+            }).join("") + '</div>'
+          : '<div class="biz-muted">No SignXLine eSign envelopes recorded for s/' + esc(slug) + ' yet.</div>') +
+        (lead
+          ? '<details><summary class="biz-muted" style="cursor:pointer">Configure SignXLine Binding (Lead Only)</summary>' +
+              '<form id="bizSignxForm" class="biz-list" style="margin-top:8px">' +
+                '<div class="biz-form-grid">' +
+                  '<div class="rt-field"><label>SignXLine URL (https://)</label><input name="signx_url" value="' + esc(sxBind.signx_url || "https://signx.aitherium.com") + '"></div>' +
+                  '<div class="rt-field"><label>Target Channel</label><input name="target_channel_key" value="' + esc(sxBind.target_channel_key || "general") + '"></div>' +
+                  '<div class="rt-field"><label>Webhook Secret (leave blank to keep)</label><input type="password" name="webhook_secret" placeholder="' + (sxBind.has_webhook_secret || sxBind.webhook_secret_configured ? '•••••••• (configured)' : 'Set HMAC-SHA256 secret') + '"></div>' +
+                '</div>' +
+                '<div class="row" style="justify-content:space-between">' +
+                  '<div class="row">' +
+                    '<label class="biz-muted"><input type="checkbox" name="auto_advance_crm"' + (sxBind.auto_advance_crm !== false ? ' checked' : '') + '> Auto-advance linked SalesCompel deal to closed_won on signed</label>' +
+                    '<label class="biz-muted"><input type="checkbox" name="enabled"' + (sxBind.enabled !== false ? ' checked' : '') + '> Enabled</label>' +
+                  '</div>' +
+                  '<button type="submit" class="btn sm primary">Save SignXLine Binding</button>' +
+                '</div>' +
+              '</form>' +
+            '</details>'
+          : '') +
+      '</section>';
+
+    if (tab === "zeroauthy") bodyHtml = zaSection;
+    else if (tab === "crm") bodyHtml = crmSection;
+    else if (tab === "signx") bodyHtml = signxSection;
+    else bodyHtml = summaryCards + crmSection + signxSection + zaSection;
+  }
+
+  backdrop.innerHTML =
+    '<div class="biz-modal" role="dialog" aria-modal="true" aria-label="Space Business Stack">' +
+      '<div class="biz-modal-head">' +
+        '<div><h3>◈ Business Stack · s/' + esc(slug) + '</h3><div class="biz-muted">ZeroAuthy OIDC · SalesCompel CRM · SignXLine Verified eSign</div></div>' +
+        '<div class="row">' +
+          '<button type="button" class="btn sm" data-act="refreshbusinessstack">↻ Refresh</button>' +
+          '<button type="button" class="ibtn" data-act="closebusinessstack" aria-label="Close">✕</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="biz-modal-tabs" role="tablist">' +
+        '<button type="button" class="biz-tab-btn' + (tab === "overview" ? " on" : "") + '" data-act="biztab" data-tab="overview">Overview</button>' +
+        '<button type="button" class="biz-tab-btn' + (tab === "crm" ? " on" : "") + '" data-act="biztab" data-tab="crm">SalesCompel CRM (' + deals.length + ')</button>' +
+        '<button type="button" class="biz-tab-btn' + (tab === "signx" ? " on" : "") + '" data-act="biztab" data-tab="signx">SignXLine eSign (' + envelopes.length + ')</button>' +
+        '<button type="button" class="biz-tab-btn' + (tab === "zeroauthy" ? " on" : "") + '" data-act="biztab" data-tab="zeroauthy">ZeroAuthy OIDC</button>' +
+      '</div>' +
+      '<div class="biz-modal-body">' + bodyHtml + '</div>' +
+    '</div>';
+}
+
+async function openBusinessStackModal(initialTab) {
+  const slug = slugOf(state.project) || "openaw";
+  _bizStackState.open = true;
+  _bizStackState.slug = slug;
+  _bizStackState.tab = initialTab || "overview";
+  _bizStackState.loading = true;
+  renderBusinessStackModal();
+  _bizStackState.data = await fetchBusinessStackData(slug);
+  _bizStackState.loading = false;
+  renderBusinessStackModal();
+}
+
+document.addEventListener("click", function (ev) {
+  const el = ev.target && ev.target.closest ? ev.target.closest("[data-act]") : null;
+  if (!el) return;
+  const act = el.getAttribute("data-act");
+  if (act === "openbusinessstack") {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    const tab = el.getAttribute("data-tab") || "overview";
+    openBusinessStackModal(tab);
+  } else if (act === "closebusinessstack") {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    closeBusinessStackModal();
+  } else if (act === "refreshbusinessstack") {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    openBusinessStackModal(_bizStackState.tab);
+  } else if (act === "biztab") {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    _bizStackState.tab = el.getAttribute("data-tab") || "overview";
+    renderBusinessStackModal();
+  }
+}, true);
+
+document.addEventListener("submit", function (ev) {
+  const form = ev.target;
+  if (!form || !form.id) return;
+  const slug = _bizStackState.slug || slugOf(state.project) || "openaw";
+  if (form.id === "bizZaForm") {
+    ev.preventDefault();
+    const fd = new FormData(form);
+    let roleMap = {};
+    try { roleMap = JSON.parse(String(fd.get("role_map_json") || "{}")); } catch { toast("Role Map must be valid JSON"); return; }
+    apiFetch("PUT", "/api/projects/" + encodeURIComponent(slug) + "/integrations/zeroauthy", {
+      issuer: String(fd.get("issuer") || "").trim(),
+      client_id: String(fd.get("client_id") || "").trim(),
+      role_claim: String(fd.get("role_claim") || "roles").trim(),
+      role_map: roleMap,
+      auto_provision: fd.get("auto_provision") === "on",
+      enabled: fd.get("enabled") === "on"
+    }).then(() => { toast("ZeroAuthy OIDC binding saved"); openBusinessStackModal("zeroauthy"); }).catch(errToast);
+  } else if (form.id === "bizCrmForm") {
+    ev.preventDefault();
+    const fd = new FormData(form);
+    const payload = {
+      crm_url: String(fd.get("crm_url") || "").trim(),
+      tenant_slug: String(fd.get("tenant_slug") || "").trim(),
+      target_channel_key: String(fd.get("target_channel_key") || "general").trim(),
+      auto_create_client_space: fd.get("auto_create_client_space") === "on",
+      enabled: fd.get("enabled") === "on"
+    };
+    const sec = String(fd.get("webhook_secret") || "").trim();
+    if (sec) payload.webhook_secret = sec;
+    apiFetch("PUT", "/api/projects/" + encodeURIComponent(slug) + "/integrations/salescompel", payload)
+      .then(() => { toast("SalesCompel CRM binding saved"); openBusinessStackModal("crm"); })
+      .catch(errToast);
+  } else if (form.id === "bizSignxForm") {
+    ev.preventDefault();
+    const fd = new FormData(form);
+    const payload = {
+      signx_url: String(fd.get("signx_url") || "").trim(),
+      target_channel_key: String(fd.get("target_channel_key") || "general").trim(),
+      auto_advance_crm: fd.get("auto_advance_crm") === "on",
+      enabled: fd.get("enabled") === "on"
+    };
+    const sec = String(fd.get("webhook_secret") || "").trim();
+    if (sec) payload.webhook_secret = sec;
+    apiFetch("PUT", "/api/projects/" + encodeURIComponent(slug) + "/integrations/signx", payload)
+      .then(() => { toast("SignXLine eSign binding saved"); openBusinessStackModal("signx"); })
+      .catch(errToast);
+  }
+}, true);
+
   boot();
 })();
 

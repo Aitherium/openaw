@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
   <script defer src="/constellation-bar.js?v=20261203h"></script>
   <script defer src="/openaw-themes.js?v=20261207a"></script>
+  <script src="/webmcp.js" defer></script>
 </head>
 <body>
   <header class="one-topbar">
@@ -42,11 +43,15 @@
         <a href="/grants" class="one-cross">GrantDesk</a>
         <a href="/grants#law" class="one-cross">Global Law</a>
         <a href="/#app=taxdesk" class="one-cross">TaxDesk</a>
+        <a href="/business" class="one-cross">Business Desk &amp; AI Staff</a>
         <a href="https://app.aitherium.com/workspace/one" target="_blank" rel="noopener" class="one-cross">AitherOS Veil ↗</a>
       </div>
       <details class="one-apps-menu">
         <summary class="one-cross" aria-label="Aitherium Apps">Apps ▾</summary>
         <div class="one-apps-pop" role="menu">
+          <a href="/business">Aither Business Desk</a>
+          <a href="/business#migrate">Switch from Claude</a>
+          <a href="https://workforce.aitherium.com" target="_blank" rel="noopener">.WORKFORCE Twins ↗</a>
           <a href="/blogs">Dual-Blog Studio</a>
           <a href="/grants">GrantDesk</a>
           <a href="/grants#law">Global Law</a>
@@ -485,18 +490,18 @@
             </div>
             <div class="one-item">
               <div class="one-item-title"><a href="https://app.aitherium.com/workspace/one?tab=mail" target="_blank" rel="noopener">AitherMail, Calendar, Strata &amp; CRM ↗</a> <span class="one-pill">AitherOS Veil</span></div>
-              <div class="one-item-meta">Sovereign Proton Bridge mail, calendar, Strata Drive, Company Brain &amp; SalesCompel CRM · Local awnix app on <code>127.0.0.1:8224</code></div>
+              <div class="one-item-meta">Sovereign Proton Bridge mail, calendar, Strata Drive, Company Brain &amp; SalesCompel CRM · Local awnix0 app on <code>127.0.0.1:8224</code></div>
             </div>
             <div class="one-item">
               <div class="one-item-title"><a href="https://app.aitherium.com/workspace/one?tab=craft" target="_blank" rel="noopener">ArtCraft Creative Studio (Separate Suite) ↗</a> <span class="one-pill one-pill-warn">Photoshop / 3D</span></div>
-              <div class="one-item-meta">Dedicated native creative app on awnix (<code>~/.local/bin/artcraft</code>) for image editing, ComfyUI/Iris diffusion &amp; Eusyra video</div>
+              <div class="one-item-meta">Dedicated native creative app on awnix0 (<code>~/.local/bin/artcraft</code>) for image editing, ComfyUI/Iris diffusion &amp; Eusyra video</div>
             </div>
           </div>
         </div>
 
         <div class="one-card">
           <h2>Wire Lyra, Vera &amp; Hera via openAW MCP</h2>
-          <p class="one-muted">Install the <code>openaw</code> awdk pack (<code>pip install awdk &amp;&amp; git clone --depth 1 https://github.com/Aitherium/awpack.git &amp;&amp; adk pack install ./awpack/packs/openaw</code>) or connect directly to <code>https://www.openaw.org/mcp</code>:</p>
+          <p class="one-muted">Install the <code>openaw</code> awdk pack (<code>adk pack install openaw</code>) or connect directly to <code>https://www.openaw.org/mcp</code>:</p>
           <pre class="one-pre">{
   "mcpServers": {
     "openaw": {

@@ -57,7 +57,7 @@ const DEFAULT_KB_CARDS = [
     jurisdiction: "global",
     tags: ["shadowbroker", "osint", "needs-statement", "verification", "civic"],
     license: "CC0-1.0",
-    source_url: "/grants#osint",
+    source_url: "https://aithernet.aitherium.com/",
     content_md:
       "# ShadowBroker OSINT & Civic Atlas Corroboration Protocol\n\n" +
       "**Structural Law: Leads Are Not Facts.** ShadowBroker aggregates live multi-domain OSINT (GDELT, incidents, regional outages, maritime/air telemetry). " +
@@ -295,8 +295,8 @@ const VESTA_PROFILE = {
   name: "Vesta",
   title: "Keeper of Public Stewardship — Nonprofit Grant Investigation & Writing Specialist",
   role: "specialist",
-  identity_path: "packs/grantdesk/identities/vesta.yaml",
-  prompt_path: "packs/grantdesk/prompts/vesta_system.md",
+  identity_path: "AitherOS/config/identities/vesta.yaml",
+  prompt_path: "AitherOS/config/prompts/agents/vesta_system.md",
   pack_id: "toolpack.grantdesk",
   consults: ["themis", "lyra"],
   connected_packs: ["grantdesk", "global-law", "shadowbroker", "civic", "auto-ontology", "openaw"],
@@ -948,7 +948,7 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
     const user = await resolveUser();
     if (!user) return errorResponse(401, "unauthorized", "Sign in or send a Bearer PAT with write scope to sync Global Law KB cards.");
     if (user.scopes && !user.scopes.includes("write")) return errorResponse(403, "forbidden", "Token requires write scope.");
-    if (typeof isSiteAdmin === "function" && !isSiteAdmin(user, env)) {
+    if (typeof isSiteAdmin === "function" && !isSiteAdmin(user)) {
       return errorResponse(403, "forbidden", "Global Law KB sync is restricted to site administrators.");
     }
     await ensureGrantDeskTables(env);
@@ -1082,7 +1082,7 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
     const up = await fetchJson(`${apiOriginOf(env)}/osint/status`, { method: "GET", timeoutMs: 10000 }, fetchImpl);
     return json({
       ok: up.ok,
-      board_url: (env && env.SHADOWBROKER_URL) || "/grants#osint",
+      board_url: "https://aithernet.aitherium.com",
       upstream: up.ok ? up.data : { ok: false, error: up.error },
       notice: OSINT_NOTICE
     });

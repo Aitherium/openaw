@@ -2,7 +2,7 @@
   "use strict";
 
   const state = {
-    preset: "balanced",
+    preset: "sovereign",
     router: "local",
     client: "awdk",
     manifest: null
@@ -43,19 +43,26 @@
 
   function renderPresets(presets) {
     if (!els.presetButtons || !Array.isArray(presets)) return;
-    els.presetButtons.innerHTML = presets.map((p) => `
+    els.presetButtons.innerHTML = presets.map((p) => {
+      const badge = p.id === "byok-starter"
+        ? "Zero GPU · BYOK First"
+        : p.requires_byok
+          ? "BYOK Optional"
+          : "100% Local · Default";
+      return `
       <button type="button" class="cp-preset-btn ${p.id === state.preset ? "active" : ""}" data-preset="${esc(p.id)}">
         <div class="cp-preset-title">
           <span>${esc(p.label)}</span>
-          <span class="cp-mono">${p.requires_byok ? "BYOK Optional" : "100% Local"}</span>
+          <span class="cp-mono">${badge}</span>
         </div>
         <div class="cp-preset-desc">${esc(p.description)}</div>
       </button>
-    `).join("");
+    `;
+    }).join("");
 
     els.presetButtons.querySelectorAll(".cp-preset-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.preset = btn.dataset.preset || "balanced";
+        state.preset = btn.dataset.preset || "sovereign";
         els.presetButtons.querySelectorAll(".cp-preset-btn").forEach((b) => b.classList.toggle("active", b === btn));
         refreshConfig();
       });
@@ -66,15 +73,23 @@
     if (!els.benchRows || !bench) return;
     if (els.benchNote && bench.note) els.benchNote.textContent = bench.note;
     const rows = Array.isArray(bench.swe_atlas_qna) ? bench.swe_atlas_qna : [];
-    els.benchRows.innerHTML = rows.map((r, idx) => `
-      <tr class="${idx === 0 ? "cp-row-hi" : ""}">
+    els.benchRows.innerHTML = rows.map((r, idx) => {
+      const savings = Number(r.avg_cost_usd) === 0
+        ? "∞ ($0 local)"
+        : `${Number(r.savings_vs_copilot_x).toFixed(1)}×`;
+      const receipt = r.receipt_url
+        ? `<a href="${esc(r.receipt_url)}" target="_blank" rel="noopener">${esc(r.status)} ↗</a>`
+        : esc(r.status);
+      return `
+      <tr class="${idx <= 1 ? "cp-row-hi" : ""}">
         <td><strong>${esc(r.system)}</strong><div class="cp-muted" style="font-size:11px">${esc(r.detail)}</div></td>
-        <td class="cp-mono ${idx === 0 ? "cp-ok" : ""}">${Number(r.score_pct).toFixed(1)}%</td>
-        <td class="cp-mono">$${Number(r.avg_cost_usd).toFixed(2)}</td>
-        <td class="cp-mono">${Number(r.savings_vs_copilot_x).toFixed(1)}×</td>
-        <td class="cp-mono">${esc(r.status)}</td>
+        <td class="cp-mono ${idx <= 1 ? "cp-ok" : ""}">${esc(r.score_label || `${Number(r.score_pct).toFixed(1)}%`)}</td>
+        <td class="cp-mono">${esc(r.cost_label || `$${Number(r.avg_cost_usd).toFixed(2)}`)}</td>
+        <td class="cp-mono">${esc(savings)}</td>
+        <td class="cp-mono">${receipt}</td>
       </tr>
-    `).join("");
+    `;
+    }).join("");
   }
 
   async function refreshConfig() {
@@ -90,9 +105,13 @@
       if (els.codeFilename) els.codeFilename.textContent = data.filename || state.client;
       els.codeOutput.textContent = data.snippet || "";
       if (els.codeEndpoint) {
-        els.codeEndpoint.textContent = state.router === "aitherium"
-          ? "https://api.aitherium.com/v1"
-          : "http://127.0.0.1:8150/v1";
+        els.codeEndpoint.textContent = data.endpoint || (
+          state.router === "aitherium"
+            ? "https://api.aitherium.com/v1"
+            : state.router === "local_tls"
+              ? "https://127.0.0.1:8150/v1"
+              : "http://127.0.0.1:8150/v1"
+        );
       }
     } catch {
       els.codeOutput.textContent = "# Failed to fetch config from /api/copilot/config";
@@ -129,8 +148,77 @@
     }
   }
 
+  function initSavingsCalculator() {
+    const seatsInput = document.getElementById("calc-seats");
+    const seatsVal = document.getElementById("calc-seats-val");
+    const curLabel = document.getElementById("calc-cur-label");
+    const curAnnual = document.getElementById("calc-cur-annual");
+    const newLabel = document.getElementById("calc-new-label");
+    const newAnnual = document.getElementById("calc-new-annual");
+    const savingsEl = document.getElementById("calc-savings");
+    const pctEl = document.getElementById("calc-pct");
+    const ctaEl = document.getElementById("calc-cta");
+    if (!seatsInput || !curAnnual || !newAnnual || !savingsEl) return;
+
+    const calc = { seats: 15, toolCost: 200, toolName: "Cursor Ultra / Claude Max", mode: "team" };
+    const fmt = (n) => "$" + Math.round(n).toLocaleString("en-US");
+
+    function update() {
+      const seats = Math.max(1, Number(seatsInput.value) || 1);
+      calc.seats = seats;
+      const curYr = seats * calc.toolCost * 12;
+      const perSeatNew = calc.mode === "sovereign" ? 0 : (seats === 1 ? 20 : 41);
+      const newYr = seats * perSeatNew * 12;
+      const savedYr = Math.max(0, curYr - newYr);
+      const pct = curYr > 0 ? Math.round((savedYr / curYr) * 100) : 0;
+
+      if (seatsVal) seatsVal.textContent = `${seats} ${seats === 1 ? "developer" : "developers"}`;
+      if (curLabel) curLabel.textContent = `Current Spend (${seats} × $${calc.toolCost}/mo · ${calc.toolName})`;
+      curAnnual.textContent = `${fmt(curYr)} / yr`;
+      if (newLabel) {
+        newLabel.textContent = calc.mode === "sovereign"
+          ? "With Aither Fusion (Sovereign Local · $0/seat)"
+          : (seats === 1 ? "With Aither Pass ($20/mo solo)" : `With Aither Fusion (${seats} × $41/mo Team Hybrid)`);
+      }
+      newAnnual.textContent = `${fmt(newYr)} / yr`;
+      savingsEl.textContent = `${fmt(savedYr)} / yr`;
+      if (pctEl) pctEl.textContent = `${pct}% lower annual AI coding spend`;
+      if (ctaEl) {
+        if (seats >= 25 || calc.mode === "sovereign") {
+          ctaEl.href = "https://aitherium.com/contact";
+          ctaEl.textContent = `Book $5k Sovereign Pilot (${seats} Devs) ↗`;
+        } else if (seats <= 4) {
+          ctaEl.href = "https://shop.aitherium.com/";
+          ctaEl.textContent = "Start $20/mo Aither Pass ↗";
+        } else {
+          ctaEl.href = "https://aitherium.com/contact";
+          ctaEl.textContent = `Switch ${seats} Devs to Aither Fusion ↗`;
+        }
+      }
+    }
+
+    seatsInput.addEventListener("input", update);
+    document.querySelectorAll(".cp-calc-tool-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        calc.toolCost = Number(btn.dataset.cost) || 200;
+        calc.toolName = btn.dataset.name || "Frontier Tool";
+        document.querySelectorAll(".cp-calc-tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        update();
+      });
+    });
+    document.querySelectorAll(".cp-calc-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        calc.mode = btn.dataset.mode || "team";
+        document.querySelectorAll(".cp-calc-mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        update();
+      });
+    });
+    update();
+  }
+
   async function init() {
     bindControls();
+    initSavingsCalculator();
     try {
       const res = await fetch("/api/copilot/manifest");
       const manifest = await res.json();

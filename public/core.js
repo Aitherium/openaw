@@ -43,10 +43,10 @@ const DEMOS = {
     title: "awnix — immutable bootc OS & LAN PXE bare-metal kernel",
     caption: "Boots bare metal over LAN via awboot or imports into WSL2 in one line — zero cloud dependency.",
     lines: [
-      "$ awboot host pxe-once 02:00:00:00:00:01 --image awnix-hypr",
-      "  ✓ armed awnix-node-1 (x86_64) -> http://192.0.2.10:8141/boot/02:00:00:00:00:01.ipxe",
+      "$ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr",
+      "  ✓ armed awnix0 (x86_64) -> http://192.168.1.112:8141/boot/9c:bf:0d:02:47:dd.ipxe",
       "$ # Plug laptop into Gigabit LAN -> UEFI PXE -> iPXE -> OCI bootc stream",
-      "  [proxydhcp] mac=02:00:00:00:00:01 ipxe=True -> awnix-hypr (6.19.14-fc42)",
+      "  [proxydhcp] mac=9c:bf:0d:02:47:dd ipxe=True -> awnix-hypr (6.19.14-fc42)",
       "  [http] streaming container.tar 2087M @ 105 MB/s (19s) -> /tmp/awnix-container",
       "  [bootc] switched to localhost/awnix-hypr:latest · Hyprland + awnode + awsh ready",
       "$ uname -sr && systemctl is-active awnode.service awsh.service",
@@ -55,24 +55,24 @@ const DEMOS = {
     ]
   },
   awsh: {
-    title: "awsh — one shell that drives every coding & system harness",
-    caption: "Replaces brittle shell wrappers: spawn, steer, and resume Aither, Claude Code, Codex, or Gemini sessions.",
+    title: "awsh × Gemini Neon + local awzeal — self-extending OS cockpit",
+    caption: "Work on your own OS live inside awnix: plug in local AitherZeal ($0) or frontier brains like Gemini Neon behind awgit leases and bootc rollback.",
     lines: [
-      "$ awsh backends",
-      "  gpu-node-1     bonsai-27b-local   192.0.2.10:8080      healthy  (local)",
-      "  local-gpu      deepseek-v4-flash  127.0.0.1:8081       healthy  (local)",
-      "$ awsh spawn --harness aither --backend gpu-node-1 --task \"audit LAN PXE + deploy /core\"",
-      "  session: sess_9f42c1  state=running  workspace=/repo  model=bonsai-27b-local",
-      "$ awsh sessions --active",
-      "  sess_9f42c1  aither   running  2 tools verified  0 cloud tokens spent",
-      "$ awsh wake add --cron \"0 8 * * *\" --executor agent --report-relay \"#decisions\" \"daily fleet health\""
+      "$ awsh --preset hybrid-neon --cwd ~/dev/AitherOS",
+      "  os:        awnix-hypr (immutable bootc · greenboot atomic rollback armed)",
+      "  local:     aitherzeal-35b (:8150 · RTX 5090 / DGX Spark · $0)",
+      "  frontier:  google/gemini-4-neon (BYOK closer via AitherRouter)",
+      "$ awsh solve --preset hybrid-neon \"extend awnix sleep-guard & wire new awpack\"",
+      "  [awgit]    lease acquired -> edited systemd drop-in + pack manifest",
+      "  [ignis]    pytest + live smoke checks PASSED · 0 silent no-ops",
+      "$ awsh wake add --cron \"0 8 * * *\" --executor agent --report-relay \"#decisions\" \"daily cluster health\""
     ]
   },
   awdk: {
     title: "awdk — local-first Python agent SDK, packs & routed MCP",
     caption: "Your Python-equivalent SDK for building, validating, and shipping verifiable agent tool packs.",
     lines: [
-      "$ pip install awdk && adk onboard --quick",
+      "$ curl -fsSL https://a30.sh/awsh | sh   # or Windows: irm a30.run/awsh | iex",
       "  ✓ hardware detected: RTX 5090 (32 GB) + DGX Spark mesh peer (121 GB)",
       "  ✓ awnode local MCP bound on :8182 (41 core tools · GPU, Ollama/vLLM, ComfyUI, fs)",
       "  ✓ MCP Portal catalog synced (2,500+ ecosystem tools unlocked via Aither Pass / packs / Enterprise)",
@@ -86,9 +86,9 @@ const DEMOS = {
     title: "Aither — default spirit, orchestrator & awdk background daemon",
     caption: "Always-on local daemon: routes to specialist agents, pops Decision Cards on your desk, never begs for permission.",
     lines: [
-      "$ adk daemon status",
+      "$ adk status",
       "  spirit: Aither (Prime Orchestrator)  pid=4182  uptime=14d 06h",
-      "  mesh:   10.77.0.0/16 (WireGuard)     peers=4 online (workstation, gpu-node-1, awnix-node-1, dmz)",
+      "  mesh:   10.77.0.0/16 (WireGuard)     peers=4 online (desktop, spark, awnix0, dmz)",
       "  voice:  chatterbox:aither (:8084)    desk: awdesk (:47931) connected",
       "$ adk decide ask --summary \"Promote openaw.org/core to production?\" \\",
       "    --option \"ship|Ship to www.openaw.org|Live in 8s\" --recommend ship",

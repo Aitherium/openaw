@@ -194,7 +194,6 @@ const MOCK_DISCORD_HTML = '<!doctype html><html><head><title>openAW Discord Agen
 const BASE_ENV = {
   APP_ORIGIN: ORIGIN,
   API_ORIGIN: 'https://api.aitherium.com',
-  SITE_ADMIN_LOGINS: 'david',
   MIN_GITHUB_ACCOUNT_DAYS: '7',
   DB: db,
   RL_WRITE: { async limit() { return { success: true } } },
@@ -315,7 +314,7 @@ test('GET /api/discord/roster returns 22 real Forge agents (Aither $0 + 21 paid 
   assert.equal(data.aither_free_eligibility.requires_discord_registration, true)
   assert.equal(data.aither_free_eligibility.requires_owner_approval, true)
   assert.equal(data.aither_free_eligibility.login_url, '/auth/aitherium/start?next=/discord')
-  assert.equal(data.aither_free_eligibility.aionyn_url, 'https://aionyn.aitherium.com')
+  assert.equal(data.aither_free_eligibility.aionyn_url, 'https://aionyn.com')
 
   // Honest feedback exchange statement
   assert.ok(data.honest_feedback_exchange)
@@ -333,28 +332,28 @@ test('GET /api/discord/roster returns 22 real Forge agents (Aither $0 + 21 paid 
   // Exactly 22 real Forge agents matching shop_catalog_seed.yaml
   assert.equal(data.agents.length, 22)
   const expectedPricing = {
-    aither: { sku: 'agent.aither.discord.free', price: 0, free: true, family: 'core' },
-    atlas: { sku: 'agent.atlas', price: 99, free: false, family: 'core' },
-    demiurge: { sku: 'agent.demiurge', price: 149, free: false, family: 'core' },
-    hermes: { sku: 'agent.hermes', price: 9, free: false, family: 'core' },
-    athena: { sku: 'agent.athena', price: 149, free: false, family: 'engineering_security' },
-    hydra: { sku: 'agent.hydra', price: 99, free: false, family: 'engineering_security' },
-    morgana: { sku: 'agent.morgana', price: 99, free: false, family: 'engineering_security' },
-    nimue: { sku: 'agent.nimue', price: 99, free: false, family: 'engineering_security' },
-    mrrobot: { sku: 'agent.mrrobot', price: 99, free: false, family: 'engineering_security' },
-    themis: { sku: 'agent.themis', price: 99, free: false, family: 'engineering_security' },
-    lyra: { sku: 'agent.lyra', price: 99, free: false, family: 'research_docs' },
-    vera: { sku: 'agent.vera', price: 49, free: false, family: 'research_docs' },
-    argus: { sku: 'agent.argus', price: 149, free: false, family: 'research_docs' },
-    gargbot: { sku: 'agent.gargbot', price: 149, free: false, family: 'research_docs' },
-    iris: { sku: 'agent.iris', price: 199, free: false, family: 'creative' },
-    prometheus: { sku: 'agent.prometheus', price: 149, free: false, family: 'creative' },
-    saga: { sku: 'agent.saga', price: 149, free: false, family: 'creative' },
-    viviane: { sku: 'agent.viviane', price: 99, free: false, family: 'creative' },
-    hera: { sku: 'agent.hera', price: 199, free: false, family: 'revenue_ops' },
-    prospero: { sku: 'agent.prospero', price: 199, free: false, family: 'revenue_ops' },
-    plutus: { sku: 'agent.plutus', price: 149, free: false, family: 'revenue_ops' },
-    chelle: { sku: 'agent.chelle', price: 149, free: false, family: 'revenue_ops' },
+    aither: { sku: 'agent.aither.discord.free', price: 0, setup: 0, free: true, family: 'core' },
+    atlas: { sku: 'agent.atlas', price: 19, setup: 99, free: false, family: 'core' },
+    demiurge: { sku: 'agent.demiurge', price: 29, setup: 149, free: false, family: 'core' },
+    hermes: { sku: 'agent.hermes', price: 9, setup: 0, free: false, family: 'core' },
+    athena: { sku: 'agent.athena', price: 29, setup: 149, free: false, family: 'engineering_security' },
+    hydra: { sku: 'agent.hydra', price: 19, setup: 99, free: false, family: 'engineering_security' },
+    morgana: { sku: 'agent.morgana', price: 19, setup: 99, free: false, family: 'engineering_security' },
+    nimue: { sku: 'agent.nimue', price: 19, setup: 99, free: false, family: 'engineering_security' },
+    mrrobot: { sku: 'agent.mrrobot', price: 19, setup: 99, free: false, family: 'engineering_security' },
+    themis: { sku: 'agent.themis', price: 19, setup: 99, free: false, family: 'engineering_security' },
+    lyra: { sku: 'agent.lyra', price: 19, setup: 99, free: false, family: 'research_docs' },
+    vera: { sku: 'agent.vera', price: 9, setup: 49, free: false, family: 'research_docs' },
+    argus: { sku: 'agent.argus', price: 29, setup: 149, free: false, family: 'research_docs' },
+    gargbot: { sku: 'agent.gargbot', price: 29, setup: 149, free: false, family: 'research_docs' },
+    iris: { sku: 'agent.iris', price: 39, setup: 199, free: false, family: 'creative' },
+    prometheus: { sku: 'agent.prometheus', price: 29, setup: 149, free: false, family: 'creative' },
+    saga: { sku: 'saga_lifetime', price: 0, setup: 29, slug: 'saga-lifetime', free: false, family: 'creative' },
+    viviane: { sku: 'agent.viviane', price: 19, setup: 99, free: false, family: 'creative' },
+    hera: { sku: 'agent.hera', price: 39, setup: 199, free: false, family: 'revenue_ops' },
+    prospero: { sku: 'agent.prospero', price: 39, setup: 199, free: false, family: 'revenue_ops' },
+    plutus: { sku: 'agent.plutus', price: 29, setup: 149, free: false, family: 'revenue_ops' },
+    chelle: { sku: 'agent.chelle', price: 29, setup: 149, free: false, family: 'revenue_ops' },
   }
   const byId = new Map(data.agents.map((a) => [a.id, a]))
   assert.equal(byId.size, 22)
@@ -363,6 +362,7 @@ test('GET /api/discord/roster returns 22 real Forge agents (Aither $0 + 21 paid 
     assert.ok(a, `Missing agent ${id}`)
     assert.equal(a.sku, exp.sku)
     assert.equal(a.price_monthly_usd, exp.price)
+    assert.equal(a.setup_fee_usd, exp.setup)
     assert.equal(a.free, exp.free)
     assert.equal(a.family, exp.family)
     assert.ok(typeof a.slash_example === 'string' && a.slash_example.includes(`/ask persona:${id}`))
@@ -371,7 +371,7 @@ test('GET /api/discord/roster returns 22 real Forge agents (Aither $0 + 21 paid 
       assert.equal(a.shop_url, null)
       assert.equal(a.default_selected, true)
     } else {
-      assert.equal(a.shop_url, `https://aitherium.com/shop?sku=${encodeURIComponent(exp.sku)}`)
+      assert.equal(a.shop_url, `https://shop.aitherium.com/?sku=${encodeURIComponent(exp.sku)}`)
       assert.equal(a.default_selected, false)
     }
   }
@@ -410,7 +410,7 @@ test('Aionyn/openAW auth gate (401), server validation -> pending_approval, /min
   const uv = await unauthValidate.json()
   assert.equal(uv.error, 'auth_required')
   assert.equal(uv.login_url, '/auth/aitherium/start?next=/discord')
-  assert.equal(uv.aionyn_url, 'https://aionyn.aitherium.com')
+  assert.equal(uv.aionyn_url, 'https://aionyn.com')
 
   const unauthInstall = await sendReq('POST', '/api/discord/servers/1470279244113510466/install', {
     origin: ORIGIN,
@@ -661,26 +661,26 @@ test('Owner approval lifecycle (approve -> aither_free_unlocked, reject -> block
   assert.equal(paidData.activation_status, 'ready')
   assert.deepEqual(paidData.agents, ['aither', 'atlas', 'demiurge'])
   assert.equal(paidData.pricing.aither_monthly_usd, 0)
-  assert.equal(paidData.pricing.agents_monthly_usd, 248)
+  assert.equal(paidData.pricing.agents_monthly_usd, 48)
   assert.equal(paidData.pricing.inference_monthly_usd, 29)
-  assert.equal(paidData.pricing.total_monthly_usd, 277)
+  assert.equal(paidData.pricing.total_monthly_usd, 77)
   assert.deepEqual(paidData.paid_skus, [
-    { sku: 'agent.atlas', name: 'Atlas', kind: 'agent', price_monthly_usd: 99, shop_url: 'https://aitherium.com/shop?sku=agent.atlas' },
-    { sku: 'agent.demiurge', name: 'Demiurge', kind: 'agent', price_monthly_usd: 149, shop_url: 'https://aitherium.com/shop?sku=agent.demiurge' },
-    { sku: 'discord-hosted-inference', name: 'Hosted Bot + Autoscaling Inference — Community', kind: 'inference', price_monthly_usd: 29, shop_url: 'https://aitherium.com/shop?sku=discord-hosted-inference' },
+    { sku: 'agent.atlas', name: 'Atlas', kind: 'agent', price_monthly_usd: 19, shop_url: 'https://shop.aitherium.com/?sku=agent.atlas' },
+    { sku: 'agent.demiurge', name: 'Demiurge', kind: 'agent', price_monthly_usd: 29, shop_url: 'https://shop.aitherium.com/?sku=agent.demiurge' },
+    { sku: 'discord-hosted-inference', name: 'Hosted Bot + Autoscaling Inference — Community', kind: 'inference', price_monthly_usd: 29, shop_url: 'https://shop.aitherium.com/?sku=discord-hosted-inference' },
   ])
   assert.ok(paidData.self_host_bundle.env_snippet.includes('OPENAW_SPACE=aither-builders'))
 
-  // Aither ($0) + Vera ($49) + hosted_server_pro ($99) = $148/mo
+  // Aither ($0) + Vera ($9) + hosted_server_pro ($99) = $108/mo
   const proRes = await sendReq('POST', `/api/discord/servers/${aliceGuild}/install`, {
     cookie: 'sess_alice',
     body: { agents: ['aither', 'vera'], inference_mode: 'hosted_server_pro' },
   })
   assert.equal(proRes.status, 201)
   const proData = await proRes.json()
-  assert.equal(proData.pricing.agents_monthly_usd, 49)
+  assert.equal(proData.pricing.agents_monthly_usd, 9)
   assert.equal(proData.pricing.inference_monthly_usd, 99)
-  assert.equal(proData.pricing.total_monthly_usd, 148)
+  assert.equal(proData.pricing.total_monthly_usd, 108)
   assert.equal(proData.paid_skus[1].sku, 'discord-hosted-inference-server-pro')
 
   // 7. Site admin rejects Stranger's guild -> blocks hosted_free with 403 approval_rejected, still allows self_host
@@ -713,9 +713,9 @@ test('Owner approval lifecycle (approve -> aither_free_unlocked, reject -> block
   assert.equal(selfData.approval_status, 'rejected')
   assert.equal(selfData.aither_free_unlocked, false)
   assert.equal(selfData.activation_status, 'self_host_ready')
-  assert.equal(selfData.pricing.agents_monthly_usd, 99)
+  assert.equal(selfData.pricing.agents_monthly_usd, 19)
   assert.equal(selfData.pricing.inference_monthly_usd, 0)
-  assert.equal(selfData.pricing.total_monthly_usd, 99)
+  assert.equal(selfData.pricing.total_monthly_usd, 19)
   assert.equal(selfData.feedback_ratings_opt_in, false)
   assert.equal(selfData.paid_skus.length, 1)
   assert.equal(selfData.paid_skus[0].sku, 'agent.lyra')
@@ -750,7 +750,7 @@ test('Owner approval lifecycle (approve -> aither_free_unlocked, reject -> block
   assert.ok(installRow)
   assert.equal(installRow.owner_user_id, 'u_alice')
   assert.equal(installRow.activation_status, 'ready')
-  assert.equal(installRow.total_monthly_usd, 277)
+  assert.equal(installRow.total_monthly_usd, 77)
 
   // Method checks
   assert.equal((await sendReq('GET', `/api/discord/servers/${aliceGuild}/install`)).status, 405)

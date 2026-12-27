@@ -31,6 +31,7 @@
 <script defer src="/constellation-bar.js?v=20261203h"></script>
 <script defer src="/openaw-themes.js?v=20261207a"></script>
 <script type="module" src="/start.js"></script>
+<script src="/webmcp.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#track-panel">Skip to selected track</a>
@@ -40,21 +41,135 @@
     <a class="brand" href="/">open<span>AW</span><span class="badge">start</span></a>
     <nav class="topnav" aria-label="Primary">
       <a href="/">Home</a>
+      <a href="#task-engineering-stack">Task Engineering</a>
+      <a href="/copilot">OpenCopilot</a>
       <a href="/discord">Discord Agents</a>
       <a href="/core">Core vs. Pro</a>
       <a href="/partners">Partners</a>
-      <a href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Aionyn Sign-In</a>
+      <a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Aionyn Sign-In</a>
       <a href="https://developer.aitherium.com" target="_blank" rel="noopener noreferrer">Developers</a>
-      <a class="btn-primary" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Get Started Free</a>
+      <a class="btn-primary" href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Get Started Free</a>
     </nav>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero" aria-labelledby="hero-title">
-    <p class="eyebrow">openAW Academy · 5-Track Self-Select Hub</p>
+    <p class="eyebrow">openAW Academy · Task Engineering (2027) &amp; 5-Track Hub</p>
     <h1 id="hero-title">Pick your track. Ship something real today.</h1>
-    <p class="lede">Whether you have never written a line of code or you architect air-gapped GPU fleets, choose the path built for you — with copyable commands, a 3-step live checklist, and a shot-by-shot video walkthrough.</p>
+    <p class="lede"><strong>Task Engineering = Agent Harness + Model</strong> (bring your frontier BYOK key or run sovereign local). Connect your 6-surface stack below or pick a role-based track with copyable commands and live checklists.</p>
+  </section>
+
+  <!-- TASK ENGINEERING 6-STEP STACK ONBOARDING CHECKLIST -->
+  <section class="track-panel" id="task-engineering-stack" aria-labelledby="te-stack-title" style="margin-bottom:28px">
+    <div class="track-head">
+      <div>
+        <p class="track-kicker">Task Engineering (2027) · Agent Harness + Model (BYOK Frontier or Sovereign Local)</p>
+        <h2 id="te-stack-title">6-Step Stack Onboarding Checklist</h2>
+      </div>
+      <div class="progress-pill" data-progress-for="task-engineering">0 / 6 complete</div>
+    </div>
+
+    <div class="who-box">
+      <strong>Start with the model you already trust (Claude, GPT, Gemini, DeepSeek) — zero GPU required.</strong> Wire BYOK + Secure MCP, unified OIDC workspaces, Android + Wear OS, <code>awcopilot</code> Chrome extension, <code>awdk</code> + <code>awsh</code> + <code>opencopilot.dev</code>, and your Mode-of-Operation pack in 6 steps.
+    </div>
+
+    <ol class="checklist">
+      <li class="step-item">
+        <label class="step-check">
+          <input type="checkbox" data-step="te-1">
+          <span><strong>1. BYOK Frontier Key + Secure Self-Deployed MCP</strong> — Connect your existing Claude, GPT, Gemini, or DeepSeek key on any laptop (zero-GPU <code>byok-starter</code>) and deploy a sealed, egress-firewalled MCP server with <code>adk mcp deploy</code>.</span>
+        </label>
+        <div class="step-actions">
+          <a class="action-link" href="https://opencopilot.dev/#task-engineering" target="_blank" rel="noopener noreferrer">Open BYOK Starter Guide ↗</a>
+          <div class="cmd-row">
+            <code>pip install awdk openaw-copilot &amp;&amp; adk quickstart --cloud &amp;&amp; adk byok status &amp;&amp; adk mcp deploy --dry-run --json</code>
+            <button type="button" class="copy-btn" data-copy="pip install awdk openaw-copilot && adk quickstart --cloud && adk byok status && adk mcp deploy --dry-run --json">Copy</button>
+          </div>
+        </div>
+      </li>
+      <li class="step-item">
+        <label class="step-check">
+          <input type="checkbox" data-step="te-2">
+          <span><strong>2. Activate Dual Workspaces (1 OIDC Account)</strong> — Sign in once via Aionyn / AitherIdentity OIDC to unlock your open collaboration Space on <strong><code>openaw.org</code></strong> and your private Agent OS workspace on <strong><code>aitherium.com</code></strong>.</span>
+        </label>
+        <div class="step-actions">
+          <a class="action-link" href="/auth/aitherium/start">Sign in to openaw.org →</a>
+          <a class="action-link" href="https://app.aitherium.com/" target="_blank" rel="noopener noreferrer">Open app.aitherium.com ↗</a>
+          <div class="cmd-row">
+            <code>adk login</code>
+            <button type="button" class="copy-btn" data-copy="adk login">Copy</button>
+          </div>
+        </div>
+      </li>
+      <li class="step-item">
+        <label class="step-check">
+          <input type="checkbox" data-step="te-3">
+          <span><strong>3. Pair Mobile Android (<code>v1.9.39</code>) &amp; Wear OS</strong> — Install the signed native Aither Android APK for voice, mesh presence, and on-the-go Decision Card approvals via <code>aither://pair</code>.</span>
+        </label>
+        <div class="step-actions">
+          <a class="action-link" href="https://a30.run/android" target="_blank" rel="noopener noreferrer">Download Aither Android (v1.9.39) ↗</a>
+          <div class="cmd-row">
+            <code>https://a30.run/android</code>
+            <button type="button" class="copy-btn" data-copy="https://a30.run/android">Copy</button>
+          </div>
+        </div>
+      </li>
+      <li class="step-item">
+        <label class="step-check">
+          <input type="checkbox" data-step="te-4">
+          <span><strong>4. Attach Browser Tabs with <code>awcopilot</code> Chrome Extension</strong> — Install <code>awcopilot</code> (formerly <code>awconnect</code>) from the Chrome Web Store and pair live tabs to your local harness with zero copy-paste friction.</span>
+        </label>
+        <div class="step-actions">
+          <a class="action-link" href="https://chromewebstore.google.com/detail/awcopilot/peeojgjhjficedkncdejbfnacooodbak" target="_blank" rel="noopener noreferrer">Install awcopilot (Chrome Web Store) ↗</a>
+          <div class="cmd-row">
+            <code>adk harness pair</code>
+            <button type="button" class="copy-btn" data-copy="adk harness pair">Copy</button>
+          </div>
+        </div>
+      </li>
+      <li class="step-item">
+        <label class="step-check">
+          <input type="checkbox" data-step="te-5">
+          <span><strong>5. Drop Into <code>awdk</code> + <code>awsh</code> + <code>opencopilot.dev</code></strong> — Install the unified Task Engineering harness for multi-agent coding, SARIF <code>awsh guard</code>, <code>&lt;2ms</code> <code>awsh shield</code>, and seamless BYOK-to-sovereign routing. <strong>Note:</strong> do <em>not</em> run <code>pip install awsh</code> (that is an unrelated AWS EC2 package on PyPI) — install the Aither shell with <code>uv tool install awsh-tui</code> or <code>curl -fsSL https://a30.sh/awsh | sh</code>.</span>
+        </label>
+        <div class="step-actions">
+          <a class="action-link" href="https://opencopilot.dev/" target="_blank" rel="noopener noreferrer">Open opencopilot.dev ↗</a>
+          <a class="action-link" href="https://a30.run/goodbye" target="_blank" rel="noopener noreferrer">Provision awnix OS / WSL2 ↗</a>
+          <div class="cmd-row">
+            <code>curl -fsSL https://a30.sh/opencopilot | sh &amp;&amp; awsh mode list</code>
+            <button type="button" class="copy-btn" data-copy="curl -fsSL https://a30.sh/opencopilot | sh && awsh mode list">Copy</button>
+          </div>
+          <div class="cmd-row">
+            <code>uv tool install awsh-tui</code>
+            <button type="button" class="copy-btn" data-copy="uv tool install awsh-tui">Copy awsh (uv)</button>
+          </div>
+        </div>
+      </li>
+      <li class="step-item">
+        <label class="step-check">
+          <input type="checkbox" data-step="te-6">
+          <span><strong>6. Enable Your Mode-of-Operation Pack</strong> — Load a turnkey operating mode: <strong><code>mode-business-desk</code></strong> (CRM, invoicing, AitherOne, mail/calendar), <strong><code>mode-iris-eusyra-studio</code></strong> (art, music, MV, DJ, 3D stage), or <strong><code>mode-engineering-team</code></strong> (Fusion coding, QA, App Factory, MicroSec).</span>
+        </label>
+        <div class="step-actions">
+          <a class="action-link" href="/business">Business Desk →</a>
+          <a class="action-link" href="https://iris.a30.run/" target="_blank" rel="noopener noreferrer">Iris × Eusyra Studio ↗</a>
+          <a class="action-link" href="/copilot">Engineering Team →</a>
+          <div class="cmd-row">
+            <code>adk pack install mode-business-desk &amp;&amp; adk pack enable mode-business-desk &amp;&amp; awsh mode use business-desk</code>
+            <button type="button" class="copy-btn" data-copy="adk pack install mode-business-desk && adk pack enable mode-business-desk && awsh mode use business-desk">Copy Business</button>
+          </div>
+          <div class="cmd-row">
+            <code>adk pack install mode-iris-eusyra-studio &amp;&amp; adk pack enable mode-iris-eusyra-studio &amp;&amp; awsh mode use iris-studio</code>
+            <button type="button" class="copy-btn" data-copy="adk pack install mode-iris-eusyra-studio && adk pack enable mode-iris-eusyra-studio && awsh mode use iris-studio">Copy Studio</button>
+          </div>
+          <div class="cmd-row">
+            <code>adk pack install mode-engineering-team &amp;&amp; adk pack enable mode-engineering-team &amp;&amp; awsh mode use engineering-team</code>
+            <button type="button" class="copy-btn" data-copy="adk pack install mode-engineering-team && adk pack enable mode-engineering-team && awsh mode use engineering-team">Copy Eng Team</button>
+          </div>
+        </div>
+      </li>
+    </ol>
   </section>
 
   <section class="selector" aria-label="Choose your onboarding track">
@@ -112,10 +227,10 @@
                 <span><strong>1. Sign in free with Aionyn</strong> — Create your private Aitherium ID vault (OIDC + PKCE, zero ad tracking).</span>
               </label>
               <div class="step-actions">
-                <a class="action-link" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Open Aionyn Vault</a>
+                <a class="action-link" href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Open Aionyn Vault</a>
                 <div class="cmd-row">
-                  <code>https://aionyn.aitherium.com</code>
-                  <button type="button" class="copy-btn" data-copy="https://aionyn.aitherium.com">Copy</button>
+                  <code>https://aionyn.com</code>
+                  <button type="button" class="copy-btn" data-copy="https://aionyn.com">Copy</button>
                 </div>
               </div>
             </li>
@@ -194,51 +309,49 @@
             <li class="step-item">
               <label class="step-check">
                 <input type="checkbox" data-step="smb-1">
-                <span><strong>1. Claim the Free Aionyn Business Bundle</strong> — Create your company workspace and unlock the 5 shipped SMB Field Kit packs (<code>smb-order-intake</code>, <code>smb-lead-response</code>, <code>smb-invoicing</code>, <code>smb-customer-followup</code>, <code>smb-ops-desk</code>) with zero per-seat SaaS lock-in.</span>
+                <span><strong>1. Open Aither Business Desk &amp; AitherOne</strong> — Zero terminal required. Pick where your <code>.WORKFORCE</code> AI staff runs (This PC <strong>$0</strong>, Office Box, Own Cloud, or Managed Twin) and launch your free <strong>AitherOne</strong> Docs/Sheets/Slides/Proposals workspace.</span>
               </label>
               <div class="step-actions">
-                <a class="action-link" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Claim Business Bundle</a>
-                <a class="action-link" href="/partners#field-kit">Explore the 5 SMB Field Kit Packs →</a>
+                <a class="action-link" href="/business">Launch Aither Business Desk →</a>
+                <a class="action-link" href="/one">Open AitherOne Office Suite →</a>
+                <a class="action-link" href="https://app.aitherium.com/?app=awcopilot&amp;flavor=business" target="_blank" rel="noopener noreferrer">Open in Aitherium Veil ↗</a>
               </div>
             </li>
             <li class="step-item">
               <label class="step-check">
                 <input type="checkbox" data-step="smb-2">
-                <span><strong>2. Install AitherOS / <code>awnix</code> / <code>awsh</code> in 1 line</strong> — Auto-detects your PC hardware, verifies checksums, and configures a local runtime (no reboot, reversible uninstall).</span>
+                <span><strong>2. Install AitherDesk Business (Double-Click — Win / Mac / Linux)</strong> — Auto-sizes a private local <strong>AitherCore</strong> model for your computer (<strong>$0/mo</strong>, <strong>0 bytes</strong> sent to cloud) and bundles all 5 SMB Field Kit packs automatically.</span>
               </label>
               <div class="step-actions">
-                <div class="cmd-row">
-                  <code>irm https://a30.run/goodbye | iex</code>
-                  <button type="button" class="copy-btn" data-copy="irm https://a30.run/goodbye | iex">Copy Win (awnix)</button>
-                </div>
-                <div class="cmd-row">
-                  <code>irm https://a30.run/awsh | iex</code>
-                  <button type="button" class="copy-btn" data-copy="irm https://a30.run/awsh | iex">Copy Win (awsh)</button>
-                </div>
-                <div class="cmd-row">
-                  <code>curl -fsSL https://aitherium.com/install.sh | bash</code>
-                  <button type="button" class="copy-btn" data-copy="curl -fsSL https://aitherium.com/install.sh | bash">Copy Mac/Linux</button>
-                </div>
-                <div class="cmd-row">
-                  <code>curl -fsSL https://a30.sh/awsh | bash</code>
-                  <button type="button" class="copy-btn" data-copy="curl -fsSL https://a30.sh/awsh | bash">Copy awsh</button>
-                </div>
+                <a class="action-link" href="https://github.com/Aitherium/awdesk/releases" target="_blank" rel="noopener noreferrer">Download AitherDesk Business (.exe / .dmg / .AppImage)</a>
+                <a class="action-link" href="https://a30.run/goodbye" target="_blank" rel="noopener noreferrer">Provision awnix OS / WSL2 (a30.run/goodbye) ↗</a>
+                <a class="action-link" href="https://aitherium.com/awnix.ps1" target="_blank" rel="noopener noreferrer">awnix.ps1 Bootstrap Script ↗</a>
+                <a class="action-link" href="/business#migrate">Switch from Claude in 5 Minutes →</a>
+                <details>
+                  <summary>IT / Power-User CLI (optional)</summary>
+                  <div class="cmd-row">
+                    <code>irm https://aitherium.com/awnix.ps1 | iex</code>
+                    <button type="button" class="copy-btn" data-copy="irm https://aitherium.com/awnix.ps1 | iex">Copy Win</button>
+                  </div>
+                  <div class="cmd-row">
+                    <code>curl -fsSL https://aitherium.com/start.sh | sh</code>
+                    <button type="button" class="copy-btn" data-copy="curl -fsSL https://aitherium.com/start.sh | sh">Copy Mac/Linux</button>
+                  </div>
+                  <div class="cmd-row">
+                    <code>adk setup &amp;&amp; adk pack install mode-business-desk &amp;&amp; adk pack enable mode-business-desk</code>
+                    <button type="button" class="copy-btn" data-copy="adk setup && adk pack install mode-business-desk && adk pack enable mode-business-desk">Copy Business CLI</button>
+                  </div>
+                </details>
               </div>
             </li>
             <li class="step-item">
               <label class="step-check">
                 <input type="checkbox" data-step="smb-3">
-                <span><strong>3. Approve a real order/invoice via <code>awdesk</code> Decision Card</strong> — Drop an invoice or quote into your local inbox, verify line items on the card, click Approve — <strong>0 bytes sent to cloud</strong> with a replayable <code>.anb</code> receipt.</span>
+                <span><strong>3. Approve Your First Morning Brief &amp; Invoice Card</strong> — Drop an invoice, quote, or your Claude Export ZIP into AitherDesk Business, review the Approval Card, and click Approve — <strong>0 bytes sent to cloud</strong> with a replayable <code>.anb</code> receipt.</span>
               </label>
               <div class="step-actions">
-                <div class="cmd-row">
-                  <code>pip install awdk &amp;&amp; ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; adk pack install ./awpack/packs/smb-invoicing &amp;&amp; adk pack enable smb-invoicing &amp;&amp; adk pack list</code>
-                  <button type="button" class="copy-btn" data-copy="pip install awdk && ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-invoicing && adk pack enable smb-invoicing && adk pack list">Copy</button>
-                </div>
-                <div class="cmd-row">
-                  <code>([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; adk pack install ./awpack/packs/smb-order-intake &amp;&amp; adk pack install ./awpack/packs/smb-ops-desk &amp;&amp; adk pack enable smb-order-intake &amp;&amp; adk pack enable smb-ops-desk</code>
-                  <button type="button" class="copy-btn" data-copy="([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && adk pack install ./awpack/packs/smb-order-intake && adk pack install ./awpack/packs/smb-ops-desk && adk pack enable smb-order-intake && adk pack enable smb-ops-desk">Copy</button>
-                </div>
+                <a class="action-link" href="https://workforce.aitherium.com" target="_blank" rel="noopener noreferrer">Explore .WORKFORCE Team Twins →</a>
+                <a class="action-link" href="/partners#field-kit">Inspect All 5 SMB Field Kit Packs →</a>
               </div>
             </li>
           </ol>
@@ -305,26 +418,21 @@
               </label>
               <div class="step-actions">
                 <div class="cmd-row">
-                  <code>pip install awdk &amp;&amp; ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) &amp;&amp; for p in smb-order-intake smb-lead-response smb-invoicing smb-customer-followup smb-ops-desk; do adk pack install "./awpack/packs/$p" &amp;&amp; adk pack enable "$p"; done</code>
-                  <button type="button" class="copy-btn" data-copy='pip install awdk && ([ -d ./awpack ] || git clone --depth 1 https://github.com/Aitherium/awpack.git) && for p in smb-order-intake smb-lead-response smb-invoicing smb-customer-followup smb-ops-desk; do adk pack install "./awpack/packs/$p" && adk pack enable "$p"; done'>Copy Packs</button>
-                </div>
-                <div class="cmd-row">
-                  <code>pip install awwall &amp;&amp; awwall --policy-file ./client-policy.json allow 127.0.0.1 --description "Local loopback" &amp;&amp; awwall --policy-file ./client-policy.json check 127.0.0.1 -v</code>
-                  <button type="button" class="copy-btn" data-copy='pip install awwall && awwall --policy-file ./client-policy.json allow 127.0.0.1 --description "Local loopback" && awwall --policy-file ./client-policy.json check 127.0.0.1 -v'>Copy awwall</button>
+                  <code>for p in smb-order-intake smb-lead-response smb-invoicing smb-customer-followup smb-ops-desk; do adk pack install "$p" &amp;&amp; adk pack enable "$p"; done &amp;&amp; awwall explain api.stripe.com</code>
+                  <button type="button" class="copy-btn" data-copy='for p in smb-order-intake smb-lead-response smb-invoicing smb-customer-followup smb-ops-desk; do adk pack install "$p" && adk pack enable "$p"; done && awwall explain api.stripe.com'>Copy</button>
                 </div>
               </div>
             </li>
             <li class="step-item">
               <label class="step-check">
                 <input type="checkbox" data-step="partner-3">
-                <span><strong>3. Launch a White-Label Company Room</strong> — Verify your local <code>awdk</code> runtime, spin up a private client Space on openAW, and request white-label agency onboarding while keeping 100% retainers + 80–90% AitherShop pack royalties.</span>
+                <span><strong>3. Launch a White-Label Company Room</strong> — Brand the client workspace with your agency identity, wire executive Decision Cards, and keep 100% retainers + 80–90% AitherShop pack royalties.</span>
               </label>
               <div class="step-actions">
                 <div class="cmd-row">
-                  <code>pip install awdk &amp;&amp; adk onboard --quick &amp;&amp; adk doctor</code>
-                  <button type="button" class="copy-btn" data-copy="pip install awdk && adk onboard --quick && adk doctor">Copy</button>
+                  <code>adk init acme-hvac &amp;&amp; adk pack install mode-business-desk &amp;&amp; adk pack enable mode-business-desk</code>
+                  <button type="button" class="copy-btn" data-copy="adk init acme-hvac && adk pack install mode-business-desk && adk pack enable mode-business-desk">Copy</button>
                 </div>
-                <a class="action-link" href="/partners#apply">Request White-Label Company Room →</a>
               </div>
             </li>
           </ol>
@@ -381,8 +489,8 @@
               </label>
               <div class="step-actions">
                 <div class="cmd-row">
-                  <code>pip install awdk &amp;&amp; adk onboard --quick &amp;&amp; adk doctor</code>
-                  <button type="button" class="copy-btn" data-copy="pip install awdk && adk onboard --quick && adk doctor">Copy</button>
+                  <code>adk onboard --quick &amp;&amp; adk doctor</code>
+                  <button type="button" class="copy-btn" data-copy="adk onboard --quick &amp;&amp; adk doctor">Copy</button>
                 </div>
               </div>
             </li>
@@ -475,10 +583,10 @@
                 <span><strong>2. Verify Fail-Closed Egress, Identity &amp; ShadowBroker OSINT</strong> — Enforce <code>awwall</code> host allowlists, inspect <strong>SecOps Suite</strong> (Private CA, LDAP, SAML, Aionyn OIDC, Apache-2.0 <code>zeroauthy</code>), and launch <strong>ShadowBroker</strong> (66 live OSINT layers across 6 tactical domains in an Obsidian Radial Command Console).</span>
               </label>
               <div class="step-actions">
-                <a class="action-link" href="/grants#osint">Open ShadowBroker OSINT Leads →</a>
+                <a class="action-link" href="https://aithernet.aitherium.com/" target="_blank" rel="noopener noreferrer">Launch ShadowBroker Console ↗</a>
                 <div class="cmd-row">
-                  <code>pip install awwall &amp;&amp; awwall allow api.stripe.com --description "Stripe API" &amp;&amp; awwall explain api.stripe.com &amp;&amp; awwall explain exfil.untrusted.test</code>
-                  <button type="button" class="copy-btn" data-copy='pip install awwall && awwall allow api.stripe.com --description "Stripe API" && awwall explain api.stripe.com && awwall explain exfil.untrusted.test'>Copy</button>
+                  <code>awwall explain api.stripe.com &amp;&amp; awwall explain exfil.untrusted.test</code>
+                  <button type="button" class="copy-btn" data-copy="awwall explain api.stripe.com && awwall explain exfil.untrusted.test">Copy</button>
                 </div>
               </div>
             </li>
@@ -531,7 +639,8 @@
       <p>Every track connects to the same sovereign identity, open repositories, and live engineering community.</p>
     </div>
     <nav class="community-links" aria-label="Ecosystem links">
-      <a class="comm-btn primary" href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Aionyn Sign-In</a>
+      <a class="comm-btn primary" href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Aionyn Sign-In</a>
+      <a class="comm-btn" href="https://a30.run/goodbye" target="_blank" rel="noopener noreferrer">Provision awnix (WSL2 / ISO)</a>
       <a class="comm-btn" href="/discord">Discord Agents</a>
       <a class="comm-btn" href="https://aitherium.com/discord" target="_blank" rel="noopener noreferrer">Discord Community</a>
       <a class="comm-btn" href="https://github.com/Aitherium" target="_blank" rel="noopener noreferrer">GitHub (Aitherium)</a>

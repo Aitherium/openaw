@@ -220,10 +220,10 @@ function formatMilestone(row, tasks) {
   };
 }
 
-function canEditWorkspaceTasks({ user, membership, project, can, isSiteAdmin, env }) {
+function canEditWorkspaceTasks({ user, membership, project, can, isSiteAdmin }) {
   if (!user) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
-  if (can("lead", { user, membership, project, env })) return true;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
+  if (can("lead", { user, membership, project })) return true;
   if (membership && ["owner", "lead", "contributor", "member"].includes(membership.role)) return true;
   return false;
 }
@@ -496,7 +496,7 @@ export function createTaskRoutes(deps) {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
     if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
-    if (!canEditWorkspaceTasks({ user, membership, project, can, isSiteAdmin, env })) {
+    if (!canEditWorkspaceTasks({ user, membership, project, can, isSiteAdmin })) {
       fail(403, "forbidden", "Join this workspace to manage tasks and roadmap items");
     }
     return { project, membership };
@@ -567,7 +567,7 @@ export function createTaskRoutes(deps) {
       tasks: filtered,
       milestones,
       summary,
-      can_edit: canEditWorkspaceTasks({ user, membership, project, can, isSiteAdmin, env })
+      can_edit: canEditWorkspaceTasks({ user, membership, project, can, isSiteAdmin })
     };
   }
 
@@ -601,7 +601,7 @@ export function createTaskRoutes(deps) {
     ["POST", /^\/api\/projects\/([\w-]+)\/tasks\/sync-github$/, async ({ env, url, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to sync GitHub issues and milestones");
       const { project, membership } = await requireRead(env, user, slug);
-      if (project.visibility !== "public" && !canEditWorkspaceTasks({ user, membership, project, can, isSiteAdmin, env })) {
+      if (project.visibility !== "public" && !canEditWorkspaceTasks({ user, membership, project, can, isSiteAdmin })) {
         fail(403, "forbidden", "Join this workspace to sync GitHub tasks");
       }
       const syncResult = await syncGithubIntoTasks(env, project, user.id, { throwOnError: true });
@@ -800,7 +800,7 @@ export function createTaskRoutes(deps) {
       const existing = await one(env, "SELECT * FROM workspace_tasks WHERE id = ? AND project_id = ?", taskId, project.id);
       if (!existing) fail(404, "not_found", "Task not found");
       const isCreator = existing.created_by === (user.login || user.id) || existing.created_by === user.id;
-      if (!isCreator && !can("lead", { user, membership, project, env })) {
+      if (!isCreator && !can("lead", { user, membership, project })) {
         fail(403, "forbidden", "Only the task creator or a workspace lead can delete tasks");
       }
       await run(env, "DELETE FROM workspace_task_checks WHERE task_id = ? AND project_id = ?", taskId, project.id);
@@ -1025,7 +1025,7 @@ export function createTaskRoutes(deps) {
       const existing = await one(env, "SELECT * FROM workspace_milestones WHERE id = ? AND project_id = ?", mid, project.id);
       if (!existing) fail(404, "not_found", "Milestone not found");
       const isCreator = existing.created_by === (user.login || user.id) || existing.created_by === user.id;
-      if (!isCreator && !can("lead", { user, membership, project, env })) {
+      if (!isCreator && !can("lead", { user, membership, project })) {
         fail(403, "forbidden", "Only the milestone creator or a workspace lead can delete milestones");
       }
       await run(env, "UPDATE workspace_tasks SET milestone_id = NULL WHERE milestone_id = ? AND project_id = ?", mid, project.id);

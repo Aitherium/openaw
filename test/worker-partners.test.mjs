@@ -173,7 +173,6 @@ const MOCK_PARTNERS_HTML = '<!doctype html><html><head><title>Aither Field Partn
 const BASE_ENV = {
   APP_ORIGIN: ORIGIN,
   API_ORIGIN: 'https://api.aitherium.com',
-  SITE_ADMIN_LOGINS: 'david',
   MIN_GITHUB_ACCOUNT_DAYS: '7',
   DB: db,
   RL_WRITE: { async limit() { return { success: true } } },
@@ -291,10 +290,11 @@ test('GET /api/partners/kit returns full SMB Field Kit (5 packs), ShadowBroker, 
   assert.deepEqual(data.smb_packs.map((p) => p.id), expectedPackIds)
   for (const pack of data.smb_packs) {
     assert.ok(pack.title && pack.tagline, `pack ${pack.id} missing title/tagline`)
-    assert.ok(pack.install_cmd.includes('git clone --depth 1 https://github.com/Aitherium/awpack.git'))
-    assert.ok(pack.install_cmd.includes(`adk pack install ./awpack/packs/${pack.id}`))
+    assert.ok(pack.install_cmd.includes(`adk pack install ${pack.id}`))
+    assert.equal(pack.install_cmd.includes('./awpack/packs/'), false)
     assert.ok(pack.install_cmd.includes(`adk pack enable ${pack.id}`))
-    assert.ok(pack.notebook.startsWith(`awpack/packs/${pack.id}/notebooks/`) && pack.notebook.endsWith('.anb'))
+    assert.equal(pack.notebook.includes('awpack/packs/'), false)
+    assert.ok(pack.notebook.startsWith(`${pack.id} · notebooks/`) && pack.notebook.endsWith('.anb'))
     assert.ok(pack.decision_card_gate.length > 10)
     assert.ok(Array.isArray(pack.target_verticals) && pack.target_verticals.length >= 2)
     assert.equal(pack.cloud_egress_bytes, 0)
@@ -302,8 +302,7 @@ test('GET /api/partners/kit returns full SMB Field Kit (5 packs), ShadowBroker, 
 
   // Platform integrations: ShadowBroker + awzeal Plane 1
   const sb = data.platform_integrations.shadowbroker
-  assert.equal(sb.url, `${ORIGIN}/grants#osint`)
-  assert.equal(sb.external_console_status, 'maintenance')
+  assert.equal(sb.url, 'https://aithernet.aitherium.com/')
   assert.ok(sb.title.includes('Obsidian Radial Command Console'))
 
   const az = data.platform_integrations.awzeal_plane1
@@ -512,7 +511,7 @@ test('OpenAPI, .well-known/mcp.json, and /mcp get_smb_field_kit tool return expe
   const fullJson = await fullCall.json()
   assert.equal(fullJson.result.isError, false)
   assert.equal(fullJson.result.structuredContent.smb_packs.length, 5)
-  assert.equal(fullJson.result.structuredContent.platform_integrations.shadowbroker.url, `${ORIGIN}/grants#osint`)
+  assert.equal(fullJson.result.structuredContent.platform_integrations.shadowbroker.url, 'https://aithernet.aitherium.com/')
   assert.equal(fullJson.result.structuredContent.platform_integrations.awzeal_plane1.metrics.vad_latency_ms, 0.011)
 
   // 5. /mcp tools/call get_smb_field_kit filtered by pack_id

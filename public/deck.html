@@ -148,7 +148,7 @@
     <div class="desktop-mock">
       <div class="mock-menubar">
         <span>● AitherDesktop · Living OS</span>
-        <span>awzeal: Local GPU + Unified Memory · Mesh: 4 peers · Voice: chatterbox:aither</span>
+        <span>awzeal: RTX 5090 + DGX Spark · Mesh: 4 peers · Voice: chatterbox:aither</span>
       </div>
       <div class="mock-body">
         <div class="mock-win">
@@ -186,11 +186,11 @@
     <p class="kicker em">04 · Bare-Metal &amp; Fleet Provisioning</p>
     <h2>Plug Into Gigabit LAN. Provisioned in 60 Seconds.</h2>
     <p class="lede"><code>awnix</code> is an immutable <code>bootc</code> Linux OS paired with <code>awboot</code> (built-in ProxyDHCP + TFTP + HTTP Boot + remote <code>inst.sshd</code> console + automatic error log telemetry).</p>
-    <pre class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://192.0.2.10:8141
-$ awboot host pxe-once 02:00:00:00:00:01 --image awnix-hypr
-  [proxydhcp] mac=02:00:00:00:00:01 ipxe=True -> http://192.0.2.10:8141/boot/02:00:00:00:00:01.ipxe
+    <pre class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://192.168.1.112:8141
+$ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
+  [proxydhcp] mac=9c:bf:0d:02:47:dd ipxe=True -> http://192.168.1.112:8141/boot/9c:bf:0d:02:47:dd.ipxe
   [http]      streaming container.tar 2087M @ 105 MB/s (19s) -> /tmp/awnix-container
-  [inst.sshd] remote console LIVE at root@192.0.2.42 (zero screen-reading, auto %onerror log upload)
+  [inst.sshd] remote console LIVE at root@192.168.1.194 (zero screen-reading, auto %onerror log upload)
   [bootc]     switched to localhost/awnix-hypr:latest · atomic rollback via greenboot armed</pre>
   </section>
 
@@ -224,7 +224,7 @@ $ awboot host pxe-once 02:00:00:00:00:01 --image awnix-hypr
         <p>1. <strong>AitherOS Workspace &amp; Relay</strong> (Aither spirit + encrypted chat + memory)<br>
            2. <strong>openAW + AitherSearch</strong> (private search + PWA builder)<br>
            3. <strong>Aionyn Identity &amp; Lockbox Vault</strong> (free OIDC + vault)<br>
-           4. <strong>awdesk + AitherBrowser + awconnect</strong><br>
+           4. <strong>awdesk + AitherBrowser + awcopilot</strong><br>
            5. <strong>awnode &amp; awdk Core</strong> (40+ local hardware &amp; IDE tools)<br>
            6. <strong>ForgeIDE</strong> (CodeGraph + <code>awgit</code> leases)<br>
            7. <strong>AitherMesh, AitherZero &amp; awboot</strong><br>
@@ -307,7 +307,7 @@ $ awboot host pxe-once 02:00:00:00:00:01 --image awnix-hypr
       <div class="panel">
         <h3>Install in 60 Seconds</h3>
         <p><code>pip install awdk &amp;&amp; adk onboard --quick</code></p>
-        <p class="mt-10"><a href="https://aionyn.aitherium.com" target="_blank" rel="noopener noreferrer">Sign in with Aionyn →</a></p>
+        <p class="mt-10"><a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Sign in with Aionyn →</a></p>
       </div>
     </div>
   </section>
