@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en" data-theme="aither" data-surface="obsidian" data-accent="platinum" data-scheme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>openAW Developers — Worlds, Spaces, Projects, Publishing &amp; API Reference</title>
+<meta name="description" content="Official developer documentation and live OpenAPI 3.1 + MCP reference for openAW: create Worlds, Spaces, and Projects, manage docs/tasks/members/repos, and publish software and apps.">
+<link rel="canonical" href="https://www.openaw.org/developers">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/openaw-themes.css?v=20261229p">
+<link rel="stylesheet" href="/developers.css?v=20261229a">
+<script src="/openaw-themes.js?v=20261229p" defer></script>
+<script src="/developers.js?v=20261229a" defer></script>
+</head>
+<body>
+<header class="dev-top">
+  <a class="dev-brand" href="/">
+    <img src="/logos/openaw.svg" alt="openAW" width="22" height="22">
+    <span>openAW</span>
+    <span class="dev-badge">Developers · API 3.1</span>
+  </a>
+  <nav class="dev-top-nav" aria-label="Developer links">
+    <button type="button" class="dev-btn" id="devThemeBtn" title="Appearance: Surface &amp; Accent" aria-label="Appearance: Surface and Accent">◐</button>
+    <a class="dev-btn" href="/api/openapi.json" target="_blank" rel="noopener noreferrer">OpenAPI JSON ↗</a>
+    <a class="dev-btn" href="/.well-known/mcp.json" target="_blank" rel="noopener noreferrer">MCP Discovery ↗</a>
+    <a class="dev-btn" href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    <a class="dev-btn pri" href="/">Open Workspace →</a>
+  </nav>
+</header>
+
+<div class="dev-shell">
+  <aside class="dev-toc" aria-label="Documentation sections">
+    <div class="dev-toc-sec">Getting Started</div>
+    <a href="#overview" class="on">Overview</a>
+    <a href="#auth">Authentication &amp; Tokens</a>
+    <a href="#hierarchy">Worlds, Spaces &amp; Projects</a>
+    <div class="dev-toc-sec">Manage Workspaces</div>
+    <a href="#create">Create &amp; Organize</a>
+    <a href="#manage">Channels, Members &amp; Invites</a>
+    <a href="#docs-tasks">Docs, Tasks &amp; GitHub Sync</a>
+    <div class="dev-toc-sec">Ship Software</div>
+    <a href="#publish">Publish Apps &amp; Software</a>
+    <a href="#mcp">MCP Server &amp; AI Agents</a>
+    <div class="dev-toc-sec">Live Reference</div>
+    <a href="#explorer">Interactive API Explorer</a>
+    <a href="#mcp-tools">Live MCP Tool Catalog</a>
+  </aside>
+
+  <main class="dev-main">
+    <div class="dev-wrap">
+
+      <section id="overview" class="dev-hero">
+        <div class="dev-kicker">openAW Developer Documentation · REST + Streamable HTTP MCP</div>
+        <h1>Build Worlds, Spaces, Projects &amp; Ship Software on openAW</h1>
+        <p class="dev-lead">
+          Everything you do in the openAW UI is backed by a single edge-native REST API, OpenAPI 3.1 schema, and Streamable HTTP MCP server (<code class="dev-ic">/mcp</code>).
+          Create Worlds (<code class="dev-ic">w/</code>), Spaces (<code class="dev-ic">s/</code>), and Projects (<code class="dev-ic">p/</code>), automate docs, tasks, invites, and multi-repo GitHub sync, and publish live web apps or <code class="dev-ic">awpack</code> toolpacks from CI, CLI, or AI agents.
+        </p>
+        <div class="dev-hero-acts">
+          <a class="dev-btn pri" href="#auth">Quickstart in 60s →</a>
+          <a class="dev-btn" href="#publish">Publish Software</a>
+          <a class="dev-btn" href="#explorer">Browse Live Endpoints</a>
+          <a class="dev-btn" href="https://github.com/Aitherium/openaw/blob/main/docs/DEVELOPERS.md" target="_blank" rel="noopener noreferrer">Markdown Docs ↗</a>
+        </div>
+        <div class="dev-stats">
+          <div class="dev-stat"><b id="statEndpoints">—</b><span>Live REST endpoints</span></div>
+          <div class="dev-stat"><b id="statMcp">—</b><span>Native MCP tools</span></div>
+          <div class="dev-stat"><b>AGPL-3.0</b><span>Open-source &amp; self-hostable</span></div>
+          <div class="dev-stat"><b>Bearer</b><span>PAT (<code class="dev-ic">oaw_pat_</code>) &amp; <code class="dev-ic">adk login</code></span></div>
+        </div>
+      </section>
+
+      <!-- ── 1. AUTHENTICATION ── -->
+      <section id="auth" class="dev-sec">
+        <h2>1. Authentication &amp; Tokens</h2>
+        <p>
+          All write endpoints and private workspaces accept standard HTTP Bearer authentication. Send a non-default <code class="dev-ic">User-Agent</code> header (e.g. <code class="dev-ic">my-cli/1.0</code>) from automated scripts.
+        </p>
+        <div class="dev-grid-2">
+          <div class="dev-card">
+            <div class="dev-card-head">
+              <h4>Personal Access Token (PAT)</h4>
+              <span class="dev-pill">oaw_pat_...</span>
+            </div>
+            <p>
+              Best for CI pipelines, scripts, and MCP clients. Mint a 90-day token with <code class="dev-ic">read</code> or <code class="dev-ic">read write</code> scope inside <b>Account → Settings → API &amp; MCP Tokens</b> (or <code class="dev-ic">POST /api/tokens</code> from a signed-in browser session).
+            </p>
+          </div>
+          <div class="dev-card">
+            <div class="dev-card-head">
+              <h4>RFC 8628 Device Flow</h4>
+              <span class="dev-pill">adk login</span>
+            </div>
+            <p>
+              Best for local developer machines and agent harnesses. Run <code class="dev-ic">adk login</code> to sign in once via AitherIdentity and store a Bearer token in <code class="dev-ic">~/.aither/auth.json</code> — accepted directly by openAW REST and <code class="dev-ic">/mcp</code>.
+            </p>
+          </div>
+        </div>
+
+        <div class="dev-code">
+          <div class="dev-code-hd"><span>Verify your identity · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
+          <pre><code>export OPENAW_TOKEN="oaw_pat_your_token_here"
+
+curl -fsS "https://www.openaw.org/api/me" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "User-Agent: my-dev-tool/1.0"</code></pre>
+        </div>
+      </section>
+
+      <!-- ── 2. HIERARCHY ── -->
+      <section id="hierarchy" class="dev-sec">
+        <h2>2. Data Model: Worlds, Spaces &amp; Projects</h2>
+        <p>
+          openAW organizes software ecosystems in a three-tier hierarchy built on the unified <code class="dev-ic">/api/projects</code> resource and its typed <code class="dev-ic">world_link</code> metadata:
+        </p>
+        <div class="dev-grid-3">
+          <div class="dev-card">
+            <div class="dev-card-head">
+              <h4>World</h4>
+              <span class="dev-pill">w/&lt;slug&gt;</span>
+            </div>
+            <p>Top-level organization, company, or open-source collective root. Set <code class="dev-ic">world_link.entity_kind: "world"</code> and <code class="dev-ic">is_org: true</code>.</p>
+          </div>
+          <div class="dev-card">
+            <div class="dev-card-head">
+              <h4>Space</h4>
+              <span class="dev-pill">s/&lt;slug&gt;</span>
+            </div>
+            <p>Community, department, or collaborative team room nested under a World via <code class="dev-ic">world_link.entity_kind: "space"</code> and <code class="dev-ic">parent_slug</code>.</p>
+          </div>
+          <div class="dev-card">
+            <div class="dev-card-head">
+              <h4>Project</h4>
+              <span class="dev-pill">p/&lt;slug&gt;</span>
+            </div>
+            <p>Shippable software repo, package, or app bound to GitHub repos, docs, tasks, milestones, and releases (<code class="dev-ic">world_link.entity_kind: "project"</code>).</p>
+          </div>
+        </div>
+
+        <div class="dev-tbl-wrap">
+          <table class="dev-tbl">
+            <thead>
+              <tr><th>Field</th><th>Values</th><th>Purpose</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code class="dev-ic">name</code> / <code class="dev-ic">slug</code></td><td>string (2–48 chars)</td><td>Display title and URL-safe identifier (<code class="dev-ic">[a-z0-9-]</code>).</td></tr>
+              <tr><td><code class="dev-ic">visibility</code></td><td><code class="dev-ic">private</code> · <code class="dev-ic">unlisted</code> · <code class="dev-ic">public</code></td><td>Defaults to <code class="dev-ic">private</code>. Private entities return 404 to non-members.</td></tr>
+              <tr><td><code class="dev-ic">group_kind</code></td><td><code class="dev-ic">community</code> · <code class="dev-ic">team</code> · <code class="dev-ic">family</code></td><td>Workspace posture (<code class="dev-ic">family</code> forces private + invite-only).</td></tr>
+              <tr><td><code class="dev-ic">join_policy</code></td><td><code class="dev-ic">open</code> · <code class="dev-ic">invite</code></td><td>Whether public visitors can self-join or require an invite token.</td></tr>
+              <tr><td><code class="dev-ic">repo</code></td><td><code class="dev-ic">owner/repo</code></td><td>Primary GitHub repository for Issues, PRs, Releases, and Docs sync.</td></tr>
+              <tr><td><code class="dev-ic">world_link</code></td><td>object</td><td><code class="dev-ic">{ entity_kind, parent_slug, is_org, relay_channel, repos: [...] }</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ── 3. CREATE WORLD / SPACE / PROJECT ── -->
+      <section id="create" class="dev-sec">
+        <h2>3. Create a World, Space &amp; Project</h2>
+        <p>
+          Each <code class="dev-ic">POST /api/projects</code> call automatically creates starter channels, assigns you as <code class="dev-ic">owner</code>, and returns the live slug and channel list (<code class="dev-ic">HTTP 201</code>).
+        </p>
+
+        <div class="dev-code">
+          <div class="dev-code-hd"><span>Create World → nested Space → nested Software Project · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
+          <pre><code># 1. Create a top-level World (w/acme-labs)
+curl -fsS -X POST "https://www.openaw.org/api/projects" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "User-Agent: acme-cli/1.0" \
+  -d '{
+    "name": "Acme Labs",
+    "slug": "acme-labs",
+    "visibility": "public",
+    "join_policy": "open",
+    "description": "Open-source robotics and edge AI collective",
+    "world_link": { "entity_kind": "world", "is_org": true }
+  }'
+
+# 2. Create a Space inside that World (s/acme-core)
+curl -fsS -X POST "https://www.openaw.org/api/projects" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "User-Agent: acme-cli/1.0" \
+  -d '{
+    "name": "Core Engineering",
+    "slug": "acme-core",
+    "visibility": "private",
+    "group_kind": "team",
+    "world_link": { "entity_kind": "space", "parent_slug": "acme-labs" }
+  }'
+
+# 3. Create a Software Project bound to GitHub repos (p/acme-sdk)
+curl -fsS -X POST "https://www.openaw.org/api/projects" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "User-Agent: acme-cli/1.0" \
+  -d '{
+    "name": "Acme SDK",
+    "slug": "acme-sdk",
+    "visibility": "public",
+    "repo": "acme-labs/acme-sdk",
+    "description": "TypeScript &amp; Python SDK for Acme hardware",
+    "world_link": {
+      "entity_kind": "project",
+      "parent_slug": "acme-core",
+      "repos": [
+        { "repo": "acme-labs/acme-sdk", "stack": "TypeScript", "status": "active" },
+        { "repo": "acme-labs/acme-cli", "stack": "Rust", "status": "active" }
+      ]
+    }
+  }'</code></pre>
+        </div>
+
+        <div class="dev-code">
+          <div class="dev-code-hd"><span>Update or delete an entity · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
+          <pre><code># Update visibility, repos, or description (leads/owners)
+curl -fsS -X PATCH "https://www.openaw.org/api/projects/acme-sdk" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "description": "v2 SDK with streaming MCP support", "visibility": "public" }'
+
+# Attach multiple GitHub repositories at once
+curl -fsS -X PUT "https://www.openaw.org/api/projects/acme-sdk/repos" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "primary_repo": "acme-labs/acme-sdk", "repos": ["acme-labs/acme-sdk", "acme-labs/acme-cli"] }'</code></pre>
+        </div>
+      </section>
+
+      <!-- ── 4. MANAGE CHANNELS, MEMBERS & INVITES ── -->
+      <section id="manage" class="dev-sec">
+        <h2>4. Manage Channels, Members &amp; Invites</h2>
+        <p>
+          Workspace RBAC supports <code class="dev-ic">owner</code>, <code class="dev-ic">lead</code>, <code class="dev-ic">contributor</code>, and <code class="dev-ic">member</code> roles. Leads and owners can create channels, add members by <code class="dev-ic">@login</code>, or mint expiring shareable invite links.
+        </p>
+
+        <div class="dev-code">
+          <div class="dev-code-hd"><span>Channels, roles &amp; invite links · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
+          <pre><code># Create a channel inside p/acme-sdk
+curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/channels" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "releases", "type": "forum", "topic": "Release announcements and changelogs" }'
+
+# Add a collaborator directly by @login
+curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/members" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "login": "alex", "role": "lead" }'
+
+# Mint a reusable invite link (valid 7 days)
+curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/invites" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "role": "member", "max_uses": 25 }'</code></pre>
+        </div>
+      </section>
+
+      <!-- ── 5. DOCS, TASKS & GITHUB SYNC ── -->
+      <section id="docs-tasks" class="dev-sec">
+        <h2>5. Docs, Tasks, Milestones &amp; GitHub Sync</h2>
+        <p>
+          Every World, Space, or Project ships with versioned nested Markdown Docs, structured Tasks with sub-checklists &amp; Milestones, and live GitHub Issues/PRs/Releases sync.
+        </p>
+        <div class="dev-code">
+          <div class="dev-code-hd"><span>Create docs, tasks &amp; trigger GitHub sync · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
+          <pre><code># Publish a nested Markdown doc page
+curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/docs" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Quickstart Guide",
+    "slug": "quickstart",
+    "content_md": "# Quickstart\n\nInstall with `npm i @acme/sdk`."
+  }'
+
+# Create a structured task with checklist items
+curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/tasks" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Ship v1.2.0 WebSocket transport",
+    "priority": "high",
+    "lane": "in_progress",
+    "checks": ["Add reconnect backoff", "Publish npm tarball", "Tag GitHub release"]
+  }'
+
+# Sync live GitHub Issues, PRs, and Releases into the Project Space
+curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/github/sync" \
+  -H "Authorization: Bearer $OPENAW_TOKEN"</code></pre>
+        </div>
+      </section>
+
+      <!-- ── 6. PUBLISH SOFTWARE ── -->
+      <section id="publish" class="dev-sec">
+        <h2>6. Publish Software &amp; Live Apps through openAW</h2>
+        <p>
+          Developers have three native lanes to publish software through openAW — choose the one that fits your artifact:
+        </p>
+
+        <div class="dev-grid-3">
+          <div class="dev-card">
+            <div class="dev-card-head">
+              <h4>1. Studio Web Apps</h4>
+              <span class="dev-pill">/apps/&lt;slug&gt;</span>
+            </div>
+            <p>Push self-contained web apps via <code class="dev-ic">POST /api/studio/projects</code> with built-in cloud KV (<code class="dev-ic">/api/studio/db</code>), AI (<code class="dev-ic">/api/studio/ai</code>), MCP bridge, and automatic secret-leak linting (<code class="dev-ic">PKA006</code>).</p>
+          </div>
+          <div class="dev-card">
+            <div class="dev-card-head">
+              <h4>2. Edge Workers (WFP)</h4>
+              <span class="dev-pill">/wfp/&lt;script&gt;</span>
+            </div>
+            <p>Deploy isolated Cloudflare Workers onto openAW's <code class="dev-ic">openaw-apps</code> dispatch namespace via <code class="dev-ic">POST /api/wfp/build</code> with built-in <code class="dev-ic">./_openaw/search</code> edge endpoints.</p>
+          </div>
+          <div class="dev-card">
+            <div class="dev-card-head">
+              <h4>3. awpack &amp; App Store</h4>
+              <span class="dev-pill">adk pack</span>
+            </div>
+            <p>Package agent tools, CLIs, and workspace apps as versioned <code class="dev-ic">awpack</code> bundles and install them into any Space via <code class="dev-ic">POST /api/store/install</code>.</p>
+          </div>
+        </div>
+
+        <h3>Lane A — Publish a Standalone Web App (<code class="dev-ic">POST /api/studio/projects</code>)</h3>
+        <div class="dev-code">
+          <div class="dev-code-hd"><span>Deploy a public app to https://www.openaw.org/apps/acme-console · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
+          <pre><code>curl -fsS -X POST "https://www.openaw.org/api/studio/projects" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Acme Telemetry Console",
+    "slug": "acme-console",
+    "kind": "app",
+    "visibility": "public",
+    "prompt": "Live robotics telemetry dashboard",
+    "connectors": ["openaw"],
+    "html": "&lt;!doctype html&gt;&lt;html&gt;&lt;body&gt;&lt;h1&gt;Acme Telemetry&lt;/h1&gt;&lt;/body&gt;&lt;/html&gt;"
+  }'</code></pre>
+        </div>
+
+        <h3>Lane B — Deploy an Isolated Edge Worker (<code class="dev-ic">POST /api/wfp/build</code>)</h3>
+        <div class="dev-code">
+          <div class="dev-code-hd"><span>Build &amp; deploy on Cloudflare Workers for Platforms · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
+          <pre><code>curl -fsS -X POST "https://www.openaw.org/api/wfp/build" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workspace_slug": "acme-sdk",
+    "name": "release-tracker",
+    "title": "Acme Release Tracker",
+    "prompt": "Interactive release tracker dashboard with version status, changelog filter, and live search"
+  }'</code></pre>
+        </div>
+
+        <h3>Lane C — Package &amp; Install an <code class="dev-ic">awpack</code> Toolpack</h3>
+        <div class="dev-code">
+          <div class="dev-code-hd"><span>Author, validate &amp; install a toolpack into a Workspace · bash</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
+          <pre><code># Scaffold and validate locally with awdk
+adk pack new acme-tools
+adk pack validate ./acme-tools
+adk pack build ./acme-tools
+
+# Install an app from the openAW App Store into your Workspace via API
+curl -fsS -X POST "https://www.openaw.org/api/store/install" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{ "workspace_id": "acme-sdk", "app_slug": "aither-nexus" }'</code></pre>
+        </div>
+      </section>
+
+      <!-- ── 7. MCP & AGENTS ── -->
+      <section id="mcp" class="dev-sec">
+        <h2>7. Connect AI Agents via Streamable HTTP MCP</h2>
+        <p>
+          openAW exposes a native JSON-RPC 2.0 Streamable HTTP MCP server at <code class="dev-ic">https://www.openaw.org/mcp</code> (discovery manifest at <code class="dev-ic">/.well-known/mcp.json</code>). Point Claude Code, Cursor, Codex, or <code class="dev-ic">awdk</code> directly at it so your agents can create projects, read/write docs, manage tasks, and trigger GitHub sync natively.
+        </p>
+        <div class="dev-code">
+          <div class="dev-code-hd"><span>MCP client configuration (Claude Code / Cursor / awdk) · json</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
+          <pre><code>{
+  "mcpServers": {
+    "openaw": {
+      "type": "http",
+      "url": "https://www.openaw.org/mcp",
+      "headers": {
+        "Authorization": "Bearer ${OPENAW_TOKEN}"
+      }
+    }
+  }
+}</code></pre>
+        </div>
+        <div class="dev-code">
+          <div class="dev-code-hd"><span>Call an MCP tool directly over HTTP · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
+          <pre><code>curl -fsS -X POST "https://www.openaw.org/mcp" \
+  -H "Authorization: Bearer $OPENAW_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": { "name": "list_projects", "arguments": {} }
+  }'</code></pre>
+        </div>
+      </section>
+
+      <!-- ── 8. LIVE INTERACTIVE OPENAPI EXPLORER ── -->
+      <section id="explorer" class="dev-sec">
+        <h2>8. Live Interactive API Explorer</h2>
+        <p>
+          Loaded dynamically from <a href="/api/openapi.json" target="_blank" rel="noopener noreferrer"><code class="dev-ic">/api/openapi.json</code></a>. Click any endpoint to inspect its HTTP method, auth posture, and copy a ready-to-run <code class="dev-ic">curl</code> command.
+        </p>
+        <div class="dev-exp-bar">
+          <input type="search" id="devEpSearch" placeholder="Filter endpoints (e.g. projects, docs, tasks, studio, wfp, store, github, mcp)..." aria-label="Filter API endpoints">
+          <span class="dev-badge" id="devEpCount">Loading…</span>
+        </div>
+        <div class="dev-filters" id="devEpFilters" role="group" aria-label="Filter by category"></div>
+        <div class="dev-ep-list" id="devEpList" aria-live="polite"></div>
+      </section>
+
+      <!-- ── 9. LIVE MCP TOOL CATALOG ── -->
+      <section id="mcp-tools" class="dev-sec">
+        <h2>9. Live MCP Tool Catalog</h2>
+        <p>Tools exposed at <code class="dev-ic">POST /mcp</code> (populated from <code class="dev-ic">x-mcp.tools</code> in <code class="dev-ic">/api/openapi.json</code>):</p>
+        <div class="dev-mcp-grid" id="devMcpList"></div>
+      </section>
+
+      <footer class="dev-foot">
+        <span>openAW · Open Access World (GNU AGPL-3.0)</span>
+        <span>
+          <a href="/">Workspace</a> ·
+          <a href="/api/openapi.json">OpenAPI 3.1</a> ·
+          <a href="/.well-known/mcp.json">MCP Discovery</a> ·
+          <a href="/enterprise">Self-Host Enterprise</a> ·
+          <a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        </span>
+      </footer>
+    </div>
+  </main>
+</div>
+</body>
+</html>

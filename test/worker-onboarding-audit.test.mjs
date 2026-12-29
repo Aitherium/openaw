@@ -201,7 +201,7 @@ test('OAW-02: pro.html has zero inline executable scripts and delegates to exter
     assert.ok(/\bsrc\s*=\s*["']/.test(attrs), `inline <script> forbidden by strict CSP in pro.html: ${attrs}`)
     assert.equal(body.trim(), '', 'external <script> tags in pro.html must have empty bodies')
   }
-  assert.ok(proHtml.includes('<script defer src="/pro.js"></script>'), 'pro.html must load /pro.js')
+  assert.match(proHtml, /<script[^>]+src="\/pro\.js(?:\?v=[^"]+)?"[^>]*><\/script>/, 'pro.html must load /pro.js')
   assert.ok(proJs.includes('"/api/v1/cloud/checkout"'), 'pro.js must post to same-origin /api/v1/cloud/checkout')
   assert.equal(proJs.includes('https://api.aitherium.com/api/v1/cloud/checkout'), false, 'pro.js must not call cross-origin api.aitherium.com directly')
 })
@@ -439,24 +439,25 @@ test('OAW-02: handleCloudCheckoutProxy enforces origin/content-type/size/header-
   assert.equal(fourXxRes.status, 422)
   assert.equal((await fourXxRes.json()).error, 'invalid_plan')
 
-  // 9. Worker router exposes POST /api/v1/cloud/checkout without requiring login
-  const routedBadOrigin = await worker.fetch(
+  // 9. Worker router enforces non-commercial cutoff: /api/v1/cloud/checkout returns 410 Gone
+  const routedCheckout = await worker.fetch(
     new Request(url, {
       method: 'POST',
-      headers: { origin: 'https://evil.example', 'content-type': 'application/json' },
+      headers: { origin: 'https://www.openaw.org', 'content-type': 'application/json' },
       body: JSON.stringify({ plan_id: 'openaw_pro' }),
     }),
     BASE_ENV,
     {},
   )
-  assert.equal(routedBadOrigin.status, 403)
-  assert.equal((await routedBadOrigin.json()).error.code, 'bad_origin')
+  assert.equal(routedCheckout.status, 410)
+  const routedJson = await routedCheckout.json()
+  assert.equal(routedJson.error.code, 'moved_to_aitherium')
+  assert.equal(routedJson.error.moved_to, 'https://shop.aitherium.com/')
 
-  // 10. Non-POST methods on /api/v1/cloud/checkout return 405 with Allow: POST
+  // 10. GET on /api/v1/cloud/checkout also returns 410 Gone
   const getRes = await worker.fetch(new Request(url, { method: 'GET' }), BASE_ENV, {})
-  assert.equal(getRes.status, 405)
-  assert.equal(getRes.headers.get('allow'), 'POST')
-  assert.deepEqual(await getRes.json(), { error: 'method_not_allowed', detail: 'Use POST.' })
+  assert.equal(getRes.status, 410)
+  assert.equal((await getRes.json()).error.code, 'moved_to_aitherium')
 
   // 11. Upstream 204, 304, and 307 redirects return 502 upstream_unexpected_status (never 500 crash or raw 3xx)
   for (const badStatus of [204, 205, 304, 307]) {
@@ -628,11 +629,11 @@ test('OAW-04 & OAW-05: every adk CLI snippet in public/*.html, app.js, and ecosy
     if (pack.install) assertValidAdkCommands(`ecosystem-catalog.js packs[${pack.id}]`, pack.install)
   }
 
-  // Verify live GET /api/partners/kit JSON contains zero local awpack/packs/ paths
+  // Verify /api/partners/kit enforces non-commercial cutoff (410 Gone)
   const kitRes = await worker.fetch(new Request('https://www.openaw.org/api/partners/kit'), BASE_ENV, {})
-  assert.equal(kitRes.status, 200)
-  const kitText = await kitRes.text()
-  assert.equal(kitText.includes('awpack/packs/'), false, '/api/partners/kit JSON must not contain local awpack/packs/ paths')
+  assert.equal(kitRes.status, 410)
+  const kitJson = await kitRes.json()
+  assert.equal(kitJson.error.code, 'moved_to_aitherium')
 })
 
 test('OAW-09: wrangler.example.toml, _headers, package.json, and quarantined legacy wrangler.toml are clean', () => {

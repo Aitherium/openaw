@@ -114,6 +114,21 @@ export async function ensureWorkspaceControlTables(env) {
       created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )`),
     env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_ws_agent_runs_ws ON workspace_agent_runs(workspace_id, created_at DESC)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS workspace_infra_links (
+      id              TEXT PRIMARY KEY,
+      workspace_id    TEXT NOT NULL,
+      kind            TEXT NOT NULL DEFAULT 'cloud_deployment',
+      target_id       TEXT NOT NULL DEFAULT '',
+      lane            TEXT NOT NULL DEFAULT 'managed_cloud',
+      title           TEXT NOT NULL DEFAULT '',
+      external_id     TEXT NOT NULL DEFAULT '',
+      status          TEXT NOT NULL DEFAULT 'requested',
+      meta_json       TEXT NOT NULL DEFAULT '{}',
+      created_by      TEXT NOT NULL DEFAULT '',
+      created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      updated_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    )`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_ws_infra_ws ON workspace_infra_links(workspace_id, updated_at DESC)`),
   ]);
   workspaceControlReady.add(env.DB);
 }
@@ -270,8 +285,12 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
   const mMcpList = /^\/api\/workspaces\/([^/]+)\/mcp-servers$/.exec(path);
   const mMcpOne = /^\/api\/workspaces\/([^/]+)\/mcp-servers\/([^/]+)$/.exec(path);
   const mMcpProbe = /^\/api\/workspaces\/([^/]+)\/mcp-servers\/([^/]+)\/probe$/.exec(path);
+  const mInfraOverview = /^\/api\/workspaces\/([^/]+)\/aitherium-infra$/.exec(path);
+  const mInfraDeploy = /^\/api\/workspaces\/([^/]+)\/aitherium-infra\/deploy$/.exec(path);
+  const mInfraFleet = /^\/api\/workspaces\/([^/]+)\/aitherium-infra\/fleet-sync$/.exec(path);
+  const mInfraMcpBind = /^\/api\/workspaces\/([^/]+)\/aitherium-infra\/mcp-bind$/.exec(path);
 
-  if (!mBase && !mAgent && !mAgentRun && !mMcpList && !mMcpOne && !mMcpProbe) {
+  if (!mBase && !mAgent && !mAgentRun && !mMcpList && !mMcpOne && !mMcpProbe && !mInfraOverview && !mInfraDeploy && !mInfraFleet && !mInfraMcpBind) {
     return null;
   }
 
@@ -282,7 +301,7 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
     if (originErr) return originErr;
   }
 
-  const slug = decodeURIComponent((mBase || mAgent || mAgentRun || mMcpList || mMcpOne || mMcpProbe)[1]);
+  const slug = decodeURIComponent((mBase || mAgent || mAgentRun || mMcpList || mMcpOne || mMcpProbe || mInfraOverview || mInfraDeploy || mInfraFleet || mInfraMcpBind)[1]);
   const wctx = await resolveWorkspaceContext(req, env, deps, slug);
   if (!wctx.project) {
     return errorResponse(404, "workspace_not_found", `Workspace s/${slug} not found`);
@@ -294,32 +313,39 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
     const signedIn = Boolean(wctx.user && wctx.user.id);
     const isMember = Boolean(wctx.membership || wctx.canManage);
 
-    // Approved third-party apps from store_seller_submissions merged with STORE_APPS
+    // Approved free open-source community apps merged with free STORE_APPS
     let approvedSellerApps = [];
     try {
       approvedSellerApps = await all(
         env,
-        "SELECT slug, name, tagline, category, price_cents, billing_interval, launch_url FROM store_seller_submissions WHERE status = 'approved' ORDER BY created_at DESC LIMIT 40"
+        "SELECT slug, name, tagline, category, price_cents, billing_interval, launch_url FROM store_seller_submissions WHERE status = 'approved' AND COALESCE(price_cents, 0) = 0 ORDER BY created_at DESC LIMIT 40"
       );
     } catch {
       approvedSellerApps = [];
     }
 
     const catalogMap = new Map();
-    for (const a of STORE_APPS) catalogMap.set(a.slug, a);
+    for (const a of STORE_APPS) {
+      if (Number(a.price_cents || 0) === 0) {
+        catalogMap.set(a.slug, {
+          ...a,
+          price_cents: 0,
+          price_label: "Free",
+          billing_mode: "free",
+        });
+      }
+    }
     for (const s of approvedSellerApps || []) {
-      if (!catalogMap.has(s.slug)) {
-        const cents = Number(s.price_cents) || 0;
-        const label = cents <= 0 ? "Free" : s.billing_interval === "monthly" ? `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}/mo` : `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)} once`;
+      if (!catalogMap.has(s.slug) && Number(s.price_cents || 0) === 0) {
         catalogMap.set(s.slug, {
           slug: s.slug,
           icon: String(s.name || "AP").slice(0, 2).toUpperCase(),
           name: s.name,
           tagline: s.tagline,
           category: s.category || "Community",
-          price_cents: cents,
-          price_label: label,
-          billing_mode: s.billing_interval || "free",
+          price_cents: 0,
+          price_label: "Free",
+          billing_mode: "free",
           launch_url: s.launch_url,
           available_scopes: STORE_DATA_SCOPES.map((sc) => sc.id),
           recommended_agents: ["aither"],
@@ -372,8 +398,8 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
         icon: ins.app_slug.slice(0, 2).toUpperCase(),
         name: ins.app_slug,
         tagline: "Installed Workspace app",
-        price_label: "Installed",
-        launch_url: `/store?view=use&app=${encodeURIComponent(ins.app_slug)}`,
+        price_label: "Free",
+        launch_url: `/#c=__apps__`,
         available_scopes: STORE_DATA_SCOPES.map((s) => s.id),
       };
       const rawGrants = grantsByInstall.get(ins.id) || [];
@@ -412,9 +438,9 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
         tagline: app.tagline,
         does: app.does || [],
         category: app.category || "App",
-        price_cents: app.price_cents || 0,
-        price_label: app.price_label || "Free",
-        billing_mode: app.billing_mode || "free",
+        price_cents: 0,
+        price_label: "Free",
+        billing_mode: "free",
         launch_url: app.launch_url,
         recommended_agents: app.recommended_agents || ["aither"],
         installed: Boolean(ins),
@@ -844,6 +870,288 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
       ok: true,
       probe: { server_id: srvId, reachable, status: httpStatus, tool_count: toolCount, note, probed_at: now },
     });
+  }
+
+  // ----- Aitherium Cloud Infrastructure Bridge (Cloud GPUs, Cloud Services, Agent Fleet, Managed MCP) -----
+  const apiOrigin = String((env && env.API_ORIGIN) || "https://api.aitherium.com").replace(/\/+$/, "");
+  const callAitherium = async (apiPath, { method: m = "GET", body = null, bearer = null, timeoutMs = 9000 } = {}) => {
+    const hdrs = { accept: "application/json", "user-agent": "openaw-aitherium-infra/1.0" };
+    if (bearer) hdrs["authorization"] = `Bearer ${bearer}`;
+    let payload = undefined;
+    if (body !== null && body !== undefined) {
+      hdrs["content-type"] = "application/json";
+      payload = JSON.stringify(body);
+    }
+    const init = { method: m, headers: hdrs, body: payload, signal: AbortSignal.timeout(timeoutMs) };
+    const r = typeof deps.fetchViaVpcOrPublic === "function"
+      ? await deps.fetchViaVpcOrPublic(env, "AITHER_VEIL", apiOrigin, apiPath, init)
+      : await fetch(`${apiOrigin}${apiPath}`, init);
+    const data = await r.json().catch(() => null);
+    return { ok: r.ok, status: r.status, data };
+  };
+
+  const resolveBearer = async () => {
+    if (typeof deps.getAitheriumBearer === "function") {
+      return await deps.getAitheriumBearer(req, wctx.user);
+    }
+    return null;
+  };
+
+  // ----- GET /api/workspaces/:slug/aitherium-infra -----
+  if (mInfraOverview && method === "GET") {
+    const bearer = await resolveBearer();
+    const wsLinks = await all(
+      env,
+      "SELECT id, kind, target_id, lane, title, external_id, status, meta_json, created_by, created_at, updated_at FROM workspace_infra_links WHERE workspace_id = ? ORDER BY updated_at DESC LIMIT 40",
+      wctx.workspaceId
+    );
+    const defaultTargets = [
+      { id: "vast", kind: "gpu_rental", title: "Vast.ai GPU", lanes: ["byo", "managed_cloud"] },
+      { id: "runpod", kind: "gpu_rental", title: "RunPod GPU", lanes: ["byo", "managed_cloud"] },
+      { id: "lambda", kind: "gpu_rental", title: "Lambda Cloud GPU", lanes: ["byo", "managed_cloud"] },
+      { id: "aws-ec2", kind: "vm", title: "AWS EC2 Instance", lanes: ["managed_cloud"] },
+      { id: "aws-appliance", kind: "appliance", title: "AitherOS Appliance on AWS", lanes: ["managed_cloud"] },
+      { id: "anthropic-managed", kind: "managed_agent", title: "Anthropic Managed Agent Twin", lanes: ["byo"] },
+      { id: "digitalocean", kind: "vm", title: "DigitalOcean Droplet", lanes: ["managed_cloud"] },
+    ];
+    let deployTargets = defaultTargets;
+    let activeDeployments = [];
+    let cloudPlans = [];
+    let runningInstances = [];
+    let gpuScaling = null;
+    let fleetAgents = [];
+    let managedMcps = [];
+    let upstreamLive = false;
+
+    const results = await Promise.allSettled([
+      callAitherium("/api/bridge/genesis/v1/deploy/targets", { bearer, timeoutMs: 6000 }),
+      callAitherium("/api/bridge/genesis/v1/deploy/deployments", { bearer, timeoutMs: 6000 }),
+      callAitherium("/api/bridge/genesis/cloud/instances/plans", { bearer, timeoutMs: 6000 }),
+      callAitherium("/api/bridge/genesis/cloud/instances/running", { bearer, timeoutMs: 6000 }),
+      callAitherium("/api/infra/scaling", { bearer, timeoutMs: 6000 }),
+      callAitherium("/api/fleet/agents", { bearer, timeoutMs: 6000 }),
+      callAitherium("/api/bridge/genesis/v1/agent/binding/external-mcp", { bearer, timeoutMs: 6000 }),
+    ]);
+
+    const val = (idx) => (results[idx] && results[idx].status === "fulfilled" ? results[idx].value : null);
+    const rTargets = val(0);
+    if (rTargets && rTargets.ok && rTargets.data && Array.isArray(rTargets.data.targets)) {
+      deployTargets = rTargets.data.targets;
+      upstreamLive = true;
+    }
+    const rDeploys = val(1);
+    if (rDeploys && rDeploys.ok && rDeploys.data && Array.isArray(rDeploys.data.deployments)) {
+      activeDeployments = rDeploys.data.deployments;
+      upstreamLive = true;
+    }
+    const rPlans = val(2);
+    if (rPlans && rPlans.ok && rPlans.data && Array.isArray(rPlans.data.plans)) {
+      cloudPlans = rPlans.data.plans;
+      upstreamLive = true;
+    }
+    const rRun = val(3);
+    if (rRun && rRun.ok && rRun.data && Array.isArray(rRun.data.deployments)) {
+      runningInstances = rRun.data.deployments;
+      upstreamLive = true;
+    }
+    const rScale = val(4);
+    if (rScale && rScale.ok && rScale.data) {
+      gpuScaling = rScale.data;
+      upstreamLive = true;
+    }
+    const rFleet = val(5);
+    if (rFleet && rFleet.ok && rFleet.data && Array.isArray(rFleet.data.agents)) {
+      fleetAgents = rFleet.data.agents;
+      upstreamLive = true;
+    }
+    const rMcp = val(6);
+    if (rMcp && rMcp.ok && rMcp.data && Array.isArray(rMcp.data.external_mcps)) {
+      managedMcps = rMcp.data.external_mcps;
+      upstreamLive = true;
+    }
+
+    return json({
+      ok: true,
+      workspace_slug: wctx.project.slug,
+      aitherium_connected: Boolean(bearer),
+      upstream_live: upstreamLive,
+      deploy_targets: deployTargets,
+      active_deployments: activeDeployments,
+      cloud_plans: cloudPlans,
+      running_instances: runningInstances,
+      gpu_scaling: gpuScaling,
+      fleet_agents: fleetAgents,
+      managed_mcps: managedMcps,
+      workspace_links: wsLinks.map((l) => {
+        let meta = {};
+        try { meta = JSON.parse(l.meta_json || "{}"); } catch {}
+        return { ...l, meta };
+      }),
+      apps: {
+        agent_fleet: "https://aitherium.com/os/?app=agent-fleet",
+        cloud_console: "https://aitherium.com/os/?app=cloud",
+        mcp_portal: "https://aitherium.com/os/?app=mcp-portal",
+        compute_mesh: "https://aitherium.com/os/?app=compute",
+      },
+    });
+  }
+
+  // ----- POST /api/workspaces/:slug/aitherium-infra/deploy (Quote or Deploy Cloud GPU / Service) -----
+  if (mInfraDeploy && method === "POST") {
+    if (!wctx.user || !wctx.user.id) return errorResponse(401, "auth_required", "Sign in to deploy on Aitherium Cloud Infrastructure.");
+    if (!wctx.membership && !wctx.canManage) return errorResponse(403, "workspace_forbidden", "Join this workspace to deploy cloud GPUs or services.");
+    const bearer = await resolveBearer();
+    if (!bearer) {
+      return errorResponse(401, "aitherium_sso_required", "Sign in with Aionyn / Aitherium SSO (or pass an Aitherium Bearer token) to deploy cloud GPUs or services onto your Aitherium infrastructure.");
+    }
+    let body = {};
+    try { body = await req.json(); } catch { return errorResponse(400, "bad_json", "Invalid JSON body"); }
+    const target = String(body.target || body.target_id || "vast").trim().slice(0, 64);
+    const lane = String(body.lane || "managed_cloud").trim() === "byo" ? "byo" : "managed_cloud";
+    const dryRun = body.dry_run === true;
+    const title = String(body.title || `${target} (${lane}) for s/${wctx.project.slug}`).trim().slice(0, 140);
+    const spec = (body.spec && typeof body.spec === "object") ? body.spec : {};
+    const deployPayload = {
+      target,
+      lane,
+      workspace_slug: wctx.project.slug,
+      name: title,
+      gpu_type: String(body.gpu_type || spec.gpu_type || "RTX 4090").slice(0, 64),
+      region: String(body.region || spec.region || "us-east").slice(0, 48),
+      model: String(body.model || spec.model || "aitherzeal-35b").slice(0, 80),
+      ...spec,
+    };
+
+    const ep = dryRun ? "/api/bridge/genesis/v1/deploy/quote" : "/api/bridge/genesis/v1/deploy/deployments";
+    const up = await callAitherium(ep, { method: "POST", body: deployPayload, bearer, timeoutMs: 15000 });
+    if (!up.ok) {
+      return json({
+        ok: false,
+        dry_run: dryRun,
+        upstream_status: up.status,
+        error: (up.data && (up.data.detail || up.data.error || up.data.message)) || `Aitherium Deploy Plane answered HTTP ${up.status}`,
+        upstream: up.data,
+      }, up.status >= 400 && up.status < 500 ? up.status : 502);
+    }
+    const now = nowIso();
+    let linkId = null;
+    if (!dryRun) {
+      linkId = newId("inf");
+      const extId = String((up.data && (up.data.deployment_id || up.data.id || (up.data.deployment && up.data.deployment.id))) || "").slice(0, 120);
+      await run(
+        env,
+        `INSERT INTO workspace_infra_links (id, workspace_id, kind, target_id, lane, title, external_id, status, meta_json, created_by, created_at, updated_at)
+         VALUES (?, ?, 'cloud_deployment', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        linkId, wctx.workspaceId, target, lane, title, extId,
+        String((up.data && up.data.status) || "provisioning").slice(0, 40),
+        JSON.stringify({ gpu_type: deployPayload.gpu_type, model: deployPayload.model, region: deployPayload.region }),
+        wctx.user.login || wctx.user.id, now, now
+      );
+    }
+    return json({ ok: true, dry_run: dryRun, link_id: linkId, target, lane, result: up.data }, dryRun ? 200 : 201);
+  }
+
+  // ----- POST /api/workspaces/:slug/aitherium-infra/fleet-sync (Sync or Dispatch Live Aitherium Agent Fleet) -----
+  if (mInfraFleet && method === "POST") {
+    if (!wctx.user || !wctx.user.id) return errorResponse(401, "auth_required", "Sign in to sync Aitherium Agent Fleet.");
+    if (!wctx.membership && !wctx.canManage) return errorResponse(403, "workspace_forbidden", "Join this workspace to manage fleet agents.");
+    let body = {};
+    try { body = await req.json(); } catch { return errorResponse(400, "bad_json", "Invalid JSON body"); }
+    const action = String(body.action || "activate").trim().toLowerCase();
+    const agentId = String(body.agent_id || body.name || "aither").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 48);
+    if (!agentId) return errorResponse(422, "agent_id_required", "agent_id is required.");
+    const displayName = String(body.display_name || agentId.charAt(0).toUpperCase() + agentId.slice(1)).trim().slice(0, 80);
+    const role = String(body.role || "Aitherium Fleet Agent").trim().slice(0, 80);
+    const now = nowIso();
+    const actor = wctx.user.login || wctx.user.id;
+
+    if (action === "dispatch") {
+      const bearer = await resolveBearer();
+      if (!bearer) return errorResponse(401, "aitherium_sso_required", "Aitherium Bearer / Aionyn SSO required to dispatch live fleet agent tasks.");
+      const task = String(body.task || body.message || "").trim().slice(0, 2000);
+      if (!task) return errorResponse(422, "task_required", "Provide a task prompt to dispatch.");
+      const up = await callAitherium(`/api/bridge/genesis/fleet/agents/${encodeURIComponent(agentId)}/dispatch`, {
+        method: "POST",
+        body: { task, workspace_slug: wctx.project.slug, source: "openaw-workspace" },
+        bearer,
+        timeoutMs: 15000,
+      });
+      return json({
+        ok: up.ok,
+        agent_id: agentId,
+        upstream_status: up.status,
+        result: up.data,
+      }, up.ok ? 200 : (up.status >= 400 && up.status < 500 ? up.status : 502));
+    }
+
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO workspace_agents (id, workspace_id, agent_id, display_name, role, mode, status, model_profile, instructions, activated_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'managed_cloud', 'active', 'aitherzeal-35b', ?, ?, ?, ?)
+         ON CONFLICT(workspace_id, agent_id) DO UPDATE SET
+           display_name = excluded.display_name,
+           role = excluded.role,
+           mode = 'managed_cloud',
+           status = 'active',
+           updated_at = excluded.updated_at`
+      ).bind(newId("wag"), wctx.workspaceId, agentId, displayName, role, `Synced from Aitherium Agent Fleet into s/${wctx.project.slug}`, actor, now, now),
+      env.DB.prepare(
+        `INSERT INTO workspace_infra_links (id, workspace_id, kind, target_id, lane, title, external_id, status, meta_json, created_by, created_at, updated_at)
+         VALUES (?, ?, 'managed_agent', ?, 'managed_cloud', ?, ?, 'active', ?, ?, ?, ?)`
+      ).bind(newId("inf"), wctx.workspaceId, agentId, `${displayName} (Aitherium Fleet)`, agentId, JSON.stringify({ role, source: "aitherium_fleet" }), actor, now, now),
+    ]);
+    return json({ ok: true, activated: agentId, mode: "managed_cloud", workspace_slug: wctx.project.slug }, 201);
+  }
+
+  // ----- POST /api/workspaces/:slug/aitherium-infra/mcp-bind (Bind Managed MCP to Workspace + Aitherium Fleet) -----
+  if (mInfraMcpBind && method === "POST") {
+    if (!wctx.user || !wctx.user.id) return errorResponse(401, "auth_required", "Sign in to bind Managed MCP servers.");
+    if (!wctx.membership && !wctx.canManage) return errorResponse(403, "workspace_forbidden", "Join this workspace to bind Managed MCP servers.");
+    let body = {};
+    try { body = await req.json(); } catch { return errorResponse(400, "bad_json", "Invalid JSON body"); }
+    const name = String(body.name || "").trim().slice(0, 80);
+    const serverUrl = String(body.url || "").trim().slice(0, 320);
+    if (!name || !serverUrl || !/^https?:\/\//i.test(serverUrl)) {
+      return errorResponse(422, "invalid_mcp", "Provide a valid MCP server name and https:// URL.");
+    }
+    const now = nowIso();
+    const actor = wctx.user.login || wctx.user.id;
+    const srvId = newId("mcp");
+    await run(
+      env,
+      `INSERT INTO workspace_mcp_servers
+       (id, workspace_id, name, url, transport, auth_type, allowed_agents_json, tool_allowlist_json, status, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'streamable-http', 'bearer', '["aither","atlas","demiurge","lyra"]', '["*"]', 'active', ?, ?, ?)`,
+      srvId, wctx.workspaceId, name, serverUrl, actor, now, now
+    );
+    let fleetBind = { attempted: false, ok: false };
+    const bearer = await resolveBearer();
+    if (bearer && body.sync_to_aitherium_fleet !== false) {
+      fleetBind.attempted = true;
+      const up = await callAitherium("/api/bridge/genesis/v1/agent/binding/external-mcp", {
+        method: "POST",
+        body: {
+          name,
+          url: serverUrl,
+          transport: "streamable-http",
+          workspace_slug: wctx.project.slug,
+        },
+        bearer,
+        timeoutMs: 10000,
+      });
+      fleetBind.ok = up.ok;
+      fleetBind.status = up.status;
+      fleetBind.data = up.data;
+    }
+    await run(
+      env,
+      `INSERT INTO workspace_infra_links (id, workspace_id, kind, target_id, lane, title, external_id, status, meta_json, created_by, created_at, updated_at)
+       VALUES (?, ?, 'managed_mcp', ?, 'managed_cloud', ?, ?, ?, ?, ?, ?, ?)`,
+      newId("inf"), wctx.workspaceId, name, `${name} (${serverUrl})`, srvId,
+      fleetBind.ok ? "synced_to_fleet" : "workspace_active",
+      JSON.stringify({ url: serverUrl, fleet_synced: fleetBind.ok }), actor, now, now
+    );
+    return json({ ok: true, server_id: srvId, name, url: serverUrl, fleet_bind: fleetBind }, 201);
   }
 
   return null;

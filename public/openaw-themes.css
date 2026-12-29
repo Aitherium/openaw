@@ -1,283 +1,748 @@
-/* openAW Universal Theme Engine & Nixmas Holiday Layer
- * Strict CSP compliant (zero inline styles), Obsidian hairline geometry.
- * Supports: aither (V1 Obsidian + Brushed Platinum + Ice Cyan), dark (Obsidian), light (Daylight), nixmas (Holiday + Snow), frost (Winter + Snow), hearth (Fireside).
+/* openAW Universal Theme Engine — Decoupled Neutral Surfaces + Accent Augments
+ * Strict CSP compliant (zero inline styles), Aitherium Engineering Dark Glass default.
+ *
+ * Layer 1 — Surfaces (html[data-surface]):
+ *   obsidian : Aitherium Engineering Dark Glass (default — pitch obsidian + smoked glass)
+ *   grey     : Neutral Architectural Graphite (achromatic mid-dark studio grey)
+ *   papyrus  : Soft Archival Papyrus (warm editorial paper, zero glare)
+ *   white    : Pure Studio White (crisp high-contrast daylight white)
+ *
+ * Layer 2 — Accent Augments (html[data-accent]):
+ *   platinum : Brushed Titanium Monochrome (default — pure engineering dark glass, zero teal)
+ *   aither   : Aitherium Electric Blue (#2E74FF dark / #1D4ED8 light — zero teal/cyan)
+ *   gold     : Sovereign Brass / Burnished Bronze
+ *   hearth   : Ember Amber + Terracotta Copper
+ *   frost    : Glacier Ice Blue + Snow Physics
+ *   nixmas   : Holiday Gold + Holly Emerald + Berry + Twinkling Garland + Snow Physics
  */
 
-/* ── Aither (V1 Logo Palette: Matte Obsidian #07080B + Brushed Platinum + Ice Cyan #5EC9CC) ── */
-html[data-theme="aither"] {
-  --bg: #07080B;
-  --surface: #0C0E13;
-  --surface-2: #12161E;
-  --surface-hover: #171D28;
-  --hairline: rgba(201, 214, 226, 0.11);
-  --hairline-strong: rgba(94, 201, 204, 0.28);
-  --ink: #EEF4F8;
-  --ink-2: #B4C2CF;
-  --ink-3: #758697;
-  --gold: #A8FAFF;
-  --gold-soft: rgba(94, 201, 204, 0.14);
-  --gold-line: rgba(94, 201, 204, 0.48);
-  --emerald: #5EC9CC;
-  --emerald-soft: rgba(94, 201, 204, 0.13);
-  --emerald-line: rgba(94, 201, 204, 0.44);
-  --berry: #8FD4E8;
-  --berry-soft: rgba(143, 212, 232, 0.12);
-  --berry-line: rgba(143, 212, 232, 0.36);
-  /* app.css / core.css / wesyn tokens */
-  --paper: #07080B;
-  --sheet: #0C0E13;
-  --rail: #07080B;
-  --side: #0A0D12;
-  --members: #0A0D12;
-  --main: #0C0E13;
-  --muted: #93A4B5;
-  --line: rgba(201, 214, 226, 0.12);
-  --hover: rgba(94, 201, 204, 0.08);
-  --active: rgba(94, 201, 204, 0.16);
-  --accent: #5EC9CC;
-  --accent-soft: rgba(94, 201, 204, 0.14);
-  --accent-ink: #05090D;
-  --on-accent: #05090D;
-  --ok: #5EC9CC;
-  --ok-soft: rgba(94, 201, 204, 0.14);
-  --err: #F26B78;
-  --danger: #E84855;
-  --danger-soft: rgba(232, 72, 85, 0.14);
-  --code-bg: #10151D;
-  --ctl: rgba(238, 244, 248, 0.48);
-  color-scheme: dark;
-}
+/* ═══════════════════════════════════════════════════════════════════════════
+   LAYER 1: FOUR NEUTRAL BACKGROUND SURFACES (ZERO BACKGROUND COLOR TINT)
+   ═══════════════════════════════════════════════════════════════════════════ */
 
-html[data-theme="aither"] .door-card,
-html[data-theme="aither"] .variant-card,
-html[data-theme="aither"] .countdown-card,
-html[data-theme="aither"] .launch-card,
-html[data-theme="aither"] .sbox,
-html[data-theme="aither"] .nixmas-home-hero,
-html[data-theme="aither"] .nixmas-home-timer,
-html[data-theme="aither"] .nixmas-home-drop,
-html[data-theme="aither"] .dw-home-card {
-  border-color: rgba(201, 214, 226, 0.14);
-  border-top-color: rgba(168, 250, 255, 0.32);
-  box-shadow: inset 0 1px 0 rgba(230, 238, 245, 0.06);
-}
-
-html[data-theme="aither"] .entry-wrap {
-  background:
-    radial-gradient(900px 420px at 50% -80px, rgba(94, 201, 204, 0.20), transparent 68%),
-    radial-gradient(560px 300px at 82% 10%, rgba(168, 250, 255, 0.09), transparent 65%),
-    radial-gradient(520px 280px at 18% 12%, rgba(201, 214, 226, 0.08), transparent 65%),
-    var(--sheet);
-}
-
-html[data-theme="aither"] .entry-bar {
-  border-color: rgba(201, 214, 226, 0.18);
-  border-top-color: rgba(168, 250, 255, 0.36);
-}
-
-html[data-theme="aither"] .brand-badge {
-  border-color: rgba(94, 201, 204, 0.45);
-  background: rgba(94, 201, 204, 0.14);
-  color: #C8FCFF;
-}
-
-/* ── Nixmas (Christmas Pine-Obsidian + Warm Gold + Holly Emerald + Berry Crimson) ── */
+/* ── 1. Obsidian — Aitherium Engineering Dark Glass (Default) ── */
+:root,
+html[data-surface="obsidian"],
+html[data-theme="aither"],
+html[data-theme="dark"],
+html[data-theme="frost"],
+html[data-theme="hearth"],
 html[data-theme="nixmas"] {
-  --bg: #060C0E;
-  --surface: #0B1518;
-  --surface-2: #112025;
-  --surface-hover: #162930;
-  --hairline: rgba(214, 240, 248, 0.10);
-  --hairline-strong: rgba(214, 240, 248, 0.20);
-  --ink: #EFF6F9;
-  --ink-2: #A6C0CA;
-  --ink-3: #6D8A96;
-  --gold: #F0C65A;
-  --gold-soft: rgba(240, 198, 90, 0.14);
-  --gold-line: rgba(240, 198, 90, 0.50);
-  --emerald: #34D399;
-  --emerald-soft: rgba(52, 211, 153, 0.13);
-  --emerald-line: rgba(52, 211, 153, 0.42);
-  --berry: #E84855;
-  --berry-soft: rgba(232, 72, 85, 0.14);
-  --berry-line: rgba(232, 72, 85, 0.44);
-  /* app.css / core.css / wesyn tokens */
-  --paper: #060C0E;
-  --sheet: #0B1518;
-  --rail: #060C0E;
-  --side: #091215;
-  --members: #091215;
-  --main: #0B1518;
-  --muted: #98B5C0;
-  --line: rgba(214, 240, 248, 0.11);
-  --hover: rgba(52, 211, 153, 0.08);
-  --active: rgba(240, 198, 90, 0.14);
-  --accent: #F0C65A;
-  --accent-soft: rgba(240, 198, 90, 0.12);
-  --accent-ink: #12100A;
-  --on-accent: #12100A;
+  --bg: #050608;
+  --paper: #050608;
+  --main: #050608;
+  --rail: #07080B;
+  --side: #090A0E;
+  --members: #090A0E;
+  --sheet: #0E1015;
+  --surface: #0E1015;
+  --card: #0E1015;
+  --surface-2: #151820;
+  --surface-hover: #1D212B;
+  --active: #171B24;
+  --code-bg: #08090C;
+
+  --glass-bg: rgba(11, 13, 18, 0.80);
+  --glass-card: rgba(15, 17, 23, 0.78);
+  --glass-rim: rgba(255, 255, 255, 0.075);
+  --glass-shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+  --shadow: 0 18px 46px rgba(0, 0, 0, 0.62);
+
+  --hairline: rgba(255, 255, 255, 0.085);
+  --line: rgba(255, 255, 255, 0.085);
+  --line-strong: rgba(255, 255, 255, 0.17);
+  --ctl: rgba(255, 255, 255, 0.14);
+
+  --ink: #F5F7FA;
+  --ink-2: #C9CFD9;
+  --ink-3: #858D9B;
+  --ink2: #C9CFD9;
+  --ink3: #858D9B;
+  --muted: #858D9B;
+  --mut: #858D9B;
+
   --ok: #34D399;
-  --ok-soft: rgba(52, 211, 153, 0.13);
-  --err: #F26B78;
-  --danger: #E84855;
-  --danger-soft: rgba(232, 72, 85, 0.14);
-  --code-bg: #102026;
-  --ctl: rgba(239, 246, 249, 0.45);
+  --ok-soft: rgba(52, 211, 153, 0.12);
+  --emerald: #34D399;
+  --emerald-soft: rgba(52, 211, 153, 0.12);
+  --emerald-line: rgba(52, 211, 153, 0.42);
+  --gold: #E6B84C;
+  --gold-soft: rgba(230, 184, 76, 0.12);
+  --gold-line: rgba(230, 184, 76, 0.45);
+  --amber: #E6B84C;
+  --info: #68B5FA;
+  --info-soft: rgba(104, 181, 250, 0.12);
+  --violet: #A78BFA;
+  --violet-soft: rgba(167, 139, 250, 0.12);
+  --violet-line: rgba(167, 139, 250, 0.42);
+  --err: #F06A76;
+  --danger: #F06A76;
+  --danger-soft: rgba(240, 106, 118, 0.12);
+  --berry: #F06A76;
+  --berry-soft: rgba(240, 106, 118, 0.12);
+  --berry-line: rgba(240, 106, 118, 0.42);
+  --add: #34D399;
+  --del: #F06A76;
+
   color-scheme: dark;
 }
 
-html[data-theme="nixmas"] .door-card,
-html[data-theme="nixmas"] .variant-card,
-html[data-theme="nixmas"] .countdown-card,
-html[data-theme="nixmas"] .launch-card,
-html[data-theme="nixmas"] .sbox,
-html[data-theme="nixmas"] .nixmas-home-hero,
-html[data-theme="nixmas"] .nixmas-home-timer,
-html[data-theme="nixmas"] .nixmas-home-drop,
-html[data-theme="nixmas"] .dw-home-card {
-  border-top-color: rgba(230, 245, 255, 0.28);
-}
+/* ── 2. Grey — Architectural Neutral Graphite (Zero Blue/Warm Saturation) ── */
+html[data-surface="grey"] {
+  --bg: #1A1C20;
+  --paper: #1A1C20;
+  --main: #1A1C20;
+  --rail: #1E2025;
+  --side: #212429;
+  --members: #212429;
+  --sheet: #272A31;
+  --surface: #272A31;
+  --card: #272A31;
+  --surface-2: #30343D;
+  --surface-hover: #3A3F4A;
+  --active: #333842;
+  --code-bg: #16181C;
 
-html[data-theme="nixmas"] .entry-wrap {
-  background:
-    radial-gradient(960px 440px at 50% -60px, rgba(22, 92, 66, 0.34), transparent 70%),
-    radial-gradient(560px 320px at 84% 8%, rgba(232, 72, 85, 0.14), transparent 68%),
-    radial-gradient(540px 300px at 14% 12%, rgba(240, 198, 90, 0.12), transparent 68%),
-    var(--sheet);
-}
+  --glass-bg: rgba(34, 37, 44, 0.84);
+  --glass-card: rgba(40, 44, 52, 0.82);
+  --glass-rim: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
 
-html[data-theme="nixmas"] .entry-bar {
-  border-color: rgba(214, 240, 248, 0.20);
-  border-top-color: rgba(230, 245, 255, 0.34);
-}
+  --hairline: rgba(255, 255, 255, 0.11);
+  --line: rgba(255, 255, 255, 0.11);
+  --line-strong: rgba(255, 255, 255, 0.21);
+  --ctl: rgba(255, 255, 255, 0.16);
 
-html[data-theme="nixmas"] .door-card.is-today {
-  border-color: var(--berry-line);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
+  --ink: #F4F5F7;
+  --ink-2: #D0D4DC;
+  --ink-3: #969DA9;
+  --ink2: #D0D4DC;
+  --ink3: #969DA9;
+  --muted: #969DA9;
+  --mut: #969DA9;
 
-html[data-theme="nixmas"] .brand-badge {
-  border-color: var(--berry-line);
-  background: var(--berry-soft);
-  color: #FFD3D7;
-}
-
-/* ── Frost (Arctic Glacier Slate + Silver-Ice Snow) ── */
-html[data-theme="frost"] {
-  --bg: #070B13;
-  --surface: #0D1522;
-  --surface-2: #142033;
-  --surface-hover: #1A2940;
-  --hairline: rgba(186, 230, 253, 0.11);
-  --hairline-strong: rgba(186, 230, 253, 0.22);
-  --ink: #EDF6FF;
-  --ink-2: #9FBAD6;
-  --ink-3: #6885A6;
-  --gold: #7DD3FC;
-  --gold-soft: rgba(125, 211, 252, 0.13);
-  --gold-line: rgba(125, 211, 252, 0.46);
-  --emerald: #93C5FD;
-  --emerald-soft: rgba(147, 197, 253, 0.12);
-  --emerald-line: rgba(147, 197, 253, 0.38);
-  --paper: #070B13;
-  --sheet: #0D1522;
-  --rail: #070B13;
-  --side: #0A111D;
-  --members: #0A111D;
-  --main: #0D1522;
-  --muted: #93B2D1;
-  --line: rgba(186, 230, 253, 0.12);
-  --hover: rgba(125, 211, 252, 0.08);
-  --active: rgba(125, 211, 252, 0.14);
-  --accent: #7DD3FC;
-  --accent-soft: rgba(125, 211, 252, 0.12);
-  --accent-ink: #07131E;
-  --on-accent: #07131E;
-  --ok: #6EE7B7;
-  --err: #FDA4AF;
-  --code-bg: #122034;
-  --ctl: rgba(237, 246, 255, 0.45);
   color-scheme: dark;
 }
 
-html[data-theme="frost"] .door-card,
-html[data-theme="frost"] .variant-card,
-html[data-theme="frost"] .countdown-card,
-html[data-theme="frost"] .launch-card,
-html[data-theme="frost"] .sbox {
-  border-top-color: rgba(210, 238, 255, 0.28);
-}
-
-/* ── Hearth (Fireside Espresso Obsidian + Warm Candlelight Amber) ── */
-html[data-theme="hearth"] {
-  --bg: #0D0907;
-  --surface: #16100C;
-  --surface-2: #211812;
-  --surface-hover: #2A1F17;
-  --hairline: rgba(255, 218, 179, 0.10);
-  --hairline-strong: rgba(255, 218, 179, 0.21);
-  --ink: #FAF2E9;
-  --ink-2: #C7B29C;
-  --ink-3: #8F7762;
-  --gold: #F5A642;
-  --gold-soft: rgba(245, 166, 66, 0.14);
-  --gold-line: rgba(245, 166, 66, 0.48);
-  --emerald: #E87A45;
-  --emerald-soft: rgba(232, 122, 69, 0.13);
-  --emerald-line: rgba(232, 122, 69, 0.40);
-  --paper: #0D0907;
-  --sheet: #16100C;
-  --rail: #0D0907;
-  --side: #120D0A;
-  --members: #120D0A;
-  --main: #16100C;
-  --muted: #BFA993;
-  --line: rgba(255, 218, 179, 0.11);
-  --hover: rgba(245, 166, 66, 0.08);
-  --active: rgba(245, 166, 66, 0.14);
-  --accent: #F5A642;
-  --accent-soft: rgba(245, 166, 66, 0.12);
-  --accent-ink: #1B1108;
-  --on-accent: #1B1108;
-  --ok: #84CC8A;
-  --err: #F08074;
-  --code-bg: #201610;
-  --ctl: rgba(250, 242, 233, 0.45);
-  color-scheme: dark;
-}
-
-/* ── Light (Daylight overrides for dark-default pages like /nixmas) ── */
+/* ── 3. Papyrus — Soft Archival Paper (Warm Editorial Neutral, Zero Glare) ── */
+html[data-surface="papyrus"],
 html[data-theme="light"] {
-  --bg: #F5F2EB;
-  --surface: #FFFDF8;
-  --surface-2: #EDE8DC;
-  --surface-hover: #E5DFD0;
-  --hairline: rgba(29, 26, 20, 0.11);
-  --hairline-strong: rgba(29, 26, 20, 0.22);
-  --ink: #1A1814;
-  --ink-2: #524B3F;
-  --ink-3: #7A7162;
-  --gold: #9A6300;
-  --gold-soft: rgba(154, 99, 0, 0.10);
-  --gold-line: rgba(154, 99, 0, 0.36);
-  --emerald: #137A55;
-  --emerald-soft: rgba(19, 122, 85, 0.10);
-  --emerald-line: rgba(19, 122, 85, 0.34);
+  --bg: #F2ECE0;
+  --paper: #F2ECE0;
+  --main: #F2ECE0;
+  --rail: #E5DEC9;
+  --side: #EAE2D3;
+  --members: #EAE2D3;
+  --sheet: #FAF7F0;
+  --surface: #FAF7F0;
+  --card: #FAF7F0;
+  --surface-2: #E6DEC9;
+  --surface-hover: #DDD3BC;
+  --active: #E8DEC8;
+  --code-bg: #E9E2D2;
+
+  --glass-bg: rgba(250, 247, 240, 0.86);
+  --glass-card: rgba(252, 249, 243, 0.88);
+  --glass-rim: rgba(255, 255, 255, 0.72);
+  --glass-shadow: 0 10px 28px rgba(32, 26, 16, 0.08);
+  --shadow: 0 10px 28px rgba(32, 26, 16, 0.08);
+
+  --hairline: rgba(28, 24, 18, 0.12);
+  --line: rgba(28, 24, 18, 0.12);
+  --line-strong: rgba(28, 24, 18, 0.22);
+  --ctl: rgba(28, 24, 18, 0.14);
+
+  --ink: #181612;
+  --ink-2: #3A352D;
+  --ink-3: #686054;
+  --ink2: #3A352D;
+  --ink3: #686054;
+  --muted: #686054;
+  --mut: #686054;
+
+  --ok: #15803D;
+  --ok-soft: rgba(21, 128, 61, 0.11);
+  --emerald: #15803D;
+  --emerald-soft: rgba(21, 128, 61, 0.11);
+  --emerald-line: rgba(21, 128, 61, 0.36);
+  --gold: #9A5B08;
+  --gold-soft: rgba(154, 91, 8, 0.11);
+  --gold-line: rgba(154, 91, 8, 0.38);
+  --amber: #9A5B08;
+  --info: #1D4ED8;
+  --info-soft: rgba(29, 78, 216, 0.10);
+  --violet: #6D28D9;
+  --violet-soft: rgba(109, 40, 217, 0.10);
+  --violet-line: rgba(109, 40, 217, 0.35);
+  --err: #B42318;
+  --danger: #B42318;
+  --danger-soft: rgba(180, 35, 24, 0.10);
+  --berry: #B42318;
+  --berry-soft: rgba(180, 35, 24, 0.10);
+  --berry-line: rgba(180, 35, 24, 0.36);
+  --add: #15803D;
+  --del: #B42318;
+
   color-scheme: light;
 }
 
-html[data-theme="light"] .btn-primary,
-html[data-theme="light"] .pill-gold,
-html[data-theme="light"] .modal-link-chip,
-html[data-theme="light"] .variant-prec {
-  color: #7A4B00;
+/* ── 4. White — Pure Blinding Studio White (Crisp Daylight High-Contrast) ── */
+html[data-surface="white"] {
+  --bg: #FFFFFF;
+  --paper: #FFFFFF;
+  --main: #FFFFFF;
+  --rail: #F3F4F6;
+  --side: #F7F8FA;
+  --members: #F7F8FA;
+  --sheet: #FFFFFF;
+  --surface: #FFFFFF;
+  --card: #FFFFFF;
+  --surface-2: #F1F3F6;
+  --surface-hover: #E6E9EF;
+  --active: #ECEFF4;
+  --code-bg: #F6F7F9;
+
+  --glass-bg: rgba(255, 255, 255, 0.88);
+  --glass-card: rgba(255, 255, 255, 0.94);
+  --glass-rim: rgba(255, 255, 255, 0.96);
+  --glass-shadow: 0 10px 26px rgba(10, 12, 16, 0.07);
+  --shadow: 0 10px 26px rgba(10, 12, 16, 0.07);
+
+  --hairline: rgba(10, 12, 16, 0.10);
+  --line: rgba(10, 12, 16, 0.10);
+  --line-strong: rgba(10, 12, 16, 0.20);
+  --ctl: rgba(10, 12, 16, 0.13);
+
+  --ink: #090B0E;
+  --ink-2: #2C313A;
+  --ink-3: #5E6673;
+  --ink2: #2C313A;
+  --ink3: #5E6673;
+  --muted: #5E6673;
+  --mut: #5E6673;
+
+  --ok: #15803D;
+  --ok-soft: rgba(21, 128, 61, 0.10);
+  --emerald: #15803D;
+  --emerald-soft: rgba(21, 128, 61, 0.10);
+  --emerald-line: rgba(21, 128, 61, 0.34);
+  --gold: #9A5B08;
+  --gold-soft: rgba(154, 91, 8, 0.10);
+  --gold-line: rgba(154, 91, 8, 0.36);
+  --amber: #9A5B08;
+  --info: #1D4ED8;
+  --info-soft: rgba(29, 78, 216, 0.09);
+  --violet: #6D28D9;
+  --violet-soft: rgba(109, 40, 217, 0.09);
+  --violet-line: rgba(109, 40, 217, 0.34);
+  --err: #B42318;
+  --danger: #B42318;
+  --danger-soft: rgba(180, 35, 24, 0.09);
+  --berry: #B42318;
+  --berry-soft: rgba(180, 35, 24, 0.09);
+  --berry-line: rgba(180, 35, 24, 0.34);
+  --add: #15803D;
+  --del: #B42318;
+
+  color-scheme: light;
 }
 
-html[data-theme="light"] .sku-price {
-  color: #7A4B00 !important;
+/* ═══════════════════════════════════════════════════════════════════════════
+   LAYER 2: COMPLEMENTARY ACCENT AUGMENTS (DARK + LIGHT CALIBRATED)
+   Never saturates the background — drives interactive focus, borders & aura.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Accent 1: Platinum (Brushed Titanium Monochrome — Default) ── */
+:root,
+html[data-accent="platinum"] {
+  --accent: #F1F3F6;
+  --accent-ink: #050608;
+  --on-accent: #050608;
+  --accent-soft: rgba(255, 255, 255, 0.09);
+  --accent-line: rgba(255, 255, 255, 0.28);
+  --accent-aura: rgba(255, 255, 255, 0.048);
+  --accent-2: #A1AAB8;
+  --accent-2-soft: rgba(161, 170, 184, 0.12);
+  --hairline-strong: rgba(255, 255, 255, 0.24);
+  --hover: rgba(255, 255, 255, 0.065);
+}
+html[data-scheme="light"][data-accent="platinum"],
+html[data-surface="papyrus"][data-accent="platinum"],
+html[data-surface="white"][data-accent="platinum"] {
+  --accent: #111318;
+  --accent-ink: #FFFFFF;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(17, 19, 24, 0.075);
+  --accent-line: rgba(17, 19, 24, 0.26);
+  --accent-aura: rgba(17, 19, 24, 0.032);
+  --accent-2: #4B5563;
+  --accent-2-soft: rgba(75, 85, 99, 0.09);
+  --hairline-strong: rgba(17, 19, 24, 0.26);
+  --hover: rgba(17, 19, 24, 0.055);
 }
 
-/* ── Twinkling Holiday Garland (visible only in Nixmas theme) ── */
+/* ── Accent 2: Electric Blue (Aither — Zero Teal, Zero Cyan) ── */
+html[data-accent="aither"],
+html[data-accent="cobalt"] {
+  --accent: #2E74FF;
+  --accent-ink: #FFFFFF;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(46, 116, 255, 0.14);
+  --accent-line: rgba(46, 116, 255, 0.50);
+  --accent-aura: rgba(46, 116, 255, 0.085);
+  --accent-2: #76A7FF;
+  --accent-2-soft: rgba(118, 167, 255, 0.13);
+  --hairline-strong: rgba(46, 116, 255, 0.48);
+  --hover: rgba(46, 116, 255, 0.10);
+}
+html[data-scheme="light"][data-accent="aither"],
+html[data-surface="papyrus"][data-accent="aither"],
+html[data-surface="white"][data-accent="aither"],
+html[data-scheme="light"][data-accent="cobalt"],
+html[data-surface="papyrus"][data-accent="cobalt"],
+html[data-surface="white"][data-accent="cobalt"] {
+  --accent: #1D4ED8;
+  --accent-ink: #FFFFFF;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(29, 78, 216, 0.095);
+  --accent-line: rgba(29, 78, 216, 0.36);
+  --accent-aura: rgba(29, 78, 216, 0.05);
+  --accent-2: #2563EB;
+  --accent-2-soft: rgba(37, 99, 235, 0.095);
+  --hairline-strong: rgba(29, 78, 216, 0.36);
+  --hover: rgba(29, 78, 216, 0.07);
+}
+
+/* ── Accent 3: Gold (Sovereign Brass / Burnished Bronze) ── */
+html[data-accent="gold"] {
+  --accent: #E2B74B;
+  --accent-ink: #140E02;
+  --on-accent: #140E02;
+  --accent-soft: rgba(226, 183, 75, 0.12);
+  --accent-line: rgba(226, 183, 75, 0.44);
+  --accent-aura: rgba(226, 183, 75, 0.065);
+  --accent-2: #D4C5A9;
+  --accent-2-soft: rgba(212, 197, 169, 0.12);
+  --hairline-strong: rgba(226, 183, 75, 0.44);
+  --hover: rgba(226, 183, 75, 0.085);
+}
+html[data-scheme="light"][data-accent="gold"],
+html[data-surface="papyrus"][data-accent="gold"],
+html[data-surface="white"][data-accent="gold"] {
+  --accent: #925706;
+  --accent-ink: #FFFDF8;
+  --on-accent: #FFFDF8;
+  --accent-soft: rgba(146, 87, 6, 0.10);
+  --accent-line: rgba(146, 87, 6, 0.36);
+  --accent-aura: rgba(146, 87, 6, 0.05);
+  --accent-2: #475569;
+  --accent-2-soft: rgba(71, 85, 105, 0.10);
+  --hairline-strong: rgba(146, 87, 6, 0.36);
+  --hover: rgba(146, 87, 6, 0.07);
+}
+
+/* ── Accent 4: Hearth (Ember Amber + Terracotta Copper) ── */
+html[data-accent="hearth"] {
+  --accent: #F2993F;
+  --accent-ink: #180B02;
+  --on-accent: #180B02;
+  --accent-soft: rgba(242, 153, 63, 0.13);
+  --accent-line: rgba(242, 153, 63, 0.44);
+  --accent-aura: rgba(242, 153, 63, 0.07);
+  --accent-2: #E87458;
+  --accent-2-soft: rgba(232, 116, 88, 0.13);
+  --hairline-strong: rgba(242, 153, 63, 0.44);
+  --hover: rgba(242, 153, 63, 0.085);
+}
+html[data-scheme="light"][data-accent="hearth"],
+html[data-surface="papyrus"][data-accent="hearth"],
+html[data-surface="white"][data-accent="hearth"] {
+  --accent: #B44B09;
+  --accent-ink: #FFFBF5;
+  --on-accent: #FFFBF5;
+  --accent-soft: rgba(180, 75, 9, 0.10);
+  --accent-line: rgba(180, 75, 9, 0.38);
+  --accent-aura: rgba(180, 75, 9, 0.05);
+  --accent-2: #9A3412;
+  --accent-2-soft: rgba(154, 52, 18, 0.10);
+  --hairline-strong: rgba(180, 75, 9, 0.38);
+  --hover: rgba(180, 75, 9, 0.07);
+}
+
+/* ── Accent 5: Frost (Glacier Silver-Blue + Snow Physics) ── */
+html[data-accent="frost"] {
+  --accent: #93C5FD;
+  --accent-ink: #050E1E;
+  --on-accent: #050E1E;
+  --accent-soft: rgba(147, 197, 253, 0.12);
+  --accent-line: rgba(147, 197, 253, 0.42);
+  --accent-aura: rgba(147, 197, 253, 0.07);
+  --accent-2: #DBEAFE;
+  --accent-2-soft: rgba(219, 234, 254, 0.10);
+  --hairline-strong: rgba(147, 197, 253, 0.42);
+  --hover: rgba(147, 197, 253, 0.085);
+}
+html[data-scheme="light"][data-accent="frost"],
+html[data-surface="papyrus"][data-accent="frost"],
+html[data-surface="white"][data-accent="frost"] {
+  --accent: #1E40AF;
+  --accent-ink: #FFFFFF;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(30, 64, 175, 0.09);
+  --accent-line: rgba(30, 64, 175, 0.34);
+  --accent-aura: rgba(30, 64, 175, 0.048);
+  --accent-2: #2563EB;
+  --accent-2-soft: rgba(37, 99, 235, 0.09);
+  --hairline-strong: rgba(30, 64, 175, 0.34);
+  --hover: rgba(30, 64, 175, 0.065);
+}
+
+/* ── Accent 6: Nixmas (Holiday Gold + Holly Emerald + Berry + Garland + Snow) ── */
+html[data-accent="nixmas"],
+html[data-theme="nixmas"] {
+  --accent: #E8B949;
+  --accent-ink: #161002;
+  --on-accent: #161002;
+  --accent-soft: rgba(232, 185, 73, 0.13);
+  --accent-line: rgba(232, 185, 73, 0.46);
+  --accent-aura: rgba(52, 211, 153, 0.075);
+  --accent-2: #34D399;
+  --accent-2-soft: rgba(52, 211, 153, 0.13);
+  --hairline-strong: rgba(232, 185, 73, 0.46);
+  --hover: rgba(232, 185, 73, 0.09);
+}
+html[data-scheme="light"][data-accent="nixmas"],
+html[data-surface="papyrus"][data-accent="nixmas"],
+html[data-surface="white"][data-accent="nixmas"] {
+  --accent: #15803D;
+  --accent-ink: #FFFFFF;
+  --on-accent: #FFFFFF;
+  --accent-soft: rgba(21, 128, 61, 0.10);
+  --accent-line: rgba(21, 128, 61, 0.38);
+  --accent-aura: rgba(21, 128, 61, 0.05);
+  --accent-2: #A16207;
+  --accent-2-soft: rgba(161, 98, 7, 0.10);
+  --hairline-strong: rgba(161, 98, 7, 0.38);
+  --hover: rgba(21, 128, 61, 0.07);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   LAYER 3: AITHERIUM ENGINEERING DARK GLASS CHROME & 3-PANE ELEVATION
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Clean neutral pane separation — zero garish colored vertical stripes */
+.side {
+  background: var(--side);
+  border-right: 1px solid var(--line);
+}
+
+.oaw3-gdock {
+  background: var(--side);
+  border-left: 1px solid var(--line);
+}
+
+/* Center canvas: pitch neutral + whisper-subtle studio radial rim light */
+.oaw3-mid {
+  background:
+    radial-gradient(880px 380px at 50% -130px, var(--accent-aura), transparent 72%),
+    var(--paper) !important;
+}
+
+.entry-wrap {
+  background:
+    radial-gradient(880px 380px at 50% -130px, var(--accent-aura), transparent 72%),
+    var(--paper);
+}
+
+/* Translucent smoked glass topbars & workstation chrome */
+.oaw3-bar,
+.oaw3-tabs,
+.oaw-os-topbar {
+  background: var(--glass-bg) !important;
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  border-bottom: 1px solid var(--line) !important;
+  box-shadow: inset 0 1px 0 var(--glass-rim);
+}
+
+/* Engineered glass hero composer chassis */
+.oaw3-box,
+.oaw3-gask-in,
+.entry-bar {
+  background: var(--glass-card) !important;
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  border: 1px solid var(--line-strong) !important;
+  border-top-color: color-mix(in srgb, var(--ink) 18%, var(--line-strong)) !important;
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-rim);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.oaw3-box:focus-within,
+.oaw3-gask-in:focus-within,
+.entry-bar:focus-within {
+  border-color: var(--accent) !important;
+  box-shadow: var(--glass-shadow), 0 0 0 3px var(--accent-soft), inset 0 1px 0 var(--glass-rim);
+}
+
+/* Disciplined single-accent primary navigation (clean hairline + left bevel) */
+.snav-primary-5 .snav-item {
+  border: 1px solid transparent;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.snav-primary-5 .snav-item:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.snav-item.on,
+.snav-primary-5 .snav-item.on {
+  color: var(--ink) !important;
+  background: var(--accent-soft) !important;
+  border: 1px solid var(--accent-line) !important;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.snav-item.on .snav-p5-ic {
+  color: var(--accent) !important;
+}
+
+/* Active tabs & pills across the workstation */
+.space-tab.on,
+.oaw-dock-tab.on,
+.oaw-os-ch.is-on,
+.oaw-os-mode.is-on,
+.oaw-os-appbtn.is-on,
+.oaw-term-tab.is-on {
+  color: var(--ink) !important;
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-line) !important;
+}
+
+.space-tab.on {
+  border-bottom: 2px solid var(--accent) !important;
+}
+
+/* Right dock tabs: restrained machined glass with subtle accent cue */
+.oaw3-tab {
+  border: 1px solid transparent;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.oaw3-tab:hover {
+  background: var(--surface-2);
+}
+
+.oaw3-tab.on {
+  background: var(--surface-2) !important;
+  border-color: var(--line-strong) !important;
+  box-shadow: inset 0 1px 0 var(--glass-rim);
+}
+
+.oaw3-tab.on button:first-child {
+  color: var(--ink) !important;
+}
+
+.oaw3-dot.live {
+  background: var(--ok) !important;
+  box-shadow: 0 0 0 3px var(--ok-soft);
+}
+
+/* Unified primary CTAs — clean accent fill with crisp specular top edge */
+.btn.primary,
+.oaw-btn-pri,
+.snav-cta-new,
+.oaw3-go,
+.oaw3-btn.pri {
+  background: var(--accent) !important;
+  color: var(--accent-ink) !important;
+  border: 1px solid var(--accent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 16px var(--accent-soft);
+  transition: filter 130ms ease, transform 130ms ease, box-shadow 130ms ease;
+}
+
+.btn.primary:hover,
+.oaw-btn-pri:hover,
+.snav-cta-new:hover,
+.oaw3-go:hover,
+.oaw3-btn.pri:hover {
+  filter: brightness(1.07);
+}
+
+/* Tactile glass chips, mode pills, and right-pane launcher buttons */
+.oaw3-chip,
+.oaw3-mode,
+.oaw-chat1-chip,
+.oaw-os-pill,
+.oaw-btn {
+  background: var(--glass-card);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--glass-rim);
+  transition: border-color 130ms ease, background 130ms ease, color 130ms ease;
+}
+
+.oaw3-chip:hover,
+.oaw3-mode:hover,
+.oaw-chat1-chip:hover,
+.oaw-os-pill:hover,
+.oaw-btn:hover {
+  border-color: var(--accent-line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.oaw3-mode.on {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent-ink) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Elevated dark-glass cards & modals */
+.card,
+.hub-card,
+.oaw-card,
+.post-card,
+.oaw-os-exsec,
+.oaw-mail-card,
+.door-card,
+.variant-card,
+.countdown-card,
+.launch-card,
+.sbox,
+.dw-home-card {
+  background: var(--surface, var(--sheet));
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 var(--glass-rim), 0 4px 18px rgba(0, 0, 0, 0.14);
+}
+
+html[data-scheme="light"] .card,
+html[data-scheme="light"] .hub-card,
+html[data-scheme="light"] .oaw-card,
+html[data-scheme="light"] .post-card,
+html[data-scheme="light"] .oaw-os-exsec,
+html[data-scheme="light"] .oaw-mail-card,
+html[data-scheme="light"] .sbox {
+  box-shadow: var(--glass-shadow);
+}
+
+.space-banner {
+  background: var(--sheet, var(--surface)) !important;
+}
+
+/* Refined, low-saturation workspace emblems — clean contrast on both dark and light */
+.snav-ws-row:nth-child(5n+1) .snav-emblem {
+  background: rgba(91, 155, 255, 0.12);
+  color: #93B8FF;
+  border: 1px solid rgba(91, 155, 255, 0.28);
+}
+.snav-ws-row:nth-child(5n+2) .snav-emblem {
+  background: rgba(167, 139, 250, 0.11);
+  color: #C4B5FD;
+  border: 1px solid rgba(167, 139, 250, 0.26);
+}
+.snav-ws-row:nth-child(5n+3) .snav-emblem {
+  background: rgba(52, 211, 153, 0.11);
+  color: #6EE7B7;
+  border: 1px solid rgba(52, 211, 153, 0.26);
+}
+.snav-ws-row:nth-child(5n+4) .snav-emblem {
+  background: rgba(230, 184, 76, 0.12);
+  color: #F2CE72;
+  border: 1px solid rgba(230, 184, 76, 0.28);
+}
+.snav-ws-row:nth-child(5n+5) .snav-emblem {
+  background: rgba(240, 106, 118, 0.11);
+  color: #F8A0A8;
+  border: 1px solid rgba(240, 106, 118, 0.26);
+}
+
+html[data-scheme="light"] .snav-ws-row:nth-child(5n+1) .snav-emblem {
+  background: rgba(29, 78, 216, 0.09);
+  color: #1D4ED8;
+  border-color: rgba(29, 78, 216, 0.24);
+}
+html[data-scheme="light"] .snav-ws-row:nth-child(5n+2) .snav-emblem {
+  background: rgba(109, 40, 217, 0.09);
+  color: #5B21B6;
+  border-color: rgba(109, 40, 217, 0.22);
+}
+html[data-scheme="light"] .snav-ws-row:nth-child(5n+3) .snav-emblem {
+  background: rgba(21, 128, 61, 0.09);
+  color: #166534;
+  border-color: rgba(21, 128, 61, 0.24);
+}
+html[data-scheme="light"] .snav-ws-row:nth-child(5n+4) .snav-emblem {
+  background: rgba(154, 91, 8, 0.10);
+  color: #9A5B08;
+  border-color: rgba(154, 91, 8, 0.24);
+}
+html[data-scheme="light"] .snav-ws-row:nth-child(5n+5) .snav-emblem {
+  background: rgba(180, 35, 24, 0.09);
+  color: #B42318;
+  border-color: rgba(180, 35, 24, 0.22);
+}
+
+/* Semantic status chips */
+.chip.g {
+  background: var(--ok-soft) !important;
+  color: var(--ok) !important;
+  border: 1px solid var(--emerald-line, var(--ok)) !important;
+}
+.chip.y {
+  background: var(--gold-soft) !important;
+  color: var(--gold) !important;
+  border: 1px solid var(--gold-line, var(--gold)) !important;
+}
+.chip.i {
+  background: var(--accent-2-soft, var(--info-soft)) !important;
+  color: var(--accent-2, var(--info)) !important;
+  border: 1px solid var(--line) !important;
+}
+.chip.r {
+  background: var(--danger-soft) !important;
+  color: var(--danger) !important;
+  border: 1px solid var(--berry-line, var(--danger)) !important;
+}
+
+.brand-badge {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+html[data-scheme="light"] .pill-gold,
+html[data-scheme="light"] .modal-link-chip,
+html[data-scheme="light"] .variant-prec {
+  color: var(--gold);
+}
+
+html[data-scheme="light"] .btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+html[data-scheme="light"] .sku-price {
+  color: var(--gold) !important;
+}
+
+/* Nixmas holiday subtle card glints (keeps surface neutral, accents festive) */
+html[data-accent="nixmas"] .door-card.is-today,
+html[data-theme="nixmas"] .door-card.is-today {
+  border-color: var(--berry-line);
+  box-shadow: inset 0 1px 0 var(--glass-rim);
+}
+
+html[data-accent="nixmas"] .brand-badge,
+html[data-theme="nixmas"] .brand-badge {
+  border-color: var(--berry-line);
+  background: var(--berry-soft);
+  color: var(--ink);
+}
+
+/* ── Twinkling Holiday Garland (visible only when Nixmas accent is active) ── */
 .oaw-garland {
   position: fixed;
   top: var(--aither-cbar-h, 0px);
@@ -293,6 +758,7 @@ html[data-theme="light"] .sku-price {
   border-top: 1px solid rgba(52, 211, 153, 0.28);
 }
 
+html[data-accent="nixmas"] .oaw-garland,
 html[data-theme="nixmas"] .oaw-garland {
   display: flex;
 }
@@ -362,13 +828,26 @@ html[data-theme="nixmas"] .oaw-garland {
   display: block;
 }
 
-/* ── Floating Theme Switcher Dock ── */
+/* ═══════════════════════════════════════════════════════════════════════════
+   LAYER 4: DUAL-AXIS GLASS APPEARANCE PICKER (TOPBAR ANCHORED + FLOATING DOCK)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+body.oaw-has-dock .oaw-theme-dock,
+body.oaw3-dock-on .oaw-theme-dock {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  .oaw-theme-dock {
+    display: none !important;
+  }
+}
+
 .oaw-theme-dock {
   position: fixed;
   right: 14px;
   bottom: calc(var(--aither-cbar-h, 0px) + 12px);
   z-index: 140;
-  font-family: var(--sans, system-ui, -apple-system, sans-serif);
+  font-family: var(--sans, var(--font, system-ui, -apple-system, sans-serif));
 }
 
 .oaw-theme-trigger {
@@ -379,36 +858,50 @@ html[data-theme="nixmas"] .oaw-garland {
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 11.5px;
   font-weight: 500;
-  color: var(--ink, #EDF1F7);
-  background: var(--surface, #0C0E13);
-  border: 1px solid var(--hairline-strong, rgba(255, 255, 255, 0.18));
+  color: var(--ink);
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-rim);
   transition: border-color 120ms ease, background 120ms ease;
 }
 
 .oaw-theme-trigger:hover {
-  border-color: var(--gold, var(--accent, #D4AF37));
+  border-color: var(--accent);
 }
 
 .oaw-theme-trigger:focus-visible {
-  outline: 1.5px solid var(--gold, var(--accent, #D4AF37));
+  outline: 1.5px solid var(--accent);
   outline-offset: 2px;
 }
 
 .oaw-theme-popover {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  width: 224px;
-  background: var(--surface, #0C0E13);
-  border: 1px solid var(--hairline-strong, rgba(255, 255, 255, 0.18));
-  border-radius: 10px;
-  padding: 8px;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+  position: fixed;
+  right: 14px;
+  bottom: calc(var(--aither-cbar-h, 0px) + 52px);
+  width: 282px;
+  max-width: calc(100vw - 24px);
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  border: 1px solid var(--line-strong);
+  border-radius: 13px;
+  padding: 11px;
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-rim);
   display: grid;
-  gap: 4px;
+  gap: 10px;
+  z-index: 220;
+  color: var(--ink);
+  font-family: var(--sans, var(--font, system-ui, -apple-system, sans-serif));
+}
+
+.oaw-theme-popover.is-anchored {
+  bottom: auto;
+  top: var(--oaw-pop-top, 54px);
+  right: var(--oaw-pop-right, 16px);
 }
 
 .oaw-theme-popover[hidden] {
@@ -419,77 +912,203 @@ html[data-theme="nixmas"] .oaw-garland {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 6px 5px;
-  border-bottom: 1px solid var(--hairline, rgba(255, 255, 255, 0.08));
-  margin-bottom: 2px;
+  padding: 0 2px 7px;
+  border-bottom: 1px solid var(--line);
 }
 
 .oaw-theme-head span {
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 10px;
-  letter-spacing: 0.09em;
+  font-weight: 700;
+  letter-spacing: 0.10em;
   text-transform: uppercase;
-  color: var(--ink-3, var(--muted, #8892A4));
+  color: var(--muted);
+}
+
+.oaw-theme-sec {
+  display: grid;
+  gap: 6px;
+}
+
+.oaw-theme-sec-lbl {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 2px;
+}
+
+/* 2x2 Neutral Surface Grid */
+.oaw-surface-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.oaw-surface-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.oaw-surface-btn:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.oaw-surface-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.oaw-surf-chip {
+  width: 22px;
+  height: 16px;
+  border-radius: 4px;
+  flex: none;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  position: relative;
+  overflow: hidden;
+}
+
+.oaw-surf-chip::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 38%;
+  border-left: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.oaw-surf-chip.sf-obsidian {
+  background: #090A0E;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.oaw-surf-chip.sf-obsidian::after { background: #050608; }
+
+.oaw-surf-chip.sf-grey {
+  background: #25282F;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+.oaw-surf-chip.sf-grey::after { background: #1A1C20; }
+
+.oaw-surf-chip.sf-papyrus {
+  background: #E8E0D0;
+  border-color: rgba(28, 24, 18, 0.24);
+}
+.oaw-surf-chip.sf-papyrus::after { background: #F5F0E5; }
+
+.oaw-surf-chip.sf-white {
+  background: #F4F5F7;
+  border-color: rgba(10, 12, 16, 0.22);
+}
+.oaw-surf-chip.sf-white::after { background: #FFFFFF; }
+
+.oaw-surf-meta {
+  display: grid;
+  min-width: 0;
+}
+
+.oaw-surf-meta b {
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.oaw-surf-meta small {
+  font-size: 9.5px;
+  font-family: var(--mono, ui-monospace, monospace);
+  color: var(--muted);
+}
+
+/* 2x3 Accent Augment Grid */
+.oaw-accent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .oaw-theme-opt {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   padding: 6px 8px;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  color: var(--ink, #EDF1F7);
-  font-size: 12.5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 550;
   text-align: left;
   cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
 }
 
 .oaw-theme-opt:hover {
-  background: var(--surface-hover, var(--hover, rgba(255, 255, 255, 0.06)));
+  background: var(--surface-2);
+  border-color: var(--line-strong);
 }
 
 .oaw-theme-opt[aria-pressed="true"] {
-  background: var(--gold-soft, var(--accent-soft, rgba(212, 175, 55, 0.12)));
-  border-color: var(--gold-line, var(--accent, rgba(212, 175, 55, 0.45)));
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 .oaw-theme-opt-left {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
 }
 
 .oaw-swatch {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.30);
   flex: none;
 }
 
-.oaw-swatch.s-nixmas { background: linear-gradient(135deg, #34D399 45%, #E84855 55%); }
-.oaw-swatch.s-frost { background: #7DD3FC; }
-.oaw-swatch.s-hearth { background: #F5A642; }
-.oaw-swatch.s-dark { background: #D4AF37; }
-.oaw-swatch.s-light { background: #F5F2EB; border-color: rgba(20, 20, 20, 0.35); }
+.oaw-swatch.s-aither,
+.oaw-swatch.s-cobalt { background: #2E74FF; }
+.oaw-swatch.s-platinum { background: linear-gradient(135deg, #F5F7FA 50%, #64748B 50%); }
+.oaw-swatch.s-gold,
+.oaw-swatch.s-dark { background: #E2B74B; }
+.oaw-swatch.s-frost { background: #93C5FD; }
+.oaw-swatch.s-hearth { background: #F2993F; }
+.oaw-swatch.s-nixmas { background: linear-gradient(135deg, #E8B949 45%, #34D399 55%); }
+.oaw-swatch.s-light { background: #F2ECE0; border-color: rgba(20, 20, 20, 0.35); }
 
 .oaw-theme-tag {
   font-family: var(--mono, ui-monospace, monospace);
-  font-size: 10px;
-  color: var(--ink-3, var(--muted, #8892A4));
+  font-size: 9.5px;
+  color: var(--muted);
 }
 
 .oaw-snow-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 4px;
-  padding-top: 6px;
-  border-top: 1px solid var(--hairline, rgba(255, 255, 255, 0.08));
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.oaw-snow-row[hidden] {
+  display: none;
 }
 
 .oaw-snow-btn {
@@ -497,16 +1116,53 @@ html[data-theme="nixmas"] .oaw-garland {
   padding: 5px 7px;
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 10.5px;
-  color: var(--ink, #EDF1F7);
-  background: var(--bg, var(--paper, #07080B));
-  border: 1px solid var(--hairline-strong, rgba(255, 255, 255, 0.16));
-  border-radius: 5px;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
 }
 
 .oaw-snow-btn:hover {
-  border-color: var(--gold, var(--accent, #D4AF37));
+  border-color: var(--accent);
+}
+
+/* Inline Settings Appearance Grids (Account Settings modal) */
+.oaw-set-appearance {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.oaw-set-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.oaw-set-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.oaw-set-pill:hover {
+  border-color: var(--accent-line);
+}
+
+.oaw-set-pill.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -531,14 +1187,14 @@ html[data-theme="nixmas"] .oaw-garland {
 
 .snav-nixmas {
   color: var(--ink);
-  border: 1px solid rgba(52, 211, 153, 0.30);
-  background: linear-gradient(90deg, rgba(22, 92, 66, 0.28), rgba(232, 72, 85, 0.14));
+  border: 1px solid var(--emerald-line);
+  background: linear-gradient(90deg, var(--ok-soft), var(--berry-soft));
   text-decoration: none;
   margin-top: 4px;
 }
 
 .snav-nixmas:hover {
-  border-color: var(--gold-line, rgba(240, 198, 90, 0.55));
+  border-color: var(--gold-line);
 }
 
 .snav-nixmas-pill {
@@ -549,9 +1205,9 @@ html[data-theme="nixmas"] .oaw-garland {
   text-transform: uppercase;
   padding: 2px 6px;
   border-radius: 4px;
-  background: rgba(232, 72, 85, 0.20);
-  border: 1px solid rgba(232, 72, 85, 0.45);
-  color: #FFD3D7;
+  background: var(--berry-soft);
+  border: 1px solid var(--berry-line);
+  color: var(--berry);
 }
 
 .nixmas-home-hero {
@@ -559,12 +1215,12 @@ html[data-theme="nixmas"] .oaw-garland {
   margin: 0 0 22px;
   padding: 24px 24px 22px;
   border-radius: 14px;
-  border: 1px solid var(--hairline-strong, rgba(214, 240, 248, 0.20));
+  border: 1px solid var(--line-strong);
   background:
-    radial-gradient(640px 260px at 88% -20%, rgba(232, 72, 85, 0.16), transparent 68%),
-    radial-gradient(620px 260px at 12% -10%, rgba(52, 211, 153, 0.18), transparent 68%),
-    var(--surface, #0B1518);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.34);
+    radial-gradient(640px 260px at 88% -20%, var(--berry-soft), transparent 68%),
+    radial-gradient(620px 260px at 12% -10%, var(--ok-soft), transparent 68%),
+    var(--surface);
+  box-shadow: var(--glass-shadow);
   font-family: var(--sans, "Inter", system-ui, -apple-system, "Segoe UI", sans-serif);
   display: grid;
   gap: 16px;
@@ -601,7 +1257,7 @@ html[data-theme="nixmas"] .oaw-garland {
   font-weight: 600;
   letter-spacing: 0.10em;
   text-transform: uppercase;
-  color: var(--gold, #F0C65A);
+  color: var(--gold);
 }
 
 .nixmas-home-badge {
@@ -615,9 +1271,9 @@ html[data-theme="nixmas"] .oaw-garland {
   text-transform: uppercase;
   padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(52, 211, 153, 0.44);
-  background: rgba(52, 211, 153, 0.14);
-  color: var(--emerald, #34D399);
+  border: 1px solid var(--emerald-line);
+  background: var(--ok-soft);
+  color: var(--emerald);
 }
 
 .nixmas-home-title {
@@ -626,14 +1282,14 @@ html[data-theme="nixmas"] .oaw-garland {
   line-height: 1.08;
   letter-spacing: -0.025em;
   font-weight: 700;
-  color: var(--ink, #EFF6F9);
+  color: var(--ink);
 }
 
 .nixmas-home-sub {
   margin: 6px 0 0;
   font-size: 14.5px;
   line-height: 1.5;
-  color: var(--ink-2, var(--muted, #A6C0CA));
+  color: var(--ink-2, var(--muted));
   max-width: 66ch;
 }
 
@@ -646,15 +1302,15 @@ html[data-theme="nixmas"] .oaw-garland {
 .nixmas-home-timer {
   padding: 14px 16px;
   border-radius: 10px;
-  border: 1px solid var(--hairline, rgba(214, 240, 248, 0.14));
-  background: var(--paper, #060C0E);
+  border: 1px solid var(--line);
+  background: var(--paper);
   display: grid;
   gap: 6px;
 }
 
 .nixmas-home-timer.is-launch {
-  border-color: var(--gold-line, rgba(240, 198, 90, 0.42));
-  background: linear-gradient(180deg, rgba(240, 198, 90, 0.07), rgba(6, 12, 14, 0.92));
+  border-color: var(--gold-line);
+  background: linear-gradient(180deg, var(--gold-soft), var(--paper));
 }
 
 .nixmas-home-t-head {
@@ -666,11 +1322,11 @@ html[data-theme="nixmas"] .oaw-garland {
   font-size: 10.5px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: var(--ink-3, var(--muted, #88A4B0));
+  color: var(--muted);
 }
 
 .nixmas-home-t-kicker {
-  color: var(--gold, #F0C65A);
+  color: var(--gold);
   font-weight: 600;
 }
 
@@ -679,14 +1335,14 @@ html[data-theme="nixmas"] .oaw-garland {
   font-size: clamp(17px, 2.05vw, 22px);
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: var(--ink, #EFF6F9);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .nixmas-home-t-sub {
   font-size: 12px;
-  color: var(--ink-2, var(--muted, #98B5C0));
+  color: var(--muted);
 }
 
 .nixmas-home-progress {
@@ -701,14 +1357,14 @@ html[data-theme="nixmas"] .oaw-garland {
   gap: 8px;
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 11.5px;
-  color: var(--ink-2, var(--muted, #98B5C0));
+  color: var(--muted);
 }
 
 .nixmas-home-ptrack {
   height: 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--hairline, rgba(214, 240, 248, 0.12));
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   overflow: hidden;
 }
 
@@ -716,7 +1372,7 @@ html[data-theme="nixmas"] .oaw-garland {
   height: 100%;
   width: 4%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #34D399, #F0C65A, #E84855);
+  background: linear-gradient(90deg, var(--emerald), var(--gold), var(--berry));
   transition: width 260ms ease;
 }
 
@@ -728,16 +1384,15 @@ html[data-theme="nixmas"] .oaw-garland {
   flex-wrap: wrap;
   padding: 12px 14px;
   border-radius: 10px;
-  border: 1px solid rgba(52, 211, 153, 0.34);
-  background: rgba(52, 211, 153, 0.08);
+  border: 1px solid var(--emerald-line);
+  background: var(--ok-soft);
   text-decoration: none;
-  color: var(--ink, #EFF6F9);
+  color: var(--ink);
   transition: border-color 140ms ease, background 140ms ease;
 }
 
 .nixmas-home-drop:hover {
-  border-color: var(--gold-line, rgba(240, 198, 90, 0.6));
-  background: rgba(52, 211, 153, 0.13);
+  border-color: var(--gold-line);
 }
 
 .nixmas-home-drop-meta {
@@ -752,20 +1407,20 @@ html[data-theme="nixmas"] .oaw-garland {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--emerald, #34D399);
+  color: var(--emerald);
 }
 
 .nixmas-home-drop-title {
   font-size: 14px;
   font-weight: 600;
-  color: var(--ink, #EFF6F9);
+  color: var(--ink);
 }
 
 .nixmas-home-drop-arrow {
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 12px;
   font-weight: 600;
-  color: var(--gold, #F0C65A);
+  color: var(--gold);
   white-space: nowrap;
 }
 
@@ -782,8 +1437,8 @@ html[data-theme="nixmas"] .oaw-garland {
   gap: 8px;
   padding: 10px 18px;
   border-radius: 8px;
-  border: 1px solid var(--gold-line, rgba(240, 198, 90, 0.6));
-  background: var(--gold, #F0C65A);
+  border: 1px solid var(--gold-line);
+  background: var(--gold);
   color: #12100A;
   font-size: 14px;
   font-weight: 700;
@@ -802,17 +1457,13 @@ html[data-theme="nixmas"] .oaw-garland {
   gap: 7px;
   padding: 10px 15px;
   border-radius: 8px;
-  border: 1px solid rgba(52, 211, 153, 0.48);
-  background: rgba(52, 211, 153, 0.14);
-  color: var(--emerald, #34D399);
+  border: 1px solid var(--emerald-line);
+  background: var(--ok-soft);
+  color: var(--emerald);
   font-size: 13.5px;
   font-weight: 600;
   text-decoration: none;
   transition: background 130ms ease;
-}
-
-.nixmas-home-cta-emerald:hover {
-  background: rgba(52, 211, 153, 0.22);
 }
 
 .nixmas-home-cta-ghost {
@@ -821,16 +1472,16 @@ html[data-theme="nixmas"] .oaw-garland {
   gap: 6px;
   padding: 10px 14px;
   border-radius: 8px;
-  border: 1px solid var(--hairline-strong, rgba(214, 240, 248, 0.20));
-  background: var(--paper, #060C0E);
-  color: var(--ink, #EFF6F9);
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
 }
 
 .nixmas-home-cta-ghost:hover {
-  border-color: var(--gold-line, rgba(240, 198, 90, 0.55));
+  border-color: var(--accent);
 }
 
 @media (max-width: 680px) {

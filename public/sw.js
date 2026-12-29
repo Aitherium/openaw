@@ -1,5 +1,5 @@
 // openAW Service Worker — Installable PWA & Mention/Chat Notification Handler
-const CACHE_NAME = "openaw-shell-v1";
+const CACHE_NAME = "openaw-shell-v32";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

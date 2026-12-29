@@ -41,6 +41,14 @@ directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
 
+[[dispatch_namespaces]]
+binding = "USER_WORKERS"
+namespace = "openaw-apps"
+
+[[r2_buckets]]
+binding = "STRATA_CACHE"
+bucket_name = "openaw-strata-cache"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "openaw"

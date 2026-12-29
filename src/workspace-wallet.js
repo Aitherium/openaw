@@ -500,8 +500,8 @@ const WALLET_CLIENT_JS = `(() => {
       host.innerHTML =
         '<div class="wl-sw-empty">' +
           '<div><strong>Passkey Smart Wallet &amp; Agent Session Keys live on Aionyn.</strong>' +
-          '<div class="cp-muted" style="margin-top:4px">WebAuthn passkeys are anchored strictly on Aionyn (never minted on openaw.org). Sign in with an AitherIdentity Bearer token to view your Vault PDA &amp; active session caps here, or manage them directly on Aionyn.</div></div>' +
-          '<a href="https://aitherium.com/aionyn" target="_blank" rel="noopener" class="cp-btn cp-btn-primary">Manage Passkey Wallet &amp; Sessions on Aionyn →</a>' +
+          '<div class="cp-muted" style="margin-top:4px">WebAuthn passkeys are anchored strictly on Aionyn (never minted on openaw.org). Sign in with an AitherIdentity Bearer token to view your Vault PDA &amp; active session caps here, or manage them externally on Aionyn.</div></div>' +
+          '<a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer" class="cp-btn">Manage Passkey Wallet on Aionyn (External) ↗</a>' +
         '</div>';
       return;
     }
@@ -511,7 +511,7 @@ const WALLET_CLIENT_JS = `(() => {
         '<div class="wl-sw-empty">' +
           '<div><strong>No LazorKit v1 Passkey Smart Wallet linked yet.</strong>' +
           '<div class="cp-muted" style="margin-top:4px">Create your hardware-backed Solana Passkey Smart Wallet and scoped Agent Session Keys on Aionyn; your Vault PDA and session caps will appear here automatically.</div></div>' +
-          '<a href="https://aitherium.com/aionyn" target="_blank" rel="noopener" class="cp-btn cp-btn-primary">Manage Passkey Wallet &amp; Sessions on Aionyn →</a>' +
+          '<a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer" class="cp-btn">Manage Passkey Wallet on Aionyn (External) ↗</a>' +
         '</div>';
       return;
     }
@@ -524,7 +524,7 @@ const WALLET_CLIENT_JS = `(() => {
     }
     const sessions = Array.isArray(sw.active_sessions) ? sw.active_sessions : [];
     const totalCap = Number(sw.active_sessions_total_cap_usdc || 0);
-    const manageUrl = sw.manage_url || "https://aitherium.com/aionyn";
+    const manageUrl = (sw.manage_url && /^https:\/\/aionyn\.com(\/|$)/i.test(sw.manage_url)) ? sw.manage_url : "https://aionyn.com/";
 
     const sessionsHtml = sessions.length
       ? '<div class="cp-table-wrap" style="margin-top:14px"><table class="cp-table">' +
@@ -567,7 +567,7 @@ const WALLET_CLIENT_JS = `(() => {
             '<strong class="wl-kpi-val cp-accent">' + esc(fmtInt(sessions.length)) + '</strong>' +
             '<span class="wl-kpi-sub">Total cap: ' + esc(fmtUsd(totalCap)) + ' USDC</span>' +
           '</div>' +
-          '<a href="' + esc(manageUrl) + '" target="_blank" rel="noopener" class="cp-btn cp-btn-primary" style="width:100%;justify-content:center">Manage Passkey Wallet &amp; Sessions on Aionyn →</a>' +
+          '<a href="' + esc(manageUrl) + '" target="_blank" rel="noopener noreferrer" class="cp-btn" style="width:100%;justify-content:center">Manage Passkey Wallet on Aionyn (External) ↗</a>' +
         '</div>' +
       '</div>' +
       sessionsHtml;
@@ -590,13 +590,17 @@ const WALLET_CLIENT_JS = `(() => {
     try {
       const r = await fetch("/api/wallet", { credentials: "include", headers: { accept: "application/json" } });
       if (r.status === 401) {
-        setStatusPill("Signed out", "");
+        setStatusPill("Sign in to see your balance", "");
+        if ($("wlBalance")) $("wlBalance").textContent = "Sign in";
+        if ($("wlUsd")) $("wlUsd").textContent = "Sign in to see your balance";
+        if ($("wlPlan")) $("wlPlan").textContent = "Signed out";
         renderBanner("info",
           '<div class="wl-banner-row">' +
             '<div><strong>Sign in to inspect your Aitherium Wallet &amp; ACTA credits.</strong><div class="cp-muted" style="margin-top:4px">Use Aitherium / Aionyn SSO for one-click web access, or run <code>adk login &amp;&amp; adk wallet</code> from your terminal.</div></div>' +
             '<div class="wl-banner-actions">' +
-              '<a href="/auth/aitherium/start" class="cp-btn cp-btn-primary">Sign in with Aitherium</a>' +
-              '<a href="https://aitherium.com/aionyn" target="_blank" rel="noopener" class="cp-btn">Aionyn Wallet ↗</a>' +
+              '<a href="/auth/aitherium/start?next=%2Fwallet" class="cp-btn cp-btn-primary">Sign in with Aionyn</a>' +
+              '<a href="/store" class="cp-btn">openAW Store</a>' +
+              '<a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer" class="cp-btn">Aionyn Vault (External) ↗</a>' +
             '</div>' +
           '</div>'
         );
@@ -624,8 +628,9 @@ const WALLET_CLIENT_JS = `(() => {
               '<div class="cp-muted" style="margin-top:4px">' + esc(info.summary || "Link via Aitherium SSO or run adk login to query live ACTA credit balances.") + '</div>' +
             '</div>' +
             '<div class="wl-banner-actions">' +
-              '<a href="' + esc(info.web_sso_url || "/auth/aitherium/start") + '" class="cp-btn cp-btn-primary">Sign in with Aitherium</a>' +
-              '<a href="' + esc(info.aitherium_wallet_url || "https://aitherium.com/aionyn") + '" target="_blank" rel="noopener" class="cp-btn">Open Aitherium Wallet ↗</a>' +
+              '<a href="' + esc(info.web_sso_url || "/auth/aitherium/start?next=%2Fwallet") + '" class="cp-btn cp-btn-primary">Sign in with Aionyn</a>' +
+              '<a href="/store" class="cp-btn">openAW Store</a>' +
+              '<a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer" class="cp-btn">Aionyn Vault (External) ↗</a>' +
             '</div>' +
           '</div>'
         );
@@ -633,7 +638,7 @@ const WALLET_CLIENT_JS = `(() => {
         $("wlUsd").textContent = "Link Aitherium or run adk wallet";
         $("wlPlan").textContent = d.auth_provider === "github_only" ? "GitHub Session" : "Session Only";
         const tb = $("ledgerBody");
-        if (tb) tb.innerHTML = '<tr><td colspan="6" class="cp-muted" style="text-align:center;padding:24px">Live ledger rows appear once authenticated with an AitherIdentity Bearer token (<code>adk login &amp;&amp; adk wallet</code>) or directly on <a href="https://aitherium.com/aionyn" target="_blank" rel="noopener">aitherium.com/aionyn ↗</a>.</td></tr>';
+        if (tb) tb.innerHTML = '<tr><td colspan="6" class="cp-muted" style="text-align:center;padding:24px">Live ledger rows appear once authenticated with an AitherIdentity Bearer token (<code>adk login &amp;&amp; adk wallet</code>) or externally on <a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">aionyn.com (External) ↗</a>.</td></tr>';
         renderSmartWallet(null, false);
         return;
       }
@@ -657,10 +662,6 @@ const WALLET_CLIENT_JS = `(() => {
         $("wlPoolCap").textContent = d.pool.member_cap == null
           ? "No per-member monthly cap"
           : ("Spent " + fmtInt(d.pool.member_spent) + " / " + fmtInt(d.pool.member_cap) + " cap");
-      }
-
-      if (d.buy && d.buy.card && $("shopTopupLink")) {
-        $("shopTopupLink").href = d.buy.card;
       }
 
       renderSmartWallet(d.smart_wallet || null, true);
@@ -741,21 +742,20 @@ function renderWalletPageHtml(env, origin) {
   const gwOrigin = walletGatewayOrigin(env);
   const openawOrigin = String((env && env.APP_ORIGIN) || origin || "https://www.openaw.org").replace(/\/+$/, "");
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="aither">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Aitherium Wallet &amp; Credits · openAW</title>
-  <meta name="description" content="Inspect your Aitherium ACTA credit balance, bought/earned/granted/spent breakdown, live ledger history, AitherShop top-ups, x402 Base USDC settlement, and adk wallet CLI.">
+  <meta name="description" content="Inspect your Aitherium ACTA credit balance, bought/earned/granted/spent breakdown, live ledger history, openAW Store top-ups, x402 Base USDC settlement, and adk wallet CLI.">
   <meta property="og:site_name" content="openAW × Aitherium">
   <meta property="og:title" content="Aitherium Wallet &amp; Credits — openAW">
-  <meta property="og:description" content="ACTA credit balance, transparent ledger breakdown, AitherShop top-ups, and autonomous x402 USDC rails.">
+  <meta property="og:description" content="ACTA credit balance, transparent ledger breakdown, openAW Store top-ups, and autonomous x402 USDC rails.">
   <meta property="og:image" content="${escapeHtml(openawOrigin)}/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/copilot.css?v=20261212a">
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
-  <script defer src="/constellation-bar.js?v=20261205a"></script>
-  <script defer src="/openaw-themes.js?v=20261207a"></script>
+  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
+  <script defer src="/openaw-themes.js?v=20261227p"></script>
   <script defer src="/api/wallet/client.js"></script>
   <style>
     .wl-banner{padding:16px 18px;border-radius:8px;border:1px solid var(--border,#202532);background:var(--surface,#0C0E13);margin-bottom:20px}
@@ -806,12 +806,14 @@ function renderWalletPageHtml(env, origin) {
         <a href="#ledger" class="cp-cross">Ledger</a>
         <a href="#topup" class="cp-cross">Top Up</a>
         <a href="#cli" class="cp-cross">CLI &amp; MCP</a>
-        <a href="${escapeHtml(AITHERIUM_WALLET_WEB_URL)}" class="cp-cross" target="_blank" rel="noopener">Aionyn Wallet ↗</a>
+        <a href="/store" class="cp-cross">openAW Store</a>
+        <a href="/pro" class="cp-cross">openAW Pro</a>
+        <a href="https://aionyn.com/" class="cp-cross" target="_blank" rel="noopener noreferrer">Aionyn Vault (External) ↗</a>
       </div>
     </div>
     <nav class="cp-actions" aria-label="Wallet actions">
-      <span id="walletAuthPill" class="cp-pill">Checking…</span>
-      <a id="shopTopupLink" href="${escapeHtml(AITHERSHOP_CREDITS_URL)}" target="_blank" rel="noopener" class="cp-btn cp-btn-primary">Buy Credits ↗</a>
+      <span id="walletAuthPill" class="cp-pill">Sign in to see your balance</span>
+      <a id="shopTopupLink" href="/store" class="cp-btn cp-btn-primary">Store &amp; Credits</a>
     </nav>
   </header>
 
@@ -822,14 +824,15 @@ function renderWalletPageHtml(env, origin) {
         <h1>One sovereign credit wallet.<br><span class="cp-ok">Transparent down to every row.</span></h1>
         <p class="cp-lead">
           Track your <strong>ACTA credit balance</strong>, lifetime bought, community-earned, granted, and spent totals,
-          plus live ledger history across <strong>openAW</strong>, <strong>AitherRouter</strong>, <strong>AitherShop</strong>,
+          plus live ledger history across <strong>openAW</strong>, <strong>AitherRouter</strong>, <strong>openAW Store</strong>,
           and autonomous <strong>x402 Base USDC</strong> rails. openAW never stores upstream wallet keys or tokens in D1.
         </p>
         <div class="cp-hero-ctas">
-          <a href="${escapeHtml(AITHERSHOP_CREDITS_URL)}" target="_blank" rel="noopener" class="cp-btn cp-btn-primary">Top Up on AitherShop ↗</a>
+          <a href="/pro" class="cp-btn cp-btn-primary">openAW Pro &amp; Credits</a>
+          <a href="/store" class="cp-btn">openAW Store</a>
           <a href="#ledger" class="cp-btn">Recent Ledger</a>
           <a href="#cli" class="cp-btn">adk wallet CLI</a>
-          <a href="/api/wallet" class="cp-btn" target="_blank" rel="noopener">JSON API ↗</a>
+          <a href="/api/wallet" class="cp-btn">JSON API</a>
         </div>
       </div>
 
@@ -916,7 +919,7 @@ function renderWalletPageHtml(env, origin) {
             <strong>Passkey Smart Wallet &amp; Agent Session Keys live on Aionyn.</strong>
             <div class="cp-muted" style="margin-top:4px">Create your hardware-backed Vault PDA and manage scoped USDC agent session caps directly on Aionyn.</div>
           </div>
-          <a href="${escapeHtml(AITHERIUM_WALLET_WEB_URL)}" target="_blank" rel="noopener" class="cp-btn cp-btn-primary">Manage Passkey Wallet &amp; Sessions on Aionyn →</a>
+          <a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer" class="cp-btn">Manage Passkey Wallet on Aionyn (External) ↗</a>
         </div>
       </div>
     </section>
@@ -941,7 +944,7 @@ function renderWalletPageHtml(env, origin) {
             </tr>
           </thead>
           <tbody id="ledgerBody">
-            <tr><td colspan="6" class="cp-muted" style="text-align:center;padding:24px">Loading wallet ledger…</td></tr>
+            <tr><td colspan="6" class="cp-muted" style="text-align:center;padding:24px">Sign in to see your balance and ledger history.</td></tr>
           </tbody>
         </table>
       </div>
@@ -960,14 +963,15 @@ function renderWalletPageHtml(env, origin) {
       <div class="wl-cards-2">
         <div class="cp-code-card">
           <div class="cp-code-head">
-            <span class="cp-mono cp-ok">AITHERSHOP CREDITS</span>
+            <span class="cp-mono cp-ok">OPENAW STORE &amp; PRO</span>
             <span class="cp-mono">Card · Instant Credit</span>
           </div>
           <div class="wl-card-body">
-            <p class="cp-muted" style="margin:0">Purchase ACTA credit bundles directly from AitherShop. Credits settle into your Aitherium Wallet immediately and never require storing keys on openAW.</p>
+            <p class="cp-muted" style="margin:0">Upgrade to openAW Pro or install workspace apps directly in the openAW Store. Credits settle into your Aitherium Wallet immediately and never require storing keys on openAW.</p>
             <div class="wl-card-actions">
-              <a href="${escapeHtml(AITHERSHOP_CREDITS_URL)}" target="_blank" rel="noopener" class="cp-btn cp-btn-primary">Open AitherShop Credits ↗</a>
-              <a href="${escapeHtml(AITHERIUM_WALLET_WEB_URL)}" target="_blank" rel="noopener" class="cp-btn">Aionyn Wallet ↗</a>
+              <a href="/store" class="cp-btn cp-btn-primary">Browse openAW Store</a>
+              <a href="/pro" class="cp-btn">openAW Pro ($20/mo)</a>
+              <a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer" class="cp-btn">Aionyn Vault (External) ↗</a>
             </div>
           </div>
         </div>

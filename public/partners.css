@@ -12,10 +12,10 @@
   --subtle: #6e7687;
   --line: rgba(241, 236, 226, 0.11);
   --line-strong: rgba(241, 236, 226, 0.22);
-  --accent: #e8b04a;
-  --accent-soft: rgba(232, 176, 74, 0.12);
-  --accent-border: rgba(232, 176, 74, 0.38);
-  --on-accent: #090a0d;
+  --accent: #38BDF8;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --accent-border: rgba(56, 189, 248, 0.38);
+  --on-accent: #05090D;
   --ok: #4cc3a3;
   --ok-soft: rgba(76, 195, 163, 0.12);
   --ok-border: rgba(76, 195, 163, 0.36);
@@ -60,7 +60,7 @@ code {
   border: 1px solid var(--line);
   padding: 1px 6px;
   border-radius: 5px;
-  color: #f6dcb0;
+  color: #A8FAFF;
 }
 
 .skip {
@@ -191,8 +191,8 @@ textarea:focus-visible {
 }
 
 .btn-primary:hover {
-  background: #f0be62;
-  border-color: #f0be62;
+  background: #8FD4E8;
+  border-color: #8FD4E8;
   color: var(--on-accent);
 }
 
@@ -423,7 +423,7 @@ textarea:focus-visible {
 
 .compare-table th.col-aither {
   color: var(--accent);
-  background: rgba(232, 176, 74, 0.08);
+  background: rgba(56, 189, 248, 0.10);
 }
 
 .compare-table td.col-dim {
@@ -433,7 +433,7 @@ textarea:focus-visible {
 }
 
 .compare-table td.col-aither {
-  background: rgba(232, 176, 74, 0.04);
+  background: rgba(56, 189, 248, 0.05);
   color: var(--ink);
   width: 41%;
 }
@@ -736,7 +736,7 @@ textarea:focus-visible {
   border-radius: 8px;
   padding: 9px 12px;
   font-size: 13px;
-  color: #f6dcb0;
+  color: #A8FAFF;
 }
 
 .dc-kv {

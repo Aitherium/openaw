@@ -4,8 +4,8 @@
 export const FREE_DAILY_BUILD_LIMIT = 10;
 export const FREE_DAILY_AI_LIMIT = 25;
 export const FREE_DAILY_MCP_LIMIT = 50;
-export const FREE_DAILY_SEARCH_LIMIT = 25;
-export const FREE_DAILY_RESEARCH_LIMIT = 3;
+export const FREE_DAILY_SEARCH_LIMIT = 5;
+export const FREE_DAILY_RESEARCH_LIMIT = 1;
 export const DEEPRESEARCH_LIFETIME_DAILY_LIMIT = 50;
 export const FREE_MAX_CLOUD_PROJECTS = 10;
 export const DEFAULT_CREATOR_SHARE_PCT = 80;
@@ -14,8 +14,8 @@ export const OVERFLOW_BUILD_CREDIT_COST_CENTS = 5;
 export const AI_PRO_CREDIT_COST_CENTS = 2;
 export const AI_OVERFLOW_CREDIT_COST_CENTS = 2;
 export const MCP_OVERFLOW_CREDIT_COST_CENTS = 1;
-export const SEARCH_CREDIT_COST_CENTS = 1;
-export const RESEARCH_CREDIT_COST_CENTS = 5;
+export const SEARCH_CREDIT_COST_CENTS = 3;
+export const RESEARCH_CREDIT_COST_CENTS = 50;
 
 export const TIER_PROFILES = Object.freeze({
   free: Object.freeze({
@@ -39,7 +39,7 @@ export const TIER_PROFILES = Object.freeze({
       ai_mo: 1000,
       mcp_mo: 2500,
       search_mo: 500,
-      research_mo: 100,
+      research_mo: 50,
     }),
   }),
   fusion_pro: Object.freeze({
@@ -50,8 +50,8 @@ export const TIER_PROFILES = Object.freeze({
       pro_build_mo: 500,
       ai_mo: 2500,
       mcp_mo: 5000,
-      search_mo: 1000,
-      research_mo: 250,
+      search_mo: 1500,
+      research_mo: 150,
     }),
   }),
   company: Object.freeze({
@@ -63,7 +63,7 @@ export const TIER_PROFILES = Object.freeze({
       ai_mo: 10000,
       mcp_mo: 25000,
       search_mo: 5000,
-      research_mo: 1000,
+      research_mo: 500,
     }),
   }),
 });
@@ -108,6 +108,12 @@ export const VALID_FUNNEL_EVENTS = new Set([
 export const VALID_LEDGER_TYPES = new Set(["grant", "usage", "credit_pack", "creator_payout", "refund"]);
 
 const UNLIMITED_PLANS = new Set([
+  "openaw_pro",
+  "openaw-pro",
+  "sovereign_agent",
+  "sovereign-agent",
+  "autonomous_ops",
+  "autonomous-ops",
   "aither-pass",
   "aither_pass",
   "aither_pass_monthly",
@@ -127,6 +133,12 @@ const UNLIMITED_PLANS = new Set([
 ]);
 
 const PRO_ENTITLEMENT_TOKENS = new Set([
+  "openaw_pro",
+  "openaw-pro",
+  "sovereign_agent",
+  "sovereign-agent",
+  "autonomous_ops",
+  "autonomous-ops",
   "aither-pass",
   "aither_pass_monthly",
   "aither-fusion-pro",
@@ -148,6 +160,8 @@ const PRO_ENTITLEMENT_TOKENS = new Set([
 ]);
 
 const COMPANY_TIER_TOKENS = new Set([
+  "autonomous_ops",
+  "autonomous-ops",
   "company-subworld",
   "company-subworld-smb",
   "aither_company_subworld_monthly",
@@ -160,6 +174,8 @@ const COMPANY_TIER_TOKENS = new Set([
 ]);
 
 const FUSION_PRO_TIER_TOKENS = new Set([
+  "sovereign_agent",
+  "sovereign-agent",
   "aither-fusion-pro",
   "aither_fusion_pro",
   "aither_fusion_pro_monthly",
@@ -167,6 +183,8 @@ const FUSION_PRO_TIER_TOKENS = new Set([
 ]);
 
 const PASS_TIER_TOKENS = new Set([
+  "openaw_pro",
+  "openaw-pro",
   "aither-pass",
   "aither_pass",
   "aither_pass_monthly",
@@ -235,8 +253,8 @@ export const STUDIO_PLANS = Object.freeze([
     self_hosted: false,
     daily_builds_limit: null,
     unlocks_models: ["auto", "awzeal-edge", "aither-small", "aither-zeal-35b", "deepseek-v4", "fusion"],
-    entitlements: ["aither-pass", "aither_pass_monthly"],
-    summary: "Unlock DeepSeek-V4 & Fusion Studio builds plus your pick of any 3 core products (Aither Hearth, Deep Research Studio, Saga & world packs).",
+    entitlements: ["aither-pass", "aither_pass_monthly", "openaw_pro"],
+    summary: "Live 3-hour threat & OSINT intel feeds, news wire, AitherSearch (500/mo), Deep Research (50/mo), and 5M tokens/mo API + Hosted MCP Gateway.",
     shop_url: "https://shop.aitherium.com/shop/aither-pass",
   }),
   Object.freeze({
@@ -522,8 +540,8 @@ export const CONNECTOR_SKU_MAP = Object.freeze({
     name: "TaxDesk",
     price_usd: 199,
     price_cents: 19900,
-    interval: "month",
-    billing_mode: "monthly",
+    interval: "one_time",
+    billing_mode: "one_time",
     sale: "self_serve",
     tier: "addon",
     alt_sku_id: "taxdesk_monthly",
@@ -848,7 +866,7 @@ export const FEATURED_MARKETPLACE_LISTINGS = Object.freeze([
     kind: "awpack",
     price_cents: 19900,
     price_usd: 199,
-    billing_mode: "monthly",
+    billing_mode: "one_time",
     creator_share_pct: 100,
     platform_fee_pct: 0,
     shop_sku: "toolpack.taxdesk",
@@ -1598,9 +1616,22 @@ const RUNTIME_OP_CONFIG = Object.freeze({
     monthlyOp: "research_mo",
     reason: "research_quota",
     label: "Deep Research runs",
-    defaultSku: "deepresearch_monthly",
+    defaultSku: "aither_pass_monthly",
   }),
 });
+
+const SITE_OWNER_LOGINS = new Set(["david", "wizzense"]);
+function isSiteOwnerUser(user, env) {
+  if (!user || user.banned_at) return false;
+  if (user.is_site_admin === true || user.is_owner === true) return true;
+  const login = String(user.login || "").trim().toLowerCase();
+  if (!login) return false;
+  if (SITE_OWNER_LOGINS.has(login)) return true;
+  const extra = env && env.SITE_ADMIN_LOGINS
+    ? String(env.SITE_ADMIN_LOGINS).split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)
+    : [];
+  return extra.includes(login);
+}
 
 export async function checkRuntimeQuota(env, user, op, modelTier = "auto", deps = {}) {
   const rawOp = String(op || "ai").trim().toLowerCase();
@@ -1611,6 +1642,25 @@ export async function checkRuntimeQuota(env, user, op, modelTier = "auto", deps 
   const hasByokKey = Boolean(deps.hasByokKey);
   const verifiedByok = byokRequested && hasByokKey;
   const dryRun = Boolean(deps.dryRun);
+
+  if (isSiteOwnerUser(user, env)) {
+    return {
+      ok: true,
+      allowed: true,
+      enforced: false,
+      op: normalizedOp,
+      model_tier: normalizedModel,
+      plan: "owner",
+      credits_cents: 0,
+      daily_used: 0,
+      daily_limit: null,
+      remaining: null,
+      charged_cents: 0,
+      byok: verifiedByok,
+      owner_bypass: true,
+      response: null,
+    };
+  }
 
   const runFn = deps.run || defaultRun;
   const oneFn = deps.one || defaultOne;
@@ -1796,10 +1846,10 @@ export async function checkRuntimeQuota(env, user, op, modelTier = "auto", deps 
         dailyUsed: currentUsed,
       });
       const message = hasDeepResearchLifetime
-        ? `You have reached today's ${DEEPRESEARCH_LIFETIME_DAILY_LIMIT}/day hosted cloud fair-use cap for Deep Research Lifetime (${today}). Run unlimited locally via BYOK, top up Hosted Credits (${cfg.creditCost}¢/run), or upgrade to Deep Research Pro ($29/mo).`
+        ? `You have reached today's ${DEEPRESEARCH_LIFETIME_DAILY_LIMIT}/day hosted cloud fair-use cap for Deep Research Lifetime (${today}). Run unlimited locally via BYOK, top up Hosted Credits (${cfg.creditCost}¢/run), or upgrade at /pro.`
         : normalizedOp === "research"
-        ? `You have reached today's free limit of ${effectiveDailyLimit} Deep Research runs (${today}). Upgrade to Deep Research Pro ($29/mo), Aither Pass & Fusion Pro ($29/mo), or Hosted Credits (${cfg.creditCost}¢/run).`
-        : `You have reached today's free limit of ${effectiveDailyLimit} ${cfg.label} (${today}). Upgrade to Aither Pass ($20/mo), add Hosted Credits (${cfg.creditCost}¢/call), or run $0 locally via awnode.`;
+        ? `You have reached today's free limit of ${effectiveDailyLimit} Deep Research ${effectiveDailyLimit === 1 ? "run" : "runs"} (${today}). Upgrade to openAW Pro ($20/mo — 50 Deep Research runs + 500 AitherSearch/mo at /pro) or add Hosted Credits (${cfg.creditCost}¢/run).`
+        : `You have reached today's free limit of ${effectiveDailyLimit} ${cfg.label} (${today}). Upgrade to openAW Pro ($20/mo — 500 AitherSearch + 50 Deep Research/mo at /pro), add Hosted Credits (${cfg.creditCost}¢/call), or run $0 locally via awnode.`;
       return {
         ok: false,
         allowed: false,
@@ -2159,6 +2209,38 @@ function round1(n) {
 }
 
 export async function handleStudioCommerceRoute(req, env, url, ctx, deps = {}) {
+  const p = url.pathname;
+
+  const isPlans = p === "/api/studio/plans" || p.startsWith("/api/studio/plans/");
+  const isMarketplace = p === "/api/studio/marketplace" || p.startsWith("/api/studio/marketplace/");
+  const isFunnel = p === "/api/studio/funnel";
+  const isRevenue = p === "/api/studio/revenue";
+  const isWebhook = p === "/api/studio/webhooks/aithershop" || p.startsWith("/api/studio/webhooks/");
+  const isRefresh = p === "/api/studio/entitlements/refresh";
+  const isBilling =
+    p === "/api/studio/checkout" || p.startsWith("/api/studio/checkout/") ||
+    p === "/api/studio/billing" || p.startsWith("/api/studio/billing/") ||
+    p === "/api/studio/grants" || p.startsWith("/api/studio/grants/");
+
+  // Pass through any non-commerce route cleanly to handleStudioRoute.
+  if (!isPlans && !isMarketplace && !isFunnel && !isRevenue && !isWebhook && !isRefresh && !isBilling) return null;
+
+  const { json = defaultJson } = deps;
+  return json(
+    {
+      ok: false,
+      error: {
+        code: "moved_to_aitherium",
+        message: "Commercial plans, billing, and paid marketplace endpoints have moved off openaw.org to https://shop.aitherium.com/",
+        moved_to: "https://shop.aitherium.com/",
+      },
+    },
+    410,
+    { "cache-control": "no-store" }
+  );
+}
+
+export async function _legacyHandleStudioCommerceRoute(req, env, url, ctx, deps = {}) {
   const p = url.pathname;
   const m = req.method;
 

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="aither">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -25,7 +25,9 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/business.css">
+  <link rel="stylesheet" href="/business.css?v=20261228ac">
+  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
+  <script defer src="/openaw-themes.js?v=20261227p"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
@@ -45,9 +47,28 @@
         <a href="#platforms">.WORKFORCE Twins</a>
         <a href="#models">Local AitherCore</a>
         <a href="#migrate">Switch from Claude</a>
-        <a href="https://workforce.aitherium.com" target="_blank" rel="noopener noreferrer">Flat Team Pricing</a>
-        <a href="https://app.aitherium.com/?app=awcopilot&amp;flavor=business" class="biz-btn biz-btn-sm" target="_blank" rel="noopener noreferrer">Open Business Desk ↗</a>
+        <a href="https://workforce.aitherium.com" target="_blank" rel="noopener noreferrer">Aitherium .WORKFORCE ↗</a>
+        <a href="/store" class="biz-btn biz-btn-sm">openAW Store</a>
       </nav>
+      <div class="biz-mob-actions">
+        <a href="/store" class="biz-btn biz-btn-sm">Store</a>
+        <details class="biz-mob-nav">
+          <summary class="biz-btn biz-btn-sm biz-mob-toggle" aria-label="Open navigation menu">Menu ▾</summary>
+          <nav class="biz-mob-pop" aria-label="Mobile business navigation">
+            <a href="/">← openAW Home</a>
+            <a href="/enterprise">Enterprise Self-Host</a>
+            <a href="/gtm">Headless GTM API</a>
+            <a href="/pro">openAW Pro ($20/mo)</a>
+            <a href="/one">AitherOne Office</a>
+            <a href="#ui-gallery">UI Screenshots</a>
+            <a href="#security">Sandbox Security</a>
+            <a href="#platforms">.WORKFORCE Twins</a>
+            <a href="#models">Local AitherCore</a>
+            <a href="#migrate">Switch from Claude</a>
+            <a href="https://workforce.aitherium.com" target="_blank" rel="noopener noreferrer">Aitherium .WORKFORCE ↗</a>
+          </nav>
+        </details>
+      </div>
     </div>
   </header>
 
@@ -63,9 +84,10 @@
         <strong>openaw.org</strong> and <strong>Aitherium</strong> workspaces.
       </p>
       <div class="biz-hero-actions">
-        <a class="biz-btn biz-btn-primary" href="https://github.com/Aitherium/awdesk/releases" target="_blank" rel="noopener noreferrer">Download AitherDesk Business (Win / Mac / Linux)</a>
-        <a class="biz-btn biz-btn-secondary" id="cta-open-aitherone" href="/one">Open AitherOne Workspace →</a>
+        <a class="biz-btn biz-btn-primary" id="cta-open-aitherone" href="/one">Open AitherOne Workspace →</a>
+        <a class="biz-btn biz-btn-secondary" href="/store">Browse openAW Store</a>
         <a class="biz-btn biz-btn-ghost" href="#migrate">Import from Claude in 5 Min</a>
+        <a class="biz-btn biz-btn-secondary" href="https://github.com/Aitherium/awdesk/releases" target="_blank" rel="noopener noreferrer">Desktop App Releases ↗</a>
       </div>
       <div class="biz-proof-row" aria-label="Key guarantees">
         <div><strong>$0 / mo</strong><span>Solo self-hosted on your own PC</span></div>
@@ -209,10 +231,10 @@
           <span class="biz-muted">Every document, brief, and approval card stays in sync across local &amp; web.</span>
         </div>
         <div class="biz-ws-links">
-          <a id="ws-openaw-one" href="/one?project=my-business">openaw.org/one ↗</a>
-          <a id="ws-veil-desk" href="https://app.aitherium.com/?app=awcopilot&amp;flavor=business&amp;workspace=my-business" target="_blank" rel="noopener noreferrer">Aitherium Business Desk ↗</a>
+          <a id="ws-openaw-one" href="/one?project=my-business">openaw.org/one</a>
+          <a id="ws-veil-desk" href="https://app.aitherium.com/?app=awcopilot&amp;flavor=business&amp;workspace=my-business" target="_blank" rel="noopener noreferrer">Self-hosted Aitherium Desk ↗</a>
           <a id="ws-veil-one" href="https://app.aitherium.com/workspace/one?workspace=my-business" target="_blank" rel="noopener noreferrer">AitherOne in Veil ↗</a>
-          <a id="ws-workforce" href="https://workforce.aitherium.com/?workspace=my-business" target="_blank" rel="noopener noreferrer">.WORKFORCE Pricing ↗</a>
+          <a id="ws-workforce" href="https://workforce.aitherium.com/?workspace=my-business" target="_blank" rel="noopener noreferrer">Aitherium .WORKFORCE ↗</a>
         </div>
       </div>
     </section>
@@ -299,7 +321,8 @@
           </label>
           <span class="biz-muted">or paste directly below — processed 100% locally in memory</span>
         </div>
-        <textarea id="claude-paste" rows="5" placeholder="Paste your CLAUDE.md business instructions, projects.json, or claude_desktop_config.json to preview your private AitherOne + Company Brain migration..."></textarea>
+        <label class="sr-only" for="claude-paste">Paste Claude instructions, projects.json, or claude_desktop_config.json</label>
+        <textarea id="claude-paste" rows="5" aria-label="Paste Claude instructions, projects.json, or claude_desktop_config.json" placeholder="Paste your CLAUDE.md business instructions, projects.json, or claude_desktop_config.json to preview your private AitherOne + Company Brain migration..."></textarea>
         <div class="biz-migrate-footer">
           <button type="button" id="btn-preview-claude" class="biz-btn biz-btn-primary">Preview Local Migration (0 Bytes Uploaded)</button>
           <span id="claude-preview-out" class="biz-migrate-result" aria-live="polite"></span>
@@ -311,7 +334,7 @@
   <footer class="biz-footer">
     <p>
       <strong>Aither Business Desk</strong> · Powered by <a href="/one">AitherOne</a>, <a href="/start#smb">SMB Field Kit</a>,
-      <strong>AitherCore</strong> local models, and <a href="https://workforce.aitherium.com" target="_blank" rel="noopener noreferrer">aitherium .WORKFORCE</a> ·
+      <strong>AitherCore</strong> local models, and <a href="https://workforce.aitherium.com" target="_blank" rel="noopener noreferrer">Aitherium .WORKFORCE ↗</a> ·
       <a href="/api/business/manifest">JSON Manifest</a> · <a href="/copilot">Developer / Coding Edition</a>
     </p>
   </footer>

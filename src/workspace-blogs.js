@@ -1385,7 +1385,8 @@ export async function handlePublicBlogPage(req, env, url, appOrigin) {
     }).join("\n");
 
     const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>openAW Publications — Free Dual-Track Blogs &amp; Substack CMS</title><style>${READER_CSS}</style></head>
+<title>openAW Publications — Free Dual-Track Blogs &amp; Substack CMS</title>
+<meta name="description" content="Explore free dual-track engineering and journal publications hosted on openAW with RSS, Substack sync, JSON Feed, and webhooks."><style>${READER_CSS}</style></head>
 <body>
   <header class="top">
     <div class="brand"><a href="/">← openAW</a><span>/</span><span>Publications</span></div>

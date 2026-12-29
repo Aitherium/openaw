@@ -8,6 +8,19 @@
   "use strict";
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
+  // Never render the Aitherium bottom navigation bar on openAW surfaces — keep openAW users inside openAW.
+  var __oawHost = String((window.location && window.location.hostname) || "").toLowerCase();
+  if (__oawHost === "openaw.org" || __oawHost === "www.openaw.org" || __oawHost === "openaw-preview.aitherium.com") {
+    try {
+      var __existingBar = document.getElementById("aither-constellation-bar");
+      if (__existingBar && __existingBar.parentNode) __existingBar.parentNode.removeChild(__existingBar);
+      if (document.documentElement && document.documentElement.style) {
+        document.documentElement.style.setProperty("--aither-cbar-h", "0px");
+      }
+    } catch (_) {}
+    return;
+  }
+
   var CONSTELLATION_BAR = {
   "version": 1,
   "registry": {
@@ -85,22 +98,33 @@
         "openaw-preview.aitherium.com"
       ],
       "excludePaths": [
+        "/enterprise",
         "/partners",
         "/discord",
         "/nixmas"
       ]
     },
     {
-      "id": "nixmas",
-      "label": "Nixmas",
-      "href": "https://www.openaw.org/nixmas",
+      "id": "enterprise",
+      "label": "Enterprise",
+      "href": "https://www.openaw.org/enterprise",
       "hosts": [
         "openaw.org",
         "www.openaw.org",
         "openaw-preview.aitherium.com"
       ],
       "matchPaths": [
-        "/nixmas"
+        "/enterprise",
+        "/self-host"
+      ]
+    },
+    {
+      "id": "opencopilot",
+      "label": "OpenCopilot",
+      "href": "https://opencopilot.dev/",
+      "hosts": [
+        "opencopilot.dev",
+        "www.opencopilot.dev"
       ]
     },
     {
@@ -230,6 +254,9 @@
       }
     } catch (_) {}
     var host = normHost(window.location ? window.location.hostname : "");
+    if (host === "openaw.org" || host === "openaw-preview.aitherium.com") {
+      return true;
+    }
     var path = String(window.location ? window.location.pathname : "/").toLowerCase();
     if (path === "/os" || path.indexOf("/os/") === 0 || path === "/decide" || path.indexOf("/decide/") === 0) {
       return true;

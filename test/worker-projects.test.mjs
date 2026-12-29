@@ -2149,3 +2149,82 @@ test('Native project onboarding: private isolation, owner upsert, member toggle,
     db.close()
   }
 })
+
+test('Multi-repo workspace API: GET/PUT /api/projects/:slug/repos, project.repos, and private ACL', async () => {
+  const localDb = createSqliteD1()
+  const localEnv = { ...ENV, DB: localDb }
+  const lReq = (method, path, { cookie, body } = {}) => {
+    const headers = { origin: ORIGIN, 'x-openaw-csrf': '1' }
+    if (cookie) headers.cookie = `__Host-oaw_s=${cookie}`
+    if (body !== undefined) headers['content-type'] = 'application/json'
+    return worker.fetch(new Request(`${ORIGIN}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }), localEnv, CTX)
+  }
+  try {
+    await localDb.exec(SCHEMA_SQL)
+    const old = '2024-01-01T00:00:00.000Z'
+    const future = '2029-01-01T00:00:00.000Z'
+    await localDb.batch([
+      localDb.prepare('INSERT INTO users (id, github_id, login, name, gh_created_at) VALUES (?,?,?,?,?)').bind('u_david', 101, 'david', 'David', old),
+      localDb.prepare('INSERT INTO users (id, github_id, login, name, gh_created_at) VALUES (?,?,?,?,?)').bind('u_roger', 102, 'vroger', 'Roger', old),
+      localDb.prepare('INSERT INTO users (id, github_id, login, name, gh_created_at) VALUES (?,?,?,?,?)').bind('u_stranger', 103, 'stranger', 'Stranger', old),
+      localDb.prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?,?,?)').bind(sha256('s_david'), 'u_david', future),
+      localDb.prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?,?,?)').bind(sha256('s_roger'), 'u_roger', future),
+      localDb.prepare('INSERT INTO sessions (id_hash, user_id, expires_at) VALUES (?,?,?)').bind(sha256('s_stranger'), 'u_stranger', future),
+      localDb.prepare("INSERT INTO projects (id, slug, name, description, repo_full_name, visibility, join_policy, position) VALUES ('prj_occ','occupysaas','OccupySaaS','Clean-room SaaS','occupysaas/website','private','invite',1)"),
+      localDb.prepare("INSERT INTO memberships (project_id, user_id, role) VALUES ('prj_occ','u_david','owner')"),
+      localDb.prepare("INSERT INTO memberships (project_id, user_id, role) VALUES ('prj_occ','u_roger','contributor')"),
+    ])
+
+    // 1. Stranger gets 404 on private project /repos
+    const strangerRes = await lReq('GET', '/api/projects/occupysaas/repos', { cookie: 's_stranger' })
+    assert.equal(strangerRes.status, 404)
+
+    // 2. Contributor cannot PUT /repos (403)
+    const rogerPut = await lReq('PUT', '/api/projects/occupysaas/repos', {
+      cookie: 's_roger',
+      body: { repos: ['occupysaas/gidora'] },
+    })
+    assert.equal(rogerPut.status, 403)
+
+    // 3. Owner updates multi-repo list (7 occupysaas repos)
+    const sevenRepos = [
+      { repo: 'occupysaas/website', description: 'OccupySaaS website & target proposals', stack: 'Astro', status: 'active' },
+      { repo: 'occupysaas/zeroauthy', description: 'Clean-room Apache-2.0 Auth0 IdP', stack: 'Go', status: 'v1.0.0' },
+      { repo: 'occupysaas/salescompel', description: 'Clean-room Apache-2.0 Salesforce CRM', stack: 'Go/Postgres', status: 'v0.1.1' },
+      { repo: 'occupysaas/signxline', description: 'Clean-room Apache-2.0 DocuSign eSign', stack: 'Rust', status: 'v0.1.0-rc.2' },
+      { repo: 'occupysaas/gidora', description: 'Clean-room Apache-2.0 Jira issue tracker', stack: 'Go', status: 'v1.0.0-rc.3' },
+      { repo: 'occupysaas/ram-altmans-christmas-song', description: 'Community satire release', stack: 'Media', status: 'active' },
+      { repo: 'occupysaas/we-dug-our-own-grave', description: 'Community campaign repo', stack: 'Web', status: 'active' },
+    ]
+    const putRes = await lReq('PUT', '/api/projects/occupysaas/repos', {
+      cookie: 's_david',
+      body: { primary_repo: 'occupysaas/website', repos: sevenRepos },
+    })
+    assert.equal(putRes.status, 200)
+    const putData = await putRes.json()
+    assert.equal(putData.ok, true)
+    assert.equal(putData.primary_repo, 'occupysaas/website')
+    assert.equal(putData.total, 7)
+    assert.equal(putData.repos[0].primary, true)
+
+    // 4. GET /api/projects/:slug/repos returns all 7 repos with metadata & GitHub URLs
+    const getRes = await lReq('GET', '/api/projects/occupysaas/repos', { cookie: 's_roger' })
+    assert.equal(getRes.status, 200)
+    const getData = await getRes.json()
+    assert.equal(getData.total, 7)
+    assert.ok(getData.repos.some((r) => r.repo === 'occupysaas/gidora' && r.url === 'https://github.com/occupysaas/gidora'))
+    assert.ok(getData.repos.some((r) => r.repo === 'occupysaas/we-dug-our-own-grave'))
+
+    // 5. GET /api/projects/:slug also includes project.repos
+    const projRes = await lReq('GET', '/api/projects/occupysaas', { cookie: 's_roger' })
+    assert.equal(projRes.status, 200)
+    const projData = await projRes.json()
+    assert.equal(projData.project.repos.length, 7)
+  } finally {
+    localDb.close()
+  }
+})

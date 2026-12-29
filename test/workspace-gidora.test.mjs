@@ -588,6 +588,84 @@ test("Issues GET/POST/PATCH private-Space ACL + 4 MCP tools read/write scope gat
     assert.equal(mcpBind.binding.configured, true);
 
     assert.equal(await handleGidoraMcpTool("unrelated_tool", {}, mcpCtx(lead)), null);
+
+    // Lead-only POST /api/projects/:slug/gidora/sync (batch upsert + idempotent re-sync)
+    const contribSync = await h.call("POST", "/api/projects/eng-core/gidora/sync", {
+      user: contrib,
+      body: { issues: [] }
+    });
+    assert.equal(contribSync.status, 403);
+
+    const batchRes = await h.call("POST", "/api/projects/eng-core/gidora/sync", {
+      user: lead,
+      body: {
+        issues: [
+          {
+            issue_key: "GID-349",
+            summary: "A28: More commands of jira-cli",
+            labels: ["gidora", "help wanted", "path"],
+            external_url: "https://github.com/occupysaas/gidora/issues/349"
+          },
+          {
+            issue_key: "ZA-210",
+            summary: "keys: published JWKS omits alg",
+            labels: ["zeroauthy", "bug", "claimed"],
+            external_url: "https://github.com/occupysaas/zeroauthy/issues/210"
+          }
+        ]
+      }
+    });
+    assert.equal(batchRes.status, 200);
+    assert.equal(batchRes.data.synced, 2);
+    assert.equal(batchRes.data.created, 2);
+    assert.equal(batchRes.data.updated, 0);
+
+    // Re-running batch sync is idempotent (updates existing rows, 0 new rows)
+    const batchRes2 = await h.call("POST", "/api/projects/eng-core/gidora/sync", {
+      user: lead,
+      body: {
+        issues: [
+          {
+            issue_key: "GID-349",
+            summary: "A28: More commands of jira-cli (updated)",
+            labels: ["gidora", "path"],
+            external_url: "https://github.com/occupysaas/gidora/issues/349"
+          }
+        ]
+      }
+    });
+    assert.equal(batchRes2.status, 200);
+    assert.equal(batchRes2.data.created, 0);
+    assert.equal(batchRes2.data.updated, 1);
+
+    const syncedList = await h.call("GET", "/api/projects/eng-core/gidora/issues?q=GID-349", { user: member });
+    assert.equal(syncedList.status, 200);
+    assert.equal(syncedList.data.issues.length, 1);
+    assert.equal(syncedList.data.issues[0].external_url, "https://github.com/occupysaas/gidora/issues/349");
+
+    // GitHub repos sync pulls open issues and skips PRs
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async (url) => {
+      assert.match(String(url), /api\.github\.com\/repos\/occupysaas\/signxline\/issues/);
+      return new Response(JSON.stringify([
+        { number: 109, title: "Flaky test", html_url: "https://github.com/occupysaas/signxline/issues/109", labels: [{ name: "bug" }], user: { login: "tom" } },
+        { number: 110, title: "A PR not an issue", pull_request: { url: "https://api.github.com/repos/occupysaas/signxline/pulls/110" } }
+      ]), { status: 200 });
+    };
+    try {
+      const ghSync = await h.call("POST", "/api/projects/eng-core/gidora/sync", {
+        user: lead,
+        body: { repos: ["occupysaas/signxline"] }
+      });
+      assert.equal(ghSync.status, 200);
+      assert.equal(ghSync.data.synced, 1);
+      assert.deepEqual(ghSync.data.repos_checked, ["occupysaas/signxline"]);
+      const sxRow = await h.call("GET", "/api/projects/eng-core/gidora/issues?q=SX-109", { user: member });
+      assert.equal(sxRow.data.issues.length, 1);
+      assert.equal(sxRow.data.issues[0].issue_type, "bug");
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   } finally {
     db.close();
   }

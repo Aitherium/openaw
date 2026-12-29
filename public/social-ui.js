@@ -31,6 +31,10 @@
     return `<div class="av" style="${s}">${defaultEsc(label)}</div>`;
   };
 
+  function toolSvg(d) {
+    return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  }
+
   async function defaultApiFetch(method, path, body) {
     const opt = {
       method,
@@ -1050,10 +1054,1848 @@
   }
 
   /* =====================================================================
-   * 4. DIRECT MESSAGES SPLIT-PANE MODAL: openDmsModal(initialPeerLogin)
+   * 4. DIRECT MESSAGES: full-page Messenger + modal fallback
    * ===================================================================== */
+  function linkifyDmBody(raw) {
+    const escaped = esc(String(raw == null ? "" : raw));
+    return escaped.replace(/(https?:\/\/[^\s<>"']+)/g, (m) => {
+      const clean = m.replace(/[),.;:!?]+$/, "");
+      const trail = m.slice(clean.length);
+      return `<a href="${clean}" target="_blank" rel="noopener noreferrer" class="oaw-msgr-link">${clean}</a>${trail}`;
+    });
+  }
+
+  function isGroupConv(c) {
+    return Boolean(c && (c.is_group || c.isGroup || (Array.isArray(c.members) && c.members.length > 2)));
+  }
+
+  function convMembersList(c) {
+    return Array.isArray(c && c.members) ? c.members : [];
+  }
+
+  function convTitleOf(c) {
+    if (!c) return "Conversation";
+    if (isGroupConv(c)) {
+      const explicit = String(c.title || "").trim();
+      if (explicit) return explicit;
+      const mems = convMembersList(c).map((m) => "@" + cleanHandle(m.login || "")).filter((x) => x.length > 1);
+      return mems.length ? mems.slice(0, 3).join(", ") : "Group Chat";
+    }
+    return nameOf(c.peer) || loginOf(c.peer) || String(c.peer_login || "user");
+  }
+
+  function groupAvatarHtml(size) {
+    const px = Number(size) || 32;
+    const ic = Math.max(13, Math.round(px * 0.52));
+    return `<span class="oaw-group-av" style="width:${px}px;height:${px}px" aria-hidden="true"><svg width="${ic}" height="${ic}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>`;
+  }
+
+  function roomCamSvg(size) {
+    const px = Number(size) || 14;
+    return `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>`;
+  }
+
+  let _activeMessengerCleanup = null;
+
+  function mountMessengerView(mountEl, opts) {
+    if (!mountEl) return () => {};
+    if (typeof _activeMessengerCleanup === "function") {
+      try { _activeMessengerCleanup(); } catch (_) {}
+      _activeMessengerCleanup = null;
+    }
+    const cfg = opts || {};
+    const me = getMe();
+    if (!me) {
+      mountEl.innerHTML =
+        '<div class="oaw-msgr-shell"><div class="oaw-msgr-empty-gate">' +
+          '<h2>✉ openAW Messenger</h2>' +
+          '<p>Sign in with your free openAW / Aionyn account to message collaborators and teammates directly.</p>' +
+          '<button type="button" class="btn primary" data-mact="signin">Sign in to open Messenger</button>' +
+        '</div></div>';
+      const btn = mountEl.querySelector('[data-mact="signin"]');
+      if (btn) btn.onclick = () => { if (cfg.onSignIn) cfg.onSignIn(); else requireSignIn("direct messages"); };
+      return () => {};
+    }
+
+    let alive = true;
+    let msgPollTimer = null;
+    let listPollTimer = null;
+    const myLogin = String(me.login || "").toLowerCase();
+    const myId = String(me.id || "");
+    const initialOnline = Array.isArray(cfg.onlineLogins)
+      ? cfg.onlineLogins.map((x) => cleanHandle(x).toLowerCase()).filter((x) => x && x !== myLogin)
+      : [];
+    const onlineSet = new Set(initialOnline);
+
+    const st = {
+      conversations: [],
+      loadingList: true,
+      activeId: null,
+      railTab: cfg.initialTab || "chats",
+      activeRoom: cfg.initialRoom && cfg.initialRoom.slug
+        ? {
+            slug: String(cfg.initialRoom.slug).toLowerCase(),
+            name: String(cfg.initialRoom.name || cfg.initialRoom.slug),
+            roomId: String(cfg.initialRoom.roomId || ""),
+            startWizard: Boolean(cfg.initialRoom.startWizard),
+          }
+        : null,
+      messages: [],
+      loadingMsgs: false,
+      query: "",
+      draft: "",
+      starting: false,
+      sending: false,
+      error: "",
+      spaceMembers: [],
+      profiles: [],
+      profilesLoaded: false,
+      rooms: [],
+      meetings: [],
+      workspaces: Array.isArray(cfg.workspaces) ? cfg.workspaces : [],
+      groupOpen: false,
+      groupTitle: "Team Chat",
+      groupSelected: new Set(),
+      groupCustomInput: "",
+      groupCreating: false,
+      unreadIds: new Set(),
+      hasNewBelow: false,
+      lastRenderedMsgKey: "",
+    };
+
+    const cleanup = () => {
+      alive = false;
+      if (msgPollTimer) { clearInterval(msgPollTimer); msgPollTimer = null; }
+      if (listPollTimer) { clearInterval(listPollTimer); listPollTimer = null; }
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+    _activeMessengerCleanup = cleanup;
+
+    function isConnected() {
+      if (!alive || !mountEl || !mountEl.isConnected) {
+        cleanup();
+        return false;
+      }
+      return true;
+    }
+
+    function activeConv() {
+      return st.conversations.find((c) => String(c.id) === String(st.activeId)) || null;
+    }
+
+    function buildQuickPeople() {
+      const seen = new Set();
+      const people = [];
+      for (const l of onlineSet) {
+        if (!l || l === myLogin || seen.has(l)) continue;
+        seen.add(l);
+        people.push({ login: l, name: l, online: true });
+      }
+      for (const m of st.spaceMembers) {
+        const l = cleanHandle(m.login || "").toLowerCase();
+        if (!l || l === myLogin || seen.has(l)) continue;
+        seen.add(l);
+        people.push({ login: l, name: m.name || l, online: onlineSet.has(l), role: m.role || "" });
+      }
+      for (const c of st.conversations) {
+        if (!isGroupConv(c)) {
+          const l = cleanHandle(loginOf(c.peer) || c.peer_login || "").toLowerCase();
+          if (l && l !== myLogin && !seen.has(l)) {
+            seen.add(l);
+            people.push({ login: l, name: nameOf(c.peer) || l, online: onlineSet.has(l) });
+          }
+        }
+      }
+      for (const pr of st.profiles) {
+        const l = cleanHandle(pr.login || "").toLowerCase();
+        if (!l || l === myLogin || seen.has(l)) continue;
+        seen.add(l);
+        people.push({ login: l, name: pr.name || l, online: onlineSet.has(l) });
+      }
+      const q = st.query.trim().replace(/^@+/, "").toLowerCase();
+      if (q) {
+        return people.filter((p) => p.login.includes(q) || String(p.name || "").toLowerCase().includes(q));
+      }
+      return people.slice(0, 18);
+    }
+
+    function renderGroupCreatorHtml() {
+      if (!st.groupOpen) return "";
+      const candidates = buildQuickPeople();
+      const pickedArr = Array.from(st.groupSelected);
+      let h = '<div class="oaw-group-creator">';
+      h += '<div class="oaw-group-creator-head"><span>New Group Chat</span><button type="button" class="oaw-dock-ibtn" data-mact="group-close" title="Close" style="width:22px;height:22px">✕</button></div>';
+      h += `<input type="text" class="oaw-soc-input" name="msgr_group_title" value="${esc(st.groupTitle)}" placeholder="Group name (e.g. Team Chat)" autocomplete="off" style="padding:6px 9px;font-size:12px">`;
+      h += '<div class="oaw-group-add-row">';
+      h += `<input type="text" class="oaw-soc-input" name="msgr_group_add" value="${esc(st.groupCustomInput)}" placeholder="Add @login…" autocomplete="off">`;
+      h += '<button type="button" class="btn sm" data-mact="group-add-login">Add</button>';
+      h += "</div>";
+      const chipSet = new Set(pickedArr);
+      for (const p of candidates) chipSet.add(p.login);
+      const chipList = Array.from(chipSet).slice(0, 20);
+      if (chipList.length) {
+        h += '<div class="oaw-group-chips">';
+        for (const l of chipList) {
+          const on = st.groupSelected.has(l);
+          h += `<button type="button" class="oaw-group-chip${on ? " is-picked" : ""}" data-mact="group-pick" data-login="${esc(l)}">${on ? "✓ " : "+ "}@${esc(l)}</button>`;
+        }
+        h += "</div>";
+      }
+      h += '<div class="oaw-group-foot">';
+      h += `<span class="oaw-group-creator-sub">${pickedArr.length >= 2 ? `${pickedArr.length} teammates selected` : `Pick ${2 - pickedArr.length} more teammate${pickedArr.length === 1 ? "" : "s"}`}</span>`;
+      h += `<button type="button" class="btn sm primary" data-mact="group-create"${pickedArr.length < 2 || st.groupCreating ? " disabled" : ""}>${st.groupCreating ? "Creating…" : "Create Group"}</button>`;
+      h += "</div></div>";
+      return h;
+    }
+
+    function renderCompanyRoomsHtml() {
+      const activeRooms = Array.isArray(st.rooms) ? st.rooms : [];
+      const wsList = Array.isArray(st.workspaces) ? st.workspaces : [];
+      const seenSlugs = new Set();
+      const rows = [];
+      for (const r of activeRooms) {
+        const slug = String(r.project_slug || r.workspace_slug || r.slug || "").toLowerCase();
+        if (!slug) continue;
+        seenSlugs.add(slug);
+        const wsName = String(r.project_name || r.workspace_name || slug);
+        const title = String(r.title || r.name || (wsName + " Room"));
+        const cnt = Number(r.active_participants || r.participant_count || r.active_count || (Array.isArray(r.participants) ? r.participants.length : 0) || 0);
+        rows.push({ slug, roomId: r.id || "", title, sub: `s/${slug}` + (cnt > 0 ? ` · ${cnt} live` : " · Live Room"), live: true });
+      }
+      for (const w of wsList) {
+        const slug = String(w.slug || "").toLowerCase();
+        if (!slug || seenSlugs.has(slug)) continue;
+        seenSlugs.add(slug);
+        rows.push({ slug, roomId: "", title: String(w.name || slug), sub: `s/${slug} · Webcam, 3D & Whiteboard`, live: false });
+      }
+      if (!rows.length && !st.meetings.length) return "";
+      let h = "";
+      if (rows.length) {
+        h += '<div class="oaw-msgr-section">';
+        h += '<div class="oaw-msgr-sec-lbl">Company Rooms · In Messenger</div>';
+        h += '<div class="oaw-room-list">';
+        for (const rm of rows.slice(0, 6)) {
+          const isCurRoom = Boolean(st.activeRoom && st.activeRoom.slug === rm.slug);
+          h += `<button type="button" class="oaw-room-row${isCurRoom ? " is-on" : ""}" data-mact="open-room" data-slug="${esc(rm.slug)}" data-name="${esc(rm.title)}" data-rid="${esc(rm.roomId)}">`;
+          h += `<span class="oaw-room-ic">${roomCamSvg(14)}</span>`;
+          h += `<span class="oaw-room-meta"><b>${esc(rm.title)}</b><span>${rm.live ? '<span class="oaw-msgr-dot" style="margin-right:4px;vertical-align:middle"></span>' : ""}${esc(rm.sub)}</span></span>`;
+          h += `<span class="oaw-room-cta">${isCurRoom ? "Live" : (rm.live ? "Join" : "Open")}</span>`;
+          h += "</button>";
+        }
+        h += "</div></div>";
+      }
+      if (st.meetings.length) {
+        h += '<div class="oaw-msgr-section">';
+        h += '<div class="oaw-msgr-sec-lbl">Upcoming Meetings</div>';
+        h += '<div class="oaw-room-list">';
+        for (const ev of st.meetings.slice(0, 4)) {
+          const evSlug = String(ev.project_slug || cfg.spaceSlug || (st.workspaces[0] && st.workspaces[0].slug) || "openaw").toLowerCase();
+          const dt = formatEventDateParts(ev.starts_at);
+          h += '<div class="oaw-meet-row">';
+          h += `<button type="button" class="oaw-room-row" style="flex:1;min-width:0" data-mact="open-room" data-slug="${esc(evSlug)}" data-name="${esc(ev.title || evSlug)}" data-rid="">`;
+          h += `<span class="oaw-room-ic">${toolSvg('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>')}</span>`;
+          h += `<span class="oaw-room-meta"><b>${esc(ev.title || "Scheduled Meeting")}</b><span>${esc((dt.mon ? dt.mon + " " + dt.day + " · " + dt.time : "Scheduled") + " · s/" + evSlug)}</span></span>`;
+          h += '<span class="oaw-room-cta">Join</span>';
+          h += "</button>";
+          if (ev.id) h += `<a class="oaw-meet-ics" href="/api/events/${encodeURIComponent(ev.id)}/ics" download title="Download .ics invite">.ics</a>`;
+          h += "</div>";
+        }
+        h += "</div></div>";
+      }
+      return h;
+    }
+
+    function renderRailHtml() {
+      const q = st.query.trim().replace(/^@+/, "").toLowerCase();
+      if (st.railTab === "people") {
+        const rows = (st.profiles || []).filter((pr) => {
+          const l = String(pr.login || "").toLowerCase();
+          if (!l || l === myLogin) return false;
+          if (!q) return true;
+          const hay = `${l} ${pr.name || ""} ${pr.headline || ""} ${(Array.isArray(pr.skills) ? pr.skills.join(" ") : "")}`.toLowerCase();
+          return hay.includes(q);
+        });
+        let hp = '<div class="oaw-msgr-sec-lbl" style="padding:10px 12px 4px">People &amp; Skills Directory' + (rows.length ? ` (${rows.length})` : "") + "</div>";
+        hp += '<div class="oaw-msgr-list">';
+        if (!st.profilesLoaded) {
+          hp += '<div class="oaw-soc-empty">Loading people &amp; skills…</div>';
+        } else if (!rows.length) {
+          hp += '<div class="oaw-soc-empty">No matching people. Try another name, @handle, or skill.</div>';
+        } else {
+          for (const pr of rows.slice(0, 80)) {
+            const pl = cleanHandle(pr.login || "");
+            const rawName = String(pr.name || "").trim();
+            const normName = rawName.replace(/^@+/, "");
+            const showDistinctName = Boolean(normName && normName.toLowerCase() !== pl.toLowerCase());
+            const isOnline = onlineSet.has(pl.toLowerCase());
+            const sub = (pr.headline && String(pr.headline).trim())
+              || (Array.isArray(pr.skills) && pr.skills.length ? pr.skills.slice(0, 3).join(" · ") : "openAW member");
+            hp += '<div class="oaw-person-row" style="padding:8px 10px">';
+            hp += `<button type="button" class="oaw-msgr-av-wrap" style="border:0;background:transparent;padding:0;cursor:pointer" data-mact="profile" data-login="${esc(pl)}" title="View @${esc(pl)}'s profile">${avatar(pl, 32)}${isOnline ? '<span class="oaw-msgr-av-dot"></span>' : ""}</button>`;
+            hp += '<div class="oaw-person-meta">';
+            hp += `<button type="button" class="oaw-person-name" style="border:0;background:transparent;padding:0;text-align:left;cursor:pointer;color:var(--ink)" data-mact="profile" data-login="${esc(pl)}">` +
+              (showDistinctName ? `${esc(rawName)} <span class="oaw-person-handle">@${esc(pl)}</span>` : `@${esc(pl)}`) + "</button>";
+            hp += `<span class="oaw-person-sub">${esc(sub)}</span>`;
+            hp += "</div>";
+            hp += `<button type="button" class="oaw-person-dm" data-mact="quick-dm" data-login="${esc(pl)}">DM</button>`;
+            hp += "</div>";
+          }
+        }
+        hp += "</div>";
+        return hp;
+      }
+      if (st.railTab === "rooms") {
+        let hr = renderCompanyRoomsHtml();
+        if (!hr) {
+          hr = '<div class="oaw-soc-empty" style="padding:18px 12px">No live Company Rooms or scheduled meetings yet.<br><br><button type="button" class="btn sm primary" data-mact="new-meeting">+ Start or Schedule Room</button></div>';
+        }
+        return hr;
+      }
+      const filteredConvs = q
+        ? st.conversations.filter((c) => {
+            const title = convTitleOf(c).toLowerCase();
+            const pl = (loginOf(c.peer) || String(c.peer_login || "")).toLowerCase();
+            const memHay = convMembersList(c).map((m) => String(m.login || "") + " " + String(m.name || "")).join(" ").toLowerCase();
+            const prev = String(typeof c.last_message === "string" ? c.last_message : (c.last_message && c.last_message.body) || "").toLowerCase();
+            return title.includes(q) || pl.includes(q) || memHay.includes(q) || prev.includes(q);
+          })
+        : st.conversations;
+
+      const people = buildQuickPeople();
+      let h = renderGroupCreatorHtml();
+      h += renderCompanyRoomsHtml();
+      if (people.length) {
+        const spaceLbl = cfg.spaceName ? `In ${cfg.spaceName}` : "Online & Team";
+        h += '<div class="oaw-msgr-section">';
+        h += `<div class="oaw-msgr-sec-lbl">${esc(spaceLbl)} · 1-click DM</div>`;
+        h += '<div class="oaw-msgr-people">';
+        for (const p of people.slice(0, 12)) {
+          h += `<button type="button" class="oaw-msgr-person-chip${p.online ? " online" : ""}" data-mact="quick-dm" data-login="${esc(p.login)}" title="Direct message @${esc(p.login)}">`;
+          h += `<span class="oaw-msgr-dot"></span><span>@${esc(p.login)}</span>`;
+          h += "</button>";
+        }
+        h += "</div></div>";
+      }
+
+      h += '<div class="oaw-msgr-sec-lbl" style="padding:10px 12px 4px">Conversations' + (st.conversations.length ? ` (${st.conversations.length})` : "") + "</div>";
+      h += '<div class="oaw-msgr-list">';
+      if (st.loadingList) {
+        h += '<div class="oaw-soc-empty">Loading conversations…</div>';
+      } else if (!filteredConvs.length) {
+        h += q
+          ? `<div class="oaw-soc-empty">No existing chat matching “${esc(q)}”. Press <b>Start</b> above to message <b>@${esc(q)}</b>.</div>`
+          : '<div class="oaw-soc-empty">No messages yet. Click a teammate above, start a <b>+ Group</b>, or type any @login.</div>';
+      } else {
+        for (const c of filteredConvs) {
+          const grp = isGroupConv(c);
+          const peerLogin = loginOf(c.peer) || String(c.peer_login || "user");
+          const title = convTitleOf(c);
+          const memCount = convMembersList(c).length || Number(c.member_count || 0);
+          const isOn = String(c.id) === String(st.activeId);
+          const isOnline = !grp && onlineSet.has(peerLogin.toLowerCase());
+          const hasUnread = !isOn && st.unreadIds.has(String(c.id));
+          const rawPrev =
+            typeof c.last_message === "string"
+              ? c.last_message
+              : c.last_message && c.last_message.body
+                ? c.last_message.body
+                : "";
+          const prevSender = (c.last_sender_login || (c.last_message && c.last_message.sender_login) || "").trim();
+          const preview = rawPrev ? ((grp && prevSender ? "@" + prevSender + ": " : "") + rawPrev) : "";
+          h += `<button type="button" class="oaw-dm-conv${isOn ? " on" : ""}${hasUnread ? " unread" : ""}" data-mact="select" data-cid="${esc(c.id)}">`;
+          h += grp
+            ? `<div class="oaw-msgr-av-wrap">${groupAvatarHtml(34)}</div>`
+            : `<div class="oaw-msgr-av-wrap">${avatar(peerLogin, 34)}${isOnline ? '<span class="oaw-msgr-av-dot" title="Online"></span>' : ""}</div>`;
+          h += '<div class="oaw-dm-conv-meta">';
+          h += '<div class="oaw-dm-conv-top">';
+          h += `<span class="oaw-dm-conv-name">${esc(title)}</span>`;
+          if (grp && memCount > 0) h += `<span class="oaw-group-badge">${memCount}</span>`;
+          h += `<span class="oaw-soc-time">${esc(ago(c.last_message_at || c.updated_at))}</span>`;
+          h += "</div>";
+          h += `<span class="oaw-dm-conv-prev">${esc(preview || (grp ? `${memCount || 2} members` : ("@" + peerLogin)))}</span>`;
+          h += "</div>";
+          if (hasUnread) h += '<span class="oaw-msgr-unread-dot" aria-label="New message"></span>';
+          h += "</button>";
+        }
+      }
+      h += "</div>";
+      return h;
+    }
+
+    function renderStreamHtml(cur) {
+      if (!cur) {
+        return '<div class="oaw-soc-empty" style="margin:auto;max-width:360px">Pick a conversation on the left, create a <b>+ Group</b>, join a <b>Company Room</b>, or type a <b>@login</b> to start messaging.</div>';
+      }
+      const grp = isGroupConv(cur);
+      const peerLogin = loginOf(cur.peer) || String(cur.peer_login || "user");
+      if (st.error) return `<div class="oaw-soc-err">${esc(st.error)}</div>`;
+      if (st.loadingMsgs) return '<div class="oaw-soc-empty" style="margin:auto">Loading conversation…</div>';
+      if (!st.messages.length) {
+        return grp
+          ? `<div class="oaw-soc-empty" style="margin:auto">Start of group chat <b>${esc(convTitleOf(cur))}</b>. Say hello to the team below!</div>`
+          : `<div class="oaw-soc-empty" style="margin:auto">Start of your direct conversation with <b>@${esc(peerLogin)}</b>. Say hello below!</div>`;
+      }
+      let h = "";
+      let prevSender = "";
+      let prevTs = 0;
+      for (const m of st.messages) {
+        const senderLogin = String(m.sender_login || loginOf(m.sender) || "").toLowerCase();
+        const senderName = String(m.sender_name || nameOf(m.sender) || senderLogin || "user");
+        const isMine =
+          !!m.is_me ||
+          !!m.is_mine ||
+          (myId && String(m.sender_id || "") === myId) ||
+          (myLogin && senderLogin === myLogin);
+        const ts = Date.parse(m.created_at || "") || 0;
+        const grouped = !grp && prevSender === senderLogin && prevTs > 0 && ts > 0 && (ts - prevTs) < 240000;
+        prevSender = senderLogin;
+        prevTs = ts;
+        const authorLbl = isMine ? "You" : (grp && senderLogin ? "@" + senderLogin : senderName);
+        h += `<div class="oaw-msgr-msg${isMine ? " mine" : ""}${grouped ? " grouped" : ""}">`;
+        if (!grouped) {
+          h += '<div class="oaw-msgr-msg-head">';
+          h += `<span class="oaw-msgr-msg-author">${esc(authorLbl)}</span>`;
+          h += `<span class="oaw-soc-time">${esc(ago(m.created_at))}</span>`;
+          h += "</div>";
+        }
+        h += `<div class="oaw-dm-msg-body">${linkifyDmBody(m.body || "")}</div>`;
+        h += "</div>";
+      }
+      return h;
+    }
+
+    function renderThreadHeadHtml(cur) {
+      if (!cur) return "";
+      if (isGroupConv(cur)) {
+        const mems = convMembersList(cur);
+        const memCount = mems.length || Number(cur.member_count || 0);
+        const memPreview = mems.map((m) => "@" + cleanHandle(m.login || "")).filter((x) => x.length > 1).join(", ");
+        return (
+          '<button type="button" class="btn sm oaw-dm-back" data-mact="back">←</button>' +
+          `<div class="oaw-msgr-av-wrap">${groupAvatarHtml(32)}</div>` +
+          `<div class="oaw-msgr-peer-meta"><b>${esc(convTitleOf(cur))}</b><div class="oaw-msgr-peer-sub"><span class="oaw-group-badge">${memCount || 2} members</span>${memPreview ? `<span class="oaw-soc-time" style="overflow:hidden;text-overflow:ellipsis">${esc(memPreview)}</span>` : ""}</div></div>`
+        );
+      }
+      const peerLogin = loginOf(cur.peer) || String(cur.peer_login || "user");
+      const peerName = nameOf(cur.peer) || peerLogin;
+      const isOnline = onlineSet.has(peerLogin.toLowerCase());
+      return (
+        '<button type="button" class="btn sm oaw-dm-back" data-mact="back">←</button>' +
+        `<div class="oaw-msgr-av-wrap">${avatar(peerLogin, 32)}${isOnline ? '<span class="oaw-msgr-av-dot"></span>' : ""}</div>` +
+        `<div class="oaw-msgr-peer-meta"><b>${esc(peerName)}</b><div class="oaw-msgr-peer-sub"><button type="button" class="oaw-soc-handle" data-mact="profile" data-login="${esc(peerLogin)}">@${esc(peerLogin)}</button>${isOnline ? '<span class="chip g" style="font-size:10px;padding:0 6px">online</span>' : ""}</div></div>` +
+        `<button type="button" class="btn sm" data-mact="profile" data-login="${esc(peerLogin)}" style="flex:none">Profile</button>`
+      );
+    }
+
+    function patchRailOnly() {
+      const railBody = mountEl.querySelector("#oawMsgrRailBody");
+      if (railBody) railBody.innerHTML = renderRailHtml();
+    }
+
+    function patchStreamOnly(forceScrollBottom) {
+      const cur = activeConv();
+      const stream = mountEl.querySelector("#oawMsgrStream");
+      if (!stream) return;
+      const nearBottom = (stream.scrollHeight - stream.scrollTop - stream.clientHeight) < 88;
+      stream.innerHTML = renderStreamHtml(cur);
+      if (forceScrollBottom || nearBottom) {
+        stream.scrollTop = stream.scrollHeight;
+        st.hasNewBelow = false;
+      } else {
+        st.hasNewBelow = true;
+      }
+      const jump = mountEl.querySelector("#oawMsgrJump");
+      if (jump) jump.hidden = !st.hasNewBelow;
+    }
+
+    function renderFull(optsRender) {
+      if (!isConnected()) return;
+      const cur = activeConv();
+      const peerLogin = cur ? (loginOf(cur.peer) || String(cur.peer_login || "user")) : "";
+      const backLabel = cfg.spaceName ? `← ${cfg.spaceName}` : "← Back";
+
+      let h = `<div class="oaw-msgr-shell${(cur || st.activeRoom) ? " has-active" : ""}">`;
+      h += '<header class="oaw-msgr-head">';
+      h += '<div class="oaw-msgr-head-left">';
+      if (typeof cfg.onBack === "function") {
+        h += `<button type="button" class="btn sm" data-mact="exit">${esc(backLabel)}</button>`;
+      }
+      const rtMeta = typeof cfg.getRealtimeMeta === "function" ? cfg.getRealtimeMeta() : null;
+      const liveLbl = rtMeta
+        ? (rtMeta.modeLabel + (rtMeta.onlineCount > 0 ? ` · ${rtMeta.onlineCount} online` : ""))
+        : "LIVE";
+      const bellSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:4px"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
+      h += `<div class="oaw-msgr-title"><h2>Messenger</h2><span class="chip i" style="font-size:10px;padding:1px 6px">Aionyn</span><span class="oaw-msgr-live-pill"><span class="oaw-msgr-dot"></span>${esc(liveLbl)}</span></div>`;
+      h += "</div>";
+      h += '<div class="oaw-msgr-head-actions">';
+      if (rtMeta) {
+        h += `<button type="button" class="btn sm${rtMeta.alertsOn ? " is-on" : ""}" data-act="togglealerts" title="${rtMeta.alertsOn ? "Desktop alerts active" : "Enable desktop alerts"}">${bellSvg}${rtMeta.alertsOn ? "Alerts On" : "Alerts"}</button>`;
+        if (rtMeta.relay && rtMeta.relay.enabled) {
+          h += `<button type="button" class="btn sm" data-act="openrelaymodal" title="AitherRelay bridge">⇄ Relay: ${esc(rtMeta.relay.roomId)}</button>`;
+        } else if (rtMeta.relay && rtMeta.relay.canConfigure) {
+          h += '<button type="button" class="btn sm" data-act="openrelaymodal" title="Bind an AitherRelay room">⇄ Bind AitherRelay</button>';
+        }
+      }
+      h += '<button type="button" class="btn sm" data-act="theme" title="Switch openAW theme">Theme</button>';
+      h += '<button type="button" class="btn sm" data-mact="copylink" title="Copy direct Messenger URL">Copy Link</button>';
+      h += '<button type="button" class="btn sm" data-mact="refresh" title="Refresh now">↻</button>';
+      h += "</div></header>";
+
+      h += '<div class="oaw-msgr-grid">';
+      h += '<aside class="oaw-msgr-rail">';
+      h += '<div class="oaw-dock-tabs" role="tablist" aria-label="Messenger sections" style="padding:6px 8px 0">' +
+        `<button type="button" role="tab" class="oaw-dock-tab${st.railTab === "chats" ? " on" : ""}" data-mact="rail-tab" data-tab="chats">Chats${st.conversations.length ? " (" + st.conversations.length + ")" : ""}</button>` +
+        `<button type="button" role="tab" class="oaw-dock-tab${st.railTab === "rooms" ? " on" : ""}" data-mact="rail-tab" data-tab="rooms">Rooms${st.rooms.length ? " (" + st.rooms.length + ")" : ""}</button>` +
+        `<button type="button" role="tab" class="oaw-dock-tab${st.railTab === "people" ? " on" : ""}" data-mact="rail-tab" data-tab="people">People${st.profiles.length ? " (" + st.profiles.length + ")" : ""}</button>` +
+        "</div>";
+      h += '<form class="oaw-dm-new" data-mform="start">';
+      const searchPh = st.railTab === "people" ? "Search people, @handle, skills…" : "Search or DM (@login)…";
+      h += `<input type="text" class="oaw-soc-input" name="new_peer" value="${esc(st.query)}" placeholder="${esc(searchPh)}" autocomplete="off" aria-label="Search conversations, people, or enter username">`;
+      h += `<button type="submit" class="btn sm primary"${st.starting ? " disabled" : ""}>${st.starting ? "…" : "Start"}</button>`;
+      h += `<button type="button" class="oaw-group-btn${st.groupOpen ? " is-on" : ""}" data-mact="group-toggle" title="Create multi-person group chat">+ Group</button>`;
+      h += `<button type="button" class="oaw-group-btn${st.activeRoom && st.activeRoom.startWizard ? " is-on" : ""}" data-mact="new-meeting" title="Start or schedule a Company Room meeting">+ Meet</button>`;
+      h += "</form>";
+      h += `<div class="oaw-msgr-rail-body" id="oawMsgrRailBody">${renderRailHtml()}</div>`;
+      h += "</aside>";
+
+      h += '<section class="oaw-msgr-thread">';
+      if (st.activeRoom) {
+        h += '<div class="oaw-msgr-room-wrap" id="oawMsgrRoomMount"></div>';
+      } else {
+        if (cur) {
+          h += `<div class="oaw-dm-pane-head" id="oawMsgrThreadHead">${renderThreadHeadHtml(cur)}</div>`;
+        }
+        h += `<div class="oaw-dm-stream oaw-msgr-stream" id="oawMsgrStream">${renderStreamHtml(cur)}</div>`;
+        h += '<button type="button" class="oaw-msgr-jump" id="oawMsgrJump" data-mact="jump-bottom" hidden>↓ New messages</button>';
+        if (cur) {
+          const composePlaceholder = isGroupConv(cur)
+            ? `Message ${convTitleOf(cur)}… (Enter to send, Shift+Enter for new line)`
+            : `Message @${peerLogin}… (Enter to send, Shift+Enter for new line)`;
+          h += '<form class="oaw-dm-compose oaw-msgr-compose" data-mform="send">';
+          h += `<textarea class="oaw-soc-textarea" name="dm_body" rows="1" placeholder="${esc(composePlaceholder)}">${esc(st.draft)}</textarea>`;
+          h += `<button type="submit" class="btn sm primary"${st.sending ? " disabled" : ""}>${st.sending ? "…" : "Send"}</button>`;
+          h += "</form>";
+        }
+      }
+      h += "</section></div></div>";
+
+      mountEl.innerHTML = h;
+      if (st.activeRoom) {
+        const roomMount = mountEl.querySelector("#oawMsgrRoomMount");
+        if (roomMount && global.OpenAWWorkspaceSwarms && typeof global.OpenAWWorkspaceSwarms.mountSwarmsCompute === "function") {
+          const rm = st.activeRoom;
+          global.OpenAWWorkspaceSwarms.mountSwarmsCompute(roomMount, {
+            slug: rm.slug,
+            projectName: rm.name || rm.slug,
+            signedIn: true,
+            initialSubtab: "rooms",
+            focusedRoom: true,
+            initialRoomId: rm.roomId || "",
+            startWizard: Boolean(rm.startWizard),
+            onOpenSpace: typeof cfg.onOpenRoom === "function"
+              ? () => { cleanup(); cfg.onOpenRoom(rm.slug, rm.roomId || ""); }
+              : null,
+          });
+        }
+      }
+      const stream = mountEl.querySelector("#oawMsgrStream");
+      if (stream) stream.scrollTop = stream.scrollHeight;
+      const wantFocus = optsRender && optsRender.focus;
+      if (wantFocus === "dm_body") {
+        const ta = mountEl.querySelector('textarea[name="dm_body"]');
+        if (ta) ta.focus();
+      } else if (wantFocus === "new_peer") {
+        const inp = mountEl.querySelector('input[name="new_peer"]');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      }
+    }
+
+    async function loadSpaceMembers() {
+      if (!cfg.spaceSlug) return;
+      try {
+        const res = await apiFetch("GET", `/api/projects/${encodeURIComponent(cfg.spaceSlug)}/members`);
+        if (!isConnected()) return;
+        st.spaceMembers = Array.isArray(res && res.members) ? res.members : [];
+        patchRailOnly();
+      } catch (_) {}
+    }
+
+    async function loadMyRooms() {
+      try {
+        const [roomRes, evRes] = await Promise.all([
+          apiFetch("GET", "/api/my/rooms").catch(() => null),
+          apiFetch("GET", "/api/events?limit=12").catch(() => null),
+        ]);
+        if (!isConnected()) return;
+        if (roomRes && Array.isArray(roomRes.rooms)) st.rooms = roomRes.rooms;
+        if (roomRes && Array.isArray(roomRes.workspaces) && roomRes.workspaces.length) st.workspaces = roomRes.workspaces;
+        else if (roomRes && Array.isArray(roomRes.projects) && roomRes.projects.length) st.workspaces = roomRes.projects;
+        if (evRes && Array.isArray(evRes.events)) st.meetings = evRes.events;
+        patchRailOnly();
+      } catch (_) {}
+    }
+
+    async function loadProfilesForGroup() {
+      if (st.profilesLoaded) return;
+      try {
+        const res = await apiFetch("GET", "/api/profiles?limit=60");
+        if (!isConnected()) return;
+        st.profiles = Array.isArray(res && res.profiles) ? res.profiles : [];
+        st.profilesLoaded = true;
+        patchRailOnly();
+      } catch (_) {
+        st.profilesLoaded = true;
+      }
+    }
+
+    async function createGroupChat() {
+      const logins = Array.from(st.groupSelected).filter((l) => l && l !== myLogin);
+      if (logins.length < 2 || st.groupCreating) {
+        if (logins.length < 2) toast("Select at least 2 teammates for a group chat");
+        return;
+      }
+      const title = String(st.groupTitle || "Team Chat").trim() || "Team Chat";
+      st.groupCreating = true;
+      patchRailOnly();
+      try {
+        const res = await apiFetch("POST", "/api/dms/groups", { title, member_logins: logins });
+        if (!isConnected()) return;
+        const conv = (res && res.conversation) || res;
+        st.groupCreating = false;
+        st.groupOpen = false;
+        st.groupSelected = new Set();
+        st.groupTitle = "Team Chat";
+        st.groupCustomInput = "";
+        await loadConversations(true);
+        if (!isConnected()) return;
+        if (conv && conv.id) {
+          if (!st.conversations.some((c) => String(c.id) === String(conv.id))) {
+            st.conversations.unshift(conv);
+          }
+          await selectConversation(conv.id);
+        } else {
+          renderFull();
+        }
+        toast(`Created group "${title}"`);
+      } catch (err) {
+        if (!isConnected()) return;
+        st.groupCreating = false;
+        patchRailOnly();
+        errToast(err);
+      }
+    }
+
+    async function loadConversations(silent) {
+      if (!silent) {
+        st.loadingList = true;
+        patchRailOnly();
+      }
+      try {
+        const res = await apiFetch("GET", "/api/dms");
+        if (!isConnected()) return;
+        const incoming = Array.isArray(res && res.conversations) ? res.conversations : [];
+        const prevUpdated = new Map(st.conversations.map((c) => [String(c.id), String(c.last_message_at || c.updated_at || "")]));
+        for (const c of incoming) {
+          const cid = String(c.id);
+          const stamp = String(c.last_message_at || c.updated_at || "");
+          if (silent && prevUpdated.has(cid) && prevUpdated.get(cid) !== stamp && cid !== String(st.activeId || "")) {
+            st.unreadIds.add(cid);
+          }
+        }
+        st.conversations = incoming;
+        st.loadingList = false;
+        if (silent) patchRailOnly();
+        else renderFull();
+      } catch (e) {
+        if (!isConnected()) return;
+        st.loadingList = false;
+        st.error = (e && e.message) || "Could not load direct messages";
+        if (!silent) renderFull();
+      }
+    }
+
+    async function loadMessages(convId, silent) {
+      if (!convId || !isConnected()) return;
+      if (!silent) {
+        st.loadingMsgs = true;
+        st.error = "";
+        patchStreamOnly(true);
+      }
+      try {
+        const res = await apiFetch("GET", `/api/dms/${encodeURIComponent(convId)}/messages`);
+        if (!isConnected() || String(st.activeId) !== String(convId)) return;
+        const msgs = Array.isArray(res && res.messages) ? res.messages : [];
+        const key = msgs.length ? `${msgs.length}:${msgs[msgs.length - 1].id}` : "0";
+        const changed = key !== st.lastRenderedMsgKey || !silent;
+        st.messages = msgs;
+        st.loadingMsgs = false;
+        st.lastRenderedMsgKey = key;
+        st.unreadIds.delete(String(convId));
+        if (changed) {
+          patchStreamOnly(!silent);
+          patchRailOnly();
+        }
+      } catch (e) {
+        if (!isConnected()) return;
+        st.loadingMsgs = false;
+        if (!silent) {
+          st.error = (e && e.message) || "Could not load conversation";
+          patchStreamOnly(true);
+        }
+      }
+    }
+
+    async function selectConversation(convId) {
+      st.activeRoom = null;
+      st.activeId = convId;
+      st.draft = "";
+      st.error = "";
+      st.lastRenderedMsgKey = "";
+      st.unreadIds.delete(String(convId));
+      const cur = activeConv();
+      if (cur && typeof cfg.onPeerChange === "function") {
+        cfg.onPeerChange(isGroupConv(cur) ? null : (loginOf(cur.peer) || cur.peer_login || null));
+      }
+      renderFull({ focus: "dm_body" });
+      await loadMessages(convId, false);
+    }
+
+    async function startDmWith(rawLogin) {
+      const target = cleanHandle(rawLogin);
+      if (!target) {
+        toast("Enter a @login to message");
+        return;
+      }
+      if (target.toLowerCase() === myLogin) {
+        toast("You cannot DM yourself");
+        return;
+      }
+      const existing = st.conversations.find((c) => (loginOf(c.peer) || String(c.peer_login || "")).toLowerCase() === target.toLowerCase());
+      if (existing) {
+        st.query = "";
+        await selectConversation(existing.id);
+        return;
+      }
+      st.starting = true;
+      renderFull();
+      try {
+        const res = await apiFetch("POST", "/api/dms/start", { to_login: target });
+        if (!isConnected()) return;
+        const conv = (res && res.conversation) || res;
+        st.query = "";
+        st.starting = false;
+        await loadConversations(true);
+        if (!isConnected()) return;
+        if (conv && conv.id) {
+          if (!st.conversations.some((c) => String(c.id) === String(conv.id))) {
+            st.conversations.unshift({
+              id: conv.id,
+              peer: conv.peer || { login: target, name: target },
+              last_message: "",
+              updated_at: new Date().toISOString(),
+            });
+          }
+          await selectConversation(conv.id);
+        }
+      } catch (err) {
+        if (!isConnected()) return;
+        st.starting = false;
+        renderFull({ focus: "new_peer" });
+        errToast(err);
+      }
+    }
+
+    async function sendCurrentDm() {
+      if (!st.activeId || st.sending) return;
+      const ta = mountEl.querySelector('textarea[name="dm_body"]');
+      const body = String((ta ? ta.value : st.draft) || "").trim();
+      if (!body) return;
+      st.sending = true;
+      const sendBtn = mountEl.querySelector('form[data-mform="send"] button[type="submit"]');
+      if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "…"; }
+      try {
+        await apiFetch("POST", `/api/dms/${encodeURIComponent(st.activeId)}/messages`, { body });
+        if (!isConnected()) return;
+        st.draft = "";
+        st.sending = false;
+        if (ta) { ta.value = ""; ta.style.height = "auto"; ta.focus(); }
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "Send"; }
+        st.lastRenderedMsgKey = "";
+        await loadMessages(st.activeId, false);
+        loadConversations(true);
+      } catch (err) {
+        if (!isConnected()) return;
+        st.sending = false;
+        if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "Send"; }
+        if (ta) ta.focus();
+        errToast(err);
+      }
+    }
+
+    mountEl.oninput = (e) => {
+      const t = e.target;
+      if (!t || !t.name) return;
+      if (t.name === "new_peer") {
+        st.query = t.value;
+        patchRailOnly();
+      } else if (t.name === "msgr_group_title") {
+        st.groupTitle = t.value;
+      } else if (t.name === "msgr_group_add") {
+        st.groupCustomInput = t.value;
+      } else if (t.name === "dm_body") {
+        st.draft = t.value;
+        t.style.height = "auto";
+        t.style.height = Math.min(140, t.scrollHeight) + "px";
+      }
+    };
+
+    mountEl.onkeydown = (e) => {
+      if (e.target && e.target.name === "dm_body" && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        sendCurrentDm();
+      }
+    };
+
+    mountEl.onsubmit = (e) => {
+      const form = e.target.closest("[data-mform]");
+      if (!form) return;
+      e.preventDefault();
+      const ft = form.getAttribute("data-mform");
+      if (ft === "start") startDmWith(st.query);
+      else if (ft === "send") sendCurrentDm();
+    };
+
+    mountEl.onclick = (e) => {
+      const btn = e.target.closest("[data-mact]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-mact");
+      if (act === "exit") {
+        cleanup();
+        if (typeof cfg.onBack === "function") cfg.onBack();
+      } else if (act === "rail-tab") {
+        const nextTab = btn.getAttribute("data-tab") || "chats";
+        st.railTab = nextTab;
+        if (nextTab === "people" && !st.profilesLoaded) loadProfilesForGroup();
+        if (nextTab === "rooms") loadMyRooms();
+        renderFull();
+      } else if (act === "refresh") {
+        loadConversations(true);
+        if (st.railTab === "people") loadProfilesForGroup();
+    loadMyRooms();
+        if (st.activeId) loadMessages(st.activeId, false);
+      } else if (act === "group-toggle") {
+        st.groupOpen = !st.groupOpen;
+        renderFull();
+        if (st.groupOpen) loadProfilesForGroup();
+      } else if (act === "group-close") {
+        st.groupOpen = false;
+        renderFull();
+      } else if (act === "group-pick") {
+        const l = cleanHandle(btn.getAttribute("data-login") || "").toLowerCase();
+        if (l && l !== myLogin) {
+          if (st.groupSelected.has(l)) st.groupSelected.delete(l);
+          else st.groupSelected.add(l);
+          patchRailOnly();
+        }
+      } else if (act === "group-add-login") {
+        const raw = String(st.groupCustomInput || "").split(/[,\s]+/).map((x) => cleanHandle(x).toLowerCase()).filter((x) => x && x !== myLogin);
+        if (raw.length) {
+          for (const l of raw) st.groupSelected.add(l);
+          st.groupCustomInput = "";
+          patchRailOnly();
+        }
+      } else if (act === "group-create") {
+        createGroupChat();
+      } else if (act === "open-room") {
+        const slug = String(btn.getAttribute("data-slug") || "").toLowerCase();
+        const rid = btn.getAttribute("data-rid") || "";
+        const rmName = btn.getAttribute("data-name") || slug;
+        if (slug) {
+          st.activeId = null;
+          st.activeRoom = { slug, name: rmName, roomId: rid, startWizard: false };
+          if (typeof cfg.onPeerChange === "function") cfg.onPeerChange(null);
+          renderFull();
+        }
+      } else if (act === "new-meeting") {
+        const targetSlug = String(cfg.spaceSlug || (st.workspaces[0] && st.workspaces[0].slug) || "openaw").toLowerCase();
+        const targetName = String(cfg.spaceName || (st.workspaces[0] && st.workspaces[0].name) || targetSlug);
+        st.activeId = null;
+        st.activeRoom = { slug: targetSlug, name: targetName, roomId: "", startWizard: true };
+        if (typeof cfg.onPeerChange === "function") cfg.onPeerChange(null);
+        renderFull();
+      } else if (act === "select") {
+        const cid = btn.getAttribute("data-cid");
+        if (cid) selectConversation(cid);
+      } else if (act === "quick-dm") {
+        const login = btn.getAttribute("data-login");
+        if (login) startDmWith(login);
+      } else if (act === "back") {
+        st.activeId = null;
+        if (typeof cfg.onPeerChange === "function") cfg.onPeerChange(null);
+        renderFull();
+      } else if (act === "profile") {
+        const login = btn.getAttribute("data-login");
+        if (login && CTX.openProfile) CTX.openProfile(login);
+      } else if (act === "jump-bottom") {
+        const stream = mountEl.querySelector("#oawMsgrStream");
+        if (stream) stream.scrollTop = stream.scrollHeight;
+        st.hasNewBelow = false;
+        const jump = mountEl.querySelector("#oawMsgrJump");
+        if (jump) jump.hidden = true;
+      } else if (act === "copylink") {
+        const cur = activeConv();
+        const peerLogin = cur ? (loginOf(cur.peer) || cur.peer_login || "") : "";
+        const share = (location.origin || "https://www.openaw.org") + (peerLogin ? `/#m=dm&peer=${encodeURIComponent(peerLogin)}` : "/messages");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(share).then(() => toast("Messenger link copied")).catch(() => toast(share));
+        } else {
+          toast(share);
+        }
+      }
+    };
+
+    function onVisibility() {
+      if (!isConnected()) return;
+      if (!document.hidden) {
+        loadConversations(true);
+        if (st.activeId) loadMessages(st.activeId, true);
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+
+    renderFull();
+    loadSpaceMembers();
+    if (st.railTab === "people") loadProfilesForGroup();
+    loadMyRooms();
+
+    (async () => {
+      await loadConversations(false);
+      if (!isConnected()) return;
+      if (cfg.initialPeer) {
+        await startDmWith(cfg.initialPeer);
+      } else if (st.activeRoom) {
+        renderFull();
+      } else if (st.conversations.length && global.innerWidth > 760) {
+        await selectConversation(st.conversations[0].id);
+      }
+      msgPollTimer = setInterval(() => {
+        if (!isConnected() || document.hidden) return;
+        if (st.activeId) loadMessages(st.activeId, true);
+      }, 2500);
+      listPollTimer = setInterval(() => {
+        if (!isConnected() || document.hidden) return;
+        loadConversations(true);
+      }, 8000);
+    })();
+
+    return cleanup;
+  }
+
+  /* =====================================================================
+   * 4b. LINKEDIN-STYLE PERSISTENT BOTTOM-RIGHT MESSAGING DOCK
+   * ===================================================================== */
+  let _dockState = null;
+
+  function mountMessagingDock(opts) {
+    const cfg = opts || {};
+    const me = getMe();
+    let wrap = document.getElementById("oawMsgDock");
+    if (!me) {
+      if (wrap) wrap.remove();
+      document.body.classList.remove("oaw-has-dock");
+      if (_dockState && _dockState.timer) { clearInterval(_dockState.timer); }
+      _dockState = null;
+      return null;
+    }
+    document.body.classList.add("oaw-has-dock");
+    if (!wrap) {
+      wrap = document.createElement("div");
+      wrap.id = "oawMsgDock";
+      wrap.className = "oaw-dock-wrap";
+      wrap.setAttribute("aria-label", "Messaging dock");
+      document.body.appendChild(wrap);
+    }
+
+    if (_dockState && _dockState.wrap === wrap) {
+      _dockState.cfg = Object.assign(_dockState.cfg, cfg);
+      wrap.hidden = !!_dockState.cfg.hidden;
+      return _dockState.api;
+    }
+    if (_dockState && _dockState.timer) clearInterval(_dockState.timer);
+
+    const myLogin = String(me.login || "").toLowerCase();
+    const myId = String(me.id || "");
+    const st = {
+      wrap,
+      cfg: Object.assign({ hidden: false }, cfg),
+      drawerOpen: false,
+      drawerTab: "chats", // "chats" | "rooms" | "people" | "tools"
+      themeOpen: false,
+      rooms: [],
+      meetings: [],
+      roomsLoaded: false,
+      groupOpen: false,
+      groupTitle: "Team Chat",
+      groupSelected: new Set(),
+      groupCustomInput: "",
+      groupCreating: false,
+      query: "",
+      peopleQuery: "",
+      profiles: [],
+      profilesLoaded: false,
+      conversations: [],
+      unreadIds: new Set(),
+      openChats: [], // [{ convId, peer: { login, name }, minimized: false, messages: [], draft: "", sending: false, lastKey: "" }]
+      timer: null,
+      tick: 0,
+    };
+
+    const FALLBACK_THEMES = [
+      { id: "aither", label: "Aither", icon: "✦", tag: "cyan", snow: false },
+      { id: "dark", label: "Obsidian", icon: "◆", tag: "dark", snow: false },
+      { id: "light", label: "Daylight", icon: "○", tag: "light", snow: false },
+      { id: "nixmas", label: "Nixmas", icon: "✳", tag: "snow", snow: true },
+      { id: "frost", label: "Frost", icon: "❖", tag: "snow", snow: true },
+      { id: "hearth", label: "Hearth", icon: "◈", tag: "warm", snow: false },
+    ];
+
+    function getThemeCatalog() {
+      const api = global.OpenAWThemes;
+      const list = (api && Array.isArray(api.THEMES) && api.THEMES.length) ? api.THEMES : FALLBACK_THEMES;
+      const curId = (api && typeof api.getTheme === "function")
+        ? api.getTheme()
+        : (document.documentElement.getAttribute("data-theme") || "aither");
+      const snowMode = (api && typeof api.getSnowMode === "function") ? api.getSnowMode() : "heavy";
+      const curMeta = list.find((t) => t.id === curId) || list[0];
+      return { list, curId, curMeta, snowMode };
+    }
+
+    function renderThemePopoverHtml() {
+      if (!st.themeOpen) return "";
+      const { list, curId, curMeta, snowMode } = getThemeCatalog();
+      let h = '<div class="oaw-dock-theme-pop" role="dialog" aria-label="Choose theme">';
+      h += '<div class="oaw-theme-head"><span>openAW Themes</span><span>Saved</span></div>';
+      for (const t of list) {
+        h += `<button type="button" class="oaw-theme-opt" data-dact="pick-theme" data-tid="${esc(t.id)}" aria-pressed="${t.id === curId ? "true" : "false"}">` +
+          `<span class="oaw-theme-opt-left"><span class="oaw-swatch s-${esc(t.id)}"></span><span>${esc(t.label)}</span></span>` +
+          `<span class="oaw-theme-tag">${esc(t.tag || "")}</span>` +
+          "</button>";
+      }
+      if (curMeta && curMeta.snow) {
+        const sLbl = snowMode === "heavy" ? "Snow: Heavy" : snowMode === "gentle" ? "Snow: Gentle" : "Snow: Off";
+        h += '<div class="oaw-snow-row">' +
+          `<button type="button" class="oaw-snow-btn" data-dact="cycle-snow">${esc(sLbl)}</button>` +
+          '<button type="button" class="oaw-snow-btn" data-dact="shake-snow">Shake</button>' +
+          "</div>";
+      }
+      h += "</div>";
+      return h;
+    }
+
+    function renderToolsTabHtml() {
+      const login = String(me.login || "");
+      const items = [
+        { act: "openappshub", icon: toolSvg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'), title: "Workspace Apps", sub: "Browse & install free open-source apps" },
+        { act: "openwsagents", icon: toolSvg('<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/>'), title: "Agents & MCP", sub: "Activate agents & secure MCP endpoints" },
+        { act: "openmyos", tab: "strata", icon: toolSvg('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>'), title: "Files & Strata", sub: "Workspace documents & cloud storage" },
+        { act: "openmyos", tab: "lockbox", icon: toolSvg('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'), title: "Encrypted Lockbox", sub: "Personal secrets & API tokens" },
+        { act: "openmyos", tab: "brain", icon: toolSvg('<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/>'), title: "Agent Brain & KB", sub: "Synced Company Brain & worlds" },
+        { act: "openmyos", tab: "sessions", icon: toolSvg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'), title: "Agent Sessions", sub: "Recent threads & active sessions" },
+        { act: "openevents", icon: toolSvg('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'), title: "Calendar & Events", sub: "Upcoming community & space events" },
+        { act: "openopps", icon: toolSvg('<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>'), title: "Bounties", sub: "Open tasks & contributor opportunities" },
+        { act: "opennews", icon: toolSvg('<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>'), title: "News Wire", sub: "Collective releases & updates" },
+      ];
+      let h = '<div class="oaw-dock-list-scroll">';
+      h += '<div class="oaw-dock-acct-card">';
+      h += '<div class="oaw-dock-acct-top">';
+      h += `<button type="button" class="oaw-dock-acct-id" data-act="viewprofile" data-login="${esc(login)}" data-dact="tool-jump" title="View your openAW profile (@${esc(login)})">`;
+      h += `${avatar(login, 28)}<span><b>@${esc(login)}</b><small>View profile</small></span></button>`;
+      h += "</div>";
+      h += '<div class="oaw-dock-acct-btns">';
+      h += '<button type="button" class="oaw-dock-acct-btn" data-act="account" data-dact="tool-jump">Settings</button>';
+      h += '<button type="button" class="oaw-dock-acct-btn" data-act="signout" data-dact="tool-jump">Sign out</button>';
+      h += "</div></div>";
+      for (const it of items) {
+        const tabAttr = it.tab ? ` data-tab="${esc(it.tab)}"` : "";
+        h += `<button type="button" class="oaw-dock-tool-row" data-act="${esc(it.act)}"${tabAttr} data-dact="tool-jump">` +
+          `<span class="oaw-dock-tool-ic" aria-hidden="true">${it.icon}</span>` +
+          `<span class="oaw-dock-tool-meta"><b>${esc(it.title)}</b><span>${esc(it.sub)}</span></span>` +
+          '<span class="oaw-dock-tool-chev" aria-hidden="true">›</span>' +
+          "</button>";
+      }
+      h += '<a class="oaw-dock-tool-row" href="/nixmas">' +
+        `<span class="oaw-dock-tool-ic" aria-hidden="true">${toolSvg('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>')}</span>` +
+        '<span class="oaw-dock-tool-meta"><b>25 Days of Nixmas</b><span>Holiday launch calendar &amp; drops</span></span>' +
+        '<span class="oaw-dock-tool-chev" aria-hidden="true">↗</span></a>';
+      h += "</div>";
+      return h;
+    }
+
+    function getOnlineList() {
+      try {
+        const raw = typeof st.cfg.getOnlineLogins === "function" ? st.cfg.getOnlineLogins() : [];
+        return Array.isArray(raw) ? raw.map((x) => cleanHandle(x).toLowerCase()).filter((x) => x && x !== myLogin) : [];
+      } catch (_) { return []; }
+    }
+
+    function renderChatBox(chat) {
+      const grp = Boolean(chat.isGroup);
+      const peerLogin = cleanHandle(chat.peer && chat.peer.login) || "user";
+      const title = grp ? (String(chat.title || "").trim() || "Group Chat") : ((chat.peer && chat.peer.name) || peerLogin);
+      const memCount = Array.isArray(chat.members) ? chat.members.length : Number(chat.memberCount || 0);
+      const online = !grp && getOnlineList().includes(peerLogin.toLowerCase());
+      let h = `<section class="oaw-dock-chat${chat.minimized ? " is-min" : ""}" data-dock-chat="${esc(chat.convId)}">`;
+      h += `<div class="oaw-dock-head" data-dact="chat-toggle" data-cid="${esc(chat.convId)}">`;
+      h += '<div class="oaw-dock-head-left">';
+      h += grp
+        ? `<div class="oaw-msgr-av-wrap">${groupAvatarHtml(24)}</div>`
+        : `<div class="oaw-msgr-av-wrap">${avatar(peerLogin, 24)}${online ? '<span class="oaw-msgr-av-dot"></span>' : ""}</div>`;
+      h += `<span class="oaw-dock-title">${esc(title)}</span>`;
+      if (grp && memCount > 0) h += `<span class="oaw-group-badge">${memCount}</span>`;
+      h += "</div>";
+      h += '<div class="oaw-dock-head-acts">';
+      h += `<button type="button" class="oaw-dock-ibtn" data-dact="chat-expand" data-login="${esc(grp ? "" : peerLogin)}" title="Open in full-page Messenger">⤢</button>`;
+      h += `<button type="button" class="oaw-dock-ibtn" data-dact="chat-min" data-cid="${esc(chat.convId)}" title="${chat.minimized ? "Expand" : "Minimize"}">${chat.minimized ? "⌃" : "—"}</button>`;
+      h += `<button type="button" class="oaw-dock-ibtn" data-dact="chat-close" data-cid="${esc(chat.convId)}" title="Close">✕</button>`;
+      h += "</div></div>";
+      if (!chat.minimized) {
+        h += `<div class="oaw-dock-stream" data-dock-stream="${esc(chat.convId)}">`;
+        h += renderChatMessagesHtml(chat);
+        h += "</div>";
+        h += `<form class="oaw-dock-compose" data-dform="chat-send" data-cid="${esc(chat.convId)}">`;
+        h += `<textarea class="oaw-soc-textarea" name="dock_body" data-cid="${esc(chat.convId)}" rows="1" placeholder="${esc(grp ? `Message ${title}…` : `Message @${peerLogin}…`)}">${esc(chat.draft)}</textarea>`;
+        h += `<button type="submit" class="btn sm primary"${chat.sending ? " disabled" : ""}>${chat.sending ? "…" : "Send"}</button>`;
+        h += "</form>";
+      }
+      h += "</section>";
+      return h;
+    }
+
+    function renderChatMessagesHtml(chat) {
+      const grp = Boolean(chat.isGroup);
+      const peerLogin = cleanHandle(chat.peer && chat.peer.login) || "user";
+      if (chat.loading) return '<div class="oaw-soc-empty" style="margin:auto">Loading…</div>';
+      if (!chat.messages.length) {
+        return grp
+          ? `<div class="oaw-soc-empty" style="margin:auto">Say hello to <b>${esc(chat.title || "the group")}</b></div>`
+          : `<div class="oaw-soc-empty" style="margin:auto">Say hello to <b>@${esc(peerLogin)}</b></div>`;
+      }
+      let h = "";
+      for (const m of chat.messages) {
+        const senderLogin = String(m.sender_login || loginOf(m.sender) || "").toLowerCase();
+        const isMine = !!m.is_me || !!m.is_mine || (myId && String(m.sender_id || "") === myId) || (myLogin && senderLogin === myLogin);
+        h += `<div class="oaw-msgr-msg${isMine ? " mine" : ""}" style="max-width:86%;padding:7px 10px">`;
+        if (grp && !isMine && senderLogin) {
+          h += `<div class="oaw-dock-sender">@${esc(senderLogin)}</div>`;
+        }
+        h += `<div class="oaw-dm-msg-body" style="font-size:12.5px">${linkifyDmBody(m.body || "")}</div>`;
+        h += `<div class="oaw-soc-time" style="font-size:10px">${esc(ago(m.created_at))}</div>`;
+        h += "</div>";
+      }
+      return h;
+    }
+
+    function renderDockGroupCreatorHtml() {
+      if (!st.groupOpen) return "";
+      const seen = new Set(Array.from(st.groupSelected));
+      for (const l of getOnlineList()) if (l && l !== myLogin) seen.add(l);
+      for (const c of st.conversations) {
+        if (!isGroupConv(c)) {
+          const l = cleanHandle(loginOf(c.peer) || c.peer_login || "").toLowerCase();
+          if (l && l !== myLogin) seen.add(l);
+        }
+      }
+      for (const pr of st.profiles) {
+        const l = cleanHandle(pr.login || "").toLowerCase();
+        if (l && l !== myLogin) seen.add(l);
+      }
+      const chips = Array.from(seen).slice(0, 16);
+      const picked = Array.from(st.groupSelected);
+      let h = '<div class="oaw-group-creator">';
+      h += '<div class="oaw-group-creator-head"><span>New Group Chat</span><button type="button" class="oaw-dock-ibtn" data-dact="group-close" title="Close" style="width:22px;height:22px">✕</button></div>';
+      h += `<input type="text" class="oaw-soc-input" name="dock_group_title" value="${esc(st.groupTitle)}" placeholder="Group name (e.g. Team Chat)" autocomplete="off" style="padding:5px 8px;font-size:12px">`;
+      h += '<div class="oaw-group-add-row">';
+      h += `<input type="text" class="oaw-soc-input" name="dock_group_add" value="${esc(st.groupCustomInput)}" placeholder="Add @login…" autocomplete="off">`;
+      h += '<button type="button" class="btn sm" data-dact="group-add-login">Add</button>';
+      h += "</div>";
+      if (chips.length) {
+        h += '<div class="oaw-group-chips">';
+        for (const l of chips) {
+          const on = st.groupSelected.has(l);
+          h += `<button type="button" class="oaw-group-chip${on ? " is-picked" : ""}" data-dact="group-pick" data-login="${esc(l)}">${on ? "✓ " : "+ "}@${esc(l)}</button>`;
+        }
+        h += "</div>";
+      }
+      h += '<div class="oaw-group-foot">';
+      h += `<span class="oaw-group-creator-sub">${picked.length >= 2 ? `${picked.length} selected` : `Pick ${2 - picked.length} more`}</span>`;
+      h += `<button type="button" class="btn sm primary" data-dact="group-create"${picked.length < 2 || st.groupCreating ? " disabled" : ""}>${st.groupCreating ? "Creating…" : "Create Group"}</button>`;
+      h += "</div></div>";
+      return h;
+    }
+
+    function renderDrawerBodyHtml() {
+      const online = getOnlineList();
+      if (st.drawerTab === "tools") {
+        return renderToolsTabHtml();
+      }
+      if (st.drawerTab === "rooms") {
+        const wsList = typeof st.cfg.getWorkspaces === "function" ? (st.cfg.getWorkspaces() || []) : [];
+        const seenSlugs = new Set();
+        const rows = [];
+        for (const r of (st.rooms || [])) {
+          const sl = String(r.project_slug || r.workspace_slug || r.slug || "").toLowerCase();
+          if (!sl) continue;
+          seenSlugs.add(sl);
+          const cnt = Number(r.active_participants || r.participant_count || r.active_count || (Array.isArray(r.participants) ? r.participants.length : 0) || 0);
+          rows.push({ slug: sl, roomId: r.id || "", title: String(r.title || r.name || (sl + " Room")), sub: "s/" + sl + (cnt > 0 ? (" · " + cnt + " live") : " · Live"), live: true });
+        }
+        for (const w of wsList) {
+          const sl = String(w.slug || "").toLowerCase();
+          if (!sl || seenSlugs.has(sl)) continue;
+          seenSlugs.add(sl);
+          rows.push({ slug: sl, roomId: "", title: String(w.name || sl), sub: "s/" + sl + " · Company Room", live: false });
+        }
+        const defaultSlug = String((wsList[0] && wsList[0].slug) || (rows[0] && rows[0].slug) || "openaw").toLowerCase();
+        const defaultName = String((wsList[0] && wsList[0].name) || (rows[0] && rows[0].title) || defaultSlug);
+        let h = '<div class="oaw-dock-room-head">';
+        h += `<button type="button" class="btn sm primary" style="width:100%" data-dact="dock-new-meeting" data-slug="${esc(defaultSlug)}" data-name="${esc(defaultName)}">+ Start / Schedule Meeting</button>`;
+        h += "</div>";
+        h += '<div class="oaw-dock-list-scroll">';
+        if (!st.roomsLoaded && !rows.length) {
+          h += '<div class="oaw-soc-empty">Loading Company Rooms &amp; Meetings…</div>';
+        } else {
+          if (rows.length) {
+            h += '<div class="oaw-msgr-sec-lbl" style="padding:2px 2px 4px">Company Rooms</div>';
+            for (const rm of rows.slice(0, 8)) {
+              h += `<button type="button" class="oaw-room-row" data-dact="dock-open-room" data-slug="${esc(rm.slug)}" data-name="${esc(rm.title)}" data-rid="${esc(rm.roomId)}">`;
+              h += `<span class="oaw-room-ic">${roomCamSvg(13)}</span>`;
+              h += `<span class="oaw-room-meta"><b>${esc(rm.title)}</b><span>${rm.live ? '<span class="oaw-msgr-dot" style="margin-right:4px;vertical-align:middle"></span>' : ""}${esc(rm.sub)}</span></span>`;
+              h += `<span class="oaw-room-cta">${rm.live ? "Join" : "Open"}</span>`;
+              h += "</button>";
+            }
+          }
+          if ((st.meetings || []).length) {
+            h += '<div class="oaw-msgr-sec-lbl" style="padding:10px 2px 4px">Upcoming Meetings</div>';
+            for (const ev of st.meetings.slice(0, 5)) {
+              const evSlug = String(ev.project_slug || defaultSlug).toLowerCase();
+              const dt = formatEventDateParts(ev.starts_at);
+              h += '<div class="oaw-meet-row">';
+              h += `<button type="button" class="oaw-room-row" style="flex:1;min-width:0" data-dact="dock-open-room" data-slug="${esc(evSlug)}" data-name="${esc(ev.title || evSlug)}" data-rid="">`;
+              h += `<span class="oaw-room-ic">${toolSvg('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>')}</span>`;
+              h += `<span class="oaw-room-meta"><b>${esc(ev.title || "Meeting")}</b><span>${esc((dt.mon ? dt.mon + " " + dt.day + " · " + dt.time : "Scheduled") + " · s/" + evSlug)}</span></span>`;
+              h += '<span class="oaw-room-cta">Join</span>';
+              h += "</button>";
+              if (ev.id) h += `<a class="oaw-meet-ics" href="/api/events/${encodeURIComponent(ev.id)}/ics" download title="Download .ics">.ics</a>`;
+              h += "</div>";
+            }
+          }
+          if (!rows.length && !(st.meetings || []).length) {
+            h += '<div class="oaw-soc-empty">No rooms or scheduled meetings yet. Click <b>+ Start / Schedule Meeting</b> above.</div>';
+          }
+        }
+        h += "</div>";
+        return h;
+      }
+      if (st.drawerTab === "people") {
+        const pq = st.peopleQuery.trim().toLowerCase();
+        const rows = (st.profiles || []).filter((pr) => {
+          const l = String(pr.login || "").toLowerCase();
+          if (!l || l === myLogin) return false;
+          if (!pq) return true;
+          const hay = `${l} ${pr.name || ""} ${pr.headline || ""} ${(Array.isArray(pr.skills) ? pr.skills.join(" ") : "")}`.toLowerCase();
+          return hay.includes(pq);
+        });
+        let h = '<div class="oaw-dock-list-scroll">';
+        if (!st.profilesLoaded) {
+          h += '<div class="oaw-soc-empty">Loading people &amp; skills…</div>';
+        } else if (!rows.length) {
+          h += '<div class="oaw-soc-empty">No matching people.</div>';
+        } else {
+          for (const pr of rows.slice(0, 40)) {
+            const pl = cleanHandle(pr.login || "");
+            const rawName = String(pr.name || "").trim();
+            const normName = rawName.replace(/^@+/, "");
+            const showDistinctName = Boolean(normName && normName.toLowerCase() !== pl.toLowerCase());
+            const isOnline = online.includes(pl.toLowerCase());
+            const sub = (pr.headline && String(pr.headline).trim())
+              || (Array.isArray(pr.skills) && pr.skills.length ? pr.skills.slice(0, 3).join(" · ") : "openAW member");
+            h += '<div class="oaw-person-row">';
+            h += `<button type="button" class="oaw-msgr-av-wrap" style="border:0;background:transparent;padding:0;cursor:pointer" data-act="viewprofile" data-login="${esc(pl)}" title="View @${esc(pl)}'s profile">${avatar(pl, 30)}${isOnline ? '<span class="oaw-msgr-av-dot"></span>' : ""}</button>`;
+            h += '<div class="oaw-person-meta">';
+            h += `<button type="button" class="oaw-person-name" style="border:0;background:transparent;padding:0;text-align:left;cursor:pointer;color:var(--ink)" data-act="viewprofile" data-login="${esc(pl)}">` +
+              (showDistinctName ? `${esc(rawName)} <span class="oaw-person-handle">@${esc(pl)}</span>` : `@${esc(pl)}`) + "</button>";
+            h += `<span class="oaw-person-sub">${esc(sub)}</span>`;
+            h += "</div>";
+            h += `<button type="button" class="oaw-person-dm" data-dact="quick-open" data-login="${esc(pl)}">DM</button>`;
+            h += "</div>";
+          }
+        }
+        h += "</div>";
+        return h;
+      }
+      const q = st.query.trim().replace(/^@+/, "").toLowerCase();
+      const convs = q
+        ? st.conversations.filter((c) => {
+            const title = convTitleOf(c).toLowerCase();
+            const pl = (loginOf(c.peer) || String(c.peer_login || "")).toLowerCase();
+            const memHay = convMembersList(c).map((m) => String(m.login || "")).join(" ").toLowerCase();
+            return title.includes(q) || pl.includes(q) || memHay.includes(q);
+          })
+        : st.conversations;
+
+      let h = renderDockGroupCreatorHtml();
+      if (online.length) {
+        h += '<div class="oaw-msgr-section" style="padding:7px 8px"><div class="oaw-msgr-sec-lbl" style="margin-bottom:4px">Online now</div><div class="oaw-msgr-people">';
+        for (const l of online.slice(0, 8)) {
+          h += `<button type="button" class="oaw-msgr-person-chip online" data-dact="quick-open" data-login="${esc(l)}"><span class="oaw-msgr-dot"></span><span>@${esc(l)}</span></button>`;
+        }
+        h += "</div></div>";
+      }
+      h += '<div class="oaw-dock-list-scroll">';
+      if (!convs.length) {
+        h += q
+          ? `<div class="oaw-soc-empty">Press Start to DM <b>@${esc(q)}</b></div>`
+          : '<div class="oaw-soc-empty">No messages yet. Type a @login above or click <b>+ Group</b>.</div>';
+      } else {
+        for (const c of convs) {
+          const grp = isGroupConv(c);
+          const pl = loginOf(c.peer) || String(c.peer_login || "user");
+          const title = convTitleOf(c);
+          const memCount = convMembersList(c).length || Number(c.member_count || 0);
+          const rawPrev = typeof c.last_message === "string"
+            ? c.last_message
+            : (c.last_message && c.last_message.body) || "";
+          const prevSender = (c.last_sender_login || (c.last_message && c.last_message.sender_login) || "").trim();
+          const prev = rawPrev ? ((grp && prevSender ? "@" + prevSender + ": " : "") + rawPrev) : "";
+          const isOnline = !grp && online.includes(pl.toLowerCase());
+          const unread = st.unreadIds.has(String(c.id));
+          h += `<button type="button" class="oaw-dm-conv${unread ? " unread" : ""}" data-dact="open-conv" data-cid="${esc(c.id)}">`;
+          h += grp
+            ? `<div class="oaw-msgr-av-wrap">${groupAvatarHtml(30)}</div>`
+            : `<div class="oaw-msgr-av-wrap">${avatar(pl, 30)}${isOnline ? '<span class="oaw-msgr-av-dot"></span>' : ""}</div>`;
+          h += '<div class="oaw-dm-conv-meta">';
+          h += `<div class="oaw-dm-conv-top"><span class="oaw-dm-conv-name" style="font-size:12.5px">${esc(title)}</span>${grp && memCount > 0 ? `<span class="oaw-group-badge">${memCount}</span>` : ""}<span class="oaw-soc-time">${esc(ago(c.last_message_at || c.updated_at))}</span></div>`;
+          h += `<span class="oaw-dm-conv-prev" style="font-size:11.5px">${esc(prev || (grp ? `${memCount || 2} members` : ("@" + pl)))}</span>`;
+          h += "</div>";
+          if (unread) h += '<span class="oaw-msgr-unread-dot"></span>';
+          h += "</button>";
+        }
+      }
+      h += "</div>";
+      return h;
+    }
+
+    function renderDock(focusCid) {
+      wrap.hidden = !!st.cfg.hidden;
+      const unreadCount = st.unreadIds.size;
+      const { curMeta } = getThemeCatalog();
+      let h = "";
+      for (const chat of st.openChats) h += renderChatBox(chat);
+      h += `<section class="oaw-dock-drawer${st.drawerOpen ? " is-open" : ""}">`;
+      h += renderThemePopoverHtml();
+      h += '<div class="oaw-dock-head" data-dact="drawer-toggle">';
+      const rtMeta = typeof st.cfg.getRealtimeMeta === "function" ? st.cfg.getRealtimeMeta() : null;
+      const rtCount = rtMeta ? Number(rtMeta.onlineCount || 0) : 0;
+      const rtModeLbl = (rtMeta && rtMeta.modeLabel) || "LIVE · FLUX";
+      h += '<div class="oaw-dock-head-left">';
+      h += '<span class="oaw-msgr-dot"></span>';
+      h += '<span class="oaw-dock-title">Messaging</span>';
+      if (rtCount > 0) h += `<span class="oaw-dock-flux-pill" title="${esc(rtModeLbl)}">${rtCount} online</span>`;
+      if (unreadCount > 0) h += `<span class="oaw-dock-badge">${unreadCount}</span>`;
+      h += "</div>";
+      h += '<div class="oaw-dock-head-acts">';
+      h += `<button type="button" class="oaw-dock-ibtn oaw-dock-theme-btn${st.themeOpen ? " is-on" : ""}" data-dact="theme-toggle" title="Theme: ${esc(curMeta.label)} — click to switch"><span class="oaw-swatch s-${esc(curMeta.id)}"></span></button>`;
+      h += `<button type="button" class="oaw-dock-ibtn${st.drawerOpen && st.drawerTab === "tools" ? " is-on" : ""}" data-dact="open-tools" title="AitherOS Tools &amp; Account">${toolSvg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>')}</button>`;
+      h += '<button type="button" class="oaw-dock-ibtn" data-dact="open-full" title="Open full-page Messenger (/messages)">⤢</button>';
+      h += `<button type="button" class="oaw-dock-ibtn" data-dact="drawer-toggle" title="${st.drawerOpen ? "Collapse" : "Expand"}">${st.drawerOpen ? "⌄" : "⌃"}</button>`;
+      h += "</div></div>";
+      if (st.drawerOpen) {
+        h += '<div class="oaw-dock-body">';
+        h += '<div class="oaw-dock-tabs" role="tablist">' +
+          `<button type="button" role="tab" class="oaw-dock-tab${st.drawerTab === "chats" ? " on" : ""}" data-dact="dock-tab" data-tab="chats">Chats${st.conversations.length ? " (" + st.conversations.length + ")" : ""}</button>` +
+          `<button type="button" role="tab" class="oaw-dock-tab${st.drawerTab === "rooms" ? " on" : ""}" data-dact="dock-tab" data-tab="rooms">Rooms${st.rooms.length ? " (" + st.rooms.length + ")" : ""}</button>` +
+          `<button type="button" role="tab" class="oaw-dock-tab${st.drawerTab === "people" ? " on" : ""}" data-dact="dock-tab" data-tab="people">People${st.profiles.length ? " (" + st.profiles.length + ")" : ""}</button>` +
+          `<button type="button" role="tab" class="oaw-dock-tab${st.drawerTab === "tools" ? " on" : ""}" data-dact="dock-tab" data-tab="tools">Tools</button>` +
+          "</div>";
+        if (st.drawerTab === "people") {
+          h += '<div class="oaw-dm-new" style="padding:8px">';
+          h += `<input type="search" class="oaw-soc-input" name="dock_people_q" value="${esc(st.peopleQuery)}" placeholder="Filter people, skills, roles…" autocomplete="off">`;
+          h += "</div>";
+        } else if (st.drawerTab === "chats") {
+          h += '<form class="oaw-dm-new" data-dform="dock-start" style="padding:8px">';
+          h += `<input type="text" class="oaw-soc-input" name="dock_peer" value="${esc(st.query)}" placeholder="Search or DM @login…" autocomplete="off">`;
+          h += '<button type="submit" class="btn sm primary">Start</button>';
+          h += `<button type="button" class="oaw-group-btn${st.groupOpen ? " is-on" : ""}" data-dact="group-toggle" title="Create group chat">+ Group</button>`;
+          h += "</form>";
+        }
+        h += `<div id="oawDockList" style="flex:1;min-height:0;display:flex;flex-direction:column">${renderDrawerBodyHtml()}</div>`;
+        if (rtMeta) {
+          const bellIc = toolSvg('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>');
+          h += '<div class="oaw-dock-rt-bar">';
+          h += `<span class="oaw-dock-rt-stat"><span class="oaw-msgr-dot"></span>${esc(rtModeLbl)}${rtCount > 0 ? ` · ${rtCount}` : ""}</span>`;
+          h += '<div class="oaw-dock-rt-acts">';
+          h += `<button type="button" class="oaw-dock-rt-btn${rtMeta.alertsOn ? " is-on" : ""}" data-act="togglealerts" title="${rtMeta.alertsOn ? "Desktop alerts active" : "Enable desktop alerts"}">${bellIc}<span>${rtMeta.alertsOn ? "Alerts On" : "Alerts"}</span></button>`;
+          if (rtMeta.relay && rtMeta.relay.enabled) {
+            h += `<button type="button" class="oaw-dock-rt-btn is-on" data-act="openrelaymodal" title="AitherRelay bridge → ${esc(rtMeta.relay.relayUrl || "")}">⇄ ${esc(rtMeta.relay.roomId || "Relay")}</button>`;
+          } else if (rtMeta.relay && rtMeta.relay.canConfigure) {
+            h += '<button type="button" class="oaw-dock-rt-btn" data-act="openrelaymodal" title="Bind an AitherRelay room to this Space">⇄ Bind Relay</button>';
+          }
+          h += "</div></div>";
+        }
+        h += "</div>";
+      }
+      h += "</section>";
+      wrap.innerHTML = h;
+      for (const chat of st.openChats) {
+        if (!chat.minimized) {
+          const sEl = wrap.querySelector(`[data-dock-stream="${CSS.escape(String(chat.convId))}"]`);
+          if (sEl) sEl.scrollTop = sEl.scrollHeight;
+        }
+      }
+      if (focusCid) {
+        const ta = wrap.querySelector(`textarea[data-cid="${CSS.escape(String(focusCid))}"]`);
+        if (ta) ta.focus();
+      }
+    }
+
+    async function refreshConvs(silent) {
+      try {
+        const res = await apiFetch("GET", "/api/dms");
+        const incoming = Array.isArray(res && res.conversations) ? res.conversations : [];
+        const prevMap = new Map(st.conversations.map((c) => [String(c.id), String(c.last_message_at || c.updated_at || "")]));
+        let changed = incoming.length !== st.conversations.length;
+        for (const c of incoming) {
+          const cid = String(c.id);
+          const stamp = String(c.last_message_at || c.updated_at || "");
+          if (prevMap.has(cid) && prevMap.get(cid) !== stamp) {
+            changed = true;
+            const open = st.openChats.find((x) => String(x.convId) === cid && !x.minimized);
+            if (!open) st.unreadIds.add(cid);
+          }
+        }
+        st.conversations = incoming;
+        if (!silent || changed) {
+          const listEl = wrap.querySelector("#oawDockList");
+          if (st.drawerOpen && listEl) listEl.innerHTML = renderDrawerBodyHtml();
+          else if (!silent) renderDock();
+        }
+      } catch (_) {}
+    }
+
+    async function refreshChat(chat, silent) {
+      if (!chat || !chat.convId) return;
+      try {
+        const res = await apiFetch("GET", `/api/dms/${encodeURIComponent(chat.convId)}/messages`);
+        const msgs = Array.isArray(res && res.messages) ? res.messages : [];
+        const key = msgs.length ? `${msgs.length}:${msgs[msgs.length - 1].id}` : "0";
+        const changed = key !== chat.lastKey || !silent;
+        chat.messages = msgs;
+        chat.loading = false;
+        chat.lastKey = key;
+        st.unreadIds.delete(String(chat.convId));
+        if (changed) {
+          const sEl = wrap.querySelector(`[data-dock-stream="${CSS.escape(String(chat.convId))}"]`);
+          if (sEl) {
+            const nearBottom = (sEl.scrollHeight - sEl.scrollTop - sEl.clientHeight) < 80;
+            sEl.innerHTML = renderChatMessagesHtml(chat);
+            if (!silent || nearBottom) sEl.scrollTop = sEl.scrollHeight;
+          }
+        }
+      } catch (_) {
+        chat.loading = false;
+      }
+    }
+
+    async function openConvInDock(conv) {
+      if (!conv || !conv.id) return;
+      const cid = String(conv.id);
+      st.unreadIds.delete(cid);
+      let chat = st.openChats.find((x) => String(x.convId) === cid);
+      if (chat) {
+        chat.minimized = false;
+        renderDock(cid);
+        await refreshChat(chat, false);
+        return;
+      }
+      const maxOpen = global.innerWidth > 1200 ? 2 : 1;
+      while (st.openChats.length >= maxOpen) st.openChats.shift();
+      const grp = isGroupConv(conv);
+      chat = {
+        convId: cid,
+        isGroup: grp,
+        title: grp ? convTitleOf(conv) : "",
+        members: convMembersList(conv),
+        memberCount: convMembersList(conv).length || Number(conv.member_count || 0),
+        peer: { login: loginOf(conv.peer) || conv.peer_login || "user", name: nameOf(conv.peer) || conv.peer_login || "user" },
+        minimized: false,
+        messages: [],
+        loading: true,
+        draft: "",
+        sending: false,
+        lastKey: "",
+      };
+      st.openChats.push(chat);
+      renderDock(cid);
+      await refreshChat(chat, false);
+    }
+
+    async function openPeerInDock(rawLogin) {
+      const target = cleanHandle(rawLogin);
+      if (!target || target.toLowerCase() === myLogin) return;
+      if (!st.conversations.length) await refreshConvs(true);
+      const existing = st.conversations.find((c) => (loginOf(c.peer) || String(c.peer_login || "")).toLowerCase() === target.toLowerCase());
+      if (existing) {
+        await openConvInDock(existing);
+        return;
+      }
+      try {
+        const res = await apiFetch("POST", "/api/dms/start", { to_login: target });
+        const conv = (res && res.conversation) || res;
+        if (conv && conv.id) {
+          await refreshConvs(true);
+          await openConvInDock(conv);
+        }
+      } catch (err) {
+        errToast(err);
+      }
+    }
+
+    async function sendInDock(cid) {
+      const chat = st.openChats.find((x) => String(x.convId) === String(cid));
+      if (!chat || chat.sending) return;
+      const ta = wrap.querySelector(`textarea[data-cid="${CSS.escape(String(cid))}"]`);
+      const body = String((ta ? ta.value : chat.draft) || "").trim();
+      if (!body) return;
+      chat.sending = true;
+      const btn = wrap.querySelector(`form[data-cid="${CSS.escape(String(cid))}"] button[type="submit"]`);
+      if (btn) { btn.disabled = true; btn.textContent = "…"; }
+      try {
+        await apiFetch("POST", `/api/dms/${encodeURIComponent(cid)}/messages`, { body });
+        chat.draft = "";
+        chat.sending = false;
+        chat.lastKey = "";
+        if (ta) { ta.value = ""; ta.style.height = "auto"; ta.focus(); }
+        if (btn) { btn.disabled = false; btn.textContent = "Send"; }
+        await refreshChat(chat, false);
+        refreshConvs(true);
+      } catch (err) {
+        chat.sending = false;
+        if (btn) { btn.disabled = false; btn.textContent = "Send"; }
+        errToast(err);
+      }
+    }
+
+    async function loadProfilesIfNeeded() {
+      if (st.profilesLoaded) return;
+      try {
+        const res = await apiFetch("GET", "/api/profiles?limit=80");
+        st.profiles = Array.isArray(res && res.profiles) ? res.profiles : [];
+        st.profilesLoaded = true;
+        const listEl = wrap.querySelector("#oawDockList");
+        if (st.drawerOpen && st.drawerTab === "people" && listEl) listEl.innerHTML = renderDrawerBodyHtml();
+      } catch (_) {
+        st.profilesLoaded = true;
+      }
+    }
+
+    async function loadDockRoomsIfNeeded(force) {
+      if (st.roomsLoaded && !force) return;
+      try {
+        const [rmRes, evRes] = await Promise.all([
+          apiFetch("GET", "/api/my/rooms").catch(() => null),
+          apiFetch("GET", "/api/events?limit=10").catch(() => null),
+        ]);
+        if (rmRes && Array.isArray(rmRes.rooms)) st.rooms = rmRes.rooms;
+        if (evRes && Array.isArray(evRes.events)) st.meetings = evRes.events;
+        st.roomsLoaded = true;
+        if (st.drawerOpen && st.drawerTab === "rooms") renderDock();
+      } catch (_) {
+        st.roomsLoaded = true;
+        if (st.drawerOpen && st.drawerTab === "rooms") renderDock();
+      }
+    }
+
+    wrap.oninput = (e) => {
+      const t = e.target;
+      if (!t) return;
+      if (t.name === "dock_peer") {
+        st.query = t.value;
+        const listEl = wrap.querySelector("#oawDockList");
+        if (listEl) listEl.innerHTML = renderDrawerBodyHtml();
+      } else if (t.name === "dock_group_title") {
+        st.groupTitle = t.value;
+      } else if (t.name === "dock_group_add") {
+        st.groupCustomInput = t.value;
+      } else if (t.name === "dock_people_q") {
+        st.peopleQuery = t.value;
+        const listEl = wrap.querySelector("#oawDockList");
+        if (listEl) listEl.innerHTML = renderDrawerBodyHtml();
+      } else if (t.name === "dock_body") {
+        const cid = t.getAttribute("data-cid");
+        const chat = st.openChats.find((x) => String(x.convId) === String(cid));
+        if (chat) chat.draft = t.value;
+        t.style.height = "auto";
+        t.style.height = Math.min(96, t.scrollHeight) + "px";
+      }
+    };
+
+    wrap.onkeydown = (e) => {
+      if (e.target && e.target.name === "dock_body" && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        sendInDock(e.target.getAttribute("data-cid"));
+      }
+    };
+
+    wrap.onsubmit = (e) => {
+      const form = e.target.closest("[data-dform]");
+      if (!form) return;
+      e.preventDefault();
+      const ft = form.getAttribute("data-dform");
+      if (ft === "dock-start") {
+        const q = st.query;
+        st.query = "";
+        openPeerInDock(q);
+      } else if (ft === "chat-send") {
+        sendInDock(form.getAttribute("data-cid"));
+      }
+    };
+
+    wrap.onclick = (e) => {
+      const btn = e.target.closest("[data-dact]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-dact");
+      if (act === "drawer-toggle") {
+        if (e.target.closest(".oaw-dock-head-acts") && btn.classList.contains("oaw-dock-head")) return;
+        st.themeOpen = false;
+        st.drawerOpen = !st.drawerOpen;
+        renderDock();
+        if (st.drawerOpen) {
+          refreshConvs(true);
+          if (st.drawerTab === "people") loadProfilesIfNeeded();
+          if (st.drawerTab === "rooms") loadDockRoomsIfNeeded();
+        }
+      } else if (act === "theme-toggle") {
+        e.stopPropagation();
+        st.themeOpen = !st.themeOpen;
+        renderDock();
+      } else if (act === "pick-theme") {
+        e.stopPropagation();
+        const tid = btn.getAttribute("data-tid") || "aither";
+        if (global.OpenAWThemes && typeof global.OpenAWThemes.setTheme === "function") {
+          global.OpenAWThemes.setTheme(tid);
+        } else {
+          document.documentElement.setAttribute("data-theme", tid);
+        }
+        renderDock();
+      } else if (act === "cycle-snow") {
+        e.stopPropagation();
+        if (global.OpenAWThemes && typeof global.OpenAWThemes.setSnowMode === "function") {
+          const modes = ["heavy", "gentle", "off"];
+          const cur = global.OpenAWThemes.getSnowMode ? global.OpenAWThemes.getSnowMode() : "heavy";
+          global.OpenAWThemes.setSnowMode(modes[(modes.indexOf(cur) + 1) % modes.length]);
+        }
+        renderDock();
+      } else if (act === "shake-snow") {
+        e.stopPropagation();
+        if (global.OpenAWThemes && typeof global.OpenAWThemes.shakeSnow === "function") {
+          global.OpenAWThemes.shakeSnow();
+        }
+      } else if (act === "open-tools") {
+        e.stopPropagation();
+        st.themeOpen = false;
+        if (st.drawerOpen && st.drawerTab === "tools") {
+          st.drawerOpen = false;
+        } else {
+          st.drawerTab = "tools";
+          st.drawerOpen = true;
+        }
+        renderDock();
+      } else if (act === "tool-jump") {
+        // Allow native document [data-act] handler to run, just close the drawer cleanly
+        st.themeOpen = false;
+        st.drawerOpen = false;
+        setTimeout(() => renderDock(), 0);
+      } else if (act === "dock-tab") {
+        const rawTab = btn.getAttribute("data-tab");
+        const tab = rawTab === "people" ? "people" : (rawTab === "tools" ? "tools" : (rawTab === "rooms" ? "rooms" : "chats"));
+        st.drawerTab = tab;
+        st.themeOpen = false;
+        renderDock();
+        if (tab === "people") loadProfilesIfNeeded();
+        if (tab === "rooms") loadDockRoomsIfNeeded();
+      } else if (act === "dock-open-room" || act === "dock-new-meeting") {
+        e.stopPropagation();
+        const slug = String(btn.getAttribute("data-slug") || "openaw").toLowerCase();
+        const name = String(btn.getAttribute("data-name") || slug);
+        const rid = String(btn.getAttribute("data-rid") || "");
+        const startWiz = act === "dock-new-meeting";
+        st.drawerOpen = false;
+        renderDock();
+        if (typeof st.cfg.onOpenMessengerRoom === "function") {
+          st.cfg.onOpenMessengerRoom({ slug, name, roomId: rid, startWizard: startWiz });
+        } else if (typeof CTX.openMessenger === "function") {
+          CTX.openMessenger(null);
+        }
+      } else if (act === "open-full") {
+        e.stopPropagation();
+        if (typeof CTX.openMessenger === "function") CTX.openMessenger(null);
+      } else if (act === "open-conv") {
+        const cid = btn.getAttribute("data-cid");
+        const conv = st.conversations.find((c) => String(c.id) === String(cid));
+        if (conv) openConvInDock(conv);
+      } else if (act === "group-toggle") {
+        st.groupOpen = !st.groupOpen;
+        renderDock();
+        if (st.groupOpen) loadProfilesIfNeeded().then(() => {
+          const listEl = wrap.querySelector("#oawDockList");
+          if (st.drawerOpen && st.drawerTab === "chats" && listEl) listEl.innerHTML = renderDrawerBodyHtml();
+        });
+      } else if (act === "group-close") {
+        st.groupOpen = false;
+        renderDock();
+      } else if (act === "group-pick") {
+        const l = cleanHandle(btn.getAttribute("data-login") || "").toLowerCase();
+        if (l && l !== myLogin) {
+          if (st.groupSelected.has(l)) st.groupSelected.delete(l);
+          else st.groupSelected.add(l);
+          const listEl = wrap.querySelector("#oawDockList");
+          if (listEl) listEl.innerHTML = renderDrawerBodyHtml();
+        }
+      } else if (act === "group-add-login") {
+        const raw = String(st.groupCustomInput || "").split(/[,\s]+/).map((x) => cleanHandle(x).toLowerCase()).filter((x) => x && x !== myLogin);
+        if (raw.length) {
+          for (const l of raw) st.groupSelected.add(l);
+          st.groupCustomInput = "";
+          const listEl = wrap.querySelector("#oawDockList");
+          if (listEl) listEl.innerHTML = renderDrawerBodyHtml();
+        }
+      } else if (act === "group-create") {
+        const logins = Array.from(st.groupSelected).filter((l) => l && l !== myLogin);
+        if (logins.length < 2 || st.groupCreating) {
+          if (logins.length < 2) toast("Pick at least 2 teammates");
+          return;
+        }
+        const title = String(st.groupTitle || "Team Chat").trim() || "Team Chat";
+        st.groupCreating = true;
+        const listEl = wrap.querySelector("#oawDockList");
+        if (listEl) listEl.innerHTML = renderDrawerBodyHtml();
+        apiFetch("POST", "/api/dms/groups", { title, member_logins: logins }).then(async (res) => {
+          const conv = (res && res.conversation) || res;
+          st.groupCreating = false;
+          st.groupOpen = false;
+          st.groupSelected = new Set();
+          st.groupTitle = "Team Chat";
+          st.groupCustomInput = "";
+          await refreshConvs(true);
+          if (conv && conv.id) {
+            if (!st.conversations.some((c) => String(c.id) === String(conv.id))) st.conversations.unshift(conv);
+            await openConvInDock(conv);
+          } else {
+            renderDock();
+          }
+          toast(`Created group "${title}"`);
+        }).catch((err) => {
+          st.groupCreating = false;
+          const el2 = wrap.querySelector("#oawDockList");
+          if (el2) el2.innerHTML = renderDrawerBodyHtml();
+          errToast(err);
+        });
+      } else if (act === "quick-open") {
+        openPeerInDock(btn.getAttribute("data-login"));
+      } else if (act === "chat-min" || act === "chat-toggle") {
+        if (act === "chat-toggle" && e.target.closest(".oaw-dock-head-acts")) return;
+        const cid = btn.getAttribute("data-cid");
+        const chat = st.openChats.find((x) => String(x.convId) === String(cid));
+        if (chat) {
+          chat.minimized = !chat.minimized;
+          renderDock(chat.minimized ? null : cid);
+          if (!chat.minimized) refreshChat(chat, false);
+        }
+      } else if (act === "chat-close") {
+        e.stopPropagation();
+        const cid = btn.getAttribute("data-cid");
+        st.openChats = st.openChats.filter((x) => String(x.convId) !== String(cid));
+        renderDock();
+      } else if (act === "chat-expand") {
+        e.stopPropagation();
+        const login = btn.getAttribute("data-login");
+        if (typeof CTX.openMessenger === "function") CTX.openMessenger(login || null);
+      }
+    };
+
+    st.api = {
+      setHidden: (flag) => { st.cfg.hidden = !!flag; wrap.hidden = !!flag; },
+      syncRealtime: () => {
+        if (!wrap || st.cfg.hidden) return;
+        const activeTag = document.activeElement && wrap.contains(document.activeElement) ? document.activeElement.tagName : "";
+        if (activeTag === "INPUT" || activeTag === "TEXTAREA") return;
+        renderDock();
+      },
+      openPeer: (login) => {
+        if (global.innerWidth <= 760 && typeof CTX.openMessenger === "function") {
+          CTX.openMessenger(login || null);
+          return;
+        }
+        openPeerInDock(login);
+      },
+      openTab: (tabName) => {
+        const t = String(tabName || "chats").trim().toLowerCase();
+        if (global.innerWidth <= 760 && typeof CTX.openMessenger === "function") {
+          CTX.openMessenger(null, t);
+          return;
+        }
+        st.drawerOpen = true;
+        st.drawerTab = (t === "people" || t === "rooms" || t === "tools") ? t : "chats";
+        renderDock();
+        if (st.drawerTab === "people") loadProfilesIfNeeded();
+        else if (st.drawerTab === "rooms") loadDockRoomsIfNeeded(false);
+        else refreshConvs(true);
+      },
+      toggleDrawer: () => { st.drawerOpen = !st.drawerOpen; renderDock(); if (st.drawerOpen) refreshConvs(true); },
+      refresh: () => refreshConvs(true),
+    };
+    _dockState = st;
+
+    renderDock();
+    refreshConvs(true);
+    if (!global._oawDockThemeBound) {
+      global._oawDockThemeBound = true;
+      global.addEventListener("openaw:themechange", () => {
+        if (_dockState && _dockState.wrap && typeof _dockState.render === "function") _dockState.render();
+      });
+    }
+    st.render = () => renderDock();
+    st.timer = setInterval(() => {
+      if (document.hidden || st.cfg.hidden) return;
+      st.tick += 1;
+      for (const chat of st.openChats) {
+        if (!chat.minimized) refreshChat(chat, true);
+      }
+      if (st.tick % 3 === 0) refreshConvs(true);
+    }, 2500);
+
+    return st.api;
+  }
+
+  function openDockChat(peerLogin) {
+    if (!requireSignIn("direct messages")) return;
+    if (window.OpenAW3Pane && typeof window.OpenAW3Pane.isDockOpen === "function" && window.OpenAW3Pane.isDockOpen() && typeof window.OpenAW3Pane.openMessenger === "function") {
+      window.OpenAW3Pane.openMessenger(peerLogin || "");
+      return;
+    }
+    if (_dockState && _dockState.api && !_dockState.cfg.hidden) {
+      _dockState.api.openPeer(peerLogin);
+      return;
+    }
+    if (typeof CTX.openMessenger === "function") CTX.openMessenger(peerLogin || null);
+  }
+
   function openDmsModal(initialPeerLogin) {
     if (!requireSignIn("direct messages")) return;
+    if (typeof CTX.openMessenger === "function") {
+      CTX.openMessenger(initialPeerLogin || null);
+      return;
+    }
     let alive = true;
     let pollTimer = null;
     const box = openModalShell({
@@ -1159,9 +3001,10 @@
           for (const m of st.messages) {
             const senderLogin = String(m.sender_login || loginOf(m.sender) || "").toLowerCase();
             const isMine =
+              !!m.is_me ||
+              !!m.is_mine ||
               (myId && String(m.sender_id || "") === myId) ||
-              (myLogin && senderLogin === myLogin) ||
-              !!m.is_mine;
+              (myLogin && senderLogin === myLogin);
             h += `<div class="oaw-dm-msg${isMine ? " mine" : ""}">`;
             h += `<div class="oaw-dm-msg-body">${esc(m.body || "")}</div>`;
             h += `<div class="oaw-soc-time">${esc(ago(m.created_at))}</div>`;
@@ -2433,6 +4276,10 @@
     mountCommentTree,
     openNotificationsModal,
     refreshUnreadBadge,
+    mountMessengerView,
+    mountMessagingDock,
+    syncDockRealtime: () => { if (_dockState && _dockState.api && typeof _dockState.api.syncRealtime === "function") _dockState.api.syncRealtime(); },
+    openDockChat,
     openDmsModal,
     openOpportunitiesModal,
     openEventsModal,

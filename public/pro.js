@@ -8,8 +8,6 @@
   var heroBtn = document.getElementById("pro-checkout-btn");
   var billMonth = document.getElementById("bill-month");
   var billYear = document.getElementById("bill-year");
-  var addonPlutus = document.getElementById("addon-plutus");
-  var addonSB = document.getElementById("addon-shadowbroker");
   var refBanner = document.getElementById("ref-banner");
   var billingInterval = (params.get("interval") || "").toLowerCase() === "year" ? "year" : "month";
   var refCode = (params.get("ref") || "").trim().slice(0, 64);
@@ -20,23 +18,13 @@
     refBanner.style.display = "block";
   }
 
-  function selectedAddons() {
-    var list = [];
-    if (addonPlutus && addonPlutus.checked) list.push("plutus_market_data");
-    if (addonSB && addonSB.checked) list.push("shadowbroker_pro");
-    return list;
-  }
-
   function updateHeroTotal() {
-    var addons = selectedAddons();
-    var addonMo = addons.length === 2 ? 25 : addons.length === 1 ? 15 : 0;
-    var total = billingInterval === "year" ? (192 + addonMo * 10) : (20 + addonMo);
+    var total = billingInterval === "year" ? 192 : 20;
     var suffix = billingInterval === "year" ? "/yr" : "/mo";
     if (heroPrice) heroPrice.textContent = "$" + total;
     if (heroUnit) heroUnit.textContent = billingInterval === "year" ? "/ year (2 mo free)" : "/ month";
     if (heroBtn) {
-      var label = "Start openAW Pro" + (addons.length === 2 ? " + Intel Bundle" : addons.length === 1 ? " + Add-On" : "");
-      heroBtn.textContent = label + " — $" + total + suffix + " →";
+      heroBtn.textContent = "Start openAW Pro — $" + total + suffix + " →";
     }
     if (billMonth && billYear) {
       billMonth.style.borderColor = billingInterval === "month" ? "var(--cyan)" : "transparent";
@@ -48,8 +36,6 @@
 
   if (billMonth) billMonth.addEventListener("click", function () { billingInterval = "month"; updateHeroTotal(); });
   if (billYear) billYear.addEventListener("click", function () { billingInterval = "year"; updateHeroTotal(); });
-  if (addonPlutus) addonPlutus.addEventListener("change", updateHeroTotal);
-  if (addonSB) addonSB.addEventListener("change", updateHeroTotal);
   updateHeroTotal();
 
   async function startCheckout(planId, btn, includeHeroOptions) {
@@ -63,10 +49,6 @@
         billing_interval: includeHeroOptions ? billingInterval : "month",
         utm_source: params.get("utm_source") || "openaw_pro_page",
       };
-      if (includeHeroOptions) {
-        var addons = selectedAddons();
-        if (addons.length) payload.addons = addons;
-      }
       if (refCode) payload.ref = refCode;
       var em = emailInput ? emailInput.value.trim() : "";
       if (em && em.indexOf("@") > 0) payload.email = em;

@@ -80,7 +80,7 @@
 }
 .sc-modal-title {
   margin: 0;
-  font: 650 19px/1.25 "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font: 650 19px/1.25 var(--sans, Inter, system-ui, sans-serif);
   letter-spacing: -0.015em;
   color: var(--ink);
 }

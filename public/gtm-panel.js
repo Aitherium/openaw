@@ -203,7 +203,7 @@
       "  --gtm-text: #F2F5FA;",
       "  --gtm-muted: #98A3B8;",
       "  --gtm-dim: #667085;",
-      "  --gtm-cyan: #00E5FF;",
+      "  --gtm-cyan: #38BDF8;",
       "  --gtm-green: #34D399;",
       "  --gtm-gold: #F5B841;",
       "  --gtm-red: #F87171;",

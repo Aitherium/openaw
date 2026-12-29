@@ -1,40 +1,22 @@
 /* openAW Core Install vs. Premium One-Pager (/core)
- * Matches openaw.org warm-paper / obsidian-dark aesthetic.
+ * Unified Aitherium Obsidian theme (Ice Cyan #38BDF8 + Inter sans-serif).
  * Strictly external CSS for zero-unsafe-inline CSP compliance + clean print-to-PDF.
  */
 :root {
-  --paper: #f7f3ea;
-  --sheet: #fffdf8;
-  --ink: #1d1a14;
-  --muted: rgba(29, 26, 20, 0.68);
-  --line: rgba(29, 26, 20, 0.14);
-  --accent: #8a5700;
-  --accent-soft: rgba(138, 87, 0, 0.1);
-  --on-accent: #fffdf8;
-  --code-bg: #efe9dc;
-  --ok: #1f6f5c;
-  --ok-soft: rgba(31, 111, 92, 0.11);
-  --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --paper: #07080B;
+  --sheet: #0C0E13;
+  --ink: #EEF4F8;
+  --muted: #93A4B5;
+  --line: rgba(201, 214, 226, 0.12);
+  --accent: #38BDF8;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --on-accent: #05090D;
+  --code-bg: #10151D;
+  --ok: #38BDF8;
+  --ok-soft: rgba(56, 189, 248, 0.14);
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #07080b;
-    --sheet: #0c0e13;
-    --ink: #f1ece2;
-    --muted: rgba(241, 236, 226, 0.68);
-    --line: rgba(241, 236, 226, 0.12);
-    --accent: #e8b04a;
-    --accent-soft: rgba(232, 176, 74, 0.13);
-    --on-accent: #15120c;
-    --code-bg: #151821;
-    --ok: #5cc3a6;
-    --ok-soft: rgba(92, 195, 166, 0.12);
-    color-scheme: dark;
-  }
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -81,7 +63,7 @@ code {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  font: 700 20px/1 var(--serif);
+  font: 700 20px/1 var(--sans, Inter, system-ui, sans-serif);
   color: var(--ink);
   text-decoration: none;
 }
@@ -146,7 +128,7 @@ code {
 }
 .hero h1 {
   margin: 0 0 12px;
-  font: 700 clamp(28px, 4.2vw, 44px)/1.12 var(--serif);
+  font: 700 clamp(28px, 4.2vw, 44px)/1.12 var(--sans, Inter, system-ui, sans-serif);
   letter-spacing: -0.015em;
   max-width: 820px;
 }
@@ -353,7 +335,7 @@ code {
 .tier-kicker.premium { color: var(--accent); }
 .tier-head h2 {
   margin: 0;
-  font: 700 26px/1.2 var(--serif);
+  font: 700 26px/1.2 var(--sans, Inter, system-ui, sans-serif);
 }
 .tier-sub {
   margin: 0;
@@ -447,7 +429,7 @@ code {
 }
 .install-band h2 {
   margin: 0 0 8px;
-  font: 700 22px/1.2 var(--serif);
+  font: 700 22px/1.2 var(--sans, Inter, system-ui, sans-serif);
 }
 .install-band p {
   margin: 0;
@@ -488,6 +470,16 @@ code {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* Mobile responsive header & layout */
+@media (max-width: 760px) {
+  .wrap { padding: 0 14px; }
+  .topbar-inner { flex-direction: column; align-items: stretch; gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+  .topnav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; gap: 12px; padding-bottom: 2px; scrollbar-width: none; }
+  .topnav::-webkit-scrollbar { display: none; }
+  .topnav a { white-space: nowrap; flex-shrink: 0; font-size: 13px; }
+  .parity-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
 
 /* Clean 1-pager print mode */

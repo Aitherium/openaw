@@ -492,10 +492,11 @@ export async function handleZeroAuthyStart(req, env, deps) {
     }
     if (deps.readForm) {
       const form = await deps.readForm(req);
-      if (form.get("age18") !== "yes" || form.get("terms") !== "yes") {
+      screenHint = form.get("screen_hint") || form.get("mode") || screenHint;
+      const isExplicitSignup = ["signup", "register", "create"].includes(String(screenHint || "").trim().toLowerCase());
+      if (isExplicitSignup && (form.get("age18") !== "yes" || form.get("terms") !== "yes")) {
         return deps.back("attestation_required");
       }
-      screenHint = form.get("screen_hint") || form.get("mode") || screenHint;
     }
   }
 

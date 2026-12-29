@@ -42,6 +42,7 @@ export const STORE_DATA_SCOPES = Object.freeze([
 
 export const STORE_AGENTS = Object.freeze([
   Object.freeze({ id: "lyra", name: "Lyra", role: "Research agent" }),
+  Object.freeze({ id: "lyrawiki", name: "LyraWiki", role: "Living wiki & knowledge agent" }),
   Object.freeze({ id: "aither", name: "Aither", role: "Prime orchestrator" }),
   Object.freeze({ id: "atlas", name: "Atlas", role: "Operations agent" }),
   Object.freeze({ id: "demiurge", name: "Demiurge", role: "Code architect" }),
@@ -187,16 +188,31 @@ async function resolveStoreApp(env, one, slug) {
 }
 
 async function listAllStoreApps(env, all) {
-  const apps = [...STORE_APPS];
+  const apps = STORE_APPS.filter((a) => Number(a.price_cents || 0) === 0).map((a) => ({
+    ...a,
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    shop_url: a.launch_url || "/#c=__apps__",
+  }));
   if (!env || !env.DB || !all) return apps;
   await ensureAppStoreTables(env);
   const rows = await all(
     env,
-    `SELECT * FROM store_seller_submissions WHERE status = 'approved' ORDER BY created_at DESC`
+    `SELECT * FROM store_seller_submissions WHERE status = 'approved' AND COALESCE(price_cents, 0) = 0 ORDER BY created_at DESC`
   );
   for (const r of rows || []) {
-    if (!STORE_APPS_BY_SLUG.has(r.slug)) {
-      apps.push(submissionRowToStoreApp(r));
+    if (!STORE_APPS_BY_SLUG.has(r.slug) && Number(r.price_cents || 0) === 0) {
+      apps.push({
+        ...submissionRowToStoreApp(r),
+        price_cents: 0,
+        price_usd: 0,
+        price_label: "Free",
+        billing_mode: "free",
+        interval: "free",
+      });
     }
   }
   return apps;
@@ -221,7 +237,7 @@ export const STORE_APPS = Object.freeze([
     billing_mode: "monthly",
     interval: "month",
     sku_id: "deepresearch_monthly",
-    shop_url: "https://shop.aitherium.com/?sku=deepresearch_monthly",
+    shop_url: "/store?app=deep-research-pro",
     launch_url: "/store?view=use&app=deep-research-pro",
     category: "Research",
     version: "1.4.0",
@@ -244,7 +260,7 @@ export const STORE_APPS = Object.freeze([
     billing_mode: "monthly",
     interval: "month",
     sku_id: "agent.plutus",
-    shop_url: "https://shop.aitherium.com/?sku=agent.plutus",
+    shop_url: "/store?app=plutus",
     launch_url: "/plutus",
     category: "Finance",
     version: "1.2.0",
@@ -267,7 +283,7 @@ export const STORE_APPS = Object.freeze([
     billing_mode: "one_time",
     interval: "one_time",
     sku_id: "toolpack.taxdesk",
-    shop_url: "https://shop.aitherium.com/?sku=toolpack.taxdesk",
+    shop_url: "/store?app=taxdesk",
     launch_url: "/#app=taxdesk",
     category: "Finance",
     version: "1.1.0",
@@ -290,7 +306,7 @@ export const STORE_APPS = Object.freeze([
     billing_mode: "monthly",
     interval: "month",
     sku_id: "commerce_starter_monthly",
-    shop_url: "https://shop.aitherium.com/shop/commerce-starter-monthly",
+    shop_url: "/store?app=commerce-starter",
     launch_url: "/store?view=use&app=commerce-starter",
     category: "Commerce",
     version: "1.0.0",
@@ -313,7 +329,7 @@ export const STORE_APPS = Object.freeze([
     billing_mode: "monthly",
     interval: "month",
     sku_id: "aither_pass_monthly",
-    shop_url: "https://shop.aitherium.com/shop/aither-pass",
+    shop_url: "/store?app=aither-pass",
     launch_url: "/copilot",
     category: "Platform",
     version: "2.0.0",
@@ -336,7 +352,7 @@ export const STORE_APPS = Object.freeze([
     billing_mode: "free",
     interval: "free",
     sku_id: "aithershell-free",
-    shop_url: "https://shop.aitherium.com/shop/aithershell-free",
+    shop_url: "/store?app=aitherone",
     launch_url: "/one",
     category: "Productivity",
     version: "1.3.0",
@@ -359,7 +375,7 @@ export const STORE_APPS = Object.freeze([
     billing_mode: "free",
     interval: "free",
     sku_id: "aithershell-free",
-    shop_url: "https://shop.aitherium.com/shop/aithershell-free",
+    shop_url: "/store?app=grantdesk",
     launch_url: "/grants",
     category: "Nonprofit",
     version: "1.2.0",
@@ -369,12 +385,12 @@ export const STORE_APPS = Object.freeze([
   Object.freeze({
     slug: "business-desk",
     icon: "BD",
-    name: "Aither Business Desk",
-    tagline: "Private AI staff and office tools running in your Workspace.",
+    name: "Aither Workspace Desk",
+    tagline: "Open-source AI staff and office tools running in your Workspace.",
     does: [
-      "Runs $0 local AI models or connects your own API keys",
+      "Runs free local AI models or connects your own API keys",
       "Brings docs, team tasks, and managed agent twins into one desk",
-      "Imports existing Claude projects without losing context",
+      "Imports existing projects without losing context",
     ],
     price_cents: 0,
     price_usd: 0,
@@ -382,12 +398,518 @@ export const STORE_APPS = Object.freeze([
     billing_mode: "free",
     interval: "free",
     sku_id: "aithershell-free",
-    shop_url: "https://shop.aitherium.com/shop/aithershell-free",
-    launch_url: "/business",
+    shop_url: "/#c=__apps__",
+    launch_url: "/#c=__os__",
     category: "Operations",
     version: "1.1.0",
     available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
     recommended_agents: ["atlas", "demiurge"],
+  }),
+  Object.freeze({
+    slug: "company-rooms",
+    icon: "CR",
+    name: "Company Rooms & Calendar",
+    tagline: "Live team video meetings, Messenger invites, and Workspace Calendar sync.",
+    does: [
+      "Starts instant or scheduled video rooms inside your Workspace and Messenger",
+      "Pings invited teammates in Messenger with one-click .ics calendar invites",
+      "Seals meeting decisions and minutes directly into your Company Brain",
+    ],
+    price_cents: 1500,
+    price_usd: 15,
+    price_label: "$15/mo",
+    billing_mode: "monthly",
+    interval: "month",
+    sku_id: "app.company_rooms",
+    shop_url: "/store?app=company-rooms",
+    launch_url: "/#c=__room__",
+    category: "Collaboration",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_profile"],
+    recommended_agents: ["aither", "atlas"],
+  }),
+  Object.freeze({
+    slug: "xr-whiteboard",
+    icon: "WB",
+    name: "Screen Share & XR Whiteboard",
+    tagline: "Stream your desktop onto a shared multiplayer whiteboard with awbeam.",
+    does: [
+      "Shares any browser window or native desktop into a live room whiteboard",
+      "Pins spatial notes, code callouts, and Company Brain cards side-by-side",
+      "Exports byte-verified meeting bundles with a complete tamper-evident audit trail",
+    ],
+    price_cents: 1200,
+    price_usd: 12,
+    price_label: "$12/mo",
+    billing_mode: "monthly",
+    interval: "month",
+    sku_id: "app.xr_whiteboard",
+    shop_url: "/store?app=xr-whiteboard",
+    launch_url: "/#c=__room__",
+    category: "Collaboration",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_files"],
+    recommended_agents: ["aither", "demiurge"],
+  }),
+  Object.freeze({
+    slug: "virtual-stage",
+    icon: "VS",
+    name: "Virtual 3D Meeting Room",
+    tagline: "3D avatar meeting stages where humans and AI Digital Twins collaborate live.",
+    does: [
+      "Brings teammates and mirrored AI Digital Twins together in one spatial room",
+      "Controls access with members-only gates and single-use revocable guest passes",
+      "Links room notes and outcomes back into your Workspace tasks and docs",
+    ],
+    price_cents: 2900,
+    price_usd: 29,
+    price_label: "$29/mo",
+    billing_mode: "monthly",
+    interval: "month",
+    sku_id: "app.virtual_stage",
+    shop_url: "/store?app=virtual-stage",
+    launch_url: "/#c=__room__",
+    category: "Collaboration",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_profile"],
+    recommended_agents: ["aither", "lyra", "atlas"],
+  }),
+  Object.freeze({
+    slug: "auto-ontology",
+    icon: "AO",
+    name: "Auto Ontology (Graph & Nexus)",
+    tagline: "Automatically maps your Workspace docs, tasks, and apps into AitherNexus & AitherGraph.",
+    does: [
+      "Extracts entities, concepts, and schemas from your Workspace docs, threads, and tasks",
+      "Populates AitherNexus memories and typed AitherGraph edges automatically in one click",
+      "Grounds every connected coding agent and query in verified Company Brain ontology truth",
+    ],
+    price_cents: 1900,
+    price_usd: 19,
+    price_label: "$19/mo",
+    billing_mode: "monthly",
+    interval: "month",
+    sku_id: "app.auto_ontology",
+    shop_url: "/store?app=auto-ontology",
+    launch_url: "/#c=__swarms__",
+    category: "Intelligence",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["lyra", "aither", "demiurge"],
+  }),
+  Object.freeze({
+    slug: "lyrawiki",
+    icon: "LW",
+    name: "LyraWiki (Living Knowledge & Wiki)",
+    tagline: "Turns Workspace chats, docs, and citations into a living evidence-backed wiki.",
+    does: [
+      "Compiles threads, docs, and research dossiers into linked Workspace wiki articles",
+      "Pins every claim to its source and flags stale or contradicted pages automatically",
+      "Syncs verified wiki knowledge directly into AitherNexus and AitherGraph for every agent",
+    ],
+    price_cents: 1900,
+    price_usd: 19,
+    price_label: "$19/mo",
+    billing_mode: "monthly",
+    interval: "month",
+    sku_id: "app.lyrawiki",
+    shop_url: "/store?app=lyrawiki",
+    launch_url: "/#c=__wiki__",
+    category: "Research",
+    version: "1.0.0",
+    available_scopes: ["web_public", "workspace_notes", "workspace_files"],
+    recommended_agents: ["lyrawiki", "lyra", "aither"],
+  }),
+  Object.freeze({
+    slug: "mesh-beam",
+    icon: "MB",
+    name: "Mesh & Beam — AitherMesh, awbeam & awtunnel",
+    tagline: "Multi-plane Sovereign Mesh, One-Way Trusts, granular per-device Headscale RBAC, awbeam 4K remote desktop & awtunnel forwards.",
+    does: [
+      "Manage Sovereign Mesh control planes, stateful One-Way Trusts, Split-Horizon DNS & 1-click customer kill-switches",
+      "Enforce fail-closed per-device Headscale RBAC and mint expiring /mesh/join/<token> onboarding links",
+      "Pair awbeam 4K remote desktop machines and zero-exposure awtunnel / AitherTunnel (a30.link) routes",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.mesh_beam",
+    shop_url: "/store?app=mesh-beam",
+    launch_url: "/#c=__mesh__",
+    category: "Operations",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["atlas", "aither", "demiurge"],
+  }),
+  Object.freeze({
+    slug: "aitherbrowser",
+    icon: "AB",
+    name: "AitherBrowser",
+    tagline: "A sandboxed remote browser that runs on the sovereign AitherOS edge, so pages never touch your device.",
+    does: [
+      "Browse any public website in a Playwright sandbox on the os-edge and see live screenshots in your Living Desktop",
+      "Blocks private networks, localhost, file: and javascript: URLs, and allows only safe actions (no script eval)",
+      "Keeps bookmarks and sessions private to you, or shared with a Space you belong to",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.aitherbrowser",
+    shop_url: "/store?app=aitherbrowser",
+    launch_url: "/#c=__browser__",
+    category: "Productivity",
+    version: "1.0.0",
+    available_scopes: ["web_public", "workspace_notes"],
+    recommended_agents: ["aither", "lyra", "atlas"],
+  }),
+  Object.freeze({
+    slug: "aithernexus",
+    icon: "NX",
+    name: "AitherNexus — Sovereign Knowledge & RAG",
+    tagline: "Multi-tenant semantic search, RAG grounding, and self-serve scoped API keys & MCP over your sovereign AitherNexus engine.",
+    does: [
+      "Ingest Markdown, notes, vault items, and docs into strictly tenant-isolated collections",
+      "Ground AitherOS Online AI Chat with live cited RAG context (free)",
+      "Mint and revoke scoped awnx_* API keys for Streamable HTTP MCP (/api/nexus/mcp) in Claude Code, Cursor, or agents",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.aithernexus",
+    shop_url: "/store?app=aithernexus",
+    launch_url: "/#c=__nexus__",
+    category: "Research",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_files"],
+    recommended_agents: ["lyra", "aither", "atlas"],
+  }),
+  Object.freeze({
+    slug: "aithersense",
+    icon: "SN",
+    name: "AitherSense — Affect, Pain & Circuit Breakers",
+    tagline: "Tenant-isolated agent affect/mood telemetry, structured pain signals, circuit breakers, and scoped awns_* API keys & MCP.",
+    does: [
+      "Track live affect/mood presets and render structured Sense prompt blocks for AitherChat & AitherAeon",
+      "Emit and resolve structured pain signals plus automatic component circuit breakers (closed/open/half-open)",
+      "Mint and revoke scoped awns_* API keys for Streamable HTTP MCP (/api/sense/mcp) with zero cross-tenant bleed",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.aithersense",
+    shop_url: "/store?app=aithersense",
+    launch_url: "/#c=__sense__",
+    category: "Intelligence",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes"],
+    recommended_agents: ["aither", "atlas"],
+  }),
+  Object.freeze({
+    slug: "aitherchat",
+    icon: "AC",
+    name: "AitherChat — Sovereign AI Chat & OpenAI API",
+    tagline: "Sovereign local-GPU chat with model switching, AitherNexus RAG citations, AitherSense grounding, SSE streaming, and awch_* OpenAI-compatible API keys.",
+    does: [
+      "Chat live on sovereign local GPUs (AitherZeal-35B) with per-thread Personal vs. Space isolation",
+      "Toggle live AitherNexus RAG citations and AitherSense affect/pain context right from the chat bar",
+      "Mint scoped awch_* API keys for drop-in OpenAI SDK compatibility (/api/chat/v1/chat/completions) and MCP",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.aitherchat",
+    shop_url: "/store?app=aitherchat",
+    launch_url: "/#c=__chat__",
+    category: "Intelligence",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_files"],
+    recommended_agents: ["aither", "lyra"],
+  }),
+  Object.freeze({
+    slug: "aitheraeon",
+    icon: "AE",
+    name: "AitherAeon — Custom Agent Runtime & Council",
+    tagline: "Build your own tenant personas, run steerable multi-agent council sessions, and automate routines over sovereign GPUs with awae_* API keys & MCP.",
+    does: [
+      "Create custom tenant personas (or start from Architect, Reviewer, and Researcher templates) with per-agent RAG & Sense toggles",
+      "Run multi-agent council sessions with live mid-flight operator steering, pause/resume, and cited transcripts",
+      "Define and execute autonomous routines/wills and expose your council runtime via scoped awae_* API keys & MCP (/api/aeon/mcp)",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.aitheraeon",
+    shop_url: "/store?app=aitheraeon",
+    launch_url: "/#c=__aeon__",
+    category: "Intelligence",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_files"],
+    recommended_agents: ["aither", "atlas"],
+  }),
+  Object.freeze({
+    slug: "awsh",
+    icon: "SH",
+    name: "awsh Terminals",
+    tagline: "Multi-tab terminal & coding harness multiplexer across your AitherMesh & awtunnel devices.",
+    does: [
+      "Connects bash, aither, awdk, Claude, Codex, and Gemini harnesses strictly to authorized Mesh devices",
+      "Routes privately over awtunnel WireGuard forwards and scoped AitherTunnel (a30.link / a30.run) lanes",
+      "Enforces Space Tabs & RBAC plus per-device Mesh grant permissions (read-only vs interactive)",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.awsh_terminals",
+    shop_url: "/store?app=awsh",
+    launch_url: "/#c=__terminals__",
+    category: "Developer",
+    version: "1.0.0",
+    available_scopes: ["workspace_files", "workspace_profile"],
+    recommended_agents: ["demiurge", "aither", "atlas"],
+  }),
+  Object.freeze({
+    slug: "aitheros-online",
+    icon: "OS",
+    name: "AitherOS Online (Living Desktop)",
+    tagline: "Transform seamlessly between your Company Workspace and your Personal Workstation in an aitherium.com/os-style desktop.",
+    does: [
+      "Flip in one click between Company Space (Repos, Tunnels, Team) and Personal Workstation (Your Mesh & awbeam)",
+      "Run native windowed awsh Terminals, awbeam 4K Desktop, awtunnel routes, and Mesh RBAC side-by-side",
+      "Zero context bleed between company projects and personal hardware, with instant pop-out to aitherium.com/os",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.aitheros_online",
+    shop_url: "/store?app=aitheros-online",
+    launch_url: "/#c=__os__",
+    category: "Operations",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["aither", "demiurge", "atlas"],
+  }),
+  Object.freeze({
+    slug: "aither-strata",
+    icon: "ST",
+    name: "AitherStrata (Files, Vault & Lockbox)",
+    tagline: "Sovereign file ledger, encrypted Lockbox secrets, AitherOne notebooks, and per-file agent access toggles.",
+    does: [
+      "Unified Strata Files ledger across every Workspace with per-file Agent Access toggles",
+      "Encrypted My Lockbox secret & scoped PAT management (zero plaintext leaks)",
+      "AitherOne docs, notebooks, Share Vault links, and live Agent Brain sync inside AitherOS Online",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.aither_strata",
+    shop_url: "/store?app=aither-strata",
+    launch_url: "/#c=__os__&osapp=strata",
+    category: "Storage",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["aither", "lyra", "atlas"],
+  }),
+  Object.freeze({
+    slug: "aither-studio",
+    icon: "AS",
+    name: "AitherStudio (studio.aitherium.com)",
+    tagline: "Full interactive creative, app-building, and developer studio — live media, apps, MCP endpoints, and local awsh.",
+    does: [
+      "Embedded live Aitherium Studio workspace scoped directly to your openAW Space",
+      "Build standalone apps, media productions, and agent workflows in your browser",
+      "One-click Streamable HTTP MCP config, scoped PAT keys, and local PC awsh pairing",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.aither_studio",
+    shop_url: "/store?app=aither-studio",
+    launch_url: "/#c=__os__&osapp=studio",
+    category: "Developer",
+    version: "1.0.0",
+    available_scopes: ["web_public", "workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["demiurge", "aither", "atlas"],
+  }),
+  Object.freeze({
+    slug: "aither-mail",
+    icon: "ML",
+    name: "AitherMail (Workspace & Sovereign Mail)",
+    tagline: "Shared Workspace mailboxes (<slug>@openaw.org), fail-closed awdecide agent triage, and sovereign personal Proton Bridge sync.",
+    does: [
+      "Shared Workspace inbox (<slug>@openaw.org or custom domain) via Cloudflare Email Routing & Space RBAC",
+      "Fail-closed awdecide human approval gate before any agent-drafted reply can send externally",
+      "1-click email to Workspace Task or Swarm Gist plus zero-cloud-storage personal AitherMail Bridge (:8205)",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.aither_mail",
+    shop_url: "/store?app=aither-mail",
+    launch_url: "/#c=__os__&osapp=mail",
+    category: "Collaboration",
+    version: "1.0.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["aither", "atlas", "plutus"],
+  }),
+  Object.freeze({
+    slug: "zeroauthy",
+    icon: "ZA",
+    name: "ZeroAuthy IdP (OccupySaaS)",
+    tagline: "Apache-2.0 clean-room Auth0 drop-in replacement — OpenID Certified OP, MFA, passkeys, SAML, SCIM & Space RBAC sync.",
+    does: [
+      "1:1 Auth0 SDK & Management API compatibility with zero per-seat tax (occupysaas/zeroauthy v1.0.0 Stable)",
+      "Bind directly to any openAW Workspace via /integrations/zeroauthy for group-to-role Space RBAC sync",
+      "Self-hostable in one container or connect to live AitherOS ZeroAuthy IdP (zeroauthy.aitherium.com)",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_zeroauthy",
+    shop_url: "/store?app=zeroauthy",
+    launch_url: "https://zeroauthy.aitherium.com/admin/",
+    category: "OccupySaaS",
+    version: "1.0.0",
+    available_scopes: ["workspace_profile"],
+    recommended_agents: ["aither", "atlas", "demiurge"],
+  }),
+  Object.freeze({
+    slug: "salescompel",
+    icon: "SC",
+    name: "SalesCompel CRM (OccupySaaS)",
+    tagline: "Apache-2.0 clean-room Salesforce CRM drop-in replacement — leads, accounts, deals, SOQL, Bulk 2.0 & openAW GTM sync.",
+    does: [
+      "1:1 Salesforce REST/SOQL/OAuth compatibility with JSforce & simple-salesforce (occupysaas/salescompel v0.1.1 Beta)",
+      "Native openAW Workspace CRM deals & HMAC webhook bridge (/integrations/salescompel & /crm/deals)",
+      "Connect to live SalesCompel CRM (crm.aitherium.com) or your own self-hosted PostgreSQL instance",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_salescompel",
+    shop_url: "/store?app=salescompel",
+    launch_url: "https://crm.aitherium.com/",
+    category: "OccupySaaS",
+    version: "0.1.1",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["aither", "plutus", "atlas"],
+  }),
+  Object.freeze({
+    slug: "gidora",
+    icon: "GD",
+    name: "Gidora Issue Tracker (OccupySaaS)",
+    tagline: "Apache-2.0 clean-room Jira Cloud REST API drop-in replacement — projects, issues, boards, sprints, JQL & OIDC SSO.",
+    does: [
+      "Clean-room Jira Cloud REST API compatibility tested with unmodified jira-cli (occupysaas/gidora v0.2.0-rc.1)",
+      "Native openAW Workspace issue tracking & Gidora webhook sync (/gidora/issues & /integrations/gidora)",
+      "Single sign-on with ZeroAuthy OIDC and zero per-seat licensing for any team or OSS project",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_gidora",
+    shop_url: "/store?app=gidora",
+    launch_url: "/#c=__tasks__",
+    category: "OccupySaaS",
+    version: "0.2.0-rc.1",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["demiurge", "aither", "atlas"],
+  }),
+  Object.freeze({
+    slug: "signxline",
+    icon: "SX",
+    name: "SignXLine eSign (OccupySaaS)",
+    tagline: "Apache-2.0 clean-room DocuSign eSignature REST API v2.1 drop-in replacement — sealed PDFs, envelopes & Connect webhooks.",
+    does: [
+      "Wire-compatible with official DocuSign Node, Python, Java & C# SDKs (occupysaas/signxline v0.1.0-rc.2, Rust + TS)",
+      "Native openAW envelope tracking, HMAC-verified receipts & SalesCompel CRM auto-advance (/signx/envelopes)",
+      "Self-hostable on SQLite or PostgreSQL with zero per-envelope fees",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_signxline",
+    shop_url: "/store?app=signxline",
+    launch_url: "/#c=__docs__",
+    category: "OccupySaaS",
+    version: "0.1.0-rc.2",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["aither", "plutus", "atlas"],
+  }),
+  Object.freeze({
+    slug: "aitherium-workforce",
+    icon: "WF",
+    name: "Aitherium Workforce (12 AgentPacks)",
+    tagline: "Free open-source 12-persona workforce/v1 AgentPack shelf (Atlas, Lyra, Hera, Demiurge, Athena, Plutus, Prospero, Prometheus, Hydra, Iris, Saga, Vera) plus Alice, Bob & Carol starters.",
+    does: [
+      "Portable workforce/v1 YAML manifests and Markdown playbooks from github.com/Aitherium/workforce",
+      "Compiles cleanly to local aither-adk, Claude SDK, and Managed Agents targets with mandatory case_log auditing",
+      "Every external write stays fail-closed behind human-approved Decision Cards (awdecide)",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.aitherium_workforce",
+    shop_url: "/store?app=aitherium-workforce",
+    launch_url: "/workforce",
+    category: "Operations",
+    version: "1.0.0",
+    available_scopes: ["web_public", "workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["atlas", "lyra", "demiurge", "plutus"],
+  }),
+  Object.freeze({
+    slug: "business-pilot",
+    icon: "BP",
+    name: "BusinessPilot (Local Ops Loop)",
+    tagline: "Free local-first zero-noise autonomous operations loop (Research -> Drafts -> Decision Card) powered by awdk and adk.",
+    does: [
+      "Runs daily Research -> Drafts -> Decision Card cycles locally with zero-noise read-only prechecks",
+      "Suppresses empty ticks automatically so Decision Cards only appear when real work awaits sign-off",
+      "Gates outbound emails, publishing, billing, and deploys fail-closed behind awdecide human approvals",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.business_pilot",
+    shop_url: "/store?app=business-pilot",
+    launch_url: "/workforce#business-pilot",
+    category: "Operations",
+    version: "1.0.0",
+    available_scopes: ["web_public", "workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["atlas", "lyra", "plutus"],
   }),
 ]);
 
@@ -774,7 +1296,7 @@ function checkSameOrigin(req, env, url, errorResponse) {
   return null;
 }
 
-export async function listUserWorkspaces(env, all, user) {
+export async function listUserWorkspaces(env, all, user, { isAdmin = false } = {}) {
   const personalId = defaultWorkspaceIdForUser(user);
   const workspaces = [
     {
@@ -812,14 +1334,15 @@ export async function listUserWorkspaces(env, all, user) {
     for (const r of rows || []) {
       const wsId = `ws_proj_${r.id}`;
       if (wsId === personalId) continue;
+      const effRole = isAdmin ? "owner" : (r.role || "member");
       workspaces.push({
         id: wsId,
         project_id: r.id,
         slug: r.slug,
         name: r.name || r.slug,
-        role: r.role || "member",
+        role: effRole,
         personal: false,
-        description: `Shared Workspace (${r.role || "member"})`,
+        description: `Shared Workspace (${effRole})`,
       });
     }
   } catch {
@@ -828,14 +1351,40 @@ export async function listUserWorkspaces(env, all, user) {
   return workspaces;
 }
 
-export async function resolveAuthorizedWorkspace(env, all, user, requestedWorkspaceId, { requireOwner = false } = {}) {
-  const workspaces = await listUserWorkspaces(env, all, user);
+export async function resolveAuthorizedWorkspace(env, all, user, requestedWorkspaceId, { requireOwner = false, isAdmin = false } = {}) {
+  const workspaces = await listUserWorkspaces(env, all, user, { isAdmin });
   const reqId = String(requestedWorkspaceId || "").trim();
-  const ws = reqId
+  let ws = reqId
     ? workspaces.find((w) => w.id === reqId || (w.slug && w.slug.toLowerCase() === reqId.toLowerCase()))
     : workspaces[0];
+  if (!ws && isAdmin && reqId && env && env.DB) {
+    try {
+      const bareId = reqId.startsWith("ws_proj_") ? reqId.slice("ws_proj_".length) : reqId;
+      const projRows = await all(
+        env,
+        "SELECT id, slug, name FROM projects WHERE LOWER(slug) = LOWER(?) OR id = ? LIMIT 1",
+        bareId,
+        bareId
+      );
+      const proj = projRows && projRows[0];
+      if (proj) {
+        ws = {
+          id: `ws_proj_${proj.id}`,
+          project_id: proj.id,
+          slug: proj.slug,
+          name: proj.name || proj.slug,
+          role: "owner",
+          personal: false,
+          description: "Shared Workspace (site admin)",
+        };
+        workspaces.push(ws);
+      }
+    } catch {
+      /* ignore */
+    }
+  }
   if (!ws) return { error: { status: 403, code: "workspace_forbidden", message: "You do not have access to this Workspace" } };
-  if (requireOwner && !ws.personal && !["owner", "lead", "admin"].includes(String(ws.role || "").toLowerCase())) {
+  if (requireOwner && !isAdmin && !ws.personal && !["owner", "lead", "admin", "maintainer"].includes(String(ws.role || "").toLowerCase())) {
     return { error: { status: 403, code: "workspace_owner_required", message: "Only Workspace owners can buy or install apps in a shared Workspace" } };
   }
   return { workspace: ws, workspaces };
@@ -1017,6 +1566,34 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
       ? json({ ok: false, error: { code, message: message || code, ...extra } }, status)
       : errorResponse(status, code, message);
 
+  const storeMoved = (label = "Commercial Store & Checkout") =>
+    json(
+      {
+        ok: false,
+        error: {
+          code: "moved_to_aitherium",
+          message: `${label} has moved off openaw.org to https://shop.aitherium.com/store`,
+          moved_to: "https://shop.aitherium.com/store",
+        },
+      },
+      410,
+      { "cache-control": "no-store" }
+    );
+
+  // Hard non-commercial cutoff: all paid checkout, order, Stripe webhook, purchase-request, and seller payout routes are 410 Gone.
+  if (
+    p === "/api/store/checkout" || p.startsWith("/api/store/checkout/") ||
+    p === "/api/store/orders" || p.startsWith("/api/store/orders/") ||
+    p === "/api/store/webhooks/stripe" || p.startsWith("/api/store/webhooks/") ||
+    p === "/api/store/purchase-requests" || p.startsWith("/api/store/purchase-requests/") ||
+    p === "/api/store/sellers" || p.startsWith("/api/store/sellers/") ||
+    p === "/api/store/payouts" || p.startsWith("/api/store/payouts/") ||
+    p === "/api/store/buy" || p.startsWith("/api/store/buy/") ||
+    p === "/api/store/subscribe" || p.startsWith("/api/store/subscribe/")
+  ) {
+    return storeMoved("Store Checkout & Billing");
+  }
+
   const getUser = async () => {
     const su = sessionUser ? await sessionUser(req, env) : null;
     if (su) return su;
@@ -1030,12 +1607,18 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
       return {
         user: null,
         err: storeErr(401, "auth_required", "Sign in to manage Workspace apps", {
-          login_url: `/auth/aitherium/start?next=${encodeURIComponent("/store")}`,
+          login_url: `/auth/aitherium/start?next=${encodeURIComponent("/")}`,
         }),
       };
     }
     return { user, err: null };
   };
+
+  const resolveWs = (user, reqWsId, opts = {}) =>
+    resolveAuthorizedWorkspace(env, all, user, reqWsId, {
+      ...opts,
+      isAdmin: Boolean(user && deps && typeof deps.isSiteAdmin === "function" && deps.isSiteAdmin(user, env)),
+    });
 
   // 1. GET /api/store/apps — Unified Store catalog (first-party + approved third-party seller apps)
   if (p === "/api/store/apps") {
@@ -1050,7 +1633,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     if (user && env && env.DB) {
       await ensureAppStoreTables(env);
       const reqWs = url.searchParams.get("workspace_id") || "";
-      const resolved = await resolveAuthorizedWorkspace(env, all, user, reqWs);
+      const resolved = await resolveWs(user, reqWs);
       if (!resolved.error) {
         workspaces = resolved.workspaces;
         activeWorkspace = resolved.workspace;
@@ -1100,12 +1683,13 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     return json({ ok: true, workspaces, active_workspace: workspaces[0] || null });
   }
 
-  // 3. GET /api/store/apps/:slug — App detail page data (what it does, cost, permissions, install state)
+  // 3. GET /api/store/apps/:slug — App detail page data (free open-source workspace apps only)
   const detailMatch = /^\/api\/store\/apps\/([a-z0-9][a-z0-9-]{0,63})$/.exec(p);
   if (detailMatch) {
     if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET /api/store/apps/:slug");
     const app = await resolveStoreApp(env, one, detailMatch[1]);
-    if (!app) return errorResponse(404, "app_not_found", "App not found in openAW Store");
+    if (!app) return errorResponse(404, "app_not_found", "App not found in openAW catalog");
+    if (Number(app.price_cents || 0) > 0) return storeMoved(`${app.name} (paid app)`);
 
     const user = await getUser();
     let install = null;
@@ -1115,7 +1699,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
 
     if (user && env && env.DB) {
       await ensureAppStoreTables(env);
-      const resolved = await resolveAuthorizedWorkspace(env, all, user, url.searchParams.get("workspace_id") || "");
+      const resolved = await resolveWs(user, url.searchParams.get("workspace_id") || "");
       if (!resolved.error) {
         activeWorkspace = resolved.workspace;
         install = await one(
@@ -1161,7 +1745,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     if (!app) return errorResponse(404, "app_not_found", "App not found in openAW Store");
 
     await ensureAppStoreTables(env);
-    const resolved = await resolveAuthorizedWorkspace(env, all, user, url.searchParams.get("workspace_id") || "");
+    const resolved = await resolveWs(user, url.searchParams.get("workspace_id") || "");
     if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
     const ws = resolved.workspace;
 
@@ -1213,15 +1797,15 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     });
   }
 
-  // 5. GET /api/store/my-apps — Management view (installed & locked apps, cost, grants, remove)
-  if (p === "/api/store/my-apps") {
-    if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET /api/store/my-apps");
+  // 5. GET /api/store/my-apps & GET /api/store/installed — Installed free Workspace apps
+  if (p === "/api/store/my-apps" || p === "/api/store/installed") {
+    if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", `Use GET ${p}`);
     const { user, err } = await requireUser();
     if (err) return err;
-    if (!env || !env.DB) return errorResponse(503, "db_unavailable", "App Store database unavailable");
+    if (!env || !env.DB) return errorResponse(503, "db_unavailable", "App catalog database unavailable");
 
     await ensureAppStoreTables(env);
-    const resolved = await resolveAuthorizedWorkspace(env, all, user, url.searchParams.get("workspace_id") || "");
+    const resolved = await resolveWs(user, url.searchParams.get("workspace_id") || "");
     if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
     const ws = resolved.workspace;
 
@@ -1240,7 +1824,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     const myApps = [];
     for (const r of rows || []) {
       const app = await resolveStoreApp(env, one, r.app_slug);
-      if (!app) continue;
+      if (!app || Number(app.price_cents || 0) > 0) continue;
       const grants = await loadActiveGrantsForInstall(env, all, r.install_id);
       const entActive = isEntitlementActive({ status: r.entitlement_status, active_until: r.active_until }, now);
       myApps.push({
@@ -1250,10 +1834,10 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
         name: app.name,
         icon: app.icon,
         tagline: app.tagline,
-        price_cents: app.price_cents,
-        price_usd: app.price_usd,
-        price_label: app.price_label,
-        billing_mode: app.billing_mode,
+        price_cents: 0,
+        price_usd: 0,
+        price_label: "Free",
+        billing_mode: "free",
         version: r.version,
         status: r.install_status === "installed" && entActive ? "installed" : "locked",
         entitlement_status: r.entitlement_status || "active",
@@ -1273,9 +1857,35 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
       workspace: ws,
       workspaces: resolved.workspaces,
       apps: myApps,
+      installs: myApps,
       data_scopes: STORE_DATA_SCOPES,
       agents: STORE_AGENTS,
     });
+  }
+
+  // 5b. DELETE /api/store/installed/:slug — Remove free app by slug for workspace
+  const rmBySlugMatch = /^\/api\/store\/installed\/([a-z0-9][a-z0-9-]{0,63})$/.exec(p);
+  if (rmBySlugMatch) {
+    if (m !== "DELETE") return errorResponse(405, "method_not_allowed", "Use DELETE /api/store/installed/:slug");
+    const originErr = checkSameOrigin(req, env, url, errorResponse);
+    if (originErr) return originErr;
+    const { user, err } = await requireUser();
+    if (err) return err;
+    if (!env || !env.DB) return errorResponse(503, "db_unavailable", "App catalog database unavailable");
+    await ensureAppStoreTables(env);
+    const resolved = await resolveWs(user, url.searchParams.get("workspace_id") || "", { requireOwner: true });
+    if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
+    const install = await one(
+      env,
+      `SELECT * FROM app_installs WHERE workspace_id = ? AND app_slug = ? AND status != 'removed'`,
+      resolved.workspace.id,
+      rmBySlugMatch[1]
+    );
+    if (!install) return errorResponse(404, "install_not_found", "Installed app not found");
+    const now = nowIso();
+    await run(env, `UPDATE app_access_grants SET revoked_at = ? WHERE install_id = ? AND revoked_at IS NULL`, now, install.id);
+    await run(env, `UPDATE app_installs SET status = 'removed', updated_at = ? WHERE id = ?`, now, install.id);
+    return json({ ok: true, removed: true, install_id: install.id, app_slug: install.app_slug, workspace_id: install.workspace_id });
   }
 
   // 6. POST /api/store/install — Free-app one-click workspace install (or re-install if already entitled)
@@ -1295,32 +1905,14 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     if (!app) return errorResponse(404, "app_not_found", "App not found in openAW Store");
 
     await ensureAppStoreTables(env);
-    const resolved = await resolveAuthorizedWorkspace(env, all, user, body && body.workspace_id, { requireOwner: true });
+    const resolved = await resolveWs(user, body && body.workspace_id, { requireOwner: true });
     if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
     const ws = resolved.workspace;
 
     const now = nowIso();
-    // Paid apps MUST have an active entitlement on the server before installing via /api/store/install
-    if (app.price_cents > 0) {
-      const existingEnt = await one(
-        env,
-        `SELECT * FROM app_entitlements WHERE workspace_id = ? AND app_slug = ?`,
-        ws.id,
-        app.slug
-      );
-      if (!isEntitlementActive(existingEnt, now)) {
-        return storeErr(
-          402,
-          "payment_required",
-          `${app.name} costs ${app.price_label}. Complete checkout before installing in ${ws.name}.`,
-          {
-            app_slug: app.slug,
-            price_cents: app.price_cents,
-            price_label: app.price_label,
-            checkout_endpoint: "/api/store/checkout",
-          }
-        );
-      }
+    // Non-commercial openaw.org only installs free open-source apps; paid apps live on shop.aitherium.com
+    if (Number(app.price_cents || 0) > 0) {
+      return storeMoved(`${app.name} (paid app)`);
     }
 
     const grants = normalizeGrantsInput(body || {}, app);
@@ -1483,7 +2075,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     }
 
     await ensureAppStoreTables(env);
-    const resolved = await resolveAuthorizedWorkspace(env, all, user, body && body.workspace_id, { requireOwner: true });
+    const resolved = await resolveWs(user, body && body.workspace_id, { requireOwner: true });
     if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
     const ws = resolved.workspace;
 
@@ -1924,7 +2516,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
       return errorResponse(404, "install_not_found", "Installed app not found");
     }
 
-    const resolved = await resolveAuthorizedWorkspace(env, all, user, install.workspace_id, { requireOwner: true });
+    const resolved = await resolveWs(user, install.workspace_id, { requireOwner: true });
     if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
 
     const app = await resolveStoreApp(env, one, install.app_slug);
@@ -1968,7 +2560,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     const install = await one(env, `SELECT * FROM app_installs WHERE id = ?`, authzMatch[1]);
     if (!install) return errorResponse(404, "install_not_found", "Installed app not found");
 
-    const resolved = await resolveAuthorizedWorkspace(env, all, user, install.workspace_id);
+    const resolved = await resolveWs(user, install.workspace_id);
     if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
 
     const now = nowIso();
@@ -2076,7 +2668,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     const install = await one(env, `SELECT * FROM app_installs WHERE id = ?`, activityMatch[1]);
     if (!install) return errorResponse(404, "install_not_found", "Installed app not found");
 
-    const resolved = await resolveAuthorizedWorkspace(env, all, user, install.workspace_id);
+    const resolved = await resolveWs(user, install.workspace_id);
     if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
 
     const limitParam = Number(url.searchParams.get("limit") || 100);
@@ -2116,7 +2708,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     const install = await one(env, `SELECT * FROM app_installs WHERE id = ?`, removeMatch[1]);
     if (!install) return errorResponse(404, "install_not_found", "Installed app not found");
 
-    const resolved = await resolveAuthorizedWorkspace(env, all, user, install.workspace_id, { requireOwner: true });
+    const resolved = await resolveWs(user, install.workspace_id, { requireOwner: true });
     if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
 
     const now = nowIso();
@@ -2162,7 +2754,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
       if (err) return err;
       if (!env || !env.DB) return errorResponse(503, "db_unavailable", "App Store database unavailable");
       await ensureAppStoreTables(env);
-      const resolved = await resolveAuthorizedWorkspace(env, all, user, url.searchParams.get("workspace_id") || "");
+      const resolved = await resolveWs(user, url.searchParams.get("workspace_id") || "");
       if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
       const rows = await all(
         env,
@@ -2185,7 +2777,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     if (!app) return errorResponse(404, "app_not_found", "App not found in openAW Store");
 
     await ensureAppStoreTables(env);
-    const resolved = await resolveAuthorizedWorkspace(env, all, user, body && body.workspace_id);
+    const resolved = await resolveWs(user, body && body.workspace_id);
     if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
     const ws = resolved.workspace;
 
@@ -2246,7 +2838,7 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     const pr = await one(env, `SELECT * FROM app_purchase_requests WHERE id = ?`, prDecisionMatch[1]);
     if (!pr) return errorResponse(404, "purchase_request_not_found", "Purchase request not found");
 
-    const resolved = await resolveAuthorizedWorkspace(env, all, user, pr.workspace_id, { requireOwner: true });
+    const resolved = await resolveWs(user, pr.workspace_id, { requireOwner: true });
     if (resolved.error) return errorResponse(resolved.error.status, resolved.error.code, resolved.error.message);
 
     if (pr.status !== "pending") {

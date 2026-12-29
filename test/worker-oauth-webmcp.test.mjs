@@ -265,7 +265,7 @@ test('GET/HEAD/OPTIONS /webmcp.js serves application/javascript and main HTML pa
     'nixmas.html',
   ]) {
     const html = readFileSync(join(PUBLIC_DIR, htmlFile), 'utf8')
-    assert.match(html, /<script[^>]+src="\/webmcp\.js"[^>]*defer/i, `${htmlFile} must load /webmcp.js with defer`)
+    assert.match(html, /<script[^>]+src="\/webmcp\.js(?:\?v=[0-9a-zA-Z_-]+)?"[^>]*defer/i, `${htmlFile} must load /webmcp.js with defer`)
   }
 })
 

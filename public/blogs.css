@@ -8,7 +8,7 @@
   --text: #EDEFF5;
   --muted: rgba(237, 239, 245, 0.56);
   --dim: rgba(237, 239, 245, 0.36);
-  --cyan: #00E5FF;
+  --cyan: #38BDF8;
   --emerald: #38D39F;
   --amber: #F5B041;
   --danger: #F87171;
@@ -65,7 +65,7 @@ html, body {
 }
 .bl-home:hover { color: var(--text); }
 .bl-sep { color: var(--dim); }
-.bl-title { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+.bl-title { margin: 0; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
 .bl-badge {
   font-family: var(--mono);
   font-size: 11px;

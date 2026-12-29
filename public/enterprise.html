@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="aither">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -32,18 +32,18 @@
 <style>
   :root {
     --bg: #07080B;
-    --surface: #0D1017;
-    --surface-2: #131823;
-    --border: rgba(255, 255, 255, 0.11);
+    --surface: #0C0E13;
+    --surface-2: #12161E;
+    --border: rgba(201, 214, 226, 0.12);
     --border-strong: rgba(56, 189, 248, 0.42);
-    --text: #F4F7FB;
-    --muted: #A9B5C9;
-    --dim: #7B879E;
+    --text: #EEF4F8;
+    --muted: #B4C2CF;
+    --dim: #758697;
     --accent: #38BDF8;
-    --cta-bg: #F97316;
-    --cta-bg-hover: #FB923C;
-    --gold: #F5B841;
-    --green: #34D399;
+    --cta-bg: var(--accent, #38BDF8);
+    --cta-bg-hover: #8FD4E8;
+    --gold: #A8FAFF;
+    --green: #38BDF8;
     --sans: 'Inter', system-ui, -apple-system, sans-serif;
     --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
@@ -84,8 +84,12 @@
   }
   .btn:hover { text-decoration: none; transform: translateY(-1px); }
   .btn-primary {
-    background: var(--cta-bg); color: #0B0D12; border-color: var(--cta-bg);
-    box-shadow: 0 8px 28px rgba(249, 115, 22, 0.30);
+    background: var(--cta-bg); color: #05090D !important; border-color: var(--cta-bg);
+    box-shadow: 0 8px 28px rgba(56, 189, 248, 0.24);
+  }
+  .topnav a.btn-primary { color: #05090D !important; }
+  @media (max-width: 760px) {
+    .topbar .wrap, .topnav { padding-left: 16px; padding-right: 16px; }
   }
   .btn-primary:hover { background: var(--cta-bg-hover); border-color: var(--cta-bg-hover); }
   .btn-secondary {
@@ -178,12 +182,14 @@
   .ent-check input { accent-color: var(--cta-bg); }
   .ent-status { margin-top: 14px; border-radius: 10px; padding: 14px 16px; border: 1px solid var(--border); }
   .ent-status-ok { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.10); color: #D1FAE5; }
-  .ent-status-error { border-color: rgba(245, 184, 65, 0.5); background: rgba(245, 184, 65, 0.10); color: #FDE68A; }
+  .ent-status-error { border-color: rgba(242, 107, 120, 0.5); background: rgba(242, 107, 120, 0.10); color: #FECDD3; }
   .ent-status-head { font-family: var(--mono); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
   .ent-status-body { font-size: 13.5px; color: var(--text); opacity: 0.92; }
   footer { padding: 30px 0 46px; color: var(--dim); font-size: 13px; }
   .foot-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 </style>
+<link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
+<script defer src="/openaw-themes.js?v=20261227p"></script>
 </head>
 <body>
 <header class="topbar">

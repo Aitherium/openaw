@@ -148,139 +148,42 @@ const env = {
 
 const req = (path, init = {}) => worker.fetch(new Request(`${ORIGIN}${path}`, init), env, { waitUntil() {} })
 
-test('openAW Gigs: config, 90/10 Foundation split, atomic claim/submit/approve, and MCP tools', async () => {
+test('openAW Gigs non-commercial cutoff: /gigs redirects 301, /api/gigs/* returns 410 Gone, zero gigs MCP tools & OpenAPI paths', async () => {
   await db.exec(SCHEMA_SQL)
   await seedUser(db, 'u_buyer', 'buyer_co', BUYER_TOK)
-  await seedUser(db, 'u_builder', 'alice_builder', BUILDER_TOK)
-  await seedUser(db, 'u_other', 'bob_other', OTHER_TOK)
 
-  // 1. /gigs page & /api/gigs/config return 200 with exact 90/10 Foundation split
-  const pageRes = await req('/gigs')
-  assert.equal(pageRes.status, 200)
-  const pageHtml = await pageRes.text()
-  assert.match(pageHtml, /openAW Gigs/i)
+  // 1. /gigs and /gigs.html redirect 301 to https://app.aitherium.com/build
+  for (const p of ['/gigs', '/gigs/', '/gigs.html']) {
+    const r = await req(p)
+    assert.equal(r.status, 301, `${p} must return 301`)
+    assert.equal(r.headers.get('location'), 'https://app.aitherium.com/build')
+  }
 
-  const cfgRes = await req('/api/gigs/config')
-  assert.equal(cfgRes.status, 200)
-  const cfg = await cfgRes.json()
-  assert.equal(cfg.foundation_split.foundation_fee_bps, 1000)
-  assert.equal(cfg.foundation_split.foundation_fee_percent, 10)
-  assert.equal(cfg.foundation_split.builder_share_percent, 90)
-  const fullTier = cfg.tiers.find((t) => t.id === 'app_fullstack_brick')
-  assert.equal(fullTier.budget_usd, 999)
-  assert.equal(fullTier.builder_payout_usd, 899.1)
-  assert.equal(fullTier.foundation_fee_usd, 99.9)
+  // 2. /api/gigs and /api/gigs/* return 410 Gone with code: moved_to_aitherium
+  for (const [method, p] of [['GET', '/api/gigs'], ['GET', '/api/gigs/config'], ['POST', '/api/gigs'], ['POST', '/api/gigs/builder/profile']]) {
+    const r = await req(p, {
+      method,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${BUYER_TOK}` },
+      body: method === 'POST' ? '{}' : undefined
+    })
+    assert.equal(r.status, 410, `${method} ${p} must return 410 Gone`)
+    const j = await r.json()
+    assert.equal(j.ok, false)
+    assert.equal(j.error.code, 'moved_to_aitherium')
+    assert.equal(j.error.moved_to, 'https://app.aitherium.com/build')
+  }
 
-  // 2. Anonymous POST /api/gigs refused (401)
-  const anonPost = await req('/api/gigs', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ title: 'Anon App', brief: 'Should fail without auth.' })
-  })
-  assert.equal(anonPost.status, 401)
+  // 3. OpenAPI and MCP tools exclude all gigs paths & tools
+  const oa = await (await req('/api/openapi.json')).json()
+  for (const k of Object.keys(oa.paths || {})) {
+    assert.equal(k.startsWith('/api/gigs'), false, `OpenAPI must not include ${k}`)
+  }
 
-  // 3. Buyer posts a $999 full-stack gig
-  const postRes = await req('/api/gigs', {
+  const mcpList = await (await req('/mcp', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${BUYER_TOK}` },
-    body: JSON.stringify({
-      title: 'Solar Quote Studio',
-      tier_id: 'app_fullstack_brick',
-      brief: 'Build a solar installer quote calculator with SQLite persistence, PDF export, and composable aw* brick.'
-    })
-  })
-  assert.equal(postRes.status, 201)
-  const posted = await postRes.json()
-  const gigId = posted.gig.id
-  assert.equal(posted.gig.budget_cents, 99900)
-  assert.equal(posted.gig.foundation_fee_cents, 9990)
-  assert.equal(posted.gig.builder_payout_cents, 89910)
-  assert.equal(posted.gig.brick_id, 'aw-solar-quote-studio')
-
-  // 4. Builder registers Stripe Connect payout profile
-  const profRes = await req('/api/gigs/builder/profile', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${BUILDER_TOK}` },
-    body: JSON.stringify({
-      headline: 'Full-stack awdk agent builder',
-      github_handle: 'alice-dev',
-      skills: ['typescript', 'python', 'awdk'],
-      stripe_connect_account_id: 'acct_1234567890ABCD'
-    })
-  })
-  assert.equal(profRes.status, 200)
-  const prof = await profRes.json()
-  assert.equal(prof.profile.payouts_enabled, true)
-
-  // 5. Alice claims gig; Bob double-claim is rejected (409)
-  const claimRes = await req(`/api/gigs/${gigId}/claim`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${BUILDER_TOK}` },
-    body: '{}'
-  })
-  assert.equal(claimRes.status, 200)
-  assert.equal((await claimRes.json()).gig.status, 'claimed')
-
-  const dupClaim = await req(`/api/gigs/${gigId}/claim`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${OTHER_TOK}` },
-    body: '{}'
-  })
-  assert.equal(dupClaim.status, 409)
-
-  // 6. Bob cannot submit to Alice's gig (403); Alice submits GitHub repo + Pages + SHA-256
-  const badSub = await req(`/api/gigs/${gigId}/submit`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${OTHER_TOK}` },
-    body: JSON.stringify({ repo_url: 'https://github.com/bob/fake' })
-  })
-  assert.equal(badSub.status, 403)
-
-  const sha = 'a'.repeat(64)
-  const subRes = await req(`/api/gigs/${gigId}/submit`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${BUILDER_TOK}` },
-    body: JSON.stringify({
-      repo_url: 'https://github.com/alice-dev/solar-quote-studio',
-      pages_url: 'https://alice-dev.github.io/solar-quote-studio/',
-      bundle_sha256: sha,
-      notes: 'Clean-room verified + aw-solar-quote-studio brick tested.'
-    })
-  })
-  assert.equal(subRes.status, 200)
-  assert.equal((await subRes.json()).gig.status, 'in_review')
-
-  // 7. Alice cannot self-approve (403); Buyer approves -> delivered + 90/10 ledger updated!
-  const selfApprove = await req(`/api/gigs/${gigId}/approve`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${BUILDER_TOK}` }
-  })
-  assert.equal(selfApprove.status, 403)
-
-  const approveRes = await req(`/api/gigs/${gigId}/approve`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${BUYER_TOK}` }
-  })
-  assert.equal(approveRes.status, 200)
-  const approved = await approveRes.json()
-  assert.equal(approved.gig.status, 'delivered')
-  assert.equal(approved.payout_split.builder_payout_cents, 89910)
-  assert.equal(approved.payout_split.foundation_fee_cents, 9990)
-  assert.equal(approved.payout_split.builder_totals.completed_gigs, 1)
-  assert.equal(approved.payout_split.builder_totals.total_earned_cents, 89910)
-  assert.equal(approved.payout_split.builder_totals.foundation_contributed_cents, 9990)
-
-  // 8. OpenAPI & MCP Streamable HTTP expose gigs_list
-  const oa = await (await req('/api/openapi.json')).json()
-  assert.ok(oa.paths['/api/gigs'])
-  assert.ok(oa.paths['/api/gigs/{id}/claim'])
-
-  const mcpRes = await req('/mcp', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${BUILDER_TOK}` },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'gigs_list', arguments: { status: 'delivered' } } })
-  })
-  assert.equal(mcpRes.status, 200)
-  const mcpJson = await mcpRes.json()
-  assert.match(JSON.stringify(mcpJson), /Solar Quote Studio/)
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
+  })).json()
+  const toolNames = (mcpList.result?.tools || []).map((t) => t.name)
+  assert.equal(toolNames.some((n) => n.startsWith('gigs_') || n.includes('gig')), false, 'MCP tools/list must have zero gigs tools')
 })

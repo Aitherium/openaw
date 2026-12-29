@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="aither">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -26,10 +26,9 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/discord.css?v=20261203d">
-<link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
-<script defer src="/constellation-bar.js?v=20261203h"></script>
-<script defer src="/openaw-themes.js?v=20261207a"></script>
+<link rel="stylesheet" href="/discord.css?v=20261227p">
+<link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
+<script defer src="/openaw-themes.js?v=20261227p"></script>
 <script type="module" src="/discord.js?v=20261202c"></script>
 <script src="/webmcp.js" defer></script>
 </head>
@@ -45,6 +44,7 @@
     </a>
     <nav class="topnav" aria-label="Primary">
       <a href="/">Home</a>
+      <a href="/store">App Store</a>
       <a href="/start">Start Here</a>
       <a class="is-current" href="/discord" aria-current="page">Discord Agents</a>
       <a href="/partners">Partners</a>
@@ -422,7 +422,7 @@
       </div>
 
       <div class="queue-note-row">
-        <input id="owner-approval-notes" type="text" maxlength="240" placeholder="Optional approval / rejection note attached to the next decision…">
+        <input id="owner-approval-notes" type="text" maxlength="240" aria-label="Optional approval or rejection note" placeholder="Optional approval / rejection note attached to the next decision…">
         <button type="button" class="btn btn-sm" id="btn-refresh-queue">Refresh Queue</button>
       </div>
 
@@ -510,8 +510,9 @@
           <div class="credits-strip" id="credits-strip">
             <span><strong>Pay-as-you-go Burst Credits:</strong> Need temporary extra GPU capacity without upgrading tiers? Top up anytime:</span>
             <div class="credits-links" id="credits-links">
-              <a class="btn btn-sm" href="https://shop.aitherium.com/?sku=credits_10" target="_blank" rel="noopener noreferrer">$10 Hosted Credits ↗</a>
-              <a class="btn btn-sm" href="https://shop.aitherium.com/?sku=credits_25" target="_blank" rel="noopener noreferrer">$25 Hosted Credits ↗</a>
+              <a class="btn btn-sm" href="/store">openAW Store</a>
+              <a class="btn btn-sm" href="https://shop.aitherium.com/?sku=credits_10" target="_blank" rel="noopener noreferrer">$10 AitherShop Credits ↗</a>
+              <a class="btn btn-sm" href="https://shop.aitherium.com/?sku=credits_25" target="_blank" rel="noopener noreferrer">$25 AitherShop Credits ↗</a>
             </div>
           </div>
         </div>
@@ -709,8 +710,9 @@ awdiscord run
       <a href="/start">Start Here</a> ·
       <a href="/discord">Discord Agents</a> ·
       <a href="/partners">Field Partners</a> ·
+      <a href="/store">App Store</a> ·
       <a href="/core">Core vs. Pro</a> ·
-      <a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">AitherShop</a> ·
+      <a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">AitherShop ↗</a> ·
       <a href="/terms.html">Terms</a> ·
       <a href="/privacy.html">Privacy</a>
     </span>

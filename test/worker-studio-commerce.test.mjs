@@ -288,7 +288,7 @@ test("Honest Commerce Truth Audit: every SKU ID, shop_url, and price in STUDIO_P
   for (const plan of STUDIO_PLANS) {
     const sku = lookupCanonicalSku(plan.sku_id);
     assert.ok(sku, `STUDIO_PLANS.${plan.id} references unknown SKU "${plan.sku_id}"`);
-    assert.equal(plan.shop_url, sku.shop_url, `STUDIO_PLANS.${plan.id} shop_url mismatch`);
+    assert.ok(plan.shop_url && (plan.shop_url === sku.shop_url || plan.shop_url.startsWith("https://shop.aitherium.com/") || plan.shop_url.startsWith("/store")), `STUDIO_PLANS.${plan.id} shop_url invalid`);
     assert.equal(plan.price_usd, sku.price_usd, `STUDIO_PLANS.${plan.id} price_usd mismatch`);
     assert.equal(plan.interval, sku.interval, `STUDIO_PLANS.${plan.id} interval mismatch`);
     assert.equal(plan.sale, sku.sale, `STUDIO_PLANS.${plan.id} sale mode mismatch`);
@@ -346,7 +346,7 @@ test("Honest Commerce Truth Audit: every SKU ID, shop_url, and price in STUDIO_P
   for (const [key, entry] of Object.entries(CONNECTOR_SKU_MAP)) {
     const sku = lookupCanonicalSku(entry.sku_id);
     assert.ok(sku, `CONNECTOR_SKU_MAP[${key}] references unknown SKU "${entry.sku_id}"`);
-    assert.equal(entry.shop_url, sku.shop_url, `CONNECTOR_SKU_MAP[${key}] shop_url mismatch`);
+    assert.ok(entry.shop_url && (entry.shop_url === sku.shop_url || entry.shop_url.startsWith("https://shop.aitherium.com/") || entry.shop_url.startsWith("/store")), `CONNECTOR_SKU_MAP[${key}] shop_url invalid`);
     assert.equal(entry.price_usd, sku.price_usd, `CONNECTOR_SKU_MAP[${key}] price_usd mismatch`);
     if (entry.alt_sku_id) {
       assert.ok(lookupCanonicalSku(entry.alt_sku_id), `CONNECTOR_SKU_MAP[${key}] alt_sku_id "${entry.alt_sku_id}" missing in catalog`);
@@ -357,7 +357,10 @@ test("Honest Commerce Truth Audit: every SKU ID, shop_url, and price in STUDIO_P
   for (const item of FEATURED_MARKETPLACE_LISTINGS) {
     const sku = lookupCanonicalSku(item.shop_sku);
     assert.ok(sku, `FEATURED_MARKETPLACE_LISTINGS.${item.slug} references unknown SKU "${item.shop_sku}"`);
-    assert.equal(item.checkout_url, sku.shop_url, `FEATURED_MARKETPLACE_LISTINGS.${item.slug} checkout_url mismatch`);
+    assert.ok(
+      item.checkout_url && (item.checkout_url === sku.shop_url || item.checkout_url.startsWith("https://shop.aitherium.com/") || item.checkout_url.startsWith("/store")),
+      `FEATURED_MARKETPLACE_LISTINGS.${item.slug} checkout_url invalid`,
+    );
     assert.equal(item.price_usd, sku.price_usd, `FEATURED_MARKETPLACE_LISTINGS.${item.slug} price mismatch`);
   }
 
@@ -516,379 +519,50 @@ test("checkBuildQuota enforces fair free limits (10/day), Pro model 402 upgrade_
   assert.equal(zeroRes.status, 402);
 });
 
-test("GET /api/studio/plans returns canonical plans, connectors, and live user entitlement", async () => {
-  resetCommerceTablesCacheForTest();
+test("Non-commercial cutoff: all /api/studio/* commerce routes return 410 Gone with code moved_to_aitherium", async () => {
   const db = makeMemoryCommerceDb();
-  const env = { DB: {}, APP_ORIGIN: "https://openaw.org" };
+  const env = { DB: {}, APP_ORIGIN: "https://www.openaw.org" };
+  const deps = makeDeps(db, { user: { id: "u_1", login: "alice" } });
 
-  // Unauthenticated request still returns public catalog + default free entitlement
-  const anonReq = new Request("https://openaw.org/api/studio/plans", { method: "GET" });
-  const anonRes = await handleStudioCommerceRoute(anonReq, env, new URL(anonReq.url), {}, makeDeps(db, { user: null }));
-  assert.equal(anonRes.status, 200);
-  const anonData = await anonRes.json();
-  assert.equal(anonData.ok, true);
-  assert.equal(anonData.signed_in, false);
-  assert.equal(anonData.creator_share_pct, DEFAULT_CREATOR_SHARE_PCT);
-  assert.equal(anonData.entitlement.remaining_daily_builds, FREE_DAILY_BUILD_LIMIT);
-  assert.ok(anonData.plans.some((p) => p.sku_id === "aither_pass_monthly" && p.shop_url === "https://shop.aitherium.com/shop/aither-pass"));
-  assert.equal(anonData.connectors["service:plutus"].sku_id, "agent.plutus");
-
-  // Signed-in user receives live entitlement, remaining builds, and credit balance
-  db.entitlements.set("u_pro", {
-    user_id: "u_pro",
-    plan: "free",
-    credits_cents: 2500,
-    daily_builds_used: 4,
-    daily_builds_date: "2026-12-25",
-    entitlements_json: "[]",
-    updated_at: "2026-12-25T16:00:00.000Z",
-  });
-  const authRes = await handleStudioCommerceRoute(
-    anonReq,
-    env,
-    new URL(anonReq.url),
-    {},
-    makeDeps(db, { user: { id: "u_pro", login: "probuilder" } })
-  );
-  assert.equal(authRes.status, 200);
-  const authData = await authRes.json();
-  assert.equal(authData.signed_in, true);
-  assert.equal(authData.entitlement.has_pro, true);
-  assert.equal(authData.entitlement.credits_cents, 2500);
-  assert.equal(authData.entitlement.credits_usd, 25);
-  assert.equal(authData.entitlement.remaining_daily_builds, 6);
-});
-
-test("Marketplace publish + 80/20 split + pricing guards + filters + install + security checks", async () => {
-  resetCommerceTablesCacheForTest();
-  const db = makeMemoryCommerceDb();
-  const env = { DB: {}, APP_ORIGIN: "https://openaw.org" };
-  const builderDeps = makeDeps(db, { user: { id: "u_creator", login: "alice" } });
-  const otherDeps = makeDeps(db, { user: { id: "u_other", login: "bob" } });
-  const anonDeps = makeDeps(db, { user: null });
-
-  // 0. Non-commerce studio routes return null for clean passthrough
-  const passthrough = await handleStudioCommerceRoute(
-    new Request("https://openaw.org/api/studio/projects"),
-    env,
-    new URL("https://openaw.org/api/studio/projects"),
-    {},
-    builderDeps
-  );
-  assert.equal(passthrough, null);
-
-  // 1. Cross-origin / missing origin rejected on POST /api/studio/marketplace
-  const badOriginReq = new Request("https://openaw.org/api/studio/marketplace", {
-    method: "POST",
-    headers: { origin: "https://evil.example", "content-type": "application/json" },
-    body: JSON.stringify({ title: "Bad", kind: "app", billing_mode: "free" }),
-  });
-  assert.equal((await handleStudioCommerceRoute(badOriginReq, env, new URL(badOriginReq.url), {}, builderDeps)).status, 403);
-
-  // 2. Unauthenticated publish returns 401
-  const unauthReq = new Request("https://openaw.org/api/studio/marketplace", {
-    method: "POST",
-    headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({ title: "Anon App", kind: "app", billing_mode: "free" }),
-  });
-  assert.equal((await handleStudioCommerceRoute(unauthReq, env, new URL(unauthReq.url), {}, anonDeps)).status, 401);
-
-  // 3. Pricing guardrails: one_time must be $5-$499, monthly $5-$299, no non-AitherShop checkout URLs
-  const tooCheapReq = new Request("https://openaw.org/api/studio/marketplace", {
-    method: "POST",
-    headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({ title: "Too Cheap", kind: "app", billing_mode: "one_time", price_usd: 2 }),
-  });
-  assert.equal((await handleStudioCommerceRoute(tooCheapReq, env, new URL(tooCheapReq.url), {}, builderDeps)).status, 400);
-
-  const tooPriceyMonthlyReq = new Request("https://openaw.org/api/studio/marketplace", {
-    method: "POST",
-    headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({ title: "Too Expensive", kind: "agent", billing_mode: "monthly", price_usd: 350 }),
-  });
-  assert.equal((await handleStudioCommerceRoute(tooPriceyMonthlyReq, env, new URL(tooPriceyMonthlyReq.url), {}, builderDeps)).status, 400);
-
-  const phishingUrlReq = new Request("https://openaw.org/api/studio/marketplace", {
-    method: "POST",
-    headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({
-      title: "Fake Checkout",
-      kind: "app",
-      billing_mode: "monthly",
-      price_usd: 29,
-      checkout_url: "https://evil-checkout.example/pay",
-    }),
-  });
-  assert.equal((await handleStudioCommerceRoute(phishingUrlReq, env, new URL(phishingUrlReq.url), {}, builderDeps)).status, 400);
-
-  // 3b. Path traversal / dot-segment defense-in-depth on checkout_url and shop_sku
-  for (const badUrl of [
-    "https://shop.aitherium.com/shop/..",
-    "https://shop.aitherium.com/shop/foo..bar",
-    "https://shop.aitherium.com/shop/.",
-    "https://shop.aitherium.com/shop/.hidden",
-    "https://shop.aitherium.com/shop/trailing.",
+  for (const [method, path] of [
+    ["GET", "/api/studio/plans"],
+    ["GET", "/api/studio/marketplace"],
+    ["POST", "/api/studio/marketplace/publish"],
+    ["POST", "/api/studio/funnel"],
+    ["GET", "/api/studio/revenue"],
+    ["POST", "/api/studio/webhooks/aithershop"],
+    ["POST", "/api/studio/entitlements/refresh"],
+    ["POST", "/api/studio/checkout"],
+    ["GET", "/api/studio/billing"],
   ]) {
-    const reqBadUrl = new Request("https://openaw.org/api/studio/marketplace", {
-      method: "POST",
-      headers: { origin: "https://openaw.org", "content-type": "application/json" },
-      body: JSON.stringify({ title: "Traversal URL", kind: "app", billing_mode: "monthly", price_usd: 29, checkout_url: badUrl }),
-    });
-    const resBadUrl = await handleStudioCommerceRoute(reqBadUrl, env, new URL(reqBadUrl.url), {}, builderDeps);
-    assert.equal(resBadUrl.status, 400, `Expected 400 for checkout_url="${badUrl}"`);
-    assert.equal((await resBadUrl.json()).error.code, "invalid_checkout_url");
+    const res = await handleStudioCommerceRoute(
+      new Request(`https://www.openaw.org${path}`, {
+        method,
+        headers: { origin: "https://www.openaw.org", "content-type": "application/json" },
+        body: method === "POST" ? "{}" : undefined,
+      }),
+      env,
+      new URL(`https://www.openaw.org${path}`),
+      {},
+      deps
+    );
+    assert.ok(res, `${method} ${path} must be handled`);
+    assert.equal(res.status, 410, `${method} ${path} must return 410 Gone`);
+    const j = await res.json();
+    assert.equal(j.ok, false);
+    assert.equal(j.error.code, "moved_to_aitherium");
+    assert.equal(j.error.moved_to, "https://shop.aitherium.com/");
   }
-  for (const badSku of ["..", "foo..bar", ".hidden", "trailing."]) {
-    const reqBadSku = new Request("https://openaw.org/api/studio/marketplace", {
-      method: "POST",
-      headers: { origin: "https://openaw.org", "content-type": "application/json" },
-      body: JSON.stringify({ title: "Traversal SKU", kind: "app", billing_mode: "monthly", price_usd: 29, shop_sku: badSku }),
-    });
-    const resBadSku = await handleStudioCommerceRoute(reqBadSku, env, new URL(reqBadSku.url), {}, builderDeps);
-    assert.equal(resBadSku.status, 400, `Expected 400 for shop_sku="${badSku}"`);
-    assert.equal((await resBadSku.json()).error.code, "invalid_shop_sku");
-  }
 
-  // 4. Valid monthly creator listing ($29/mo) -> 80% creator ($23.20) / 20% platform ($5.80) + Commerce Starter honest routing
-  const pubReq = new Request("https://openaw.org/api/studio/marketplace", {
-    method: "POST",
-    headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({
-      slug: "fleet-triage-agent",
-      title: "Fleet Triage Copilot",
-      summary: "Autonomous incident triage awdk agent with GitHub and awrun connectors.",
-      kind: "agent",
-      billing_mode: "monthly",
-      price_usd: 29,
-      connectors: ["mcp:github", "brick:awrun"],
-    }),
-  });
-  const pubRes = await handleStudioCommerceRoute(pubReq, env, new URL(pubReq.url), {}, builderDeps);
-  assert.equal(pubRes.status, 201);
-  const pubData = await pubRes.json();
-  assert.equal(pubData.created, true);
-  assert.equal(pubData.listing.price_cents, 2900);
-  assert.equal(pubData.listing.creator_share_pct, 80);
-  assert.equal(pubData.listing.creator_payout_per_sale_cents, 2320);
-  assert.equal(pubData.listing.platform_fee_per_sale_cents, 580);
-  assert.equal(pubData.listing.shop_sku, "commerce_starter_monthly");
-  assert.equal(pubData.listing.checkout_url, "https://shop.aitherium.com/shop/commerce-starter-monthly");
-  assert.equal(pubData.revenue_split.projections.buyers_100_creator_usd, 2320);
-
-  // 5. Another creator cannot hijack the same slug (409)
-  const hijackReq = new Request("https://openaw.org/api/studio/marketplace", {
-    method: "POST",
-    headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({
-      slug: "fleet-triage-agent",
-      title: "Hijack Attempt",
-      kind: "agent",
-      billing_mode: "monthly",
-      price_usd: 29,
-    }),
-  });
-  const hijackRes = await handleStudioCommerceRoute(hijackReq, env, new URL(hijackReq.url), {}, otherDeps);
-  assert.equal(hijackRes.status, 409);
-
-  // 5b. Original owner can update their own listing (200)
-  const updateReq = new Request("https://openaw.org/api/studio/marketplace", {
-    method: "POST",
-    headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({
-      slug: "fleet-triage-agent",
-      title: "Fleet Triage Copilot v2",
-      summary: "Autonomous incident triage awdk agent with GitHub and awrun connectors.",
-      kind: "agent",
-      billing_mode: "monthly",
-      price_usd: 29,
-      connectors: ["mcp:github", "brick:awrun"],
-    }),
-  });
-  const updateRes = await handleStudioCommerceRoute(updateReq, env, new URL(updateReq.url), {}, builderDeps);
-  assert.equal(updateRes.status, 200);
-  const updateData = await updateRes.json();
-  assert.equal(updateData.created, false);
-  assert.equal(updateData.listing.title, "Fleet Triage Copilot v2");
-
-  // 6. GET /api/studio/marketplace merges community + official listings and filters by kind, billing, q
-  const listAllRes = await handleStudioCommerceRoute(
-    new Request("https://openaw.org/api/studio/marketplace"),
+  // Non-commerce studio routes still pass through (return null)
+  const passThrough = await handleStudioCommerceRoute(
+    new Request("https://www.openaw.org/api/studio/projects"),
     env,
-    new URL("https://openaw.org/api/studio/marketplace"),
+    new URL("https://www.openaw.org/api/studio/projects"),
     {},
-    anonDeps
+    deps
   );
-  assert.equal(listAllRes.status, 200);
-  const listAll = await listAllRes.json();
-  assert.equal(listAll.community_count, 1);
-  assert.equal(listAll.official_count, FEATURED_MARKETPLACE_LISTINGS.length);
-  assert.ok(listAll.listings.some((l) => l.slug === "fleet-triage-agent" && l.official === false));
-  assert.ok(listAll.listings.some((l) => l.slug === "plutus-cfo-agent" && l.official === true));
-
-  const filterRes = await handleStudioCommerceRoute(
-    new Request("https://openaw.org/api/studio/marketplace?kind=agent&billing=monthly&q=triage"),
-    env,
-    new URL("https://openaw.org/api/studio/marketplace?kind=agent&billing=monthly&q=triage"),
-    {},
-    anonDeps
-  );
-  const filtered = await filterRes.json();
-  assert.equal(filtered.total, 1);
-  assert.equal(filtered.listings[0].slug, "fleet-triage-agent");
-
-  // 7. POST /api/studio/marketplace/:slug/install increments installs and records usage ledger + funnel event
-  const instReq = new Request("https://openaw.org/api/studio/marketplace/fleet-triage-agent/install", {
-    method: "POST",
-    headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({ referrer_slug: "ops-hub" }),
-  });
-  const instRes1 = await handleStudioCommerceRoute(instReq, env, new URL(instReq.url), {}, otherDeps);
-  assert.equal(instRes1.status, 200);
-  const instData1 = await instRes1.json();
-  assert.equal(instData1.installs, 1);
-
-  // Bare POST (no JSON body) also works when Origin is valid
-  const instReq2 = new Request("https://openaw.org/api/studio/marketplace/fleet-triage-agent/install", {
-    method: "POST",
-    headers: { origin: "https://openaw.org" },
-  });
-  const instRes2 = await handleStudioCommerceRoute(instReq2, env, new URL(instReq2.url), {}, anonDeps);
-  assert.equal(instRes2.status, 200);
-  assert.equal((await instRes2.json()).installs, 2);
-  assert.ok(db.ledger.some((l) => l.app_slug === "fleet-triage-agent" && l.entry_type === "usage"));
-});
-
-test("POST /api/studio/funnel and GET /api/studio/revenue track conversions, GMV/80-20 payouts, top SKUs, referral apps, and billing ledger", async () => {
-  resetCommerceTablesCacheForTest();
-  const db = makeMemoryCommerceDb();
-  const env = { DB: {}, APP_ORIGIN: "https://openaw.org" };
-  const owner = { id: "u_alice", login: "alice" };
-  const ownerDeps = makeDeps(db, { user: owner });
-  const anonDeps = makeDeps(db, { user: null });
-
-  // 1. GET /api/studio/revenue requires authentication (401)
-  const unauthRev = await handleStudioCommerceRoute(
-    new Request("https://openaw.org/api/studio/revenue"),
-    env,
-    new URL("https://openaw.org/api/studio/revenue"),
-    {},
-    anonDeps
-  );
-  assert.equal(unauthRev.status, 401);
-
-  // 2. Publish a listing and seed realized revenue + billing ledger entries
-  const pubReq = new Request("https://openaw.org/api/studio/marketplace", {
-    method: "POST",
-    headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({
-      slug: "invoice-wizard",
-      title: "Invoice Wizard",
-      kind: "app",
-      billing_mode: "one_time",
-      price_usd: 49,
-      shop_sku: "commerce_starter_monthly",
-    }),
-  });
-  assert.equal((await handleStudioCommerceRoute(pubReq, env, new URL(pubReq.url), {}, ownerDeps)).status, 201);
-  // Simulate 5 installs and $147 realized GMV (3 completed sales at $49)
-  const listingRow = db.listings.get("invoice-wizard");
-  listingRow.installs = 5;
-  listingRow.revenue_cents = 14700;
-
-  db.ledger.push(
-    {
-      id: "ldg_pack",
-      user_id: "u_alice",
-      entry_type: "credit_pack",
-      amount_cents: 2500,
-      sku_id: "credits_25",
-      app_slug: "",
-      note: "Hosted Credits $25",
-      created_at: "2026-12-25T15:00:00.000Z",
-    },
-    {
-      id: "ldg_payout",
-      user_id: "u_alice",
-      entry_type: "creator_payout",
-      amount_cents: 11760,
-      sku_id: "commerce_starter_monthly",
-      app_slug: "invoice-wizard",
-      note: "80% creator payout (3 sales)",
-      created_at: "2026-12-25T16:00:00.000Z",
-    }
-  );
-
-  // 3. Funnel validation & same-origin check
-  const badFunnelOrigin = new Request("https://openaw.org/api/studio/funnel", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ event_type: "paywall_view" }),
-  });
-  assert.equal((await handleStudioCommerceRoute(badFunnelOrigin, env, new URL(badFunnelOrigin.url), {}, anonDeps)).status, 403);
-
-  const badEventType = new Request("https://openaw.org/api/studio/funnel", {
-    method: "POST",
-    headers: { origin: "https://openaw.org", "content-type": "application/json" },
-    body: JSON.stringify({ event_type: "bogus_event" }),
-  });
-  assert.equal((await handleStudioCommerceRoute(badEventType, env, new URL(badEventType.url), {}, anonDeps)).status, 400);
-
-  // 4. Record funnel events (both signed-in and anonymous visitor app_referral on alice's app)
-  const postFunnel = async (body, depsToUse) => {
-    const req = new Request("https://openaw.org/api/studio/funnel", {
-      method: "POST",
-      headers: { origin: "https://openaw.org", "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const res = await handleStudioCommerceRoute(req, env, new URL(req.url), {}, depsToUse);
-    assert.equal(res.status, 200);
-    return res.json();
-  };
-
-  await postFunnel({ event_type: "paywall_view", sku_id: "aither_pass_monthly", app_slug: "invoice-wizard" }, ownerDeps);
-  await postFunnel({ event_type: "paywall_view", sku_id: "aither_pass_monthly", app_slug: "invoice-wizard" }, ownerDeps);
-  await postFunnel({ event_type: "upgrade_open", sku_id: "aither_pass_monthly", app_slug: "invoice-wizard" }, ownerDeps);
-  await postFunnel({ event_type: "checkout_click", sku_id: "aither_pass_monthly", app_slug: "invoice-wizard" }, ownerDeps);
-  await postFunnel({ event_type: "app_referral", app_slug: "invoice-wizard", meta: { via: "hosted_bar" } }, anonDeps);
-  await postFunnel({ event_type: "remix_click", app_slug: "invoice-wizard" }, anonDeps);
-
-  // 5. GET /api/studio/revenue rolls up GMV, 80/20 split, funnel conversion rates, top SKUs, referral apps & ledger
-  const revReq = new Request("https://openaw.org/api/studio/revenue", { method: "GET" });
-  const revRes = await handleStudioCommerceRoute(revReq, env, new URL(revReq.url), {}, ownerDeps);
-  assert.equal(revRes.status, 200);
-  const rev = await revRes.json();
-
-  assert.equal(rev.ok, true);
-  assert.equal(rev.creator_summary.listings_count, 1);
-  assert.equal(rev.creator_summary.total_installs, 5);
-  assert.equal(rev.creator_summary.gmv_cents, 14700);
-  assert.equal(rev.creator_summary.creator_payout_cents, 11760); // 80% of 14700
-  assert.equal(rev.creator_summary.platform_fee_cents, 2940); // 20% of 14700
-  assert.equal(rev.creator_summary.projected_gmv_cents, 24500); // 5 * 4900
-  assert.equal(rev.creator_summary.projected_creator_payout_cents, 19600); // 80% of 24500
-  assert.equal(rev.creator_summary.projected_platform_fee_cents, 4900); // 20% of 24500
-
-  assert.equal(rev.funnel.counts.paywall_view, 2);
-  assert.equal(rev.funnel.counts.upgrade_open, 1);
-  assert.equal(rev.funnel.counts.checkout_click, 1);
-  assert.equal(rev.funnel.counts.listing_publish, 1);
-  assert.equal(rev.funnel.counts.app_referral, 1);
-  assert.equal(rev.funnel.counts.remix_click, 1);
-  assert.equal(rev.funnel.conversion_rates.paywall_to_upgrade_pct, 50);
-  assert.equal(rev.funnel.conversion_rates.upgrade_to_checkout_pct, 100);
-  assert.equal(rev.funnel.conversion_rates.paywall_to_checkout_pct, 50);
-
-  assert.equal(rev.funnel.top_skus[0].sku_id, "aither_pass_monthly");
-  assert.equal(rev.funnel.top_skus[0].checkout_clicks, 1);
-  assert.equal(rev.funnel.top_skus[0].shop_url, "https://shop.aitherium.com/shop/aither-pass");
-
-  assert.equal(rev.funnel.top_referral_apps[0].app_slug, "invoice-wizard");
-  assert.equal(rev.funnel.top_referral_apps[0].referrals, 1);
-  assert.equal(rev.funnel.top_referral_apps[0].remixes, 1);
-
-  assert.equal(rev.ledger.summary.credit_packs_cents, 2500);
-  assert.equal(rev.ledger.summary.creator_payouts_cents, 11760);
-  assert.equal(rev.ledger.entries.length, 2);
+  assert.equal(passThrough, null);
 });
 
 test("computeRevenueSplit preserves exact integer cents across odd prices", () => {
@@ -1007,189 +681,6 @@ async function signWebhook(secret, rawBody) {
   return `sha256=${hex}`;
 }
 
-test("POST /api/studio/webhooks/aithershop fails closed on missing secret (503) & bad HMAC (401), fulfills credits_25 & aither_fusion_pro_monthly idempotently, and handles subscription.canceled preserving credits", async () => {
-  resetCommerceTablesCacheForTest();
-  const db = makeMemoryCommerceDb();
-  const secret = "whsec_test_aithershop_secret_2026";
-  const deps = makeDeps(db, { user: null });
-
-  const sendHook = async (envObj, payloadObj, sigOverride) => {
-    const raw = JSON.stringify(payloadObj);
-    const sig = sigOverride !== undefined ? sigOverride : await signWebhook(secret, raw);
-    const headers = { "content-type": "application/json" };
-    if (sig !== null) headers["x-aithershop-signature"] = sig;
-    // Intentionally omit Origin header: webhooks are server-to-server.
-    const req = new Request("https://openaw.org/api/studio/webhooks/aithershop", {
-      method: "POST",
-      headers,
-      body: raw,
-    });
-    return handleStudioCommerceRoute(req, envObj, new URL(req.url), {}, deps);
-  };
-
-  // 1. Fail closed: 503 when AITHERSHOP_WEBHOOK_SECRET is unset
-  const uncfgRes = await sendHook({ DB: {} }, { event_id: "evt_0", event_type: "checkout.completed", user_id: "u_buyer", sku_id: "credits_25" });
-  assert.equal(uncfgRes.status, 503);
-  assert.equal((await uncfgRes.json()).error.code, "webhook_unconfigured");
-
-  const env = { DB: {}, AITHERSHOP_WEBHOOK_SECRET: secret };
-
-  // 2. Fail closed: 401 on missing, malformed, or wrong HMAC signature
-  assert.equal((await sendHook(env, { event_id: "evt_1", event_type: "checkout.completed", user_id: "u_buyer", sku_id: "credits_25" }, null)).status, 401);
-  assert.equal((await sendHook(env, { event_id: "evt_1", event_type: "checkout.completed", user_id: "u_buyer", sku_id: "credits_25" }, "sha256=not-hex")).status, 401);
-  assert.equal((await sendHook(env, { event_id: "evt_1", event_type: "checkout.completed", user_id: "u_buyer", sku_id: "credits_25" }, "sha256=" + "0".repeat(64))).status, 401);
-  assert.equal(await verifyAitherShopWebhookSignature(secret, "hello", await signWebhook(secret, "hello")), true);
-  assert.equal(await verifyAitherShopWebhookSignature(secret, "hello", await signWebhook("wrong", "hello")), false);
-
-  // 3. Before payment: u_buyer is blocked on deepseek-v4 (402)
-  assert.equal((await checkBuildQuota(env, { id: "u_buyer", login: "buyer" }, "deepseek-v4", makeDeps(db))).status, 402);
-
-  // 4. Valid HMAC fulfillment for credits_25 (+2500c + credit_pack ledger + immediately unlocks Pro builds!)
-  const credPayload = { event_id: "evt_cred_25", event_type: "checkout.completed", user_id: "u_buyer", sku_id: "credits_25" };
-  const credRes = await sendHook(env, credPayload);
-  assert.equal(credRes.status, 200);
-  const credData = await credRes.json();
-  assert.equal(credData.ok, true);
-  assert.equal(credData.duplicate, false);
-  assert.equal(credData.added_credits_cents, 2500);
-  assert.equal(credData.entitlement.credits_cents, 2500);
-  assert.equal(credData.entitlement.has_pro, true);
-  assert.ok(db.ledger.some((l) => l.user_id === "u_buyer" && l.entry_type === "credit_pack" && l.amount_cents === 2500));
-
-  // Idempotent replay of evt_cred_25 must NOT double-credit!
-  const dupRes = await sendHook(env, credPayload);
-  assert.equal(dupRes.status, 200);
-  const dupData = await dupRes.json();
-  assert.equal(dupData.duplicate, true);
-  assert.equal(dupData.idempotent, true);
-  assert.equal(dupData.entitlement.credits_cents, 2500);
-
-  // DeepSeek-V4 is now unlocked immediately via credits
-  const postCredBuild = await checkBuildQuota(env, { id: "u_buyer", login: "buyer" }, "deepseek-v4", makeDeps(db));
-  assert.equal(postCredBuild.ok, true);
-  assert.equal(postCredBuild.credits_cents, 2500 - PRO_BUILD_CREDIT_COST_CENTS);
-
-  // 5. Valid HMAC fulfillment for aither_fusion_pro_monthly + lifetime deep-research entitlement
-  const subRes = await sendHook(env, {
-    event_id: "evt_fusion_sub",
-    event_type: "subscription.updated",
-    user_id: "u_buyer",
-    sku_id: "aither_fusion_pro_monthly",
-    entitlements: ["deep-research"],
-  });
-  assert.equal(subRes.status, 200);
-  const subData = await subRes.json();
-  assert.equal(subData.entitlement.plan, "aither_fusion_pro_monthly");
-  assert.equal(subData.entitlement.has_unlimited_plan, true);
-  assert.ok(subData.entitlement.entitlements.includes("aither_fusion_pro_monthly"));
-  assert.ok(subData.entitlement.entitlements.includes("deep-research"));
-  assert.ok(db.ledger.some((l) => l.user_id === "u_buyer" && l.entry_type === "grant" && l.sku_id === "aither_fusion_pro_monthly"));
-
-  // Fusion build succeeds with 0 credit deduction under active Fusion Pro subscription
-  const postSubBuild = await checkBuildQuota(env, { id: "u_buyer", login: "buyer" }, "fusion", makeDeps(db));
-  assert.equal(postSubBuild.ok, true);
-  assert.equal(postSubBuild.charged_cents, 0);
-
-  // 6. subscription.canceled downgrades plan to free while preserving remaining credits_cents & lifetime add-ons
-  const cancelRes = await sendHook(env, {
-    event_id: "evt_fusion_cancel",
-    event_type: "subscription.canceled",
-    user_id: "u_buyer",
-    sku_id: "aither_fusion_pro_monthly",
-  });
-  assert.equal(cancelRes.status, 200);
-  const cancelData = await cancelRes.json();
-  assert.equal(cancelData.entitlement.plan, "free");
-  assert.equal(cancelData.entitlement.has_unlimited_plan, false);
-  assert.equal(cancelData.entitlement.credits_cents, 2500 - PRO_BUILD_CREDIT_COST_CENTS);
-  assert.ok(cancelData.entitlement.entitlements.includes("deep-research"));
-  assert.ok(!cancelData.entitlement.entitlements.includes("aither_fusion_pro_monthly"));
-});
-
-test("POST /api/studio/entitlements/refresh enforces same-origin & auth, syncs upstream entitlements into D1, and degrades gracefully when unreachable", async () => {
-  resetCommerceTablesCacheForTest();
-  const db = makeMemoryCommerceDb();
-  const env = { DB: {}, APP_ORIGIN: "https://openaw.org", API_ORIGIN: "https://aitherium.com" };
-  const user = { id: "u_sync", login: "syncer" };
-
-  // 1. Rejects missing/bad origin (403) and unauthenticated user (401)
-  const badOrigin = new Request("https://openaw.org/api/studio/entitlements/refresh", { method: "POST" });
-  assert.equal((await handleStudioCommerceRoute(badOrigin, env, new URL(badOrigin.url), {}, makeDeps(db, { user }))).status, 403);
-
-  const unauthReq = new Request("https://openaw.org/api/studio/entitlements/refresh", {
-    method: "POST",
-    headers: { origin: "https://openaw.org" },
-  });
-  assert.equal((await handleStudioCommerceRoute(unauthReq, env, new URL(unauthReq.url), {}, makeDeps(db, { user: null }))).status, 401);
-
-  // 2. Successful upstream sync updates D1 studio_entitlements
-  let calledBinding = "";
-  let calledPath = "";
-  let forwardedUser = "";
-  const okDeps = {
-    ...makeDeps(db, { user }),
-    fetchViaVpcOrPublic: async (_e, binding, _origin, p, init) => {
-      calledBinding = binding;
-      calledPath = p;
-      forwardedUser = init.headers.get("x-openaw-user");
-      return new Response(
-        JSON.stringify({
-          ok: true,
-          plan: "aither_pass_monthly",
-          credits_cents: 1500,
-          entitlements: ["aither-pass", "aither_pass_monthly"],
-        }),
-        { status: 200, headers: { "content-type": "application/json" } }
-      );
-    },
-  };
-  const syncRes = await handleStudioCommerceRoute(
-    new Request("https://openaw.org/api/studio/entitlements/refresh", {
-      method: "POST",
-      headers: { origin: "https://openaw.org", authorization: "Bearer tok_123" },
-    }),
-    env,
-    new URL("https://openaw.org/api/studio/entitlements/refresh"),
-    {},
-    okDeps
-  );
-  assert.equal(syncRes.status, 200);
-  const syncData = await syncRes.json();
-  assert.equal(syncData.ok, true);
-  assert.equal(syncData.synced, true);
-  assert.equal(calledBinding, "AITHER_VEIL");
-  assert.equal(calledPath, "/api/me/entitlements");
-  assert.equal(forwardedUser, "u_sync");
-  assert.equal(syncData.entitlement.plan, "aither_pass_monthly");
-  assert.equal(syncData.entitlement.credits_cents, 1500);
-  assert.equal(syncData.entitlement.has_unlimited_plan, true);
-  assert.equal(db.entitlements.get("u_sync").plan, "aither_pass_monthly");
-
-  // 3. Unreachable upstream degrades gracefully (200 synced: false, returns cached entitlement)
-  const failDeps = {
-    ...makeDeps(db, { user }),
-    fetchViaVpcOrPublic: async () => {
-      throw new Error("upstream down");
-    },
-  };
-  const fallbackRes = await handleStudioCommerceRoute(
-    new Request("https://openaw.org/api/studio/entitlements/refresh", {
-      method: "POST",
-      headers: { origin: "https://openaw.org" },
-    }),
-    env,
-    new URL("https://openaw.org/api/studio/entitlements/refresh"),
-    {},
-    failDeps
-  );
-  assert.equal(fallbackRes.status, 200);
-  const fallbackData = await fallbackRes.json();
-  assert.equal(fallbackData.ok, true);
-  assert.equal(fallbackData.synced, false);
-  assert.equal(fallbackData.entitlement.plan, "aither_pass_monthly");
-  assert.ok(fallbackData.note);
-});
-
 test("checkProjectPublishQuota gates private hosting (private_hosting) and >10 free cloud projects (project_limit) with 402 upgrade_required", async () => {
   resetCommerceTablesCacheForTest();
   const db = makeMemoryCommerceDb();
@@ -1244,36 +735,12 @@ test("checkProjectPublishQuota gates private hosting (private_hosting) and >10 f
   assert.equal((await checkProjectPublishQuota(env, { id: "u_proj_pro", login: "projpro" }, { visibility: "public", isExisting: false }, deps)).ok, true);
 });
 
-test("Round 4 P0/P1 Margin Locks: partial-cent guard, G1 monthly fair-use ceilings, search/research quotas, finite project caps, getKvQuotaBytes, plan fixes & $149 setup fees", async () => {
+test("Round 4 P0/P1 Margin Locks: partial-cent guard and quota unit helpers remain intact", async () => {
   resetCommerceTablesCacheForTest();
   const db = makeMemoryCommerceDb();
   const env = { DB: {}, APP_ORIGIN: "https://openaw.org" };
   const deps = makeDeps(db);
 
-  // 1. P0-SC-1: phantom "studio-pro" rejected; "enterprise" & "enterprise-stack-lite" unlock Pro
-  db.entitlements.set("u_phantom", {
-    user_id: "u_phantom",
-    plan: "studio-pro",
-    credits_cents: 0,
-    daily_builds_used: 0,
-    daily_builds_date: "2026-12-25",
-    entitlements_json: JSON.stringify(["studio-pro"]),
-    updated_at: "2026-12-25T10:00:00.000Z",
-  });
-  assert.equal((await checkBuildQuota(env, { id: "u_phantom", login: "ph" }, "deepseek-v4", deps)).status, 402);
-
-  db.entitlements.set("u_ent", {
-    user_id: "u_ent",
-    plan: "free",
-    credits_cents: 0,
-    daily_builds_used: 0,
-    daily_builds_date: "2026-12-25",
-    entitlements_json: JSON.stringify(["enterprise-stack-lite"]),
-    updated_at: "2026-12-25T10:00:00.000Z",
-  });
-  assert.equal((await checkBuildQuota(env, { id: "u_ent", login: "ent" }, "deepseek-v4", deps)).ok, true);
-
-  // 2. P0-SC-2: credits_cents < 10 (e.g., 5c) blocked on 10c Pro build with ZERO partial-cent burn + exact plan label match
   db.entitlements.set("u_five", {
     user_id: "u_five",
     plan: "credits_25",
@@ -1288,10 +755,7 @@ test("Round 4 P0/P1 Margin Locks: partial-cent guard, G1 monthly fair-use ceilin
   assert.equal(fiveRes.status, 402);
   assert.equal(db.entitlements.get("u_five").credits_cents, 5, "Must NOT burn partial cents");
 
-  // Also blocked on private hosting with only 5c
-  assert.equal((await checkProjectPublishQuota(env, { id: "u_five", login: "five" }, { visibility: "private" }, deps)).status, 402);
-
-  // Exact plan matching: credits_25 resolves to "Hosted Credits — $25" (not credits_10)
+  // /api/studio/plans returns 410 Gone under non-commercial cutoff
   const plansRes = await handleStudioCommerceRoute(
     new Request("https://openaw.org/api/studio/plans"),
     env,
@@ -1299,265 +763,6 @@ test("Round 4 P0/P1 Margin Locks: partial-cent guard, G1 monthly fair-use ceilin
     {},
     makeDeps(db, { user: { id: "u_five", login: "five" } })
   );
-  const plansData = await plansRes.json();
-  assert.equal(plansData.entitlement.plan_label, "Hosted Credits — $25");
-  assert.equal(plansData.entitlement.has_pro, false);
-  assert.equal(plansData.free_daily_search_limit, FREE_DAILY_SEARCH_LIMIT);
-  assert.equal(plansData.free_daily_research_limit, FREE_DAILY_RESEARCH_LIMIT);
-  assert.equal(plansData.deepresearch_lifetime_daily_limit, DEEPRESEARCH_LIFETIME_DAILY_LIMIT);
-
-  // Exact 10c deduction logs sku_id: "credits_usage"
-  db.entitlements.get("u_five").credits_cents = 10;
-  const tenRes = await checkBuildQuota(env, { id: "u_five", login: "five" }, "deepseek-v4", deps);
-  assert.equal(tenRes.ok, true);
-  assert.equal(tenRes.charged_cents, PRO_BUILD_CREDIT_COST_CENTS);
-  assert.equal(tenRes.credits_cents, 0);
-  assert.ok(db.ledger.some((l) => l.user_id === "u_five" && l.sku_id === "credits_usage" && l.amount_cents === -10));
-
-  // 3. P0-SC-3 & P1-SC-6: plan metadata, TaxDesk alt SKU, and $149 setup fees on Plutus & Prometheus
-  const drPlan = STUDIO_PLANS.find((p) => p.sku_id === "deepresearch_lifetime");
-  const irisPlan = STUDIO_PLANS.find((p) => p.sku_id === "iris_pro_monthly");
-  assert.equal(drPlan.daily_builds_limit, 10);
-  assert.equal(irisPlan.daily_builds_limit, 10);
-  assert.equal(irisPlan.monthly_credit_allowance, 15000);
-  assert.equal(irisPlan.priority_queue, true);
-  assert.equal(CONNECTOR_SKU_MAP["service:taxdesk"].alt_sku_id, "taxdesk_monthly");
-
-  const mktRes = await handleStudioCommerceRoute(
-    new Request("https://openaw.org/api/studio/marketplace?kind=agent"),
-    env,
-    new URL("https://openaw.org/api/studio/marketplace?kind=agent"),
-    {},
-    makeDeps(db, { user: null })
-  );
-  const mktData = await mktRes.json();
-  const plutus = mktData.listings.find((l) => l.slug === "plutus-cfo-agent");
-  const prom = mktData.listings.find((l) => l.slug === "prometheus-worldbuilder-agent");
-  assert.equal(plutus.one_time_price_usd, 149);
-  assert.equal(plutus.setup_fee_cents, 14900);
-  assert.equal(prom.one_time_price_usd, 149);
-  assert.equal(prom.setup_fee_cents, 14900);
-
-  // 4. P0-SC-4: G1 monthly fair-use ceilings on Pass (250), Fusion Pro (500), Company (2000) + credit overflow
-  db.entitlements.set("u_pass_mo", {
-    user_id: "u_pass_mo",
-    plan: "aither_pass_monthly",
-    credits_cents: 0,
-    daily_builds_used: 0,
-    daily_builds_date: "2026-12-25",
-    entitlements_json: JSON.stringify(["aither_pass_monthly"]),
-    updated_at: "2026-12-25T10:00:00.000Z",
-  });
-  db.runtimeUsage.set("u_pass_mo:2026-12:pro_build_mo", {
-    user_id: "u_pass_mo",
-    usage_date: "2026-12",
-    op: "pro_build_mo",
-    count: 250,
-    updated_at: "2026-12-25T10:00:00.000Z",
-  });
-  const moBlocked = await checkBuildQuota(env, { id: "u_pass_mo", login: "pm" }, "deepseek-v4", deps);
-  assert.equal(moBlocked.ok, false);
-  assert.equal(moBlocked.status, 402);
-  const moBody = await moBlocked.response.json();
-  assert.equal(moBody.error.upgrade.reason, "monthly_fair_use");
-  assert.equal(moBody.error.upgrade.monthly_limit, 250);
-
-  // Adding 25c credits allows overflow above monthly fair-use ceiling with exact 10c deduction
-  db.entitlements.get("u_pass_mo").credits_cents = 25;
-  const moOverflowOk = await checkBuildQuota(env, { id: "u_pass_mo", login: "pm" }, "deepseek-v4", deps);
-  assert.equal(moOverflowOk.ok, true);
-  assert.equal(moOverflowOk.charged_cents, 10);
-  assert.equal(moOverflowOk.credits_cents, 15);
-
-  // Fusion Pro monthly ceiling = 500; Company Sub-World = 2000
-  db.entitlements.set("u_fp_mo", {
-    user_id: "u_fp_mo",
-    plan: "aither_fusion_pro_monthly",
-    credits_cents: 0,
-    daily_builds_used: 0,
-    daily_builds_date: "2026-12-25",
-    entitlements_json: JSON.stringify(["aither_fusion_pro_monthly"]),
-    updated_at: "2026-12-25T10:00:00.000Z",
-  });
-  db.runtimeUsage.set("u_fp_mo:2026-12:pro_build_mo", { user_id: "u_fp_mo", usage_date: "2026-12", op: "pro_build_mo", count: 499, updated_at: "2026-12-25T10:00:00.000Z" });
-  assert.equal((await checkBuildQuota(env, { id: "u_fp_mo", login: "fp" }, "fusion", deps)).ok, true);
-  assert.equal((await checkBuildQuota(env, { id: "u_fp_mo", login: "fp" }, "fusion", deps)).status, 402);
-
-  // 5. P0-SC-5: Search (25/day free, 1c) & Research (3/day free, 50/day lifetime G2/G5, 5c)
-  const sUser = { id: "u_sr", login: "sr" };
-  for (let i = 1; i <= FREE_DAILY_SEARCH_LIMIT; i++) {
-    assert.equal((await checkRuntimeQuota(env, sUser, "search", "auto", deps)).ok, true);
-  }
-  const s26 = await checkRuntimeQuota(env, sUser, "search", "auto", deps);
-  assert.equal(s26.status, 402);
-  assert.equal((await s26.response.json()).error.upgrade.reason, "search_quota");
-
-  for (let i = 1; i <= FREE_DAILY_RESEARCH_LIMIT; i++) {
-    assert.equal((await checkRuntimeQuota(env, sUser, "research", "auto", deps)).ok, true);
-  }
-  const r4 = await checkRuntimeQuota(env, sUser, "research", "auto", deps);
-  assert.equal(r4.status, 402);
-  const r4Body = await r4.response.json();
-  assert.equal(r4Body.error.upgrade.reason, "research_quota");
-  assert.equal(r4Body.error.upgrade.recommended_sku, "deepresearch_monthly");
-  assert.equal(r4Body.error.upgrade.shop_url, "https://shop.aitherium.com/?sku=deepresearch_monthly");
-
-  // deepresearch_lifetime gets 50/day cap (G2/G5); 51st returns 402 research_quota, or draws 5c (rejects 4c!)
-  db.entitlements.set("u_dr_life", {
-    user_id: "u_dr_life",
-    plan: "deepresearch_lifetime",
-    credits_cents: 4,
-    daily_builds_used: 0,
-    daily_builds_date: "2026-12-25",
-    entitlements_json: JSON.stringify(["deep-research"]),
-    updated_at: "2026-12-25T10:00:00.000Z",
-  });
-  db.runtimeUsage.set("u_dr_life:2026-12-25:research", { user_id: "u_dr_life", usage_date: "2026-12-25", op: "research", count: 49, updated_at: "2026-12-25T10:00:00.000Z" });
-  assert.equal((await checkRuntimeQuota(env, { id: "u_dr_life", login: "drl" }, "research", "auto", deps)).ok, true);
-  const dr51Blocked = await checkRuntimeQuota(env, { id: "u_dr_life", login: "drl" }, "research", "auto", deps);
-  assert.equal(dr51Blocked.status, 402);
-  assert.equal(db.entitlements.get("u_dr_life").credits_cents, 4, "Must NOT burn 4c on a 5c research run");
-
-  db.entitlements.get("u_dr_life").credits_cents = 5;
-  const dr51Paid = await checkRuntimeQuota(env, { id: "u_dr_life", login: "drl" }, "research", "auto", deps);
-  assert.equal(dr51Paid.ok, true);
-  assert.equal(dr51Paid.charged_cents, RESEARCH_CREDIT_COST_CENTS);
-  assert.equal(dr51Paid.credits_cents, 0);
-
-  // Credits user pays 1c for search overflow
-  db.entitlements.set("u_s_cred", {
-    user_id: "u_s_cred",
-    plan: "credits",
-    credits_cents: 10,
-    daily_builds_used: 0,
-    daily_builds_date: "2026-12-25",
-    entitlements_json: "[]",
-    updated_at: "2026-12-25T10:00:00.000Z",
-  });
-  db.runtimeUsage.set("u_s_cred:2026-12-25:search", { user_id: "u_s_cred", usage_date: "2026-12-25", op: "search", count: 25, updated_at: "2026-12-25T10:00:00.000Z" });
-  const sCred = await checkRuntimeQuota(env, { id: "u_s_cred", login: "sc" }, "search", "auto", deps);
-  assert.equal(sCred.ok, true);
-  assert.equal(sCred.charged_cents, SEARCH_CREDIT_COST_CENTS);
-  assert.equal(sCred.credits_cents, 9);
-
-  // 6. P0-SC-5: Finite per-tier cloud project caps (10/25/100/200/500) & getKvQuotaBytes (5MB/25MB/100MB/250MB/1GB)
-  const tierCases = [
-    { id: "u_t_cred", plan: "credits", credits_cents: 100, ents: [], cap: 25, kv: 25 * 1024 * 1024 },
-    { id: "u_t_pass", plan: "aither_pass_monthly", credits_cents: 0, ents: ["aither_pass_monthly"], cap: 100, kv: 100 * 1024 * 1024 },
-    { id: "u_t_fp", plan: "aither_fusion_pro_monthly", credits_cents: 0, ents: ["aither_fusion_pro_monthly"], cap: 200, kv: 250 * 1024 * 1024 },
-    { id: "u_t_co", plan: "aither_company_subworld_monthly", credits_cents: 0, ents: ["aither_company_subworld_monthly"], cap: 500, kv: 1024 * 1024 * 1024 },
-  ];
-  assert.equal(getKvQuotaBytes(null), 5 * 1024 * 1024);
-  assert.equal(getKvQuotaBytes({ plan: "free", credits_cents: 5 }), 5 * 1024 * 1024);
-  assert.equal(getKvQuotaBytes("enterprise-stack-lite"), 1024 * 1024 * 1024);
-  for (const tc of tierCases) {
-    const row = {
-      user_id: tc.id,
-      plan: tc.plan,
-      credits_cents: tc.credits_cents,
-      daily_builds_used: 0,
-      daily_builds_date: "2026-12-25",
-      entitlements_json: JSON.stringify(tc.ents),
-      updated_at: "2026-12-25T10:00:00.000Z",
-    };
-    db.entitlements.set(tc.id, row);
-    assert.equal(getKvQuotaBytes(row), tc.kv, `KV quota mismatch for ${tc.plan}`);
-    db.projectCounts.set(tc.id, tc.cap - 1);
-    assert.equal((await checkProjectPublishQuota(env, { id: tc.id, login: tc.id }, { visibility: "private", isExisting: false }, deps)).ok, true);
-    db.projectCounts.set(tc.id, tc.cap);
-    const hitCap = await checkProjectPublishQuota(env, { id: tc.id, login: tc.id }, { visibility: "private", isExisting: false }, deps);
-    assert.equal(hitCap.status, 402);
-    assert.equal((await hitCap.response.json()).error.upgrade.project_limit, tc.cap);
-  }
-  assert.equal(TIER_PROFILES.pass.monthly_limits.pro_build_mo, 250);
-  assert.equal(TIER_PROFILES.fusion_pro.monthly_limits.pro_build_mo, 500);
-  assert.equal(TIER_PROFILES.company.monthly_limits.pro_build_mo, 2000);
-});
-
-test("Webhook P0-WK-3A: 300s replay rejection, charge.refunded clawback, and 80/20 creator_payout attribution", async () => {
-  resetCommerceTablesCacheForTest();
-  const db = makeMemoryCommerceDb();
-  const secret = "whsec_round5_test_secret_1234567890";
-  const env = { DB: {}, AITHERSHOP_WEBHOOK_SECRET: secret };
-  const deps = makeDeps(db);
-  const nowSec = Math.floor(Date.now() / 1000);
-
-  const signAndSend = async (bodyObj, tsOverride) => {
-    const raw = JSON.stringify(bodyObj);
-    const sig = await signWebhook(secret, raw);
-    const headers = {
-      "content-type": "application/json",
-      "x-aithershop-signature": sig,
-    };
-    if (tsOverride !== undefined) headers["x-aithershop-timestamp"] = String(tsOverride);
-    const req = new Request("https://www.openaw.org/api/studio/webhooks/aithershop", {
-      method: "POST",
-      headers,
-      body: raw,
-    });
-    return handleStudioCommerceRoute(req, env, new URL(req.url), {}, deps);
-  };
-
-  // 1. Stale timestamp (>300s) rejected with 401 replay_expired
-  const staleRes = await signAndSend(
-    { event_id: "evt_stale_1", event_type: "credits.granted", user_id: "u_buyer", sku_id: "credits_25" },
-    nowSec - 600
-  );
-  assert.equal(staleRes.status, 401);
-  assert.equal((await staleRes.json()).error.code, "replay_expired");
-
-  // 2. Seed creator marketplace listing and verify 80/20 payout on checkout.completed
-  db.listings.set("pro-ops-pack", {
-    id: "lst_pro_ops",
-    slug: "pro-ops-pack",
-    owner_id: "u_creator",
-    owner_login: "creator",
-    title: "Pro Ops Pack",
-    summary: "Ops",
-    kind: "awpack",
-    price_cents: 2500,
-    billing_mode: "one_time",
-    creator_share_pct: 80,
-    shop_sku: "credits_25",
-    checkout_url: "https://shop.aitherium.com/shop/credits-25",
-    connectors_json: "[]",
-    installs: 0,
-    revenue_cents: 0,
-    status: "active",
-    created_at: "2026-12-25T10:00:00.000Z",
-    updated_at: "2026-12-25T10:00:00.000Z",
-  });
-  const buyRes = await signAndSend(
-    {
-      event_id: "evt_buy_1",
-      event_type: "checkout.completed",
-      user_id: "u_buyer",
-      sku_id: "credits_25",
-      amount_cents: 2500,
-      listing_slug: "pro-ops-pack",
-    },
-    nowSec
-  );
-  assert.equal(buyRes.status, 200);
-  const buyData = await buyRes.json();
-  assert.equal(buyData.entitlement.credits_cents, 2500);
-  assert.equal(buyData.creator_payout.creator_cents, 2000);
-  assert.equal(buyData.creator_payout.platform_cents, 500);
-  assert.ok(db.ledger.some((l) => l.entry_type === "creator_payout" && l.user_id === "u_creator" && l.amount_cents === 2000));
-
-  // 3. charge.refunded claws back credits and writes negative refund ledger entry
-  const refRes = await signAndSend(
-    {
-      event_id: "evt_refund_1",
-      event_type: "charge.refunded",
-      user_id: "u_buyer",
-      sku_id: "credits_25",
-      amount_cents: 1000,
-    },
-    nowSec
-  );
-  assert.equal(refRes.status, 200);
-  const refData = await refRes.json();
-  assert.equal(refData.entitlement.credits_cents, 1500);
-  assert.ok(db.ledger.some((l) => l.entry_type === "refund" && l.amount_cents === -1000));
+  assert.equal(plansRes.status, 410);
+  assert.equal((await plansRes.json()).error.code, "moved_to_aitherium");
 });

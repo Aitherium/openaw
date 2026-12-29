@@ -1,24 +1,24 @@
 :root {
-  --bg: #070c0e;
-  --side: #0a1214;
-  --card: #0e181b;
-  --line: #21363a;
-  --ctl: #55777d;
-  --ink: #f1f5f4;
-  --mut: #a3b9bd;
-  --amber: #f0c453;
-  --ok: #45d196;
-  --bad: #ff8f8f;
-  --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --bg: #07080B;
+  --side: #0A0D12;
+  --card: #0C0E13;
+  --line: rgba(201, 214, 226, 0.12);
+  --ctl: rgba(238, 244, 248, 0.42);
+  --ink: #EEF4F8;
+  --mut: #93A4B5;
+  --amber: var(--accent, #38BDF8);
+  --ok: #38BDF8;
+  --bad: #F26B78;
+  --sans: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --serif: var(--sans);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--sans); }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15.5px/1.5 var(--sans); }
 button, select, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--amber); }
 :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-h1, h2, h3 { font-family: var(--serif); line-height: 1.2; margin: 0; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--sans); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin: 0; text-wrap: balance; }
 h1 { font-size: 30px; }
 h2 { font-size: 21px; }
 h3 { font-size: 18px; }
@@ -52,7 +52,7 @@ p { margin: 0; }
 .shell {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
-  min-height: calc(100vh - 54px);
+  min-height: 100vh;
 }
 aside {
   background: var(--side);
@@ -297,7 +297,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .72); }
 .chk input { width: 20px; height: 20px; margin: 3px 0 0; accent-color: var(--amber); flex: none; }
 .total { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 6px; }
 .err { border: 1px solid var(--bad); color: var(--bad); border-radius: 10px; padding: 12px 14px; background: rgba(255, 143, 143, .08); }
-.notice { border: 1px solid var(--amber); color: #f8e3a6; border-radius: 10px; padding: 12px 14px; background: rgba(240, 196, 83, .08); margin-bottom: 18px; }
+.notice { border: 1px solid var(--amber); color: #bae6fd; border-radius: 10px; padding: 12px 14px; background: rgba(56, 189, 248, .10); margin-bottom: 18px; }
 .okbox { border: 1px solid var(--ok); color: #b9f4d9; border-radius: 10px; padding: 12px 14px; background: rgba(69, 209, 150, .08); }
 
 .prog { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }

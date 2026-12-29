@@ -12,10 +12,10 @@
   --subtle: #6e7687;
   --line: rgba(241, 236, 226, 0.11);
   --line-strong: rgba(241, 236, 226, 0.22);
-  --accent: #e8b04a;
-  --accent-soft: rgba(232, 176, 74, 0.12);
-  --accent-border: rgba(232, 176, 74, 0.38);
-  --on-accent: #090a0d;
+  --accent: #38BDF8;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --accent-border: rgba(56, 189, 248, 0.38);
+  --on-accent: #05090D;
   --ok: #4cc3a3;
   --ok-soft: rgba(76, 195, 163, 0.13);
   --ok-border: rgba(76, 195, 163, 0.42);
@@ -63,7 +63,7 @@ code {
   border: 1px solid var(--line);
   padding: 1px 6px;
   border-radius: 5px;
-  color: #f6dcb0;
+  color: #A8FAFF;
 }
 
 .skip {
@@ -200,8 +200,8 @@ textarea:focus-visible {
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #f0be62;
-  border-color: #f0be62;
+  background: #8FD4E8;
+  border-color: #8FD4E8;
   color: var(--on-accent);
 }
 
@@ -464,7 +464,7 @@ textarea:focus-visible {
 /* Auth Gate & Signed-In Identity Bars */
 .auth-gate-banner {
   margin-bottom: 18px;
-  background: linear-gradient(135deg, rgba(232, 176, 74, 0.1), var(--surface));
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.10), var(--surface));
   border: 1px solid var(--accent-border);
   border-radius: 12px;
   padding: 16px 20px;
@@ -1091,8 +1091,8 @@ textarea:focus-visible {
 
 .agent-card.is-selected {
   border-color: var(--accent);
-  background: linear-gradient(180deg, rgba(232, 176, 74, 0.08), var(--surface));
-  box-shadow: inset 0 0 0 1px rgba(232, 176, 74, 0.25);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), var(--surface));
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.28);
 }
 
 .agent-card.is-free.is-selected {
@@ -1271,8 +1271,8 @@ textarea:focus-visible {
 
 .mode-card.is-selected {
   border-color: var(--accent);
-  background: linear-gradient(180deg, rgba(232, 176, 74, 0.1), var(--surface-2));
-  box-shadow: inset 0 0 0 1px rgba(232, 176, 74, 0.25);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.10), var(--surface-2));
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.28);
 }
 
 .mode-card.is-selfhost.is-selected {
@@ -1896,4 +1896,7 @@ textarea:focus-visible {
   .summary-total {
     text-align: left;
   }
+  html, body { overflow-x: clip; max-width: 100%; }
+  .wrap, .hero-grid, .card, pre, code { max-width: 100%; min-width: 0; box-sizing: border-box; }
+  pre { overflow-x: auto; }
 }

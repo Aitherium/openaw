@@ -240,10 +240,10 @@ test("Phase 0: zero broken/stale aitherium.com/shop/<slug> 404 URLs, zero duplic
       seenAgentSlugs.add(canonicalAgent);
     }
 
-    assert.ok(typeof item.shop_url === "string" && item.shop_url.startsWith("https://shop.aitherium.com/"),
-      `Item ${item.id} must use live https://shop.aitherium.com/... URL, got: ${item.shop_url}`);
-    assert.equal(item.shop_url.includes("https://aitherium.com/shop/"), false,
-      `Stale 404 URL found on ${item.id}: ${item.shop_url}`);
+    assert.ok(typeof item.shop_url === "string" && item.shop_url.startsWith("/store"),
+      `Item ${item.id} must use internal /store URL (openAW boundary), got: ${item.shop_url}`);
+    assert.equal(item.shop_url.includes("aitherium.com/shop/"), false,
+      `External aitherium.com/shop/ URL found on ${item.id}: ${item.shop_url}`);
     assert.ok(item.price_usd !== undefined && item.price_usd !== null && Number.isFinite(Number(item.price_usd)),
       `Every catalog item must carry a numeric price_usd: ${item.id}`);
   }
@@ -276,13 +276,20 @@ test("Phase 0: zero broken/stale aitherium.com/shop/<slug> 404 URLs, zero duplic
     assert.equal(badMatches.length, 0, `${rel} contains stale 404 aitherium.com/shop/<slug> URL(s): ${badMatches.slice(0, 5).join(", ")}`);
   }
 
-  // Verify curated openAW Store cards: 6-10 apps, plain descriptions, explicit price on EVERY card
-  assert.ok(STORE_APPS.length >= 6 && STORE_APPS.length <= 10, `Expected 6-10 curated Store apps, got ${STORE_APPS.length}`);
+  // Verify curated openAW Store cards: 6-24 apps (including Rooms/Whiteboard/Virtual Stage/Auto Ontology/LyraWiki/AitherStrata/AitherStudio), plain descriptions, explicit price on EVERY card
+  assert.ok(STORE_APPS.length >= 6 && STORE_APPS.length <= 32, `Expected 6-32 curated Store apps, got ${STORE_APPS.length}`);
+  const storeSlugs = new Set(STORE_APPS.map((a) => a.slug));
+  for (const reqSlug of ["company-rooms", "xr-whiteboard", "virtual-stage", "auto-ontology", "lyrawiki", "aither-strata", "aither-studio"]) {
+    assert.ok(storeSlugs.has(reqSlug), `Store catalog must include buyable/subscribable app: ${reqSlug}`);
+  }
   for (const app of STORE_APPS) {
     assert.ok(app.slug && app.name && app.tagline, `Store app missing metadata: ${app.slug}`);
     assert.ok(Array.isArray(app.does) && app.does.length >= 3, `Store app ${app.slug} needs plain bullet list`);
     assert.match(app.price_label, /^(Free|\$\d+(\/mo| once))$/, `Store app ${app.slug} must have explicit price label, got: ${app.price_label}`);
-    assert.ok(app.shop_url.startsWith("https://shop.aitherium.com/"), `Store app ${app.slug} shop_url must point to shop.aitherium.com`);
+    assert.ok(
+      app.shop_url.startsWith("/store?app=") || app.shop_url.startsWith("/#c=") || app.shop_url.startsWith("https://shop.aitherium.com/"),
+      `Store app ${app.slug} has invalid shop_url: ${app.shop_url}`,
+    );
   }
 });
 
@@ -318,21 +325,21 @@ test("Phase 1 & 2 (Real SQLite D1): Store UI + free app install -> My apps -> se
     email: "david@example.com",
   });
 
-  // 1. /store page renders cleanly (HTML)
+  // 1. /store redirects 301 off openaw.org to https://shop.aitherium.com/store
   const storePageRes = await sendReq(env, "GET", "/store");
-  assert.equal(storePageRes.status, 200);
-  const storeHtml = await storePageRes.text();
-  assert.match(storeHtml, /Apps for your Workspace/);
+  assert.equal(storePageRes.status, 301);
+  assert.equal(storePageRes.headers.get("location"), "https://shop.aitherium.com/store");
 
-  // 2. GET /api/store/apps returns curated catalog with explicit prices
+  // 2. GET /api/store/apps returns ONLY free (price_cents === 0) open-source apps
   const appsRes = await sendReq(env, "GET", "/api/store/apps", { cookie: davidCookie });
   assert.equal(appsRes.status, 200);
   const appsBody = await appsRes.json();
   assert.equal(appsBody.ok, true);
   assert.equal(appsBody.signed_in, true);
   assert.equal(appsBody.active_workspace.name, "My Workspace");
-  assert.equal(appsBody.apps.length, STORE_APPS.length);
-  assert.ok(appsBody.apps.every((a) => Boolean(a.price_label)));
+  const expectedFreeCount = STORE_APPS.filter((a) => Number(a.price_cents || 0) === 0).length;
+  assert.equal(appsBody.apps.length, expectedFreeCount);
+  assert.ok(appsBody.apps.every((a) => Number(a.price_cents || 0) === 0 && a.price_label === "Free"));
 
   // 3. App detail page endpoint shows what it does, cost, and default-deny permissions note
   const detailRes = await sendReq(env, "GET", "/api/store/apps/aitherone", { cookie: davidCookie });
@@ -345,14 +352,15 @@ test("Phase 1 & 2 (Real SQLite D1): Store UI + free app install -> My apps -> se
   const unauthInstall = await sendReq(env, "POST", "/api/store/install", { body: { app_slug: "aitherone" } });
   assert.equal(unauthInstall.status, 401);
 
-  // 5. Paid app cannot bypass payment via /api/store/install (402 payment_required)
+  // 5. Paid app cannot be installed on openaw.org (410 moved_to_aitherium)
   const bypassRes = await sendReq(env, "POST", "/api/store/install", {
     cookie: davidCookie,
     body: { app_slug: "deep-research-pro" },
   });
-  assert.equal(bypassRes.status, 402);
+  assert.equal(bypassRes.status, 410);
   const bypassBody = await bypassRes.json();
-  assert.equal(bypassBody.error.code, "payment_required");
+  assert.equal(bypassBody.error.code, "moved_to_aitherium");
+  assert.equal(bypassBody.error.moved_to, "https://shop.aitherium.com/store");
 
   // 6. Launch before install fails closed on the server (403 not_installed)
   const preLaunch = await sendReq(env, "GET", "/api/store/apps/aitherone/launch", { cookie: davidCookie });
@@ -427,16 +435,11 @@ test("Phase 1 & 2 (Real SQLite D1): Store UI + free app install -> My apps -> se
 // PHASE 2: Paid Stripe Checkout + Idempotent Webhook Fulfillment + Refund/Cancel Lock + Shared Workspace RBAC
 // =============================================================================
 
-test("Phase 2 (Real SQLite D1): Paid checkout -> idempotent Stripe webhook (replayed 2x = 1 install) -> invoice.paid -> refund & cancel lock access", async () => {
+test("Phase 2 (Real SQLite D1): Non-commercial cutoff returns 410 Gone on checkout/orders/webhooks and supports free /api/store/installed + DELETE /api/store/installed/:slug", async () => {
   const db = createSqliteD1();
   after(() => db.close());
   await db.exec(BASE_SCHEMA_SQL);
-
-  const stripeSecret = "whsec_live_test_secret_987654";
-  const env = makeEnv(db, {
-    STRIPE_SECRET_KEY: "sk_test_mock_key_123",
-    STRIPE_WEBHOOK_SECRET: stripeSecret,
-  });
+  const env = makeEnv(db);
 
   const ownerCookie = await seedSession(db, {
     id: "usr_owner",
@@ -444,279 +447,38 @@ test("Phase 2 (Real SQLite D1): Paid checkout -> idempotent Stripe webhook (repl
     name: "Workspace Owner",
     email: "owner@example.com",
   });
-  const memberCookie = await seedSession(db, {
-    id: "usr_member",
-    login: "member",
-    name: "Team Member",
-    email: "member@example.com",
-  });
 
-  // Create a shared Workspace where usr_owner is owner and usr_member is member
-  await db.prepare(`INSERT INTO projects (id, slug, name, visibility) VALUES ('proj_team1', 'acme-ops', 'Acme Team Workspace', 'private')`).run();
-  await db.prepare(`INSERT INTO memberships (project_id, user_id, role, status) VALUES ('proj_team1', 'usr_owner', 'owner', 'active')`).run();
-  await db.prepare(`INSERT INTO memberships (project_id, user_id, role, status) VALUES ('proj_team1', 'usr_member', 'member', 'active')`).run();
+  // Commercial store endpoints return 410 Gone with code: moved_to_aitherium
+  for (const [method, p] of [
+    ["POST", "/api/store/checkout"],
+    ["GET", "/api/store/orders"],
+    ["POST", "/api/store/webhooks/stripe"],
+  ]) {
+    const r = await sendReq(env, method, p, { cookie: ownerCookie, body: method === "POST" ? { app_slug: "deep-research-pro" } : undefined });
+    assert.equal(r.status, 410, `${method} ${p} must return 410 Gone`);
+    const j = await r.json();
+    assert.equal(j.ok, false);
+    assert.equal(j.error.code, "moved_to_aitherium");
+    assert.equal(j.error.moved_to, "https://shop.aitherium.com/store");
+  }
 
-  // Shared Workspace RBAC: non-owner member CANNOT purchase in shared workspace
-  const memberBuy = await sendReq(env, "POST", "/api/store/checkout", {
-    cookie: memberCookie,
-    body: { app_slug: "deep-research-pro", workspace_id: "ws_proj_proj_team1" },
-  });
-  assert.equal(memberBuy.status, 403);
-  const memberBuyBody = await memberBuy.json();
-  assert.equal(memberBuyBody.error.code, "workspace_owner_required");
-
-  // Owner starts Stripe Checkout for Deep Research Pro ($29/mo) with explicit grants (web_public + lyra)
-  // Call handleAppStoreRoute directly with a mocked Stripe fetchImpl to verify exact Stripe form params
-  let capturedStripeUrl = "";
-  let capturedStripeBody = "";
-  const mockFetch = async (u, opts) => {
-    capturedStripeUrl = String(u);
-    capturedStripeBody = String((opts && opts.body) || "");
-    return new Response(
-      JSON.stringify({
-        id: "cs_test_dr_pro_001",
-        url: "https://checkout.stripe.com/c/pay/cs_test_dr_pro_001",
-      }),
-      { status: 200, headers: { "content-type": "application/json" } }
-    );
-  };
-
-  const checkoutReq = new Request(`${ORIGIN}/api/store/checkout`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      origin: ORIGIN,
-    },
-    body: JSON.stringify({
-      app_slug: "deep-research-pro",
-      workspace_id: "ws_proj_proj_team1",
-      data_scopes: [{ data_scope: "web_public", mode: "read" }],
-      agents: [{ agent_id: "lyra", mode: "read" }],
-    }),
-  });
-  const checkoutRes = await handleAppStoreRoute(checkoutReq, env, new URL(checkoutReq.url), { waitUntil() {} }, {
-    json: (d, st = 200) => new Response(JSON.stringify(d), { status: st, headers: { "content-type": "application/json" } }),
-    errorResponse: (st, code, message, extra = {}) =>
-      new Response(JSON.stringify({ ok: false, error: { code, message, ...extra } }), { status: st, headers: { "content-type": "application/json" } }),
-    run: (e, sql, ...args) => e.DB.prepare(sql).bind(...args).run(),
-    one: (e, sql, ...args) => e.DB.prepare(sql).bind(...args).first(),
-    all: async (e, sql, ...args) => (await e.DB.prepare(sql).bind(...args).all()).results || [],
-    sessionUser: async () => ({ id: "usr_owner", login: "owner", email: "owner@example.com" }),
-    newId: (p) => `${p}_${Math.random().toString(36).slice(2, 10)}`,
-    nowIso: () => new Date().toISOString(),
-    fetchImpl: mockFetch,
-  });
-
-  assert.equal(checkoutRes.status, 201);
-  const checkoutBody = await checkoutRes.json();
-  assert.equal(checkoutBody.ok, true);
-  assert.equal(checkoutBody.checkout_mode, "stripe_checkout");
-  assert.equal(checkoutBody.stripe_session_id, "cs_test_dr_pro_001");
-  assert.equal(checkoutBody.order.status, "pending");
-  assert.equal(capturedStripeUrl, "https://api.stripe.com/v1/checkout/sessions");
-  assert.match(capturedStripeBody, /mode=subscription/);
-  assert.match(capturedStripeBody, /unit_amount%5D=2900/);
-  const orderId = checkoutBody.order.id;
-
-  // Before Stripe webhook fires, app is NOT launchable (cannot bypass payment)
-  const preWebhookLaunch = await sendReq(env, "GET", "/api/store/apps/deep-research-pro/launch?workspace_id=ws_proj_proj_team1", {
+  // Free open-source app install -> GET /api/store/installed -> DELETE /api/store/installed/:slug
+  const instRes = await sendReq(env, "POST", "/api/store/install", {
     cookie: ownerCookie,
+    body: { app_slug: "aitherone" },
   });
-  assert.equal(preWebhookLaunch.status, 403);
+  assert.equal(instRes.status, 201);
 
-  // 1. Reject unsigned / bad-signature webhook (fail-closed)
-  const completedEvent = JSON.stringify({
-    id: "evt_dr_pro_completed_001",
-    type: "checkout.session.completed",
-    data: {
-      object: {
-        id: "cs_test_dr_pro_001",
-        subscription: "sub_dr_pro_001",
-        payment_intent: "pi_dr_pro_001",
-        amount_total: 2900,
-        client_reference_id: orderId,
-        metadata: {
-          order_id: orderId,
-          app_slug: "deep-research-pro",
-          workspace_id: "ws_proj_proj_team1",
-          user_id: "usr_owner",
-        },
-      },
-    },
-  });
+  const listRes = await sendReq(env, "GET", "/api/store/installed", { cookie: ownerCookie });
+  assert.equal(listRes.status, 200);
+  const listBody = await listRes.json();
+  assert.equal(listBody.ok, true);
+  assert.ok(listBody.apps.some((a) => a.app_slug === "aitherone"));
 
-  const badSigRes = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: completedEvent,
-    headers: { "stripe-signature": "t=1700000000,v1=0000000000000000000000000000000000000000000000000000000000000000" },
-    origin: "",
-  });
-  assert.equal(badSigRes.status, 401);
-
-  // Expired timestamp (>300s skew) rejected
-  const staleSig = await signStripeWebhookPayload(stripeSecret, completedEvent, Math.floor(Date.now() / 1000) - 600);
-  const staleRes = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: completedEvent,
-    headers: { "stripe-signature": staleSig },
-    origin: "",
-  });
-  assert.equal(staleRes.status, 401);
-
-  // 2. Valid signed checkout.session.completed fulfills order -> entitlement -> install -> saved grants!
-  const validSig = await signStripeWebhookPayload(stripeSecret, completedEvent);
-  const wh1 = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: completedEvent,
-    headers: { "stripe-signature": validSig },
-    origin: "",
-  });
-  assert.equal(wh1.status, 200);
-  const wh1Body = await wh1.json();
-  assert.equal(wh1Body.ok, true);
-  assert.equal(wh1Body.duplicate, false);
-  assert.equal(wh1Body.entitlement.status, "active");
-  assert.equal(wh1Body.install.status, "installed");
-  assert.equal(wh1Body.access_grants.length, 2);
-
-  // 3. IDEMPOTENCY: Replay the EXACT same webhook a second time -> duplicate: true, STILL only 1 install & 1 order!
-  const wh2 = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: completedEvent,
-    headers: { "stripe-signature": validSig },
-    origin: "",
-  });
-  assert.equal(wh2.status, 200);
-  const wh2Body = await wh2.json();
-  assert.equal(wh2Body.ok, true);
-  assert.equal(wh2Body.duplicate, true);
-  assert.equal(wh2Body.idempotent, true);
-
-  const installCount = await db
-    .prepare(`SELECT COUNT(*) AS c FROM app_installs WHERE workspace_id = 'ws_proj_proj_team1' AND app_slug = 'deep-research-pro'`)
-    .first();
-  const orderCount = await db
-    .prepare(`SELECT COUNT(*) AS c FROM app_orders WHERE workspace_id = 'ws_proj_proj_team1' AND app_slug = 'deep-research-pro'`)
-    .first();
-  assert.equal(Number(installCount.c), 1, "Replayed webhook must NOT create duplicate installs");
-  assert.equal(Number(orderCount.c), 1, "Replayed webhook must NOT create duplicate orders");
-
-  // 4. Server-side launch verification now succeeds for both owner AND member of the shared Workspace!
-  const launchOwner = await sendReq(env, "GET", "/api/store/apps/deep-research-pro/launch?workspace_id=ws_proj_proj_team1", {
-    cookie: ownerCookie,
-  });
-  assert.equal(launchOwner.status, 200);
-  const launchOwnerBody = await launchOwner.json();
-  assert.equal(launchOwnerBody.authorized, true);
-  assert.equal(launchOwnerBody.access_grants.length, 2);
-
-  // Order status polling endpoint reports paid + installed
-  const pollRes = await sendReq(env, "GET", `/api/store/orders/${orderId}`, { cookie: ownerCookie });
-  assert.equal(pollRes.status, 200);
-  const pollBody = await pollRes.json();
-  assert.equal(pollBody.order.status, "paid");
-  assert.equal(pollBody.install.status, "installed");
-
-  // 5. invoice.paid extends subscription cleanly
-  const invPayload = JSON.stringify({
-    id: "evt_dr_pro_invoice_002",
-    type: "invoice.paid",
-    data: {
-      object: {
-        id: "in_dr_pro_002",
-        subscription: "sub_dr_pro_001",
-        period_end: Math.floor(Date.now() / 1000) + 86400 * 60,
-      },
-    },
-  });
-  const invRes = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: invPayload,
-    headers: { "stripe-signature": await signStripeWebhookPayload(stripeSecret, invPayload) },
-    origin: "",
-  });
-  assert.equal(invRes.status, 200);
-  const invBody = await invRes.json();
-  assert.equal(invBody.entitlement.status, "active");
-
-  // 6. charge.refunded locks entitlement + install, revokes access grants, preserves saved data!
-  const refundPayload = JSON.stringify({
-    id: "evt_dr_pro_refund_003",
-    type: "charge.refunded",
-    data: {
-      object: {
-        id: "pi_dr_pro_001",
-        metadata: {
-          order_id: orderId,
-          app_slug: "deep-research-pro",
-          workspace_id: "ws_proj_proj_team1",
-        },
-      },
-    },
-  });
-  const refundRes = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: refundPayload,
-    headers: { "stripe-signature": await signStripeWebhookPayload(stripeSecret, refundPayload) },
-    origin: "",
-  });
-  assert.equal(refundRes.status, 200);
-  const refundBody = await refundRes.json();
-  assert.equal(refundBody.status, "refunded");
-  assert.equal(refundBody.data_preserved, true);
-  assert.equal(refundBody.entitlement.status, "refunded");
-  assert.equal(refundBody.install.status, "locked");
-
-  // Launch MUST now be blocked by server-side ownership check (403 entitlement_locked)
-  const lockedLaunch = await sendReq(env, "GET", "/api/store/apps/deep-research-pro/launch?workspace_id=ws_proj_proj_team1", {
-    cookie: ownerCookie,
-  });
-  assert.equal(lockedLaunch.status, 403);
-  const lockedBody = await lockedLaunch.json();
-  assert.equal(lockedBody.error.code, "entitlement_locked");
-  assert.equal(lockedBody.error.data_preserved, true);
-
-  // 7. customer.subscription.deleted also locks access cleanly on a second subscription
-  const subCheckoutPayload = JSON.stringify({
-    id: "evt_plutus_complete_004",
-    type: "checkout.session.completed",
-    data: {
-      object: {
-        id: "cs_test_plutus_004",
-        subscription: "sub_plutus_004",
-        amount_total: 2900,
-        metadata: {
-          app_slug: "plutus",
-          workspace_id: "ws_usr_owner",
-          user_id: "usr_owner",
-        },
-      },
-    },
-  });
-  const pWh = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: subCheckoutPayload,
-    headers: { "stripe-signature": await signStripeWebhookPayload(stripeSecret, subCheckoutPayload) },
-    origin: "",
-  });
-  assert.equal(pWh.status, 200);
-  assert.equal((await sendReq(env, "GET", "/api/store/apps/plutus/launch", { cookie: ownerCookie })).status, 200);
-
-  const cancelPayload = JSON.stringify({
-    id: "evt_plutus_cancel_005",
-    type: "customer.subscription.deleted",
-    data: {
-      object: {
-        id: "sub_plutus_004",
-      },
-    },
-  });
-  const cWh = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: cancelPayload,
-    headers: { "stripe-signature": await signStripeWebhookPayload(stripeSecret, cancelPayload) },
-    origin: "",
-  });
-  assert.equal(cWh.status, 200);
-  const cWhBody = await cWh.json();
-  assert.equal(cWhBody.status, "canceled");
-  assert.equal(cWhBody.install.status, "locked");
-
-  const plutusAfterCancel = await sendReq(env, "GET", "/api/store/apps/plutus/launch", { cookie: ownerCookie });
-  assert.equal(plutusAfterCancel.status, 403);
-  assert.equal((await plutusAfterCancel.json()).error.code, "entitlement_locked");
+  const delRes = await sendReq(env, "DELETE", "/api/store/installed/aitherone", { cookie: ownerCookie });
+  assert.equal(delRes.status, 200);
+  const delBody = await delRes.json();
+  assert.equal(delBody.removed, true);
 });
 
 // =============================================================================
@@ -836,7 +598,7 @@ test("Phase 4 (Real SQLite D1): Runtime authorize enforces per-file & mode grant
   ]);
 });
 
-test("Phase 4 (Real SQLite D1): Ask-Before-Spending Policy blocks direct agent checkout (403) and enforces owner-only approval", async () => {
+test("Phase 4 & 5 (Real SQLite D1): Purchase requests, seller submissions, and payouts return 410 Gone moved_to_aitherium", async () => {
   const db = createSqliteD1();
   after(() => db.close());
   await db.exec(BASE_SCHEMA_SQL);
@@ -848,318 +610,19 @@ test("Phase 4 (Real SQLite D1): Ask-Before-Spending Policy blocks direct agent c
     name: "Spend Owner",
     email: "spendowner@example.com",
   });
-  const memberCookie = await seedSession(db, {
-    id: "usr_spend_member",
-    login: "spendmember",
-    name: "Spend Member",
-    email: "spendmember@example.com",
-  });
 
-  await db.prepare(`INSERT INTO projects (id, slug, name, visibility) VALUES ('proj_spend', 'spend-ws', 'Spend Team', 'private')`).run();
-  await db.prepare(`INSERT INTO memberships (project_id, user_id, role, status) VALUES ('proj_spend', 'usr_spend_owner', 'owner', 'active')`).run();
-  await db.prepare(`INSERT INTO memberships (project_id, user_id, role, status) VALUES ('proj_spend', 'usr_spend_member', 'member', 'active')`).run();
-
-  // 1. Agent attempting direct POST /api/store/checkout via X-Agent-Id header -> 403 owner_approval_required
-  const hdrBlock = await sendReq(env, "POST", "/api/store/checkout", {
-    cookie: ownerCookie,
-    headers: { "x-agent-id": "lyra" },
-    body: { app_slug: "deep-research-pro", workspace_id: "ws_proj_proj_spend" },
-  });
-  assert.equal(hdrBlock.status, 403);
-  const hdrBlockBody = await hdrBlock.json();
-  assert.equal(hdrBlockBody.error.code, "owner_approval_required");
-  assert.equal(hdrBlockBody.error.purchase_request_endpoint, "/api/store/purchase-requests");
-
-  // 2. Agent attempting direct POST /api/store/checkout via initiated_by_agent: true -> 403 owner_approval_required
-  const bodyBlock = await sendReq(env, "POST", "/api/store/checkout", {
-    cookie: ownerCookie,
-    body: { app_slug: "deep-research-pro", workspace_id: "ws_proj_proj_spend", initiated_by_agent: true, agent_id: "aither" },
-  });
-  assert.equal(bodyBlock.status, 403);
-  assert.equal((await bodyBlock.json()).error.code, "owner_approval_required");
-
-  // 3. Agent creates pending purchase request via POST /api/store/purchase-requests
-  const prRes = await sendReq(env, "POST", "/api/store/purchase-requests", {
-    cookie: memberCookie,
-    headers: { "x-agent-id": "lyra" },
-    body: {
-      app_slug: "deep-research-pro",
-      workspace_id: "ws_proj_proj_spend",
-      reason: "Need Deep Research Pro for Q4 competitor citation audit",
-    },
-  });
-  assert.equal(prRes.status, 201);
-  const prBody = await prRes.json();
-  assert.equal(prBody.ok, true);
-  assert.equal(prBody.request.status, "pending");
-  assert.equal(prBody.request.requested_by_agent_id, "lyra");
-  const prId = prBody.request.id;
-
-  // 4. Agent CANNOT approve its own request (403 owner_approval_required)
-  const selfApprove = await sendReq(env, "POST", `/api/store/purchase-requests/${prId}/approve`, {
-    cookie: ownerCookie,
-    headers: { "x-agent-id": "lyra" },
-    body: {},
-  });
-  assert.equal(selfApprove.status, 403);
-  assert.equal((await selfApprove.json()).error.code, "owner_approval_required");
-
-  // 5. Non-owner member CANNOT approve (403 workspace_owner_required)
-  const memberApprove = await sendReq(env, "POST", `/api/store/purchase-requests/${prId}/approve`, {
-    cookie: memberCookie,
-    body: {},
-  });
-  assert.equal(memberApprove.status, 403);
-  assert.equal((await memberApprove.json()).error.code, "workspace_owner_required");
-
-  // 6. Workspace owner approves cleanly -> status='approved' + pending order staged
-  const ownerApprove = await sendReq(env, "POST", `/api/store/purchase-requests/${prId}/approve`, {
-    cookie: ownerCookie,
-    body: { notes: "Approved for Q4 audit" },
-  });
-  assert.equal(ownerApprove.status, 200);
-  const ownerApproveBody = await ownerApprove.json();
-  assert.equal(ownerApproveBody.ok, true);
-  assert.equal(ownerApproveBody.request.status, "approved");
-  assert.equal(ownerApproveBody.request.decided_by_user_id, "usr_spend_owner");
-  assert.ok(ownerApproveBody.order && ownerApproveBody.order.id);
-  assert.equal(ownerApproveBody.order.amount_cents, 2900);
-});
-
-// =============================================================================
-// PHASE 5: Third-Party Seller Marketplace, Admin Review Queue & 80/20 Payout Ledger + Refund Reversal
-// =============================================================================
-
-test("Phase 5 (Real SQLite D1): Seller submits app -> pending_review -> admin approves -> Store catalog -> checkout + Stripe webhook 80/20 split -> refund reverses payout & locks app", async () => {
-  const db = createSqliteD1();
-  after(() => db.close());
-  await db.exec(BASE_SCHEMA_SQL);
-
-  const stripeSecret = "whsec_phase5_seller_secret_555";
-  const env = makeEnv(db, { STRIPE_WEBHOOK_SECRET: stripeSecret });
-
-  const adminCookie = await seedSession(db, {
-    id: "usr_admin_david",
-    login: "david",
-    name: "David (Admin)",
-    email: "david@aitherium.com",
-  });
-  const sellerCookie = await seedSession(db, {
-    id: "usr_ext_seller",
-    login: "acme_builder",
-    name: "Acme Builder",
-    email: "seller@acme.example",
-  });
-  const buyerCookie = await seedSession(db, {
-    id: "usr_ext_buyer",
-    login: "jane_buyer",
-    name: "Jane Buyer",
-    email: "jane@buyer.example",
-  });
-
-  // Validation guards: reject non-HTTPS launch URL and negative price
-  const badUrlRes = await sendReq(env, "POST", "/api/store/sellers/submit", {
-    cookie: sellerCookie,
-    body: {
-      slug: "contract-copilot",
-      name: "Contract Copilot",
-      tagline: "Automated vendor contract analyzer for Workspaces",
-      price_cents: 2900,
-      billing_interval: "monthly",
-      launch_url: "http://insecure.example.com/app",
-    },
-  });
-  assert.equal(badUrlRes.status, 400);
-
-  const badPriceRes = await sendReq(env, "POST", "/api/store/sellers/submit", {
-    cookie: sellerCookie,
-    body: {
-      slug: "contract-copilot",
-      name: "Contract Copilot",
-      tagline: "Automated vendor contract analyzer for Workspaces",
-      price_cents: -100,
-      billing_interval: "monthly",
-      launch_url: "https://copilot.acme.example/launch",
-    },
-  });
-  assert.equal(badPriceRes.status, 400);
-
-  // 1. Valid seller submission starts in pending_review with 80/20 rev-share
-  const submitRes = await sendReq(env, "POST", "/api/store/sellers/submit", {
-    cookie: sellerCookie,
-    body: {
-      slug: "contract-copilot",
-      name: "Contract Copilot",
-      tagline: "Reads only the contracts you pick and flags renewal traps.",
-      description: "Extracts auto-renewal dates\nHighlights indemnity clauses\nExports redline summary",
-      category: "Legal",
-      price_cents: 2900,
-      billing_interval: "monthly",
-      launch_url: "https://copilot.acme.example/launch",
-      requested_permissions: ["workspace_files", "workspace_notes"],
-      stripe_connect_account_id: "acct_1AcmeSeller999",
-    },
-  });
-  assert.equal(submitRes.status, 201);
-  const submitBody = await submitRes.json();
-  assert.equal(submitBody.ok, true);
-  assert.equal(submitBody.submission.status, "pending_review");
-  assert.equal(submitBody.submission.rev_share_seller_pct, 80);
-  assert.equal(submitBody.submission.rev_share_platform_pct, 20);
-  const submissionId = submitBody.submission.id;
-
-  // 2. While pending_review, app MUST NOT appear in /api/store/apps or /api/store/apps/:slug
-  const catalogBefore = await (await sendReq(env, "GET", "/api/store/apps")).json();
-  assert.equal(catalogBefore.apps.some((a) => a.slug === "contract-copilot"), false);
-  const detailBefore = await sendReq(env, "GET", "/api/store/apps/contract-copilot");
-  assert.equal(detailBefore.status, 404);
-
-  // Non-admin seller CANNOT self-approve (403 admin_required)
-  const selfReview = await sendReq(env, "POST", `/api/store/sellers/submissions/${submissionId}/review`, {
-    cookie: sellerCookie,
-    body: { decision: "approve" },
-  });
-  assert.equal(selfReview.status, 403);
-  assert.equal((await selfReview.json()).error.code, "admin_required");
-
-  // Admin sees pending queue in GET /api/store/sellers/submissions
-  const adminQueue = await (await sendReq(env, "GET", "/api/store/sellers/submissions", { cookie: adminCookie })).json();
-  assert.equal(adminQueue.is_admin, true);
-  assert.ok(adminQueue.submissions.some((s) => s.id === submissionId && s.status === "pending_review"));
-
-  // 3. Admin approves submission -> immediately appears in /api/store/apps & /api/store/apps/contract-copilot
-  const approveRes = await sendReq(env, "POST", `/api/store/sellers/submissions/${submissionId}/review`, {
-    cookie: adminCookie,
-    body: { decision: "approve", notes: "Security & HTTPS launch verified" },
-  });
-  assert.equal(approveRes.status, 200);
-  const approveBody = await approveRes.json();
-  assert.equal(approveBody.submission.status, "approved");
-  assert.equal(approveBody.published_app.slug, "contract-copilot");
-  assert.equal(approveBody.published_app.price_label, "$29/mo");
-
-  const catalogAfter = await (await sendReq(env, "GET", "/api/store/apps")).json();
-  assert.equal(catalogAfter.apps.some((a) => a.slug === "contract-copilot" && a.is_third_party === true), true);
-  const detailAfter = await sendReq(env, "GET", "/api/store/apps/contract-copilot");
-  assert.equal(detailAfter.status, 200);
-
-  // 4. Buyer checks out Contract Copilot ($29/mo = 2900 cents)
-  const buyerCheckout = await sendReq(env, "POST", "/api/store/checkout", {
-    cookie: buyerCookie,
-    body: {
-      app_slug: "contract-copilot",
-      data_scopes: [{ data_scope: "file:msa-2026.pdf", mode: "read" }],
-      agents: [{ agent_id: "lyra", mode: "read" }],
-    },
-  });
-  assert.equal(buyerCheckout.status, 201);
-  const buyerCheckoutBody = await buyerCheckout.json();
-  const orderId = buyerCheckoutBody.order.id;
-  const buyerWsId = buyerCheckoutBody.workspace.id;
-
-  // 5. Stripe checkout.session.completed webhook fires -> fulfills install AND records exact 80/20 payout split!
-  const whPayload = JSON.stringify({
-    id: "evt_p5_seller_sale_001",
-    type: "checkout.session.completed",
-    data: {
-      object: {
-        id: buyerCheckoutBody.stripe_session_id,
-        subscription: "sub_p5_contract_001",
-        payment_intent: "pi_p5_contract_001",
-        amount_total: 2900,
-        currency: "usd",
-        client_reference_id: orderId,
-        metadata: {
-          order_id: orderId,
-          app_slug: "contract-copilot",
-          workspace_id: buyerWsId,
-          user_id: "usr_ext_buyer",
-        },
-      },
-    },
-  });
-  const whSig = await signStripeWebhookPayload(stripeSecret, whPayload);
-  const whRes = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: whPayload,
-    headers: { "stripe-signature": whSig },
-    origin: "",
-  });
-  assert.equal(whRes.status, 200);
-  const whBody = await whRes.json();
-  assert.equal(whBody.install.status, "installed");
-  assert.ok(whBody.payout, "Webhook must record 80/20 payout ledger entry for approved seller app");
-  assert.equal(whBody.payout.gross_cents, 2900);
-  assert.equal(whBody.payout.seller_cents, 2320);
-  assert.equal(whBody.payout.platform_cents, 580);
-  assert.equal(whBody.payout.stripe_connect_account_id, "acct_1AcmeSeller999");
-  assert.equal(whBody.payout.status, "pending_transfer");
-  const buyerInstallId = whBody.install.id;
-
-  // Replay webhook -> idempotent, still exactly 1 payout ledger row
-  const whReplay = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: whPayload,
-    headers: { "stripe-signature": whSig },
-    origin: "",
-  });
-  assert.equal(whReplay.status, 200);
-  assert.equal((await whReplay.json()).duplicate, true);
-
-  // Buyer can launch & authorize Lyra on file:msa-2026.pdf
-  const buyerLaunch = await sendReq(env, "GET", "/api/store/apps/contract-copilot/launch", { cookie: buyerCookie });
-  assert.equal(buyerLaunch.status, 200);
-  const buyerAuthz = await sendReq(env, "POST", `/api/store/installs/${buyerInstallId}/authorize`, {
-    cookie: buyerCookie,
-    body: { agent_id: "lyra", data_scope: "file:msa-2026.pdf", action: "read" },
-  });
-  assert.equal(buyerAuthz.status, 200);
-
-  // Seller checks GET /api/store/sellers/payouts -> sees exact 80/20 ledger!
-  const payoutsRes = await sendReq(env, "GET", "/api/store/sellers/payouts", { cookie: sellerCookie });
-  assert.equal(payoutsRes.status, 200);
-  const payoutsBody = await payoutsRes.json();
-  assert.equal(payoutsBody.payouts.length, 1);
-  assert.equal(payoutsBody.summary.total_gross_cents, 2900);
-  assert.equal(payoutsBody.summary.total_seller_cents, 2320);
-  assert.equal(payoutsBody.summary.total_platform_cents, 580);
-
-  // 6. charge.refunded webhook reverses payout ledger row AND locks buyer's app + runtime authorize!
-  const refundPayload = JSON.stringify({
-    id: "evt_p5_seller_refund_002",
-    type: "charge.refunded",
-    data: {
-      object: {
-        id: "pi_p5_contract_001",
-        metadata: {
-          order_id: orderId,
-          app_slug: "contract-copilot",
-          workspace_id: buyerWsId,
-        },
-      },
-    },
-  });
-  const refundRes = await sendReq(env, "POST", "/api/store/webhooks/stripe", {
-    body: refundPayload,
-    headers: { "stripe-signature": await signStripeWebhookPayload(stripeSecret, refundPayload) },
-    origin: "",
-  });
-  assert.equal(refundRes.status, 200);
-  const refundBody = await refundRes.json();
-  assert.equal(refundBody.install.status, "locked");
-  assert.equal(refundBody.entitlement.status, "refunded");
-  assert.equal(refundBody.payout_reversed, true);
-  assert.equal(refundBody.payout.status, "reversed");
-
-  // Buyer's runtime authorize MUST now fail-closed with 403 entitlement_locked
-  const postRefundAuthz = await sendReq(env, "POST", `/api/store/installs/${buyerInstallId}/authorize`, {
-    cookie: buyerCookie,
-    body: { agent_id: "lyra", data_scope: "file:msa-2026.pdf", action: "read" },
-  });
-  assert.equal(postRefundAuthz.status, 403);
-  assert.equal((await postRefundAuthz.json()).error.code, "entitlement_locked");
-
-  // Seller's payout ledger now reflects reversed_cents = 2900 and active total_seller_cents = 0
-  const payoutsAfter = await (await sendReq(env, "GET", "/api/store/sellers/payouts", { cookie: sellerCookie })).json();
-  assert.equal(payoutsAfter.payouts[0].status, "reversed");
-  assert.equal(payoutsAfter.summary.reversed_cents, 2900);
-  assert.equal(payoutsAfter.summary.total_seller_cents, 0);
+  for (const [method, p] of [
+    ["POST", "/api/store/purchase-requests"],
+    ["GET", "/api/store/purchase-requests"],
+    ["POST", "/api/store/sellers/submit"],
+    ["GET", "/api/store/sellers/payouts"],
+    ["GET", "/api/store/payouts"],
+  ]) {
+    const r = await sendReq(env, method, p, { cookie: ownerCookie, body: method === "POST" ? {} : undefined });
+    assert.equal(r.status, 410, `${method} ${p} must return 410 Gone`);
+    const j = await r.json();
+    assert.equal(j.ok, false);
+    assert.equal(j.error.code, "moved_to_aitherium");
+    assert.equal(j.error.moved_to, "https://shop.aitherium.com/store");
+  }
 });

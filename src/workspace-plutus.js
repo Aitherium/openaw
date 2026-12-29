@@ -463,13 +463,13 @@ function renderPlutusPageHtml(manifest, inviteToken) {
   <main class="cp-shell">
     <section class="cp-hero">
       <div class="cp-hero-copy">
-        <div class="cp-eyebrow">PLUTUS DESK × OPENAW · LANE B HOSTED *.A30.RUN · ZERO SHARED CUSTODY</div>
-        <h1>Kalshi earnings fund your stocks.<br><span class="cp-ok">Your keys stay in your sandbox.</span></h1>
+        <div class="cp-eyebrow">PLUTUS CFO &amp; TREASURY DESK × OPENAW · ISOLATED *.A30.RUN SANDBOX · NON-CUSTODIAL</div>
+        <h1>Isolated finance &amp; treasury workspaces.<br><span class="cp-ok">Your keys stay in your sandbox.</span></h1>
         <p class="cp-lead">
-          Invite collaborators through <strong>openAW</strong> without ever sharing credentials or funds.
+          Run Plutus as your workspace CFO, cash-flow, budget, and treasury copilot on <strong>openAW</strong> without ever sharing credentials or custody.
           Every member gets an isolated <code>plutus-&lt;slug&gt;.a30.run</code> sandbox with its own SQLite ledger,
-          <code>0600</code> BYOK vault (Kalshi Ed25519/RSA + Alpaca), Sovereign Pre-Trade Reasoning Gate,
-          proportional micro-live risk caps, and a 1-click <strong>Kill Switch</strong>.
+          <code>0600</code> BYOK vault, Sovereign Pre-Action Reasoning Gate, proportional risk caps, and a 1-click <strong>Kill Switch</strong>.
+          Starts in read-only / paper mode by default.
         </p>
         <div class="cp-hero-ctas">
           <a href="#provision" class="cp-btn cp-btn-primary">Provision Isolated Sandbox</a>
@@ -479,26 +479,26 @@ function renderPlutusPageHtml(manifest, inviteToken) {
         </div>
       </div>
 
-      <aside class="cp-hero-metrics" aria-label="Verified Plutus Desk metrics">
+      <aside class="cp-hero-metrics" aria-label="Plutus Desk architecture guarantees">
         <div class="cp-metric">
-          <span class="cp-metric-label">Kalshi Late-Lock Active WR</span>
-          <strong class="cp-ok">96.88%</strong>
-          <span class="cp-metric-sub">353 resolved · ultra_late 38W-0L · IOC limit only</span>
+          <span class="cp-metric-label">Execution Mode</span>
+          <strong class="cp-ok">Paper Default</strong>
+          <span class="cp-metric-sub">Starts read-only / virtual ledger · human approval gates</span>
         </div>
         <div class="cp-metric">
-          <span class="cp-metric-label">1Y Real Yahoo Dual-Momentum</span>
-          <strong class="cp-ok">+8.86%</strong>
-          <span class="cp-metric-sub">+1.77% vs SPY · PF 1.57 · 200-DMA trend-guarded</span>
+          <span class="cp-metric-label">Audit &amp; Governance</span>
+          <strong class="cp-ok">Signed Ledger</strong>
+          <span class="cp-metric-sub">Every check, cap &amp; decision logged in your workspace DB</span>
         </div>
         <div class="cp-metric">
-          <span class="cp-metric-label">Cross-Sleeve Profit Flywheel</span>
-          <strong class="cp-accent">30 / 40 / 30</strong>
-          <span class="cp-metric-sub">30% Retained Vault · 40% Core Equity · 30% Kalshi</span>
+          <span class="cp-metric-label">Configurable Allocation Rules</span>
+          <strong class="cp-accent">Custom Policy</strong>
+          <span class="cp-metric-sub">User-defined treasury splits · 1-click Kill Switch</span>
         </div>
         <div class="cp-metric">
           <span class="cp-metric-label">Tenant Isolation &amp; Custody</span>
           <strong class="cp-ok">0 Shared Keys</strong>
-          <span class="cp-metric-sub">Cookie-isolated *.a30.run · starts VIRTUAL_MIRROR</span>
+          <span class="cp-metric-sub">Cookie-isolated *.a30.run · non-custodial 0600 BYOK</span>
         </div>
       </aside>
     </section>

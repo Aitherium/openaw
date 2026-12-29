@@ -173,7 +173,7 @@ test('GET /nixmas serves Nixmas HTML, /nixmas/day/1 injects spoiler-free OG meta
   assert.ok(pageHtml.includes('Ada Lovelace Day'))
   assert.ok(pageHtml.includes('data-open-day="4"'))
   assert.ok(pageHtml.includes('/nixmas.js'))
-  assert.ok(pageHtml.includes('/constellation-bar.js'))
+  assert.equal(pageHtml.includes('/constellation-bar.js'), false)
   assert.ok(pageHtml.includes('/openaw-themes.css'))
   assert.ok(pageHtml.includes('/openaw-themes.js'))
   const themeJs = readFileSync(join(PUBLIC_DIR, 'openaw-themes.js'), 'utf8')

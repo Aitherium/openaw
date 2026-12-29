@@ -1,20 +1,21 @@
 /* AitherOS Interactive Pitch Deck (/deck)
  * Aitherium Obsidian engineering aesthetic: #07080B / #0C0E13, 1px hairlines,
- * gold (#E8B04A) + emerald (#5CC3A6) accents, zero inline styles for strict CSP.
+ * Ice Cyan (#38BDF8) accents, Inter sans-serif, zero inline styles for strict CSP.
  */
 :root {
-  --bg: #07080b;
-  --surface: #0c0e13;
-  --surface-2: #12151e;
-  --ink: #f3efe6;
-  --muted: rgba(243, 239, 230, 0.66);
-  --line: rgba(243, 239, 230, 0.11);
-  --line-hi: rgba(232, 176, 74, 0.35);
-  --gold: #e8b04a;
-  --gold-soft: rgba(232, 176, 74, 0.12);
-  --emerald: #5cc3a6;
-  --emerald-soft: rgba(92, 195, 166, 0.12);
-  --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --bg: #07080B;
+  --surface: #0C0E13;
+  --surface-2: #12161E;
+  --ink: #EEF4F8;
+  --muted: #93A4B5;
+  --line: rgba(201, 214, 226, 0.12);
+  --line-hi: rgba(56, 189, 248, 0.35);
+  --accent: #38BDF8;
+  --on-accent: #05090D;
+  --gold: var(--accent, #38BDF8);
+  --gold-soft: rgba(56, 189, 248, 0.14);
+  --emerald: #38BDF8;
+  --emerald-soft: rgba(56, 189, 248, 0.13);
   --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: dark;
@@ -62,7 +63,7 @@ code {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font: 700 17px/1 var(--serif);
+  font: 700 17px/1 var(--sans, Inter, system-ui, sans-serif);
   color: var(--ink);
   text-decoration: none;
 }
@@ -98,11 +99,11 @@ code {
 }
 .btn:hover { border-color: var(--gold); color: var(--gold); }
 .btn-gold {
-  background: var(--gold);
-  color: #120f09;
-  border-color: var(--gold);
+  background: var(--accent, #38BDF8);
+  color: var(--on-accent, #05090D);
+  border-color: var(--accent, #38BDF8);
 }
-.btn-gold:hover { color: #120f09; opacity: 0.92; }
+.btn-gold:hover { color: var(--on-accent, #05090D); opacity: 0.92; }
 
 /* Progress hairline */
 .progress-track {
@@ -159,12 +160,12 @@ code {
 
 h1 {
   margin: 0 0 16px;
-  font: 700 clamp(34px, 5vw, 58px)/1.06 var(--serif);
+  font: 700 clamp(34px, 5vw, 58px)/1.06 var(--sans, Inter, system-ui, sans-serif);
   letter-spacing: -0.02em;
 }
 h2 {
   margin: 0 0 14px;
-  font: 700 clamp(26px, 3.4vw, 40px)/1.12 var(--serif);
+  font: 700 clamp(26px, 3.4vw, 40px)/1.12 var(--sans, Inter, system-ui, sans-serif);
   letter-spacing: -0.015em;
 }
 .lede {
@@ -192,7 +193,7 @@ h2 {
 }
 .panel.highlight {
   border-color: var(--line-hi);
-  background: linear-gradient(180deg, rgba(232, 176, 74, 0.06), var(--surface));
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), var(--surface));
 }
 .panel h3 {
   margin: 0 0 8px;
@@ -252,8 +253,8 @@ h2 {
 .desktop-mock {
   border: 1px solid var(--line-hi);
   border-radius: 14px;
-  background: radial-gradient(circle at 80% 15%, rgba(232, 176, 74, 0.09), transparent 45%),
-              radial-gradient(circle at 15% 85%, rgba(92, 195, 166, 0.08), transparent 45%),
+  background: radial-gradient(circle at 80% 15%, rgba(56, 189, 248, 0.10), transparent 45%),
+              radial-gradient(circle at 15% 85%, rgba(168, 250, 255, 0.07), transparent 45%),
               #050609;
   overflow: hidden;
 }

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en" data-theme="aither">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>openAW Mesh Access &amp; Device Sharing · Granular RBAC · openAW</title>
+  <meta name="description" content="Share specific AitherMesh desktops and laptops with granular per-device, per-capability RBAC, fail-closed Headscale ACLs, 1-click join links, and instant revocation." />
+  <link rel="canonical" href="https://www.openaw.org/mesh" />
+  <meta name="robots" content="index, follow" />
+  <meta property="og:site_name" content="openAW — Open Access World" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="openAW Mesh Access &amp; Device Sharing · Granular RBAC · openAW" />
+  <meta property="og:description" content="Share specific AitherMesh desktops and laptops with granular per-device, per-capability RBAC, fail-closed Headscale ACLs, 1-click join links, and instant revocation." />
+  <meta property="og:url" content="https://www.openaw.org/mesh" />
+  <meta property="og:image" content="https://www.openaw.org/og.png" />
+  <meta property="og:image:secure_url" content="https://www.openaw.org/og.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="openAW Mesh Access and Granular Device Sharing" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="openAW Mesh Access &amp; Device Sharing · Granular RBAC · openAW" />
+  <meta name="twitter:description" content="Share specific AitherMesh desktops and laptops with granular per-device, per-capability RBAC and 1-click Headscale ACLs." />
+  <meta name="twitter:image" content="https://www.openaw.org/og.png" />
+  <meta name="twitter:image:alt" content="openAW Mesh Access and Granular Device Sharing" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p" />
+  <link rel="stylesheet" href="/mesh.css?v=20261228b" />
+  <script defer src="/openaw-themes.js?v=20261227p"></script>
+  <script type="module" src="/mesh.js?v=20261228b"></script>
+  <script src="/webmcp.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/">
+        <img class="brand-mark" src="/logos/openaw.svg" alt="" width="24" height="24" />
+        <span>open<span class="brand-accent">AW</span></span>
+        <span class="brand-badge">mesh rbac</span>
+      </a>
+      <nav class="topnav" aria-label="Primary">
+        <a class="btn btn-sec" href="/#p=aitherium&amp;c=__mesh__">← Open Inside Workspace</a>
+        <a href="/">Home</a>
+        <a href="/store">App Store</a>
+        <a href="/gigs">Member Gigs</a>
+        <a class="is-current" href="/mesh" aria-current="page">Mesh Sharing</a>
+        <a class="btn btn-primary" href="/auth/aitherium/start?next=%2Fmesh" id="nav-auth-btn">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap mesh-main" id="main-content" data-surface="OPENAW_MESH_RBAC_V1">
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow">AitherMesh · awbeam · awtunnel · AitherTunnel · Fail-Closed RBAC</span>
+        <h1>Share exact devices. Stream with awbeam. Lock out everything else.</h1>
+        <p class="lede">
+          Register enrolled AitherMesh desktops and laptops, scope a person strictly to <strong>their devices</strong> and
+          <strong>exact capabilities</strong> (<strong>awbeam</strong> 4K Wayland/NVENC Remote Desktop + <code>:9449</code> Rescue,
+          <strong>awtunnel &amp; AitherTunnel</strong> <code>a30.link</code>, Local GPU LLM, SSH, Private RAID), compile
+          fail-closed Headscale ACLs with automated deny assertions, and hand them a 1-click <code>/mesh/join</code> link.
+        </p>
+      </div>
+      <aside class="hero-stats" aria-label="Mesh console status">
+        <div class="stat-box">
+          <span class="stat-label">Enrolled Devices</span>
+          <strong class="stat-val" id="st-devices">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Active Grants</span>
+          <strong class="stat-val" id="st-grants">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Share Links</span>
+          <strong class="stat-val" id="st-shares">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Headscale Plane</span>
+          <strong class="stat-val stat-mono" id="st-bridge">policy_compiler</strong>
+        </div>
+      </aside>
+    </section>
+
+    <section class="auth-banner" id="auth-banner" hidden>
+      <div>
+        <strong>Sign in to manage your mesh devices and mint share links.</strong>
+        <p>Your devices and RBAC grants are strictly owner-scoped and never exposed publicly.</p>
+      </div>
+      <div class="auth-actions">
+        <a class="btn btn-primary" href="/auth/aitherium/start?next=%2Fmesh">Sign in with Aionyn</a>
+      </div>
+    </section>
+
+    <div class="workspace-grid">
+      <!-- COLUMN 1: DEVICES -->
+      <section class="panel" aria-labelledby="devices-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="devices-heading">1. Enrolled Mesh Devices</h2>
+            <p class="panel-sub">Add the desktops, laptops, or workstations you want to control and share.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-prefill-example">Fill Example</button>
+        </div>
+
+        <form id="device-form" class="form-grid">
+          <label>
+            <span>Hostname *</span>
+            <input type="text" name="hostname" placeholder="garg-desktop" required maxlength="63" />
+          </label>
+          <label>
+            <span>Display Name</span>
+            <input type="text" name="display_name" placeholder="Jason Framework Desktop" maxlength="80" />
+          </label>
+          <label>
+            <span>AitherMesh IP (100.64.x.x)</span>
+            <input type="text" name="mesh_ip" placeholder="100.64.0.10" maxlength="40" />
+          </label>
+          <label>
+            <span>Device Class</span>
+            <select name="device_class">
+              <option value="desktop">Desktop / GPU Box</option>
+              <option value="laptop">Laptop</option>
+              <option value="workstation">Workstation</option>
+              <option value="server">Server</option>
+              <option value="appliance">Appliance</option>
+              <option value="phone">Phone / Mobile</option>
+            </select>
+          </label>
+          <label class="span-2">
+            <span>Hardware Summary</span>
+            <input type="text" name="hardware_summary" placeholder="Ryzen AI Max+ PRO 495 · Radeon 8065S 96 GB · 184 GiB RAM" maxlength="200" />
+          </label>
+          <label>
+            <span>Headscale Node ID (optional)</span>
+            <input type="text" name="headscale_node_id" placeholder="18" maxlength="64" />
+          </label>
+          <label>
+            <span>Control Plane</span>
+            <input type="url" name="mesh_server" value="https://hs.aitherium.com" required />
+          </label>
+          <div class="span-2 form-actions">
+            <button type="submit" class="btn btn-primary">Save Mesh Device</button>
+            <span class="status-line" id="device-status" role="status"></span>
+          </div>
+        </form>
+
+        <div class="list-wrap" id="devices-list">
+          <p class="muted">Sign in to view your enrolled devices.</p>
+        </div>
+      </section>
+
+      <!-- COLUMN 2: GRANULAR RBAC GRANT BUILDER -->
+      <section class="panel" aria-labelledby="grant-heading">
+        <div class="panel-head">
+          <div>
+            <h2 id="grant-heading">2. Create Granular RBAC Grant</h2>
+            <p class="panel-sub">Pick exact devices &amp; capabilities. Everything unselected is explicitly denied.</p>
+          </div>
+        </div>
+
+        <form id="grant-form" class="form-grid">
+          <label class="span-2">
+            <span>Grant Label *</span>
+            <input type="text" name="label" placeholder="Jason Morse — Personal Desktop & Laptop" required maxlength="120" />
+          </label>
+          <label>
+            <span>Grantee openAW Username</span>
+            <input type="text" name="grantee_login" placeholder="jmorse" maxlength="64" />
+          </label>
+          <label>
+            <span>Headscale ACL Tag</span>
+            <input type="text" name="acl_tag" placeholder="tag:user-jmorse" maxlength="52" />
+          </label>
+          <label>
+            <span>Role</span>
+            <select name="role">
+              <option value="user">User (Seamless Desktop + LLM)</option>
+              <option value="viewer">Viewer (Read-only / Screen View)</option>
+              <option value="operator">Operator (Full Device Control)</option>
+            </select>
+          </label>
+          <label>
+            <span>Expiry (hours, blank = no expiry)</span>
+            <input type="number" name="expires_in_hours" min="1" max="8760" placeholder="Optional" />
+          </label>
+
+          <fieldset class="span-2 check-group">
+            <legend>Allowed Devices (strictly scoped)</legend>
+            <div id="grant-device-checks" class="check-list">
+              <p class="muted">Enroll devices on the left first.</p>
+            </div>
+          </fieldset>
+
+          <fieldset class="span-2 check-group">
+            <legend>Allowed Capabilities &amp; Ports</legend>
+            <div id="grant-cap-checks" class="check-list"></div>
+          </fieldset>
+
+          <div class="span-2 form-actions">
+            <button type="submit" class="btn btn-primary">Create Scoped Grant &amp; Compile ACL</button>
+            <span class="status-line" id="grant-status" role="status"></span>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <!-- ACTIVE GRANTS, SHARE LINKS & COMPILED HEADSCALE ACL -->
+    <section class="panel panel-wide" aria-labelledby="grants-list-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="grants-list-heading">3. Active RBAC Grants &amp; 1-Click Share Links</h2>
+          <p class="panel-sub">Mint expiring <code>/mesh/join/&lt;token&gt;</code> links, preview fail-closed Headscale ACLs, or revoke instantly.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-mesh">Refresh</button>
+      </div>
+      <div id="grants-list" class="grants-grid">
+        <p class="muted">No grants yet.</p>
+      </div>
+    </section>
+
+    <section class="panel panel-wide" id="acl-drawer" hidden aria-labelledby="acl-drawer-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="acl-drawer-heading">Compiled Fail-Closed Headscale ACL &amp; Connect Bundle</h2>
+          <p class="panel-sub" id="acl-drawer-sub">Verified deny-all outside selected devices &amp; ports.</p>
+        </div>
+        <div class="drawer-actions">
+          <button type="button" class="btn btn-sec btn-sm" id="btn-copy-acl">Copy ACL JSON</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-close-acl">Close</button>
+        </div>
+      </div>
+      <div class="acl-split">
+        <div>
+          <h3 class="mini-head">Headscale Policy JSON (with automated deny tests)</h3>
+          <pre class="code-box" id="acl-json-out"></pre>
+        </div>
+        <div>
+          <h3 class="mini-head">Operator Apply &amp; Seamless Client Commands</h3>
+          <pre class="code-box" id="acl-cmds-out"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+</body>
+</html>

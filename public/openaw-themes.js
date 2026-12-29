@@ -1,20 +1,45 @@
-// openAW Universal Theme Switcher + Surface-Accumulating Snow Physics Engine
-// Zero dependencies, zero inline styles, strict CSP compliant.
+// openAW Universal Theme Switcher — 4 Neutral Surfaces + 6 Accent Augments + Snow Physics
+// Zero dependencies, zero inline styles/handlers, strict CSP compliant.
 (function () {
   "use strict";
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
   const THEME_KEY = "openaw.theme";
+  const SURFACE_KEY = "openaw.surface";
+  const ACCENT_KEY = "openaw.accent";
   const SEASON_OPT_KEY = "openaw.theme.season2026";
   const SNOW_KEY = "openaw.snow";
-  const THEMES = [
-    { id: "aither", label: "Aither", icon: "✦", tag: "cyan", snow: false },
-    { id: "nixmas", label: "Nixmas", icon: "🎄", tag: "snow", snow: true },
-    { id: "frost", label: "Frost", icon: "❄", tag: "snow", snow: true },
-    { id: "hearth", label: "Hearth", icon: "🔥", tag: "warm", snow: false },
-    { id: "dark", label: "Obsidian", icon: "◆", tag: "dark", snow: false },
-    { id: "light", label: "Daylight", icon: "☀", tag: "light", snow: false },
+
+  // Layer 1: Four neutral background levels (zero background color oversaturation)
+  const SURFACES = [
+    { id: "obsidian", label: "Dark Glass", sub: "black", scheme: "dark" },
+    { id: "grey", label: "Graphite", sub: "grey", scheme: "dark" },
+    { id: "papyrus", label: "Papyrus", sub: "soft", scheme: "light" },
+    { id: "white", label: "Pure White", sub: "stark", scheme: "light" },
   ];
+
+  // Layer 2: Complementary accent augments (Platinum default + Electric Blue & clean augments — zero teal)
+  const ACCENTS = [
+    { id: "platinum", label: "Platinum", icon: "◇", tag: "mono", snow: false },
+    { id: "aither", label: "Electric Blue", icon: "✦", tag: "blue", snow: false },
+    { id: "gold", label: "Gold", icon: "◆", tag: "brass", snow: false },
+    { id: "hearth", label: "Hearth", icon: "🔥", tag: "ember", snow: false },
+    { id: "frost", label: "Frost", icon: "❄", tag: "snow", snow: true },
+    { id: "nixmas", label: "Nixmas", icon: "🎄", tag: "snow", snow: true },
+  ];
+
+  // Backward-compatible legacy theme registry (preserves ?theme=... & existing tests)
+  const THEMES = [
+    { id: "aither", label: "Platinum Glass", icon: "◇", tag: "mono", snow: false, surface: "obsidian", accent: "platinum" },
+    { id: "dark", label: "Obsidian Gold", icon: "◆", tag: "dark", snow: false, surface: "obsidian", accent: "gold" },
+    { id: "light", label: "Papyrus", icon: "☀", tag: "light", snow: false, surface: "papyrus", accent: "gold" },
+    { id: "frost", label: "Frost", icon: "❄", tag: "snow", snow: true, surface: null, accent: "frost" },
+    { id: "hearth", label: "Hearth", icon: "🔥", tag: "warm", snow: false, surface: null, accent: "hearth" },
+    { id: "nixmas", label: "Nixmas", icon: "🎄", tag: "snow", snow: true, surface: null, accent: "nixmas" },
+  ];
+
+  const VALID_SURFACES = new Set(SURFACES.map((s) => s.id));
+  const VALID_ACCENTS = new Set(ACCENTS.map((a) => a.id));
   const VALID_THEMES = new Set(THEMES.map((t) => t.id));
   const SNOW_MODES = ["heavy", "gentle", "off"];
 
@@ -25,36 +50,91 @@
     return (m === 11 && d >= 1) || (m === 0 && d <= 5);
   }
 
-  function resolveInitialTheme() {
+  function surfaceMeta(id) {
+    return SURFACES.find((s) => s.id === id) || SURFACES[0];
+  }
+
+  function accentMeta(id) {
+    return ACCENTS.find((a) => a.id === id) || ACCENTS[0];
+  }
+
+  function deriveLegacyTheme(surfaceId, accentId) {
+    if (accentId === "nixmas") return "nixmas";
+    if (accentId === "frost") return "frost";
+    if (accentId === "hearth") return "hearth";
+    if (surfaceId === "papyrus" || surfaceId === "white") return "light";
+    if (accentId === "gold") return "dark";
+    return "aither";
+  }
+
+  function resolveInitialAppearance() {
+    let surface = "obsidian";
+    let accent = "platinum";
+    const p = (window.location.pathname || "/").toLowerCase();
+
+    try {
+      const savedSurf = (localStorage.getItem(SURFACE_KEY) || "").trim().toLowerCase();
+      const savedAcc = (localStorage.getItem(ACCENT_KEY) || "").trim().toLowerCase();
+      if (VALID_SURFACES.has(savedSurf)) surface = savedSurf;
+      if (VALID_ACCENTS.has(savedAcc)) accent = savedAcc;
+
+      // Migrate legacy openaw.theme if new keys aren't stored yet
+      if (!savedSurf && !savedAcc) {
+        const legacy = (localStorage.getItem(THEME_KEY) || "").trim().toLowerCase();
+        if (legacy === "light") {
+          surface = "papyrus";
+          accent = "gold";
+        } else if (legacy === "dark") {
+          surface = "obsidian";
+          accent = "gold";
+        } else if (legacy === "frost") {
+          surface = "obsidian";
+          accent = "frost";
+        } else if (legacy === "hearth") {
+          surface = "obsidian";
+          accent = "hearth";
+        } else if (legacy === "nixmas") {
+          surface = "obsidian";
+          accent = (!p.startsWith("/nixmas") && localStorage.getItem(SEASON_OPT_KEY) !== "1") ? "platinum" : "nixmas";
+        }
+      }
+    } catch (_) {}
+
+    if (p.startsWith("/nixmas") && accent === "platinum") {
+      accent = "nixmas";
+    }
+
+    // URL query overrides (?surface=...&accent=... or legacy ?theme=...)
     try {
       const qs = new URLSearchParams(window.location.search);
-      const q = (qs.get("theme") || "").trim().toLowerCase();
-      if (VALID_THEMES.has(q)) {
-        try {
-          localStorage.setItem(THEME_KEY, q);
-          if (isNixmasSeason()) localStorage.setItem(SEASON_OPT_KEY, "1");
-        } catch (_) {}
-        return q;
+      const qSurf = (qs.get("surface") || "").trim().toLowerCase();
+      const qAcc = (qs.get("accent") || "").trim().toLowerCase();
+      const qTheme = (qs.get("theme") || "").trim().toLowerCase();
+
+      if (VALID_THEMES.has(qTheme)) {
+        const m = THEMES.find((t) => t.id === qTheme);
+        if (m) {
+          if (m.surface) surface = m.surface;
+          if (m.accent) accent = m.accent;
+          try {
+            localStorage.setItem(THEME_KEY, qTheme);
+            localStorage.setItem(SURFACE_KEY, surface);
+            localStorage.setItem(ACCENT_KEY, accent);
+            if (isNixmasSeason()) localStorage.setItem(SEASON_OPT_KEY, "1");
+          } catch (_) {}
+        }
+      }
+      if (VALID_SURFACES.has(qSurf)) {
+        surface = qSurf;
+        try { localStorage.setItem(SURFACE_KEY, surface); } catch (_) {}
+      }
+      if (VALID_ACCENTS.has(qAcc)) {
+        accent = qAcc;
+        try { localStorage.setItem(ACCENT_KEY, accent); } catch (_) {}
       }
     } catch (_) {}
 
-    const p = (window.location.pathname || "/").toLowerCase();
-    const inSeason = isNixmasSeason();
-
-    try {
-      const saved = (localStorage.getItem(THEME_KEY) || "").trim().toLowerCase();
-      const seasonChosen = localStorage.getItem(SEASON_OPT_KEY) === "1";
-      // During Nixmas 2026 season, upgrade pre-holiday "dark"/"light" saved values to "nixmas"
-      // once unless the user explicitly picked a different theme during this season.
-      if (inSeason && !seasonChosen) {
-        if (saved === "nixmas" || saved === "frost" || saved === "hearth") return saved;
-        return "nixmas";
-      }
-      if (VALID_THEMES.has(saved)) return saved;
-    } catch (_) {}
-
-    if (p.startsWith("/nixmas") || inSeason) return "nixmas";
-    return "dark";
+    return { surface, accent };
   }
 
   function resolveInitialSnowMode() {
@@ -65,23 +145,38 @@
     return "heavy";
   }
 
-  let currentTheme = resolveInitialTheme();
+  const init = resolveInitialAppearance();
+  let currentSurface = init.surface;
+  let currentAccent = init.accent;
+  let currentTheme = deriveLegacyTheme(currentSurface, currentAccent);
   let snowMode = resolveInitialSnowMode();
   const reducedMotion = Boolean(
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 
-  // Apply immediately so first paint uses the chosen theme.
-  document.documentElement.setAttribute("data-theme", currentTheme);
+  function applyDocumentAttributes() {
+    const root = document.documentElement;
+    const sMeta = surfaceMeta(currentSurface);
+    currentTheme = deriveLegacyTheme(currentSurface, currentAccent);
+    root.setAttribute("data-surface", currentSurface);
+    root.setAttribute("data-accent", currentAccent);
+    root.setAttribute("data-scheme", sMeta.scheme);
+    root.setAttribute("data-theme", currentTheme);
+  }
+
+  // Apply immediately so first paint uses the chosen surface + accent with zero flash.
+  applyDocumentAttributes();
 
   // ── Surface-Accumulating Snow Physics Engine ──────────────────────────────
   const LEDGE_SELECTOR = [
     ".topbar",
     ".mhead",
+    ".oaw3-bar",
     ".nixmas-home-hero",
     ".nixmas-home-timer",
     ".nixmas-home-drop",
     ".entry-bar",
+    ".oaw3-box",
     ".dw-home-card",
     ".countdown-card",
     ".variant-card",
@@ -333,12 +428,8 @@
           bins[n - 2] -= excess;
           bins[n - 1] += excess;
         }
-        if (bins[0] > 0.08) {
-          this.spawnSpill(ledge.left, ledge.top, -1, bins[0]);
-        }
-        if (bins[n - 1] > 0.08) {
-          this.spawnSpill(ledge.right, ledge.top, 1, bins[n - 1]);
-        }
+        if (bins[0] > 0.08) this.spawnSpill(ledge.left, ledge.top, -1, bins[0]);
+        if (bins[n - 1] > 0.08) this.spawnSpill(ledge.right, ledge.top, 1, bins[n - 1]);
         bins[0] = 0;
         bins[n - 1] = 0;
       } else {
@@ -356,7 +447,6 @@
       this.mouseY = my;
       this.lastMouseX = mx;
 
-      // Brush snow off any ledge the pointer sweeps across
       for (let i = 0; i < this.ledges.length; i++) {
         const l = this.ledges[i];
         if (mx < l.left - 12 || mx > l.right + 12) continue;
@@ -461,9 +551,13 @@
 
       const step = width / (n - 1);
       const right = left + width;
+      const isLight = surfaceMeta(currentSurface).scheme === "light";
 
       const grad = ctx.createLinearGradient(0, baseY - maxH - 1, 0, baseY + 1);
-      if (currentTheme === "frost") {
+      if (isLight) {
+        grad.addColorStop(0, "rgba(186, 224, 250, 0.92)");
+        grad.addColorStop(1, "rgba(147, 197, 253, 0.65)");
+      } else if (currentAccent === "frost") {
         grad.addColorStop(0, "rgba(244, 250, 255, 0.94)");
         grad.addColorStop(1, "rgba(186, 224, 250, 0.72)");
       } else {
@@ -509,16 +603,14 @@
       ctx.fillStyle = grad;
       ctx.fill();
 
-      // Subtle crisp rim glint along top contour only (never strokes past corners)
       ctx.beginPath();
       traceTop();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.strokeStyle = isLight ? "rgba(3, 105, 161, 0.25)" : "rgba(255, 255, 255, 0.55)";
       ctx.lineWidth = 0.75;
       ctx.stroke();
 
-      // Delicate icicles hanging under deep card snowcaps (strictly interior)
       if (withIcicles && maxH > 7.2) {
-        ctx.fillStyle = "rgba(210, 238, 255, 0.48)";
+        ctx.fillStyle = isLight ? "rgba(125, 211, 252, 0.55)" : "rgba(210, 238, 255, 0.48)";
         for (let i = 3; i < n - 3; i += 5) {
           if (bins[i] > 7.5) {
             const ix = left + i * step;
@@ -539,23 +631,22 @@
       if (!ctx) return;
       ctx.clearRect(0, 0, this.w, this.h);
 
-      // Draw accumulated snow on every visible card/ledge
+      const isLight = surfaceMeta(currentSurface).scheme === "light";
       for (let i = 0; i < this.ledges.length; i++) {
         const l = this.ledges[i];
         this.drawDrift(ctx, l.left, l.width, l.top + 1, l.bins, true);
       }
-      // Draw gentle bottom-of-viewport snowbank
       this.drawDrift(ctx, 0, this.w, this.h, this.floorBins, false);
 
-      // Draw falling snowflakes
+      const flakeRgb = isLight ? "125, 185, 230" : "242, 249, 255";
       for (let i = 0; i < this.flakes.length; i++) {
         const f = this.flakes[i];
-        ctx.fillStyle = `rgba(242, 249, 255, ${f.alpha.toFixed(2)})`;
+        ctx.fillStyle = `rgba(${flakeRgb}, ${f.alpha.toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fill();
         if (f.glint) {
-          ctx.strokeStyle = `rgba(255, 255, 255, ${(f.alpha * 0.7).toFixed(2)})`;
+          ctx.strokeStyle = `rgba(${flakeRgb}, ${(f.alpha * 0.7).toFixed(2)})`;
           ctx.lineWidth = 0.7;
           const arm = f.r * 1.9;
           ctx.beginPath();
@@ -567,10 +658,9 @@
         }
       }
 
-      // Draw interactive powder puffs & edge-spill snow drops
       for (let i = 0; i < this.puffs.length; i++) {
         const p = this.puffs[i];
-        ctx.fillStyle = `rgba(255, 255, 255, ${(p.life * 0.85).toFixed(2)})`;
+        ctx.fillStyle = `rgba(${flakeRgb}, ${(p.life * 0.85).toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
@@ -604,7 +694,6 @@
             if (f.x < l.rectLeft || f.x > l.rectRight) continue;
             if (f.y < l.top - l.maxDepth - 2 || f.y > l.top + 8) continue;
 
-            // Flakes hitting the rounded corner shoulder slide right off the edge
             if (f.x < l.left) {
               if (f.y >= l.top - 1) {
                 f.vx = -Math.max(0.65, Math.abs(f.vx) + 0.45);
@@ -624,7 +713,6 @@
             const bin = Math.max(0, Math.min(l.bins.length - 1, Math.round((f.x - l.left) / step)));
             const surfaceY = l.top - l.bins[bin];
             if (f.y >= surfaceY && f.y <= l.top + 6) {
-              // Lip bins never hold overhangs — snow spills off the edge
               if (bin === 0 || bin === l.bins.length - 1) {
                 const dir = bin === 0 ? -1 : 1;
                 this.spawnSpill(dir < 0 ? l.left : l.right, l.top, dir, 0.7);
@@ -656,7 +744,6 @@
         }
       }
 
-      // Update brushed powder puffs
       for (let i = this.puffs.length - 1; i >= 0; i--) {
         const p = this.puffs[i];
         p.x += p.vx;
@@ -678,14 +765,11 @@
   let dockEl = null;
   let popoverEl = null;
   let triggerEl = null;
-
-  function themeMeta(id) {
-    return THEMES.find((t) => t.id === id) || THEMES[3];
-  }
+  let currentAnchorEl = null;
 
   function syncSnowState() {
-    const meta = themeMeta(currentTheme);
-    if (meta.snow && snowMode !== "off") {
+    const aMeta = accentMeta(currentAccent);
+    if (aMeta.snow && snowMode !== "off") {
       snow.start();
     } else {
       snow.stop();
@@ -693,37 +777,81 @@
   }
 
   function renderDock() {
-    if (!dockEl || !popoverEl || !triggerEl) return;
-    const meta = themeMeta(currentTheme);
-    triggerEl.textContent = `${meta.icon} ${meta.label} ▾`;
+    if (!popoverEl) return;
+    const sMeta = surfaceMeta(currentSurface);
+    const aMeta = accentMeta(currentAccent);
+    if (triggerEl) {
+      triggerEl.textContent = `${aMeta.icon} ${sMeta.label} · ${aMeta.label} ▾`;
+    }
 
-    const opts = popoverEl.querySelectorAll("[data-oaw-theme]");
-    opts.forEach((btn) => {
-      const id = btn.getAttribute("data-oaw-theme");
-      btn.setAttribute("aria-pressed", id === currentTheme ? "true" : "false");
+    popoverEl.querySelectorAll("[data-oaw-surface]").forEach((btn) => {
+      const id = btn.getAttribute("data-oaw-surface");
+      btn.setAttribute("aria-pressed", id === currentSurface ? "true" : "false");
+    });
+
+    popoverEl.querySelectorAll("[data-oaw-accent]").forEach((btn) => {
+      const id = btn.getAttribute("data-oaw-accent");
+      btn.setAttribute("aria-pressed", id === currentAccent ? "true" : "false");
     });
 
     const snowRow = popoverEl.querySelector(".oaw-snow-row");
     const snowBtn = popoverEl.querySelector("[data-oaw-snow-cycle]");
-    if (snowRow) snowRow.hidden = !meta.snow;
+    if (snowRow) snowRow.hidden = !aMeta.snow;
     if (snowBtn) {
       const label = snowMode === "heavy" ? "❄ Snow: Heavy" : snowMode === "gentle" ? "❄ Snow: Gentle" : "❄ Snow: Off";
       snowBtn.textContent = label;
     }
   }
 
-  function setTheme(next) {
-    const clean = String(next || "").trim().toLowerCase();
-    if (!VALID_THEMES.has(clean)) return;
-    currentTheme = clean;
-    document.documentElement.setAttribute("data-theme", currentTheme);
+  function emitChange() {
+    applyDocumentAttributes();
     try {
+      localStorage.setItem(SURFACE_KEY, currentSurface);
+      localStorage.setItem(ACCENT_KEY, currentAccent);
       localStorage.setItem(THEME_KEY, currentTheme);
       if (isNixmasSeason()) localStorage.setItem(SEASON_OPT_KEY, "1");
     } catch (_) {}
     syncSnowState();
     renderDock();
-    window.dispatchEvent(new CustomEvent("openaw:themechange", { detail: { theme: currentTheme } }));
+    window.dispatchEvent(new CustomEvent("openaw:themechange", {
+      detail: {
+        theme: currentTheme,
+        surface: currentSurface,
+        accent: currentAccent,
+        scheme: surfaceMeta(currentSurface).scheme,
+      },
+    }));
+  }
+
+  function setSurface(next) {
+    const clean = String(next || "").trim().toLowerCase();
+    if (!VALID_SURFACES.has(clean)) return;
+    currentSurface = clean;
+    emitChange();
+  }
+
+  function setAccent(next) {
+    const clean = String(next || "").trim().toLowerCase();
+    if (!VALID_ACCENTS.has(clean)) return;
+    currentAccent = clean;
+    emitChange();
+  }
+
+  function setTheme(next) {
+    const clean = String(next || "").trim().toLowerCase();
+    if (VALID_SURFACES.has(clean)) {
+      setSurface(clean);
+      return;
+    }
+    if (VALID_ACCENTS.has(clean)) {
+      setAccent(clean);
+      return;
+    }
+    const meta = THEMES.find((t) => t.id === clean);
+    if (!meta) return;
+    if (meta.surface) currentSurface = meta.surface;
+    if (meta.accent) currentAccent = meta.accent;
+    emitChange();
   }
 
   function setSnowMode(next) {
@@ -735,75 +863,165 @@
     renderDock();
   }
 
-  function mountUi() {
-    if (document.getElementById("oaw-theme-dock")) return;
+  function closePicker() {
+    if (!popoverEl) return;
+    popoverEl.hidden = true;
+    popoverEl.classList.remove("is-anchored");
+    currentAnchorEl = null;
+    if (triggerEl) triggerEl.setAttribute("aria-expanded", "false");
+  }
 
-    // Holiday twinkling fairy lights strip (shown via CSS only on data-theme="nixmas")
-    const garland = document.createElement("div");
-    garland.className = "oaw-garland";
-    garland.setAttribute("aria-hidden", "true");
-    const palette = ["c-gold", "c-emerald", "c-berry", "c-frost"];
-    for (let i = 0; i < 20; i++) {
-      const b = document.createElement("span");
-      b.className = `oaw-bulb ${palette[i % palette.length]}`;
-      garland.appendChild(b);
+  function openPicker(anchorEl) {
+    mountUi();
+    if (!popoverEl) return;
+    const isSame = !popoverEl.hidden && anchorEl && currentAnchorEl === anchorEl;
+    if (isSame) {
+      closePicker();
+      return;
     }
-    document.body.appendChild(garland);
+    if (anchorEl && typeof anchorEl.getBoundingClientRect === "function") {
+      const r = anchorEl.getBoundingClientRect();
+      const top = Math.min(window.innerHeight - 310, Math.max(10, Math.round(r.bottom + 8)));
+      const right = Math.max(12, Math.min(window.innerWidth - 294, Math.round(window.innerWidth - r.right)));
+      popoverEl.style.setProperty("--oaw-pop-top", `${top}px`);
+      popoverEl.style.setProperty("--oaw-pop-right", `${right}px`);
+      popoverEl.classList.add("is-anchored");
+      currentAnchorEl = anchorEl;
+    } else {
+      popoverEl.classList.remove("is-anchored");
+      currentAnchorEl = null;
+    }
+    popoverEl.hidden = false;
+    renderDock();
+    if (triggerEl && !anchorEl) triggerEl.setAttribute("aria-expanded", "true");
+  }
 
-    // Floating theme switcher dock
-    const dock = document.createElement("div");
-    dock.id = "oaw-theme-dock";
-    dock.className = "oaw-theme-dock";
+  function mountUi() {
+    if (document.getElementById("oaw-theme-popover")) return;
 
+    // Holiday twinkling fairy lights strip (shown via CSS only when Nixmas accent is active)
+    if (!document.querySelector(".oaw-garland")) {
+      const garland = document.createElement("div");
+      garland.className = "oaw-garland";
+      garland.setAttribute("aria-hidden", "true");
+      const palette = ["c-gold", "c-emerald", "c-berry", "c-frost"];
+      for (let i = 0; i < 20; i++) {
+        const b = document.createElement("span");
+        b.className = `oaw-bulb ${palette[i % palette.length]}`;
+        garland.appendChild(b);
+      }
+      document.body.appendChild(garland);
+    }
+
+    // Shared glass appearance popover (mounted on body so it works even when floating dock is hidden)
     const pop = document.createElement("div");
+    pop.id = "oaw-theme-popover";
     pop.className = "oaw-theme-popover";
     pop.setAttribute("role", "dialog");
-    pop.setAttribute("aria-label", "Choose theme");
+    pop.setAttribute("aria-label", "Appearance: Surface and Accent");
     pop.hidden = true;
 
     const head = document.createElement("div");
     head.className = "oaw-theme-head";
     const hTitle = document.createElement("span");
-    hTitle.textContent = "openAW Themes";
+    hTitle.textContent = "Appearance";
     const hSub = document.createElement("span");
-    hSub.textContent = "Saved";
+    hSub.textContent = "Aitherium Glass";
     head.appendChild(hTitle);
     head.appendChild(hSub);
     pop.appendChild(head);
 
-    for (const t of THEMES) {
+    // Section 1: 4 Neutral Surface Levels
+    const surfSec = document.createElement("div");
+    surfSec.className = "oaw-theme-sec";
+    const surfLbl = document.createElement("div");
+    surfLbl.className = "oaw-theme-sec-lbl";
+    surfLbl.textContent = "Background Surface";
+    const surfGrid = document.createElement("div");
+    surfGrid.className = "oaw-surface-grid";
+
+    for (const s of SURFACES) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "oaw-surface-btn";
+      btn.setAttribute("data-oaw-surface", s.id);
+      btn.setAttribute("aria-pressed", s.id === currentSurface ? "true" : "false");
+
+      const chip = document.createElement("span");
+      chip.className = `oaw-surf-chip sf-${s.id}`;
+      chip.setAttribute("aria-hidden", "true");
+
+      const meta = document.createElement("span");
+      meta.className = "oaw-surf-meta";
+      const b = document.createElement("b");
+      b.textContent = s.label;
+      const sm = document.createElement("small");
+      sm.textContent = s.sub;
+      meta.appendChild(b);
+      meta.appendChild(sm);
+
+      btn.appendChild(chip);
+      btn.appendChild(meta);
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setSurface(s.id);
+      });
+      surfGrid.appendChild(btn);
+    }
+    surfSec.appendChild(surfLbl);
+    surfSec.appendChild(surfGrid);
+    pop.appendChild(surfSec);
+
+    // Section 2: 6 Complementary Accent Augments
+    const accSec = document.createElement("div");
+    accSec.className = "oaw-theme-sec";
+    const accLbl = document.createElement("div");
+    accLbl.className = "oaw-theme-sec-lbl";
+    accLbl.textContent = "Accent Augment";
+    const accGrid = document.createElement("div");
+    accGrid.className = "oaw-accent-grid";
+
+    for (const a of ACCENTS) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "oaw-theme-opt";
-      btn.setAttribute("data-oaw-theme", t.id);
-      btn.setAttribute("aria-pressed", t.id === currentTheme ? "true" : "false");
+      btn.setAttribute("data-oaw-accent", a.id);
+      btn.setAttribute("aria-pressed", a.id === currentAccent ? "true" : "false");
 
       const left = document.createElement("span");
       left.className = "oaw-theme-opt-left";
       const sw = document.createElement("span");
-      sw.className = `oaw-swatch s-${t.id}`;
+      sw.className = `oaw-swatch s-${a.id}`;
       const txt = document.createElement("span");
-      txt.textContent = `${t.icon} ${t.label}`;
+      txt.textContent = a.label;
       left.appendChild(sw);
       left.appendChild(txt);
 
       const tag = document.createElement("span");
       tag.className = "oaw-theme-tag";
-      tag.textContent = t.tag;
+      tag.textContent = a.tag;
 
       btn.appendChild(left);
       btn.appendChild(tag);
-      btn.addEventListener("click", () => setTheme(t.id));
-      pop.appendChild(btn);
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setAccent(a.id);
+      });
+      accGrid.appendChild(btn);
     }
+    accSec.appendChild(accLbl);
+    accSec.appendChild(accGrid);
+    pop.appendChild(accSec);
 
+    // Optional snow physics row (active for Frost & Nixmas accents)
     const snowRow = document.createElement("div");
     snowRow.className = "oaw-snow-row";
     const cycleBtn = document.createElement("button");
     cycleBtn.type = "button";
     cycleBtn.className = "oaw-snow-btn";
     cycleBtn.setAttribute("data-oaw-snow-cycle", "1");
-    cycleBtn.addEventListener("click", () => {
+    cycleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
       const idx = SNOW_MODES.indexOf(snowMode);
       setSnowMode(SNOW_MODES[(idx + 1) % SNOW_MODES.length]);
     });
@@ -813,40 +1031,48 @@
     shakeBtn.className = "oaw-snow-btn";
     shakeBtn.textContent = "💨 Shake";
     shakeBtn.title = "Shake accumulated snow off cards";
-    shakeBtn.addEventListener("click", () => snow.shake());
+    shakeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      snow.shake();
+    });
 
     snowRow.appendChild(cycleBtn);
     snowRow.appendChild(shakeBtn);
     pop.appendChild(snowRow);
+    document.body.appendChild(pop);
+
+    // Floating bottom-right trigger for standalone pages (hidden inside 3-pane dock)
+    const dock = document.createElement("div");
+    dock.id = "oaw-theme-dock";
+    dock.className = "oaw-theme-dock";
 
     const trig = document.createElement("button");
     trig.type = "button";
     trig.className = "oaw-theme-trigger";
     trig.setAttribute("aria-expanded", "false");
-    trig.setAttribute("aria-label", "Switch openAW theme");
+    trig.setAttribute("aria-label", "Switch openAW surface and accent");
     trig.addEventListener("click", (e) => {
       e.stopPropagation();
-      const willOpen = pop.hidden;
-      pop.hidden = !willOpen;
-      trig.setAttribute("aria-expanded", willOpen ? "true" : "false");
-    });
-
-    document.addEventListener("click", (e) => {
-      if (!pop.hidden && !dock.contains(e.target)) {
-        pop.hidden = true;
-        trig.setAttribute("aria-expanded", "false");
-      }
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !pop.hidden) {
-        pop.hidden = true;
-        trig.setAttribute("aria-expanded", "false");
+      if (!pop.hidden && !pop.classList.contains("is-anchored")) {
+        closePicker();
+      } else {
+        openPicker(null);
       }
     });
 
-    dock.appendChild(pop);
     dock.appendChild(trig);
     document.body.appendChild(dock);
+
+    document.addEventListener("click", (e) => {
+      if (pop.hidden) return;
+      if (pop.contains(e.target)) return;
+      if (dock.contains(e.target)) return;
+      if (currentAnchorEl && currentAnchorEl.contains && currentAnchorEl.contains(e.target)) return;
+      closePicker();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !pop.hidden) closePicker();
+    });
 
     dockEl = dock;
     popoverEl = pop;
@@ -856,9 +1082,18 @@
   }
 
   window.OpenAWThemes = {
+    SURFACES,
+    ACCENTS,
     THEMES,
+    getSurface: () => currentSurface,
+    setSurface,
+    getAccent: () => currentAccent,
+    setAccent,
+    getScheme: () => surfaceMeta(currentSurface).scheme,
     getTheme: () => currentTheme,
     setTheme,
+    openPicker,
+    closePicker,
     getSnowMode: () => snowMode,
     setSnowMode,
     shakeSnow: () => snow.shake(),

@@ -506,13 +506,15 @@ export const PLUGINS_CLIENT_JS = `
     });
     if (!grid) return;
     grid.innerHTML = list.map(function (x) {
+      var isLive = !x.status || x.status === 'live';
+      var statusLabel = isLive ? 'live' : 'Coming soon';
       return '<article class="card">' +
         '<div class="row">' +
           '<span class="badge">' + esc(x.kind) + '</span>' +
           '<div class="row">' +
             (x.licence ? '<span class="badge apache">' + esc(x.licence) + '</span>' : '') +
             (x.personal ? '<span class="badge personal">personal-isolated</span>' : '') +
-            '<span class="badge ' + (x.status === 'live' ? 'live' : '') + '">' + esc(x.status || 'live') + '</span>' +
+            '<span class="badge ' + (isLive ? 'live' : '') + '">' + esc(statusLabel) + '</span>' +
           '</div>' +
         '</div>' +
         '<h3>' + esc(x.name) + '</h3>' +
@@ -521,7 +523,9 @@ export const PLUGINS_CLIENT_JS = `
         '<div class="row" style="margin-top:auto">' +
           '<span class="badge">' + esc(x.category) + '</span>' +
           (x.connect_url
-            ? '<a class="btn primary" href="' + esc(x.connect_url) + '">Connect &rarr;</a>'
+            ? (isLive
+                ? '<a class="btn primary" href="' + esc(x.connect_url) + '">Connect &rarr;</a>'
+                : '<span class="badge">Coming soon</span>')
             : '<span class="badge">' + Number(x.tools_count || 0) + ' tools</span>') +
         '</div>' +
       '</article>';
@@ -575,6 +579,7 @@ export function handlePluginsPage(req, env, url) {
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>openAW Plugins, Connectors &amp; awbeam Machine Bridge</title>
+<meta name="description" content="Connect GitHub, Discord, Google, MCP servers, awpack toolpacks, and your own PC via awbeam inside openAW Workspaces."/>
 <style>
   :root{--bg:#07080B;--surface:#0C0E13;--surface2:#11151E;--line:#1E2532;--text:#E2E8F0;--muted:#94A3B8;--cyan:#22D3EE;--emerald:#10B981;--amber:#F59E0B}
   *{box-sizing:border-box}
@@ -631,7 +636,7 @@ export function handlePluginsPage(req, env, url) {
       <button class="tab" data-kind="platform_connector">Platform &amp; MCP</button>
       <button class="tab" data-kind="device_bridge">awbeam &amp; Devices</button>
     </div>
-    <input class="search" id="q" placeholder="Filter plugins, connectors, awbeam..."/>
+    <input class="search" id="q" aria-label="Filter plugins, connectors, and awbeam devices" placeholder="Filter plugins, connectors, awbeam..."/>
   </div>
 
   <div class="grid" id="grid"></div>

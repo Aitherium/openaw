@@ -139,6 +139,9 @@ html, body {
 .one-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
 .one-row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .one-col { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.one-col > input, .one-col > select { flex: 0 0 auto; height: 42px; }
+.one-col > textarea { flex: 0 0 auto; }
+#inp-edit-title { flex: 0 0 auto; height: 44px; font-size: 16px; font-weight: 650; padding: 8px 12px; line-height: 1.3; }
 .one-btn-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
 input, select, textarea {
@@ -801,7 +804,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   .one-card { padding: 12px; max-width: 100%; overflow-x: clip; }
   .one-card h2 { font-size: 15px; }
   .one-row { flex-direction: column; align-items: stretch; }
-  .one-ws-row select, input, select, textarea { font-size: 16px; min-height: 44px; width: 100%; flex: 1 1 auto; }
+  .one-ws-row select, textarea { font-size: 16px; min-height: 44px; width: 100%; flex: 1 1 auto; }
+  input, select { font-size: 16px; min-height: 40px; max-height: 44px; height: 42px; width: 100%; flex: 0 0 auto; }
+  #inp-edit-title, #inp-doc-title, #inp-nb-title { height: 42px; min-height: 40px; max-height: 44px; flex: 0 0 auto; }
   .one-ws-row select { min-height: 36px; padding: 4px 8px; }
   .one-row button[type="submit"], .one-col button[type="submit"] { min-height: 44px; width: 100%; }
   .one-mobbar {

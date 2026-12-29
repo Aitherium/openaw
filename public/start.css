@@ -1,38 +1,21 @@
 /* openAW 5-Track Self-Select Onboarding Hub (/start)
- * Matches openaw.org Wesyn two-tone warm-paper / obsidian-dark aesthetic.
+ * Unified Aitherium Obsidian theme (Ice Cyan #38BDF8 + Inter sans-serif).
  * Strictly external CSS for zero-unsafe-inline CSP compliance.
  */
 :root {
-  --paper: #f7f3ea;
-  --sheet: #fffdf8;
-  --ink: #1d1a14;
-  --muted: rgba(29, 26, 20, 0.68);
-  --line: rgba(29, 26, 20, 0.14);
-  --accent: #8a5700;
-  --accent-soft: rgba(138, 87, 0, 0.1);
-  --on-accent: #fffdf8;
-  --code-bg: #efe9dc;
-  --ok: #1f6f5c;
-  --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --paper: #07080B;
+  --sheet: #0C0E13;
+  --ink: #EEF4F8;
+  --muted: #93A4B5;
+  --line: rgba(201, 214, 226, 0.12);
+  --accent: #38BDF8;
+  --accent-soft: rgba(56, 189, 248, 0.14);
+  --on-accent: #05090D;
+  --code-bg: #10151D;
+  --ok: #38BDF8;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #0d0c0a;
-    --sheet: #16140f;
-    --ink: #f1ece2;
-    --muted: rgba(241, 236, 226, 0.68);
-    --line: rgba(241, 236, 226, 0.14);
-    --accent: #e8b04a;
-    --accent-soft: rgba(232, 176, 74, 0.14);
-    --on-accent: #15120c;
-    --code-bg: #201d16;
-    --ok: #5cc3a6;
-    color-scheme: dark;
-  }
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -91,7 +74,7 @@ code {
   flex-wrap: wrap;
 }
 .brand {
-  font: 600 22px var(--serif);
+  font: 700 22px var(--sans, Inter, system-ui, sans-serif);
   color: var(--ink);
   text-decoration: none;
   letter-spacing: -0.01em;
@@ -142,7 +125,7 @@ code {
   margin: 0 0 8px;
 }
 .hero h1 {
-  font: 600 clamp(28px, 4.5vw, 42px)/1.12 var(--serif);
+  font: 700 clamp(28px, 4.5vw, 42px)/1.12 var(--sans, Inter, system-ui, sans-serif);
   letter-spacing: -0.02em;
   margin: 0 0 12px;
 }
@@ -230,7 +213,7 @@ code {
   margin: 0 0 4px;
 }
 .track-head h2 {
-  font: 600 clamp(22px, 3vw, 28px)/1.2 var(--serif);
+  font: 700 clamp(22px, 3vw, 28px)/1.2 var(--sans, Inter, system-ui, sans-serif);
   margin: 0;
 }
 .progress-pill {
@@ -377,7 +360,7 @@ code {
   margin-bottom: 6px;
 }
 .video-stage h4 {
-  font: 600 18px/1.25 var(--serif);
+  font: 600 18px/1.25 var(--sans, Inter, system-ui, sans-serif);
   margin: 0 0 6px;
 }
 .video-sub {
@@ -461,7 +444,7 @@ code {
   flex-wrap: wrap;
 }
 .community-head h3 {
-  font: 600 20px var(--serif);
+  font: 600 20px var(--sans, Inter, system-ui, sans-serif);
   margin: 0 0 4px;
 }
 .community-head p {

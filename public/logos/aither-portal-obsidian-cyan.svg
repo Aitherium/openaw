@@ -28,7 +28,7 @@
   <!-- Obsidian Squircle -->
   <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#oaw-bg)" stroke="#24303D" stroke-width="4"/>
   <!-- Fine Concentric Orbital Hairline -->
-  <circle cx="256" cy="264" r="184" fill="none" stroke="#5EC9CC" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 8"/>
+  <circle cx="256" cy="264" r="184" fill="none" stroke="#38BDF8" stroke-opacity="0.16" stroke-width="1.5" stroke-dasharray="4 8"/>
   <!-- Subtle Curved Horizon Arc -->
   <path d="M 106 278 Q 256 236 406 278" fill="none" stroke="#6F8296" stroke-opacity="0.55" stroke-width="8" stroke-linecap="round"/>
   <!-- Outer Open Orbital Arch (Platinum) -->

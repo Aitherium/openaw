@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="nixmas">
+<html lang="en" data-theme="aither" data-surface="obsidian" data-accent="platinum" data-scheme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -23,31 +23,34 @@
 <meta name="twitter:description" content="Open Access World: open web search, Deep Research, installable apps, awpack, and open-source communities.">
 <meta name="twitter:image" content="https://www.openaw.org/og.png">
 <meta name="twitter:image:alt" content="openAW — Open Access World">
-<meta name="theme-color" content="#f7f3ea" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0c0a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2ece0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#050608" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="stylesheet" href="/app.css?v=20261227c">
-<link rel="stylesheet" href="/markdown-core.css?v=20261201r">
-<link rel="stylesheet" href="/social-ui.css?v=20261207e">
-<link rel="stylesheet" href="/openaw-themes.css?v=20261208a">
-<link rel="stylesheet" href="/studio-commerce.css?v=20261225e">
-<link rel="modulepreload" href="/search-core.js">
-<link rel="modulepreload" href="/ecosystem-catalog.js">
+<link rel="stylesheet" href="/app.css?v=8b6d6d34">
+<link rel="stylesheet" href="/markdown-core.css?v=800dd148">
+<link rel="stylesheet" href="/social-ui.css?v=0c2b4165">
+<link rel="stylesheet" href="/files-vault.css?v=b29fe2af">
+<link rel="stylesheet" href="/openaw-themes.css?v=20261229p">
+<link rel="modulepreload" href="/search-core.js?v=350f34be">
+<link rel="modulepreload" href="/ecosystem-catalog.js?v=11b4fc02">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://www.openaw.org/#website","name":"openAW","alternateName":"Open Access World","url":"https://www.openaw.org/","description":"Open Access World — open web search, Deep Research, installable apps, and open-source communities.","publisher":{"@id":"https://www.openaw.org/#org"}},{"@type":"Organization","@id":"https://www.openaw.org/#org","name":"openAW","alternateName":"Open Access World","url":"https://www.openaw.org/","logo":"https://www.openaw.org/icon-512.png"}]}</script>
-<script type="module" src="/home-entry.js"></script>
-<script src="/constellation-bar.js?v=20261203m" defer></script>
-<script src="/openaw-themes.js?v=20261207d" defer></script>
-<script src="/markdown-core.js?v=20261201r" defer></script>
-<script src="/social-ui.js?v=20261207e" defer></script>
-<script src="/studio-commerce.js?v=20261225e" defer></script>
-<script src="/gtm-panel.js" defer></script>
-<script src="/dev-panel.js" defer></script>
-<script src="/workspace-hub.js?v=20261227a" defer></script>
-<script src="/app.js?v=20261227c" defer></script>
-<script src="/webmcp.js" defer></script>
+<script type="module" src="/home-entry.js?v=c9c3dd5b"></script>
+<script src="/openaw-themes.js?v=20261229p" defer></script>
+<script src="/markdown-core.js?v=82efb224" defer></script>
+<script src="/social-ui.js?v=bff8dc19" defer></script>
+<script src="/gtm-panel.js?v=9e44ee20" defer></script>
+<script src="/dev-panel.js?v=f6c2ca0b" defer></script>
+<script src="/os-workstation.js?v=88518a1c" defer></script>
+<script src="/workspace-hub.js?v=3124705e" defer></script>
+<script src="/workspace-mail.js?v=88991839" defer></script>
+<script src="/workspace-swarms.js?v=926d5be3" defer></script>
+<script src="/files-vault.js?v=ea08111e" defer></script>
+<script src="/workspace-3pane.js?v=20261229p" defer></script>
+<script src="/app.js?v=20261229p" defer></script>
+<script src="/webmcp.js?v=75274b1c" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -66,18 +69,18 @@
   <div class="signin">
     <section class="sbox" aria-labelledby="si-title">
       <div class="si-top">
-        <span class="chip g">Free Account</span>
+        <span class="chip g">Free to Start · Zero Per-Seat Tax</span>
         <button class="linkbtn si-close" type="button" data-act="browse" aria-label="Browse without signing in">Browse first ✕</button>
       </div>
       <img class="lg-img" src="/logos/openaw.svg" alt="openAW" width="52" height="52">
-      <h2 id="si-title" style="margin:0;font-size:24px;letter-spacing:-.02em;font-weight:600">Create your free openAW account</h2>
-      <p id="si-sub">One free account for AI Search, Deep Research, App Builder, Git &amp; awflow Studio, private projects, and MCP tokens.</p>
+      <h2 id="si-title" style="margin:0;font-size:24px;letter-spacing:-.02em;font-weight:800">SaaS &amp; AI workspaces you actually own.</h2>
+      <p id="si-sub">Open-source AI workspaces, docs, search, and local-first agents — free to start with one Aionyn passkey or self-hosted on your own servers.</p>
       <div class="si-tabs" role="tablist" aria-label="Create account or sign in">
         <button class="si-tab on" id="si-tab-signup" type="button" role="tab" aria-selected="true" data-act="authmode" data-mode="signup">Create free account</button>
         <button class="si-tab" id="si-tab-signin" type="button" role="tab" aria-selected="false" data-act="authmode" data-mode="signin">Sign in</button>
       </div>
       <div id="si-how" class="si-how">
-        <b>How it works (takes ~15 seconds):</b> Check the two boxes below, then continue with <b>Email / Passkey (Aionyn ID)</b> — sends a 1-click activation link with no password needed. Your openAW account is created automatically; you can optionally link GitHub later in Settings for repository verification.
+        <b>Takes ~15 seconds:</b> Check the two boxes below and continue with <b>Aionyn (Email / Passkey)</b> — zero password needed. Your workspace and Space tools unlock immediately.
       </div>
       <div id="si-error" class="si-error" role="alert" hidden></div>
       <div id="si-wait" class="si-wait" role="status" aria-live="polite" hidden></div>
@@ -86,18 +89,21 @@
         <label class="chk" id="si-chk-age"><input type="checkbox" name="age18" value="yes" required><span>I am 18 or older</span></label>
         <label class="chk" id="si-chk-terms"><input type="checkbox" name="terms" value="yes" required><span>I agree to the <a href="/terms.html">Terms</a> and <a href="/privacy.html">Privacy Policy</a></span></label>
         <div id="turnstile" class="cf-turnstile" data-theme="auto" hidden></div>
-        <button class="btn primary" id="si-aionyn-btn" type="submit" formaction="/auth/aitherium/start">Create free account with Email / Passkey</button>
+        <button class="btn primary" id="si-aionyn-btn" type="submit" formaction="/auth/aitherium/start" style="background:#F97316;border-color:#F97316;color:#07080B;font-weight:800">Create Free Account with Aionyn →</button>
         <button class="btn za-signin-btn" id="si-zeroauthy-btn" type="submit" formaction="/auth/zeroauthy/start" hidden>Sign in with ZeroAuthy</button>
       </form>
       <div class="si-switch" id="si-switch-row">Already have an account? <button class="linkbtn" type="button" data-act="authmode" data-mode="signin">Sign in</button></div>
-      <a class="btn" href="/pro" style="display:block;text-align:center;margin-top:8px;border:1px solid rgba(0,229,255,0.45);color:#00E5FF;background:rgba(0,229,255,0.08);font-weight:600;text-decoration:none;padding:9px 12px;border-radius:8px">Upgrade to openAW Pro ($20/mo) — Apps, Agent, Business Desk &amp; Feeds →</a>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+        <a class="btn" href="/enterprise" style="display:block;text-align:center;border:1px solid rgba(255,255,255,0.22);color:#F4F7FB;background:#131823;font-weight:600;text-decoration:none;padding:9px 10px;border-radius:8px;font-size:12.5px">Self-Host Guide →</a>
+        <a class="btn" href="/start" style="display:block;text-align:center;border:1px solid rgba(56,189,248,0.40);color:#E0F2FE;background:rgba(56,189,248,0.10);font-weight:600;text-decoration:none;padding:9px 10px;border-radius:8px;font-size:12.5px">Start Here →</a>
+      </div>
       <button class="linkbtn" type="button" data-act="browse">Continue browsing as a visitor (read-only)</button>
-      <p class="fine">Powered by <a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Aionyn Vault &amp; AitherIdentity</a> (OIDC + PKCE); openAW only reads your basic profile and never stores upstream tokens. Optional GitHub repo linking is available inside Settings after sign-in.</p>
-      <nav class="fine" aria-label="Public pages">Explore: <a href="/pro"><strong>openAW Pro ($20/mo)</strong></a> · <a href="/gtm"><strong>Headless GTM Infra</strong></a> · <a href="/enterprise"><strong>Enterprise Self-Host</strong></a> · <a href="/start#task-engineering-stack">Task Engineering (2027)</a> · <a href="/nixmas">25 Days of Nixmas</a> · <a href="/business">Business Desk</a> · <a href="/copilot">OpenCopilot × Fusion</a> · <a href="/wallet">Wallet &amp; Credits</a> · <a href="https://a30.run/android" target="_blank" rel="noopener noreferrer">Android (v1.9.39)</a> · <a href="https://chromewebstore.google.com/detail/awcopilot/peeojgjhjficedkncdejbfnacooodbak" target="_blank" rel="noopener noreferrer">awcopilot Extension</a> · <a href="https://aitherium.io/" target="_blank" rel="noopener noreferrer">AitherOS (awnix × awsh × awdk)</a> · <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer">FAIRIES HPC Cluster</a> · <a href="/one">AitherOne (Free)</a> · <a href="/blogs">Blogs</a> · <a href="/b">Publications</a> · <a href="/grants">GrantDesk &amp; Global Law</a> · <a href="/grants#ontology">Auto Ontology</a> · <a href="/#app=taxdesk">TaxDesk</a> · <a href="/start">Start Here</a> · <a href="/discord">Discord Agents</a> · <a href="/partners">Field Partners</a> · <a href="/core">Core vs. Pro</a> · <a href="/p/business-desk">p/business-desk</a> · <a href="/p/openaw">openAW</a> · <a href="/p/aitherium">Aitherium</a> · <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face</a> · <a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a></nav>
+      <p class="fine">Powered by <a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Aionyn &amp; AitherIdentity</a> (OIDC + PKCE); openAW only reads your basic profile and never stores upstream tokens. Optional GitHub repo linking is available inside Settings after sign-in.</p>
+      <nav class="fine" aria-label="Public pages">Explore: <a href="/developers"><strong>Developers &amp; API Docs</strong></a> · <a href="/enterprise"><strong>Self-Host</strong></a> · <a href="/workforce"><strong>Workforce &amp; BusinessPilot</strong></a> · <a href="/start#task-engineering-stack">Task Engineering</a> · <a href="/nixmas">25 Days of Nixmas</a> · <a href="/copilot">OpenCopilot</a> · <a href="/mesh">Mesh</a> · <a href="https://a30.run/android" target="_blank" rel="noopener noreferrer">Android</a> · <a href="https://chromewebstore.google.com/detail/awcopilot/peeojgjhjficedkncdejbfnacooodbak" target="_blank" rel="noopener noreferrer">awcopilot Extension</a> · <a href="https://aitherium.io/" target="_blank" rel="noopener noreferrer">AitherOS (awnix × awsh × awdk)</a> · <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer">FAIRIES HPC Cluster</a> · <a href="/one">AitherOne</a> · <a href="/blogs">Blogs</a> · <a href="/b">Publications</a> · <a href="/grants">GrantDesk &amp; Global Law</a> · <a href="/grants#ontology">Auto Ontology</a> · <a href="/start">Start Here</a> · <a href="/discord">Discord Agents</a> · <a href="/p/openaw">openAW</a> · <a href="/p/aitherium">Aitherium</a> · <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face</a> · <a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a></nav>
     </section>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<noscript><p style="padding:16px">openAW needs JavaScript for chat. You can still browse <a href="/pro">openAW Pro ($20/mo)</a>, <a href="/gtm">Headless GTM Infrastructure</a>, <a href="/enterprise">openAW Enterprise (Self-Hosted)</a>, <a href="/start#task-engineering-stack">Task Engineering (2027) Stack Onboarding</a>, <a href="/nixmas">25 Days of Nixmas</a>, <a href="/business">Aither Business Desk</a>, <a href="/copilot">OpenCopilot × Fusion</a>, <a href="/wallet">Wallet &amp; Credits</a>, <a href="https://a30.run/android" target="_blank" rel="noopener noreferrer">Aither Android (v1.9.39)</a>, <a href="https://aitherium.io/">AitherOS</a>, <a href="https://fairies.space/">FAIRIES HPC</a>, <a href="/one">AitherOne</a>, <a href="/blogs">Blogs</a>, <a href="/b">Publications</a>, <a href="/grants">GrantDesk &amp; Global Law</a>, <a href="/grants#ontology">Auto Ontology</a>, <a href="/start">Start Here</a>, <a href="/discord">Discord Agents</a>, <a href="/partners">Aither Field Partners</a>, <a href="/core">Core vs. Pro</a>, <a href="/p/business-desk">p/business-desk</a>, <a href="/p/openaw">public updates</a>, <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face</a>, or <a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a>.</p></noscript>
+<noscript><p style="padding:16px">openAW needs JavaScript for chat. You can still browse <a href="/enterprise">Self-Host Guide</a>, <a href="/workforce">Workforce &amp; BusinessPilot (Free Open-Source Tier)</a>, <a href="/start#task-engineering-stack">Task Engineering Stack Onboarding</a>, <a href="/nixmas">25 Days of Nixmas</a>, <a href="/copilot">OpenCopilot</a>, <a href="/mesh">Mesh</a>, <a href="https://a30.run/android" target="_blank" rel="noopener noreferrer">Aither Android</a>, <a href="https://aitherium.io/">AitherOS</a>, <a href="https://fairies.space/">FAIRIES HPC</a>, <a href="/one">AitherOne</a>, <a href="/blogs">Blogs</a>, <a href="/b">Publications</a>, <a href="/grants">GrantDesk &amp; Global Law</a>, <a href="/grants#ontology">Auto Ontology</a>, <a href="/start">Start Here</a>, <a href="/discord">Discord Agents</a>, <a href="/p/openaw">public updates</a>, <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face</a>, or <a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">Source (AGPL-3.0)</a>.</p></noscript>
 </body>
 </html>

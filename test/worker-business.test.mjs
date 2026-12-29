@@ -146,217 +146,42 @@ function makeAssetsEnv(extra = {}) {
   };
 }
 
-test("GET /business serves strict-CSP Business Desk page with AitherOne, AitherCore & .WORKFORCE", async () => {
-  const res = await worker.fetch(new Request(`${ORIGIN}/business`), makeAssetsEnv());
-  assert.equal(res.status, 200);
-  const html = await res.text();
-  assert.match(html, /Aither Business Desk/);
-  assert.match(html, /AitherOne/);
-  assert.match(html, /AitherCore/);
-  assert.match(html, /\.WORKFORCE/);
-  assert.match(html, /Switch from Claude/i);
-  assert.match(html, /src="\/business\.js"/);
-  // Strict CSP: zero inline scripts or inline style tags
-  assert.equal(/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), false);
-  assert.equal(/<style\b/i.test(html), false);
+test("GET /business redirects 301 off openaw.org to https://aitherium.com/", async () => {
+  for (const p of ["/business", "/business/", "/business.html"]) {
+    const res = await worker.fetch(new Request(`${ORIGIN}${p}`), makeAssetsEnv());
+    assert.equal(res.status, 301, `${p} must redirect 301`);
+    assert.equal(res.headers.get("location"), "https://aitherium.com/");
+  }
 });
 
-test("GET /api/business/manifest returns canonical Business Desk manifest & rejects POST with 405", async () => {
-  const res = await worker.fetch(new Request(`${ORIGIN}/api/business/manifest`), makeAssetsEnv());
-  assert.equal(res.status, 200);
-  const data = await res.json();
-  assert.equal(data.flavor_id, "business-desk");
-  assert.equal(data.zero_anthropic, true);
-  assert.equal(data.default_privacy_mode, "sovereign");
-  assert.equal(data.default_hosting_platform, "desktop_self_hosted");
-  assert.equal(data.pillars.aitherone.openaw_url, `${ORIGIN}/one`);
-  assert.equal(data.pillars.local_model_family.default_spine, "AitherCore-14B-Spine-v2.1");
-  assert.equal(data.pillars.workforce_twins.platforms.length, 4);
-  assert.equal(data.pillars.workforce_twins.departments.length, 7);
-  assert.equal(data.claude_migration.cloud_egress_bytes, 0);
-
-  const bad = await worker.fetch(
-    new Request(`${ORIGIN}/api/business/manifest`, { method: "POST" }),
-    makeAssetsEnv(),
-  );
-  assert.equal(bad.status, 405);
+test("GET /api/business/* returns 410 Gone with code moved_to_aitherium", async () => {
+  for (const [method, p] of [
+    ["GET", "/api/business/manifest"],
+    ["POST", "/api/business/workspaces/bootstrap"],
+    ["GET", "/api/business/workspaces/acme-dental/sync"],
+  ]) {
+    const res = await worker.fetch(
+      new Request(`${ORIGIN}${p}`, { method, headers: { "content-type": "application/json" }, body: method === "POST" ? "{}" : undefined }),
+      makeAssetsEnv(),
+    );
+    assert.equal(res.status, 410, `${method} ${p} must return 410 Gone`);
+    const data = await res.json();
+    assert.equal(data.ok, false);
+    assert.equal(data.error.code, "moved_to_aitherium");
+    assert.equal(data.error.moved_to, "https://aitherium.com/");
+  }
 });
 
-test("worker.fetch mounts /api/business/workspaces/bootstrap and /:slug/sync with fail-closed per-tenant HMAC & 405 guards", async () => {
+test("Direct business sync helpers remain intact for self-hosted library callers", async () => {
   assert.equal(typeof ensureBusinessSyncTables, "function");
   assert.equal(typeof handleBusinessWorkspaceBootstrap, "function");
   assert.equal(typeof handleBusinessWorkspaceSync, "function");
   assert.equal(typeof deriveTenantSyncKey, "function");
-
-  const env = makeAssetsEnv();
   const kAcme = await deriveTenantSyncKey(MASTER_SECRET, "acme-dental");
   const kGlobex = await deriveTenantSyncKey(MASTER_SECRET, "globex-corp");
-
-  // 1. Method checks (405)
-  assert.equal(
-    (await worker.fetch(new Request(`${ORIGIN}/api/business/workspaces/bootstrap`, { method: "GET" }), env)).status,
-    405,
-  );
-  assert.equal(
-    (await worker.fetch(new Request(`${ORIGIN}/api/business/workspaces/acme-dental/sync`, { method: "DELETE" }), env))
-      .status,
-    405,
-  );
-
-  // 2. Fail-closed without secret (503) & without signature / untimestamped / cross-tenant key (401)
-  const bootPayload = {
-    tenant_slug: "acme-dental",
-    business_name: "Acme Dental Studio",
-    privacy_mode: "balanced",
-    departments: ["executive-ops", "docs-proposals", "invoices-orders"],
-  };
-  const bootSigned = await signSyncEnvelope(bootPayload, kAcme);
-
-  const noSecretRes = await worker.fetch(
-    new Request(`${ORIGIN}/api/business/workspaces/bootstrap`, {
-      method: "POST",
-      headers: bootSigned.headers,
-      body: bootSigned.rawBody,
-    }),
-    makeAssetsEnv({ AITHER_BUSINESS_SYNC_SECRET: "" }),
-  );
-  assert.equal(noSecretRes.status, 503);
-
-  const noSigRes = await worker.fetch(
-    new Request(`${ORIGIN}/api/business/workspaces/bootstrap`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: bootSigned.rawBody,
-    }),
-    env,
-  );
-  assert.equal(noSigRes.status, 401);
-
-  const legacySig = `sha256=${createHmac("sha256", kAcme).update(bootSigned.rawBody).digest("hex")}`;
-  const untimestampedRes = await worker.fetch(
-    new Request(`${ORIGIN}/api/business/workspaces/bootstrap`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        [SIGNATURE_HEADER]: legacySig,
-      },
-      body: bootSigned.rawBody,
-    }),
-    env,
-  );
-  assert.equal(untimestampedRes.status, 401);
-  assert.equal((await untimestampedRes.json()).error.code, "timestamp_required");
-
-  const crossSigned = await signSyncEnvelope(bootPayload, kGlobex);
-  const crossBootRes = await worker.fetch(
-    new Request(`${ORIGIN}/api/business/workspaces/bootstrap`, {
-      method: "POST",
-      headers: crossSigned.headers,
-      body: crossSigned.rawBody,
-    }),
-    env,
-  );
-  assert.equal(crossBootRes.status, 401);
-
-  // 3. Valid signed bootstrap via worker.fetch -> 201 + security headers
-  const okBootRes = await worker.fetch(
-    new Request(`${ORIGIN}/api/business/workspaces/bootstrap`, {
-      method: "POST",
-      headers: bootSigned.headers,
-      body: bootSigned.rawBody,
-    }),
-    env,
-  );
-  assert.equal(okBootRes.status, 201);
-  assert.equal(okBootRes.headers.get("x-content-type-options"), "nosniff");
-  assert.equal(okBootRes.headers.get("cache-control"), "no-store");
-  const bootJson = await okBootRes.json();
-  assert.equal(bootJson.ok, true);
-  assert.equal(bootJson.tenant_slug, "acme-dental");
-
-  // 4. Signed POST sync push + signed GET pull round-trip through worker.fetch
-  const syncPayload = {
-    tenant_slug: "acme-dental",
-    source_plane: "local_desk",
-    documents: [
-      {
-        doc_id: "proposal-q4",
-        kind: "proposal",
-        title: "Q4 Hygiene Expansion",
-        content: "# Q4 Proposal\nEstimated savings: $18,000",
-      },
-    ],
-  };
-  const syncSigned = await signSyncEnvelope(syncPayload, kAcme);
-  const pushRes = await worker.fetch(
-    new Request(`${ORIGIN}/api/business/workspaces/acme-dental/sync`, {
-      method: "POST",
-      headers: syncSigned.headers,
-      body: syncSigned.rawBody,
-    }),
-    env,
-  );
-  assert.equal(pushRes.status, 200);
-  const pushJson = await pushRes.json();
-  assert.equal(pushJson.ok, true);
-  assert.equal(pushJson.applied.length, 1);
-  assert.equal(pushJson.applied[0].doc_id, "proposal-q4");
-
-  // Cross-tenant GET on acme-dental using kGlobex -> 401
-  const crossGet = await signSyncGetRequest("/api/business/workspaces/acme-dental/sync", kGlobex);
-  const crossGetRes = await worker.fetch(
-    new Request(`${ORIGIN}/api/business/workspaces/acme-dental/sync`, {
-      method: "GET",
-      headers: crossGet.headers,
-    }),
-    env,
-  );
-  assert.equal(crossGetRes.status, 401);
-
-  // Valid signed GET on acme-dental -> 200 with synced proposal
-  const okGet = await signSyncGetRequest("/api/business/workspaces/acme-dental/sync", kAcme);
-  const okGetRes = await worker.fetch(
-    new Request(`${ORIGIN}/api/business/workspaces/acme-dental/sync`, {
-      method: "GET",
-      headers: okGet.headers,
-    }),
-    env,
-  );
-  assert.equal(okGetRes.status, 200);
-  const getJson = await okGetRes.json();
-  assert.equal(getJson.ok, true);
-  assert.equal(getJson.count, 1);
-  assert.equal(getJson.documents[0].doc_id, "proposal-q4");
-
-  // Conflict check via worker.fetch -> 409 on stale ETag
-  const conflictSigned = await signSyncEnvelope(
-    {
-      tenant_slug: "acme-dental",
-      source_plane: "local_desk",
-      documents: [
-        {
-          doc_id: "proposal-q4",
-          kind: "proposal",
-          content: "# Q4 Proposal\nConflicting edit",
-          expected_etag: '"stale000000000000-v1"',
-        },
-      ],
-    },
-    kAcme,
-  );
-  const conflictRes = await worker.fetch(
-    new Request(`${ORIGIN}/api/business/workspaces/acme-dental/sync`, {
-      method: "POST",
-      headers: conflictSigned.headers,
-      body: conflictSigned.rawBody,
-    }),
-    env,
-  );
-  assert.equal(conflictRes.status, 409);
-  const conflictJson = await conflictRes.json();
-  assert.equal(conflictJson.error.code, "sync_conflict");
-  assert.equal(conflictJson.conflicts.length, 1);
+  assert.notEqual(kAcme, kGlobex);
   assert.ok(TIMESTAMP_HEADER.length > 0);
+  assert.ok(SIGNATURE_HEADER.length > 0);
 });
 
 test("openAW start.html Track 02, one.html, business.html, and copilot.html embed verified UI screenshots & sandbox security", () => {
@@ -388,29 +213,11 @@ test("openAW start.html Track 02, one.html, business.html, and copilot.html embe
   assert.match(copilotHtml, /OUTPUT DROP/);
 });
 
-test("Aither Business Desk is registered across openAW Apps, Catalog, Anchors & Explore nav", async () => {
-  const { CATALOG_PRESETS } = await import("../src/workspace-apps.js");
-  const { AIONYN_PLATFORM_ANCHORS } = await import("../src/workspace-crosslink.js");
-
-  const preset = CATALOG_PRESETS.find((x) => x.slug === "business-desk");
-  assert.ok(preset, "CATALOG_PRESETS missing business-desk");
-  assert.equal(preset.url, "/business");
-
-  const anchor = AIONYN_PLATFORM_ANCHORS.find((x) => x.id === "business-desk");
-  assert.ok(anchor, "AIONYN_PLATFORM_ANCHORS missing business-desk");
-  assert.equal(anchor.url, "https://www.openaw.org/business");
-  assert.equal(anchor.space_url, "https://www.openaw.org/p/business-desk");
-
+test("Non-commercial cutoff removes /business links from public/app.js and public/index.html", () => {
   const appJs = fs.readFileSync(path.join(PUBLIC_DIR, "app.js"), "utf8");
-  assert.match(appJs, /"business-desk":\s*\{[\s\S]*?liveUrl:\s*"\/business"/);
-  assert.match(appJs, /if \(sl === "business-desk"\)/);
-  assert.match(appJs, /href="\/business"[^>]*>.*Aither Business Desk/);
+  assert.doesNotMatch(appJs, /href="\/business"/);
+  assert.doesNotMatch(appJs, /liveUrl:\s*"\/business"/);
 
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, "index.html"), "utf8");
-  assert.match(indexHtml, /href="\/business"/);
-  assert.match(indexHtml, /href="\/p\/business-desk"/);
-
-  const ecoCatalog = fs.readFileSync(path.join(PUBLIC_DIR, "ecosystem-catalog.js"), "utf8");
-  assert.match(ecoCatalog, /"id":\s*"business-desk"/);
-  assert.match(ecoCatalog, /"tier":\s*"application"/);
+  assert.doesNotMatch(indexHtml, /href="\/business"/);
 });

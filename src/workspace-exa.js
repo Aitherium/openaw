@@ -811,6 +811,66 @@ export async function exaEdgeSearch(
   return await runExaSearch(req, env, fetchImpl, { apiKey, billingSource });
 }
 
+/**
+ * Edge LLM answer synthesis via Exa POST /answer (ZDR-compatible).
+ * Returns a clean synthesized answer plus structured source citations.
+ */
+export async function exaEdgeAnswer(
+  query,
+  { systemPrompt = "", apiKey = null, billingSource = "platform" } = {},
+  env,
+  fetchImpl = fetch
+) {
+  const key = apiKey
+    ? validateExaApiKey(apiKey)
+    : hasExaKey(env)
+      ? env.EXA_API_KEY.trim()
+      : "";
+  if (!key) return null;
+  const q = String(query || "").trim().slice(0, 512);
+  if (!q) return null;
+  const body = {
+    query: q,
+    text: true,
+    systemPrompt:
+      (typeof systemPrompt === "string" && systemPrompt.trim()) ||
+      "Write a clear, concise, helpful answer in plain prose. Cite facts naturally and never output raw markdown headings (##) or table pipes (| --- |)."
+  };
+  const r = await fetchImpl("https://api.exa.ai/answer", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json",
+      "x-api-key": key
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(12e3)
+  });
+  if (!r.ok) return null;
+  const data = await r.json();
+  const answer = typeof (data && data.answer) === "string" ? data.answer.trim() : "";
+  if (!answer) return null;
+  const rawCites = Array.isArray(data && data.citations) ? data.citations : [];
+  const results = rawCites
+    .filter((c) => c && (c.url || c.id))
+    .slice(0, 8)
+    .map((c, idx) => ({
+      title: String(c.title || c.url || `Source ${idx + 1}`).slice(0, 200),
+      url: String(c.url || c.id || ""),
+      snippet: String(c.text || c.snippet || "").slice(0, 420),
+      source: "exa_answer",
+      score: Math.max(0.3, 0.96 - idx * 0.05),
+      metadata: { type: "web_result", provider: "exa_answer" }
+    }));
+  return {
+    answer,
+    citations: results.map((x) => x.url).filter(Boolean),
+    results,
+    billing_source: billingSource,
+    engine: "exa-answer"
+  };
+}
+
 // ── HTTP Route Handler for /api/exa/* ────────────────────────────────────────
 async function authorizeExaRoute(req, env, url, { requireComputeAuth, sessionUser, tokenUser }) {
   // Programmatic Bearer PAT / AitherIdentity Bearer works without browser Origin headers.

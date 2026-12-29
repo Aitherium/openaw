@@ -3,6 +3,7 @@
 **Open Access World** — the sovereign community platform, Model Context Protocol (MCP) registry, Aither Field Partners hub, and OccupySaaS commons built by [Aitherium](https://aitherium.com/).
 
 - **Live:** <https://www.openaw.org>
+- **Developer Docs & API Reference:** <https://www.openaw.org/developers> · [docs/DEVELOPERS.md](docs/DEVELOPERS.md) · [OpenAPI 3.1](https://www.openaw.org/api/openapi.json) · [MCP Discovery](https://www.openaw.org/.well-known/mcp.json)
 - **License:** Dual-licensed under [GNU AGPL-3.0](LICENSE) (with an explicit [Apache-2.0 embed carve-out](#constellation-bar-apache-20-embed-carve-out) on `public/constellation-bar.js`) and an Aitherium, LLC [Commercial Enterprise License](#commercial-enterprise-license) for private self-hosted deployments
 - **Ecosystem:** [Aitherium](https://aitherium.com/) · [AitherOS](https://developer.aitherium.com/) · [AitherZero](https://github.com/Aitherium/AitherZero) · [awpack](https://github.com/Aitherium/awpack) · [Aitherium Foundation](https://aitherium.org/)
 

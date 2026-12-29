@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="aither">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>openAW Headless GTM Infrastructure — CRM, Custom Objects, Workflows &amp; MCP for AI Agents</title>
-<meta name="description" content="Headless GTM infrastructure that builders and AI agents plug directly into: Customer Graph (Companies, Contacts, Deals, Tickets, Custom Objects), declarative event workflows, HMAC webhooks, Decision Card gates, and Streamable HTTP MCP. Solo builder tier ($20/mo), SMB Team ($149-$199/mo), and Enterprise RevOps / UpRizeOS / FAIRIES (Contact Us).">
+<meta name="description" content="Headless GTM infrastructure that builders and AI agents plug directly into: Customer Graph (Companies, Contacts, Deals, Tickets, Custom Objects), declarative event workflows, HMAC webhooks, Decision Card gates, and Streamable HTTP MCP. Sovereign Agent ($49/mo), Autonomous Ops / SMB ($149-$199/mo), and Enterprise RevOps / UpRizeOS / FAIRIES (Contact Us).">
 <link rel="canonical" href="https://www.openaw.org/gtm">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="openAW">
@@ -33,16 +33,19 @@
   :root {
     --bg: #07080B;
     --surface: #0C0E13;
-    --surface-2: #11141C;
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(0, 229, 255, 0.34);
-    --text: #F2F5FA;
-    --muted: #98A3B8;
-    --dim: #667085;
-    --cyan: #00E5FF;
-    --gold: #F5B841;
-    --green: #34D399;
-    --red: #F87171;
+    --surface-2: #12161E;
+    --border: rgba(201, 214, 226, 0.12);
+    --border-strong: rgba(56, 189, 248, 0.42);
+    --text: #EEF4F8;
+    --muted: #B4C2CF;
+    --dim: #758697;
+    --accent: #38BDF8;
+    --cyan: var(--accent, #38BDF8);
+    --cta-bg: var(--accent, #38BDF8);
+    --cta-bg-hover: #8FD4E8;
+    --gold: #A8FAFF;
+    --green: #38BDF8;
+    --red: #F26B78;
     --sans: 'Inter', system-ui, -apple-system, sans-serif;
     --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
@@ -81,10 +84,13 @@
     padding: 11px 18px; border-radius: 9px; font-size: 14px; font-weight: 700;
     cursor: pointer; border: 1px solid var(--border); transition: opacity 0.12s ease, border-color 0.12s ease;
   }
-  .btn-primary { background: var(--cyan); color: #07080B; border-color: var(--cyan); }
-  .btn-primary:hover { opacity: 0.92; text-decoration: none; }
-  .btn-ghost { background: var(--surface); color: var(--text); }
-  .btn-ghost:hover { border-color: var(--border-strong); text-decoration: none; }
+  .btn-primary, nav a.btn-primary {
+    background: var(--cta-bg); color: #05090D !important; border-color: var(--cta-bg);
+    box-shadow: 0 8px 24px rgba(56, 189, 248, 0.24);
+  }
+  .btn-primary:hover { background: var(--cta-bg-hover); border-color: var(--cta-bg-hover); text-decoration: none; }
+  .btn-ghost { background: #131823; color: var(--text); border-color: rgba(255, 255, 255, 0.22); }
+  .btn-ghost:hover { border-color: var(--border-strong); background: #1A2130; text-decoration: none; }
 
   .hero { padding: 54px 0 40px; border-bottom: 1px solid var(--border); }
   .eyebrow {
@@ -203,7 +209,7 @@
     border-radius: 999px; border: 1px solid var(--border-strong); color: var(--cyan); background: rgba(0,229,255,0.08);
   }
   .demo-badge.won { border-color: rgba(52,211,153,0.45); color: var(--green); background: rgba(52,211,153,0.1); }
-  .demo-badge.gate { border-color: rgba(245,184,65,0.45); color: var(--gold); background: rgba(245,184,65,0.1); }
+  .demo-badge.gate { border-color: rgba(56, 189, 248,0.45); color: var(--gold); background: rgba(56, 189, 248,0.12); }
   .demo-log {
     margin: 0; padding: 12px; background: #06070A; border: 1px solid var(--border); border-radius: 8px;
     font-family: var(--mono); font-size: 11.5px; line-height: 1.55; color: #C9D7EC;
@@ -235,13 +241,15 @@
   .ent-check input { accent-color: var(--cyan); }
   .ent-status { margin-top: 14px; border-radius: 10px; padding: 14px 16px; border: 1px solid var(--border); }
   .ent-status-ok { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.10); color: #D1FAE5; }
-  .ent-status-error { border-color: rgba(245, 184, 65, 0.5); background: rgba(245, 184, 65, 0.10); color: #FDE68A; }
+  .ent-status-error { border-color: rgba(242, 107, 120, 0.5); background: rgba(242, 107, 120, 0.10); color: #FECDD3; }
   .ent-status-head { font-family: var(--mono); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
   .ent-status-body { font-size: 13.5px; color: var(--text); opacity: 0.92; }
 
   footer { padding: 30px 0 46px; color: var(--dim); font-size: 13px; }
   .foot-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 </style>
+<link rel="stylesheet" href="/openaw-themes.css?v=ef718640">
+<script defer src="/openaw-themes.js?v=fea07afe"></script>
 </head>
 <body>
 <header class="topbar">
@@ -269,12 +277,12 @@
       <h1>Headless GTM Infrastructure for <span class="accent">Builders, RevOps &amp; AI Agents</span>.</h1>
       <p class="lede">
         Legacy CRM suites are announcing plans to unbundle their Hubs into agent-friendly GTM infrastructure — while keeping seat taxes, AI credit meters, and cloud lock-in.
-        <strong>openAW + AitherOS ships it live today:</strong> a composable Customer Graph, builder-defined Custom Objects, declarative event workflows, SalesCompel CRM, ZeroAuthy OIDC, SignXLine e-sign, Decision Card safety gates, and Streamable HTTP MCP (<code>/mcp</code>). Start solo on <strong>openAW Pro ($20/mo)</strong>, scale SMB ops on <strong>AitherOS Business</strong>, or contact us for <strong>Enterprise RevOps, UpRizeOS &amp; FAIRIES</strong> commercial licensing.
+        <strong>openAW + AitherOS ships it live today:</strong> a composable Customer Graph, builder-defined Custom Objects, declarative event workflows, SalesCompel CRM, ZeroAuthy OIDC, SignXLine e-sign, Decision Card safety gates, and Streamable HTTP MCP (<code>/mcp</code>). Start with <strong>openAW Pro ($20/mo)</strong> for intel, news, search &amp; research, unlock managed agents + Headless GTM on <strong>Sovereign Agent ($49/mo)</strong>, scale SMB ops on <strong>Autonomous Ops ($149/mo)</strong>, or contact us for <strong>Enterprise RevOps, UpRizeOS &amp; FAIRIES</strong> commercial licensing.
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="#demo">Run Interactive Production Demo →</a>
         <a class="btn btn-ghost" href="#enterprise-scoping">Scope Enterprise / RevOps Deployment</a>
-        <a class="btn btn-ghost" href="/pro">Solo Builder — openAW Pro ($20/mo)</a>
+        <a class="btn btn-ghost" href="/pro#ladder">Sovereign Agent ($49/mo) &amp; Pro Plans</a>
         <a class="btn btn-ghost" href="#licensing">Editions &amp; Licensing</a>
       </div>
 
@@ -285,7 +293,7 @@
         </div>
         <div class="proof-box">
           <div class="num">No Seat Tax</div>
-          <div class="lbl">Solo ($20) · SMB ($149-$199) · Enterprise (Custom)</div>
+          <div class="lbl">Pro ($20) · Agent ($49) · SMB ($149-$199) · Enterprise</div>
         </div>
         <div class="proof-box">
           <div class="num">Custom Objects</div>
@@ -336,7 +344,7 @@
 
           <div class="demo-card" style="display:flex;flex-direction:column;gap:10px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <strong style="font-size:14px">Live Webhook, MCP &amp; Audit Trace</strong>
+              <strong style="font-size:14px">Webhook, MCP &amp; Audit Trace <span style="display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;background:rgba(56,189,248,.14);color:#38BDF8;border:1px solid rgba(56,189,248,.35)">Demo data</span></strong>
               <span style="font-family:var(--mono);font-size:11px;color:var(--dim)" id="demoProtoTag">PKCE · HMAC-SHA256</span>
             </div>
             <pre class="demo-log" id="demoLog"></pre>
@@ -496,11 +504,11 @@
         </article>
 
         <article class="card">
-          <span class="card-tag">openAW Pro · Solo Builder / Individual</span>
-          <h3>$20/mo Flat — 1 Individual Workspace</h3>
-          <p>For solo builders, indie founders, and individual practitioners: hosted openAW workspace, 1 managed agent, 5M tokens/mo, Headless GTM builder API/MCP, Business Desk, and 3 Workers/microsites. Not an organizational or multi-team enterprise license.</p>
+          <span class="card-tag">openAW Pro ($20) · Sovereign Agent ($49)</span>
+          <h3>$20/mo Intel &amp; Research · $49/mo Managed Agent + GTM</h3>
+          <p><strong>openAW Pro ($20/mo)</strong> delivers live 3h threat &amp; OSINT intel feeds, news wire, AitherSearch (500/mo), Deep Research (50/mo), and 5M tokens/mo API + Hosted MCP. Step up to <strong>Sovereign Agent ($49/mo)</strong> for 1 always-on managed agent, scheduled cycles, and Headless GTM builder API/MCP. Solo &amp; individual builder license.</p>
           <div class="pill-list">
-            <span class="pill">$20/mo Solo</span><span class="pill">1 Individual</span><span class="pill"><a href="/pro">Self-Serve Checkout →</a></span>
+            <span class="pill">$20/mo Pro</span><span class="pill">$49/mo Agent + GTM</span><span class="pill"><a href="/pro">Self-Serve Checkout →</a></span>
           </div>
         </article>
 
@@ -527,7 +535,7 @@
         <span class="card-tag">License Summary · Aitherium, LLC</span>
         <h3 style="margin-bottom:8px">How Every Component Is Licensed</h3>
         <p style="margin-bottom:6px"><strong>AitherOS, HomeOS, UpRizeOS &amp; FAIRIES:</strong> Licensed under <strong>Business Source License 1.1 (BSL 1.1)</strong> by Aitherium, LLC (converts to Apache-2.0 on 2030-02-07). Personal, non-commercial production use is permitted free of charge. <strong>Any commercial or organizational production use requires a paid commercial license from Aitherium, LLC</strong> (contact <a href="mailto:licensing@aitherium.com">licensing@aitherium.com</a>).</p>
-        <p style="margin-bottom:0"><strong>Open-Source Ecosystem Components:</strong> <code>openAW</code> web platform (AGPL-3.0); <code>SalesCompel</code>, <code>ZeroAuthy</code>, <code>gtm-infra</code>, <code>home-ops</code>, and SMB Field Kit <code>awpack</code>s (Apache-2.0); <code>awdk</code> &amp; <code>awnode</code> (MIT).</p>
+        <p style="margin-bottom:0"><strong>Open-Source Ecosystem Components:</strong> <code>openAW</code> web platform (AGPL-3.0); <code>SalesCompel</code>, <code>ZeroAuthy</code>, and first-party SMB Field Kit <code>awpack</code>s (Apache-2.0); <code>awdk</code> &amp; <code>awnode</code> (MIT).</p>
       </div>
     </div>
   </section>
@@ -613,7 +621,7 @@
   </div>
 </footer>
 
-<script src="/gtm-panel.js" defer></script>
-<script src="/gtm.js" defer></script>
+<script src="/gtm-panel.js?v=9e44ee20" defer></script>
+<script src="/gtm.js?v=f577550e" defer></script>
 </body>
 </html>

@@ -170,41 +170,21 @@
       st.busySlug = app.slug;
       render();
       try {
-        if ((app.price_cents || 0) <= 0) {
-          await apiJson("/api/store/install", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              app_slug: app.slug,
-              workspace_id: wsId,
-              grants: {
-                data_scopes: ["web_public", "workspace_notes"],
-                agents: app.recommended_agents || ["aither"],
-              },
-            }),
-          });
-          notify(app.name + " is now installed in s/" + slug + ". Click 'Give to Agents' to customize file access.", false);
-          await load();
-        } else {
-          var res = await apiJson("/api/store/checkout", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              app_slug: app.slug,
-              workspace_id: wsId,
-              grants: {
-                data_scopes: ["workspace_notes"],
-                agents: app.recommended_agents || ["aither"],
-              },
-            }),
-          });
-          if (res.checkout_url) {
-            window.location.href = res.checkout_url;
-          } else {
-            notify("Checkout initialized — refresh after completing payment.", false);
-            await load();
-          }
-        }
+        await apiJson("/api/store/install", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            app_slug: app.slug,
+            workspace_id: wsId,
+            grants: {
+              data_scopes: ["web_public", "workspace_notes"],
+              agents: app.recommended_agents || ["aither"],
+            },
+          }),
+        });
+        notify(app.name + " is now installed in s/" + slug + ". Click 'Give to Agents' to customize file access.", false);
+        if (typeof opts.onAppsChanged === "function") opts.onAppsChanged(slug);
+        await load();
       } catch (err) {
         notify(err.message || "Install failed", true);
       } finally {
@@ -217,10 +197,309 @@
       try {
         await apiJson("/api/store/installs/" + encodeURIComponent(ins.install_id), { method: "DELETE" });
         notify("Removed " + ins.name + " from s/" + slug + ".", false);
+        if (typeof opts.onAppsChanged === "function") opts.onAppsChanged(slug);
         await load();
       } catch (err) {
         notify(err.message || "Could not remove app", true);
       }
+    }
+
+    function renderSubtabInfra(root) {
+      var inf = st.infra || {};
+      var targets = Array.isArray(inf.deploy_targets) ? inf.deploy_targets : [];
+      var activeDeploys = Array.isArray(inf.active_deployments) ? inf.active_deployments : [];
+      var fleetAgents = Array.isArray(inf.fleet_agents) ? inf.fleet_agents : [];
+      var managedMcps = Array.isArray(inf.managed_mcps) ? inf.managed_mcps : [];
+      var wsLinks = Array.isArray(inf.workspace_links) ? inf.workspace_links : [];
+      var scaling = inf.gpu_scaling && inf.gpu_scaling.gpu ? inf.gpu_scaling.gpu : null;
+      var apps = inf.apps || {
+        agent_fleet: "https://aitherium.com/os/?app=agent-fleet",
+        cloud_console: "https://aitherium.com/os/?app=cloud",
+        mcp_portal: "https://aitherium.com/os/?app=mcp-portal",
+        compute_mesh: "https://aitherium.com/os/?app=compute",
+      };
+
+      // Status & App Deep-Link Bar
+      var topCard = el("div", { className: "wsh-card wsh-sec" });
+      topCard.appendChild(el("div", { className: "wsh-card-head" }, [
+        el("h4", { text: "Aitherium Cloud Infrastructure · Flowing into s/" + slug }),
+        el("span", {
+          className: inf.upstream_live ? "wsh-badge wsh-badge-ok" : "wsh-badge",
+          text: inf.upstream_live ? "Aitherium Infra Live" : "Ready (Sync Aionyn SSO)",
+        }),
+      ]));
+      topCard.appendChild(el("p", {
+        className: "fine",
+        text: scaling
+          ? ("Live GPU Mesh: " + (scaling.active_nodes || 0) + "/" + (scaling.total_nodes || 0) + " local nodes · " + (scaling.cloud_nodes || 0) + " cloud GPUs · " + (scaling.total_vram_gb || 0) + " GB VRAM · " + fleetAgents.length + " Agent Fleet daemons online.")
+          : "Deploy cloud GPUs (Vast.ai, RunPod, Lambda), cloud services (AWS EC2, DigitalOcean, AitherOS Appliance), Managed Agents, and Managed MCP servers riding directly on Aitherium infrastructure.",
+      }));
+      topCard.appendChild(el("div", { className: "wsh-row", style: "flex-wrap:wrap" }, [
+        el("a", { className: "wsh-btn-sec", href: apps.agent_fleet, target: "_blank", rel: "noopener noreferrer", text: "Open Agent Fleet App ↗" }),
+        el("a", { className: "wsh-btn-sec", href: apps.cloud_console, target: "_blank", rel: "noopener noreferrer", text: "AitherCloud Console ↗" }),
+        el("a", { className: "wsh-btn-sec", href: apps.mcp_portal, target: "_blank", rel: "noopener noreferrer", text: "MCP Portal ↗" }),
+        el("a", { className: "wsh-btn-sec", href: apps.compute_mesh, target: "_blank", rel: "noopener noreferrer", text: "Compute & GPU Mesh ↗" }),
+        !inf.aitherium_connected
+          ? el("a", {
+              className: "wsh-btn",
+              href: "/auth/aitherium/start?next=" + encodeURIComponent(window.location.pathname + window.location.hash),
+              text: "Link Aionyn SSO for 1-Click Cloud Deploys",
+            })
+          : el("button", {
+              type: "button",
+              className: "wsh-btn-sec",
+              text: "↻ Refresh Live Telemetry",
+              onClick: function () { loadInfra(false); },
+            }),
+      ]));
+      root.appendChild(topCard);
+
+      // 1. Deploy Cloud GPUs & Cloud Services Panel
+      var depCard = el("div", { className: "wsh-card wsh-sec" });
+      depCard.appendChild(el("div", { className: "wsh-card-head" }, [
+        el("h4", { text: "Deploy Cloud GPU or Cloud Service (Aitherium Deploy Plane)" }),
+        el("span", { className: "wsh-badge", text: targets.length + " live targets" }),
+      ]));
+      var tgtSel = el("select", {
+        className: "wsh-select",
+        onChange: function (e) { st.infraTarget = e.target.value; st.infraQuote = null; render(); },
+      }, targets.map(function (t) {
+        return el("option", {
+          value: t.id,
+          selected: t.id === st.infraTarget,
+          text: t.title + " (" + t.kind + " · " + (t.lanes || []).join("/") + ")",
+        });
+      }));
+      var laneSel = el("select", {
+        className: "wsh-select",
+        onChange: function (e) { st.infraLane = e.target.value; },
+      }, [
+        el("option", { value: "managed_cloud", selected: st.infraLane !== "byo", text: "Managed Cloud (Aitherium-hosted)" }),
+        el("option", { value: "byo", selected: st.infraLane === "byo", text: "BYO Cloud Account (Your Vast/RunPod/Anthropic key)" }),
+      ]);
+      var gpuIn = el("input", {
+        type: "text",
+        className: "wsh-input",
+        value: st.infraGpu || "RTX 4090",
+        placeholder: "GPU / size (e.g. RTX 4090, A100, H100, t3.large)",
+        onInput: function (e) { st.infraGpu = e.target.value; },
+      });
+      var mdlIn = el("input", {
+        type: "text",
+        className: "wsh-input",
+        value: st.infraModel || "aitherzeal-35b",
+        placeholder: "Workload / model (e.g. aitherzeal-35b, mcp-gateway)",
+        onInput: function (e) { st.infraModel = e.target.value; },
+      });
+      depCard.appendChild(el("div", { className: "wsh-grid-2", style: "margin-bottom:8px" }, [tgtSel, laneSel]));
+      depCard.appendChild(el("div", { className: "wsh-grid-2", style: "margin-bottom:10px" }, [gpuIn, mdlIn]));
+
+      async function runDeploy(dryRun) {
+        st.infraBusy = true;
+        render();
+        try {
+          var res = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/aitherium-infra/deploy", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              target: st.infraTarget || "vast",
+              lane: st.infraLane || "managed_cloud",
+              gpu_type: st.infraGpu || "RTX 4090",
+              model: st.infraModel || "aitherzeal-35b",
+              dry_run: dryRun,
+            }),
+          });
+          if (dryRun) {
+            st.infraQuote = res.result || res;
+            notify("Live quote fetched from Aitherium Deploy Plane for " + (st.infraTarget || "vast") + ".", false);
+          } else {
+            notify("Provisioning " + (st.infraTarget || "vast") + " (" + (st.infraLane || "managed_cloud") + ") on Aitherium Cloud for s/" + slug + ".", false);
+            await loadInfra(true);
+          }
+        } catch (err) {
+          notify(err.message || "Deploy Plane request failed.", true);
+        } finally {
+          st.infraBusy = false;
+          render();
+        }
+      }
+
+      depCard.appendChild(el("div", { className: "wsh-row" }, [
+        el("button", {
+          type: "button",
+          className: "wsh-btn-sec",
+          disabled: st.infraBusy,
+          text: st.infraBusy ? "Working…" : "Get Live Quote",
+          onClick: function () { runDeploy(true); },
+        }),
+        el("button", {
+          type: "button",
+          className: "wsh-btn",
+          disabled: st.infraBusy,
+          text: st.infraBusy ? "Provisioning…" : "Deploy to Workspace s/" + slug,
+          onClick: function () { runDeploy(false); },
+        }),
+      ]));
+      if (st.infraQuote) {
+        depCard.appendChild(el("div", { className: "wsh-code", style: "margin-top:8px", text: JSON.stringify(st.infraQuote, null, 2).slice(0, 800) }));
+      }
+      if (activeDeploys.length || wsLinks.length) {
+        depCard.appendChild(el("div", { style: "margin-top:12px" }, [
+          el("strong", { style: "font-size:12.5px", text: "Linked Cloud Deployments & Infra (" + (activeDeploys.length + wsLinks.length) + ")" }),
+          el("div", { className: "wsh-list", style: "margin-top:6px" },
+            activeDeploys.slice(0, 6).map(function (d) {
+              return el("li", { text: "[LIVE] " + (d.target || d.provider || "cloud") + " · " + (d.name || d.id || "") + " (" + (d.status || "running") + ")" });
+            }).concat(wsLinks.slice(0, 8).map(function (l) {
+              return el("li", { text: "[" + l.kind + "] " + l.title + " · " + l.status });
+            }))
+          ),
+        ]));
+      }
+      root.appendChild(depCard);
+
+      // 2. Live Aitherium Agent Fleet Integration
+      var flCard = el("div", { className: "wsh-card wsh-sec" });
+      flCard.appendChild(el("div", { className: "wsh-card-head" }, [
+        el("h4", { text: "Live Aitherium Agent Fleet (" + fleetAgents.length + " agents)" }),
+        el("a", { className: "wsh-btn-sec", href: apps.agent_fleet, target: "_blank", rel: "noopener noreferrer", text: "Full Agent Fleet App ↗" }),
+      ]));
+      if (!fleetAgents.length) {
+        flCard.appendChild(el("p", { className: "fine", text: "Link Aionyn SSO above to inspect and activate your live Aitherium Agent Fleet directly into s/" + slug + "." }));
+      } else {
+        flCard.appendChild(el("div", { className: "wsh-grid-2" }, fleetAgents.slice(0, 12).map(function (ag) {
+          var agId = String(ag.id || ag.name || "agent").toLowerCase();
+          return el("div", { className: "wsh-card", style: "padding:10px 12px" }, [
+            el("div", { className: "wsh-card-head" }, [
+              el("strong", { text: ag.name || agId }),
+              el("span", { className: ag.status === "online" ? "wsh-badge wsh-badge-ok" : "wsh-badge", text: ag.status || "ready" }),
+            ]),
+            el("p", { className: "fine", style: "margin:4px 0 8px", text: (ag.role || "Fleet specialist") + (ag.current_task ? " · " + ag.current_task : "") }),
+            el("div", { className: "wsh-row" }, [
+              el("button", {
+                type: "button",
+                className: "wsh-btn-sec",
+                text: "Activate in s/" + slug,
+                onClick: async function () {
+                  try {
+                    await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/aitherium-infra/fleet-sync", {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({ action: "activate", agent_id: agId, display_name: ag.name || agId, role: ag.role || "Aitherium Fleet Agent" }),
+                    });
+                    notify("Activated Fleet agent " + (ag.name || agId) + " as Managed Cloud agent in s/" + slug + ".", false);
+                    await load();
+                  } catch (err) {
+                    notify(err.message || "Could not activate fleet agent.", true);
+                  }
+                },
+              }),
+            ]),
+          ]);
+        })));
+      }
+      root.appendChild(flCard);
+
+      // 3. Managed MCP Servers on Aitherium Agent Binding Plane
+      var mcpCard = el("div", { className: "wsh-card" });
+      mcpCard.appendChild(el("div", { className: "wsh-card-head" }, [
+        el("h4", { text: "Aitherium Managed MCP Bindings (" + managedMcps.length + ")" }),
+        el("button", { type: "button", className: "wsh-btn-sec", text: "+ Bind Managed MCP", onClick: function () { st.subtab = "mcp"; render(); } }),
+      ]));
+      mcpCard.appendChild(el("p", {
+        className: "fine",
+        text: managedMcps.length
+          ? managedMcps.map(function (m) { return (m.name || m.id) + " (" + (m.url || "bound") + ")"; }).join(" · ")
+          : "No external MCP servers bound on Aitherium Fleet yet — register one in Tab 4 with 'Also bind to Aitherium Managed Agent Fleet' checked.",
+      }));
+      root.appendChild(mcpCard);
+
+      // Edge Workers (Cloudflare Workers for Platforms — openaw-apps Dispatch Namespace)
+      var wfpCard = el("div", { className: "wsh-card", style: "margin-top:12px" });
+      wfpCard.appendChild(el("div", { className: "wsh-card-head" }, [
+        el("h4", { text: "Edge Workers (Workers for Platforms · openaw-apps)" }),
+        el("span", { className: "wsh-badge wsh-badge-ok", text: "Isolated V8 · 50ms CPU cap" }),
+      ]));
+      wfpCard.appendChild(el("p", {
+        className: "fine",
+        text: "Deploy isolated Cloudflare Workers (apps, MCP endpoints, or microsites) scoped to s/" + slug + " and live immediately at /wfp/<script>/ with zero session cookie exposure.",
+      }));
+      var wfpNameIn = el("input", { className: "wsh-input", type: "text", placeholder: "worker-name (e.g. hello-mcp)" });
+      var wfpKindSel = el("select", { className: "wsh-select", style: "max-width:140px" }, [
+        el("option", { value: "app", text: "App" }),
+        el("option", { value: "mcp", text: "MCP Server" }),
+        el("option", { value: "microsite", text: "Microsite" }),
+        el("option", { value: "api", text: "API" }),
+      ]);
+      var wfpCodeIn = el("textarea", {
+        className: "wsh-input",
+        rows: "4",
+        style: "font-family:var(--mono,monospace);font-size:12px",
+        value: 'export default {\n  fetch(req) {\n    return Response.json({ ok: true, workspace: "' + slug + '", path: new URL(req.url).pathname });\n  }\n};',
+      });
+      var wfpListBox = el("div", { style: "display:grid;gap:6px;margin-top:8px" });
+      var loadWfpWorkers = async function () {
+        try {
+          var wRes = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/workers");
+          var list = (wRes && wRes.workers) || [];
+          wfpListBox.innerHTML = "";
+          if (!list.length) {
+            wfpListBox.appendChild(el("div", { className: "fine", text: "No Edge Workers deployed in s/" + slug + " yet." }));
+            return;
+          }
+          list.forEach(function (w) {
+            wfpListBox.appendChild(el("div", { className: "wsh-row", style: "justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:8px" }, [
+              el("div", null, [
+                el("strong", { style: "font-size:12.5px", text: w.title || w.name }),
+                el("div", { className: "fine", text: w.script_name + " · " + (w.kind || "app") }),
+              ]),
+              el("div", { className: "wsh-row" }, [
+                el("a", { className: "wsh-btn-sec", href: w.url, target: "_blank", rel: "noopener noreferrer", text: "Open ↗" }),
+                el("button", {
+                  type: "button",
+                  className: "wsh-btn-danger",
+                  text: "Delete",
+                  onClick: async function () {
+                    try {
+                      await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/workers/" + encodeURIComponent(w.script_name), { method: "DELETE" });
+                      notify("Deleted Edge Worker " + w.script_name, false);
+                      loadWfpWorkers();
+                    } catch (err) {
+                      notify(err.message || "Delete failed", true);
+                    }
+                  },
+                }),
+              ]),
+            ]));
+          });
+        } catch (_) {}
+      };
+      wfpCard.appendChild(el("div", { className: "wsh-row", style: "margin-top:6px" }, [wfpNameIn, wfpKindSel]));
+      wfpCard.appendChild(wfpCodeIn);
+      wfpCard.appendChild(el("div", { className: "wsh-row", style: "margin-top:6px" }, [
+        el("button", {
+          type: "button",
+          className: "wsh-btn",
+          text: "Deploy Edge Worker",
+          onClick: async function () {
+            if (!wfpNameIn.value.trim()) return notify("Enter a worker name first.", true);
+            try {
+              var dep = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/workers", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ name: wfpNameIn.value.trim(), kind: wfpKindSel.value, script: wfpCodeIn.value }),
+              });
+              notify("Deployed " + dep.worker.script_name + " live at " + dep.worker.url, false);
+              wfpNameIn.value = "";
+              loadWfpWorkers();
+            } catch (err) {
+              notify(err.message || "Worker deploy failed", true);
+            }
+          },
+        }),
+      ]));
+      wfpCard.appendChild(wfpListBox);
+      root.appendChild(wfpCard);
+      loadWfpWorkers();
     }
 
     function render() {
@@ -246,8 +525,6 @@
                 if (typeof opts.onOpenAgents === "function") opts.onOpenAgents("access");
               },
             }),
-            el("a", { className: "wsh-btn-sec", href: "/store#sell", text: "Sell an App (80/20)" }),
-            el("a", { className: "wsh-btn-sec", href: "/store", text: "Full Store ↗" }),
           ]),
         ])
       );
@@ -257,7 +534,7 @@
         el("div", { className: "wsh-steps" }, [
           el("button", { type: "button", className: "wsh-step", onClick: function () { /* already here */ } }, [
             el("b", { text: "1. Install Apps" }),
-            el("span", { text: "Pick priced apps below into s/" + slug }),
+            el("span", { text: "Pick free open-source apps below into s/" + slug }),
           ]),
           el("button", {
             type: "button",
@@ -290,13 +567,13 @@
       if (n) root.appendChild(n);
 
       if (st.loading && !st.data) {
-        root.appendChild(el("div", { className: "wsh-empty", text: "Loading Workspace Apps & Store…" }));
+        root.appendChild(el("div", { className: "wsh-empty", text: "Loading Workspace Apps…" }));
         container.appendChild(root);
         return;
       }
 
       var installed = (st.data && st.data.installed_apps) || [];
-      var storeApps = (st.data && st.data.store_apps) || [];
+      var storeApps = ((st.data && st.data.store_apps) || []).filter(function (a) { return Number(a.price_cents || 0) === 0; });
 
       // Installed in THIS Workspace
       var secInst = el("section", { className: "wsh-sec" });
@@ -340,7 +617,19 @@
                 text: "Agents: " + agentNames + " · " + scopeCount + " data scope(s)",
               }),
               el("div", { className: "wsh-row", style: "margin-top:auto" }, [
-                el("a", { className: "wsh-btn", href: ins.launch_url || "/store#mine", text: "Open App" }),
+                (function () {
+                  var rawHref = ins.launch_url || "/#c=__apps__";
+                  var chMatch = /^\/#c=(__[a-z]+__)$/.exec(rawHref);
+                  var finalHref = chMatch ? ("/#p=" + encodeURIComponent(slug) + "&c=" + chMatch[1]) : rawHref;
+                  return el("a", {
+                    className: "wsh-btn",
+                    href: finalHref,
+                    text: "Open App",
+                    onClick: chMatch && typeof opts.onOpenChannel === "function"
+                      ? function (ev) { ev.preventDefault(); opts.onOpenChannel(chMatch[1]); }
+                      : undefined,
+                  });
+                })(),
                 el("button", {
                   type: "button",
                   className: "wsh-btn-sec",
@@ -371,7 +660,7 @@
       var secStore = el("section", { className: "wsh-sec" });
       secStore.appendChild(
         el("div", { className: "wsh-sec-head" }, [
-          el("h4", { className: "wsh-sec-title", text: "App Store · Curated for Workspaces (" + storeApps.length + ")" }),
+          el("h4", { className: "wsh-sec-title", text: "Open-Source Workspace Apps (" + storeApps.length + ")" }),
           el("div", { className: "wsh-row" }, cats.map(function (c) {
             return el("button", {
               type: "button",
@@ -390,12 +679,12 @@
       filtered.forEach(function (app) {
         var bullets = (app.does || []).slice(0, 3).map(function (d) { return el("li", { text: d }); });
         var ctaBtn = app.installed
-          ? el("a", { className: "wsh-btn-sec", href: app.launch_url || "/store#mine", text: "Installed · Open →" })
+          ? el("a", { className: "wsh-btn-sec", href: app.launch_url || "/#c=__apps__", text: "Installed · Open →" })
           : el("button", {
               type: "button",
               className: "wsh-btn",
               disabled: st.busySlug === app.slug,
-              text: st.busySlug === app.slug ? "Installing…" : "Get this app · " + app.price_label,
+              text: st.busySlug === app.slug ? "Installing…" : "Install Free App",
               onClick: function () { getApp(app); },
             });
         storeGrid.appendChild(
@@ -405,10 +694,10 @@
                 el("span", { className: "wsh-icon", text: app.icon || "AP" }),
                 el("div", null, [
                   el("h4", { text: app.name }),
-                  el("div", { className: "fine", text: app.category + (app.third_party ? " · Partner App" : "") }),
+                  el("div", { className: "fine", text: app.category + (app.third_party ? " · Community App" : "") }),
                 ]),
               ]),
-              el("span", { className: "wsh-price", text: app.price_label }),
+              el("span", { className: "wsh-price", text: "Free" }),
             ]),
             el("div", { className: "fine", text: app.tagline }),
             bullets.length ? el("ul", { className: "wsh-list" }, bullets) : null,
@@ -456,6 +745,13 @@
       running: false,
       newTokenValue: "",
       mcpProbes: {},
+      infra: null,
+      infraBusy: false,
+      infraTarget: "vast",
+      infraLane: "managed_cloud",
+      infraGpu: "RTX 4090",
+      infraModel: "aitherzeal-35b",
+      infraQuote: null,
     };
 
     function notify(msg, isErr) {
@@ -464,11 +760,25 @@
       render();
     }
 
+    async function loadInfra(silent) {
+      try {
+        st.infra = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/aitherium-infra");
+      } catch (err) {
+        if (!silent) notify(err.message || "Could not reach Aitherium Infra bridge.", true);
+      }
+      if (!silent) render();
+    }
+
     async function load() {
       st.loading = true;
       render();
       try {
-        st.data = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/control-plane");
+        var resArr = await Promise.all([
+          apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/control-plane"),
+          apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/aitherium-infra").catch(function () { return null; }),
+        ]);
+        st.data = resArr[0];
+        if (resArr[1]) st.infra = resArr[1];
         var installs = (st.data && st.data.installed_apps) || [];
         if (!st.selectedInstallId && installs.length) {
           st.selectedInstallId = installs[0].install_id;
@@ -669,7 +979,7 @@
       var grid = el("div", { className: "wsh-grid" });
       agents.forEach(function (a) {
         var isOn = a.status === "active";
-        var modeLabel = a.mode === "managed_cloud" ? "Managed Cloud" : "Sovereign Local ($0)";
+        var modeLabel = a.mode === "managed_cloud" ? "Managed Cloud" : "Sovereign Local (Free)";
         var appsTxt = a.granted_apps && a.granted_apps.length
           ? "Apps: " + a.granted_apps.map(function (x) { return x.name; }).join(", ")
           : "No Workspace apps granted yet";
@@ -974,7 +1284,7 @@
       // Sovereign Local & Home-Lab Fleet card
       var localCard = el("div", { className: "wsh-card" });
       localCard.appendChild(el("div", { className: "wsh-card-head" }, [
-        el("h4", { text: "Sovereign Local & Home-Lab Agents ($0/mo)" }),
+        el("h4", { text: "Sovereign Local & Home-Lab Agents (Free)" }),
         el("span", { className: "wsh-badge", text: localAgents.length + " active" }),
       ]));
       localCard.appendChild(el("p", {
@@ -1094,32 +1404,55 @@
         allowedChecks[a.id] = cb;
         return el("label", { className: "wsh-check" }, [cb, el("span", { text: a.name })]);
       }));
+      var syncFleetCb = el("input", { type: "checkbox", checked: true });
       addCard.appendChild(el("div", { className: "wsh-row" }, [nameIn]));
       addCard.appendChild(el("div", { className: "wsh-row" }, [urlIn]));
       addCard.appendChild(el("div", { className: "wsh-row" }, [trSel, authSel]));
       addCard.appendChild(el("div", { className: "wsh-row" }, [toolsIn]));
       addCard.appendChild(agWrap);
+      addCard.appendChild(el("label", { className: "wsh-check", style: "margin:4px 0 8px" }, [
+        syncFleetCb,
+        el("span", { text: "Also bind to Aitherium Managed Agent Fleet (mcp.aitherium.com)" }),
+      ]));
       addCard.appendChild(el("div", { className: "wsh-row" }, [
         el("button", {
           type: "button",
           className: "wsh-btn",
-          text: "Register Secure MCP Server",
+          text: "Register & Bind Managed MCP",
           onClick: async function () {
             var chosen = Object.keys(allowedChecks).filter(function (id) { return allowedChecks[id].checked; });
             try {
-              await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/mcp-servers", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({
-                  name: nameIn.value.trim(),
-                  url: urlIn.value.trim(),
-                  transport: trSel.value,
-                  auth_type: authSel.value,
-                  allowed_agents: chosen,
-                  tool_allowlist: toolsIn.value.trim() || "*",
-                }),
-              });
-              notify("Registered secure MCP server '" + nameIn.value.trim() + "'.", false);
+              if (syncFleetCb.checked) {
+                var bRes = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/aitherium-infra/mcp-bind", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({
+                    name: nameIn.value.trim(),
+                    url: urlIn.value.trim(),
+                    sync_to_aitherium_fleet: true,
+                  }),
+                });
+                var fb = bRes && bRes.fleet_bind;
+                notify(
+                  "Registered Managed MCP '" + nameIn.value.trim() + "'" +
+                    (fb && fb.ok ? " and synced to Aitherium Agent Fleet." : " in Workspace s/" + slug + "."),
+                  false
+                );
+              } else {
+                await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/mcp-servers", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({
+                    name: nameIn.value.trim(),
+                    url: urlIn.value.trim(),
+                    transport: trSel.value,
+                    auth_type: authSel.value,
+                    allowed_agents: chosen,
+                    tool_allowlist: toolsIn.value.trim() || "*",
+                  }),
+                });
+                notify("Registered secure MCP server '" + nameIn.value.trim() + "'.", false);
+              }
               await load();
             } catch (err) {
               notify(err.message || "Could not register MCP server", true);
@@ -1189,6 +1522,304 @@
       root.appendChild(cols);
     }
 
+    function renderSubtabInfra(root) {
+      var inf = st.infra || {};
+      var targets = Array.isArray(inf.deploy_targets) ? inf.deploy_targets : [];
+      var activeDeploys = Array.isArray(inf.active_deployments) ? inf.active_deployments : [];
+      var fleetAgents = Array.isArray(inf.fleet_agents) ? inf.fleet_agents : [];
+      var managedMcps = Array.isArray(inf.managed_mcps) ? inf.managed_mcps : [];
+      var wsLinks = Array.isArray(inf.workspace_links) ? inf.workspace_links : [];
+      var scaling = inf.gpu_scaling && inf.gpu_scaling.gpu ? inf.gpu_scaling.gpu : null;
+      var apps = inf.apps || {
+        agent_fleet: "https://aitherium.com/os/?app=agent-fleet",
+        cloud_console: "https://aitherium.com/os/?app=cloud",
+        mcp_portal: "https://aitherium.com/os/?app=mcp-portal",
+        compute_mesh: "https://aitherium.com/os/?app=compute",
+      };
+
+      // Status & App Deep-Link Bar
+      var topCard = el("div", { className: "wsh-card wsh-sec" });
+      topCard.appendChild(el("div", { className: "wsh-card-head" }, [
+        el("h4", { text: "Aitherium Cloud Infrastructure · Flowing into s/" + slug }),
+        el("span", {
+          className: inf.upstream_live ? "wsh-badge wsh-badge-ok" : "wsh-badge",
+          text: inf.upstream_live ? "Aitherium Infra Live" : "Ready (Sync Aionyn SSO)",
+        }),
+      ]));
+      topCard.appendChild(el("p", {
+        className: "fine",
+        text: scaling
+          ? ("Live GPU Mesh: " + (scaling.active_nodes || 0) + "/" + (scaling.total_nodes || 0) + " local nodes · " + (scaling.cloud_nodes || 0) + " cloud GPUs · " + (scaling.total_vram_gb || 0) + " GB VRAM · " + fleetAgents.length + " Agent Fleet daemons online.")
+          : "Deploy cloud GPUs (Vast.ai, RunPod, Lambda), cloud services (AWS EC2, DigitalOcean, AitherOS Appliance), Managed Agents, and Managed MCP servers riding directly on Aitherium infrastructure.",
+      }));
+      topCard.appendChild(el("div", { className: "wsh-row", style: "flex-wrap:wrap" }, [
+        el("a", { className: "wsh-btn-sec", href: apps.agent_fleet, target: "_blank", rel: "noopener noreferrer", text: "Open Agent Fleet App ↗" }),
+        el("a", { className: "wsh-btn-sec", href: apps.cloud_console, target: "_blank", rel: "noopener noreferrer", text: "AitherCloud Console ↗" }),
+        el("a", { className: "wsh-btn-sec", href: apps.mcp_portal, target: "_blank", rel: "noopener noreferrer", text: "MCP Portal ↗" }),
+        el("a", { className: "wsh-btn-sec", href: apps.compute_mesh, target: "_blank", rel: "noopener noreferrer", text: "Compute & GPU Mesh ↗" }),
+        !inf.aitherium_connected
+          ? el("a", {
+              className: "wsh-btn",
+              href: "/auth/aitherium/start?next=" + encodeURIComponent(window.location.pathname + window.location.hash),
+              text: "Link Aionyn SSO for 1-Click Cloud Deploys",
+            })
+          : el("button", {
+              type: "button",
+              className: "wsh-btn-sec",
+              text: "↻ Refresh Live Telemetry",
+              onClick: function () { loadInfra(false); },
+            }),
+      ]));
+      root.appendChild(topCard);
+
+      // 1. Deploy Cloud GPUs & Cloud Services Panel
+      var depCard = el("div", { className: "wsh-card wsh-sec" });
+      depCard.appendChild(el("div", { className: "wsh-card-head" }, [
+        el("h4", { text: "Deploy Cloud GPU or Cloud Service (Aitherium Deploy Plane)" }),
+        el("span", { className: "wsh-badge", text: targets.length + " live targets" }),
+      ]));
+      var tgtSel = el("select", {
+        className: "wsh-select",
+        onChange: function (e) { st.infraTarget = e.target.value; st.infraQuote = null; render(); },
+      }, targets.map(function (t) {
+        return el("option", {
+          value: t.id,
+          selected: t.id === st.infraTarget,
+          text: t.title + " (" + t.kind + " · " + (t.lanes || []).join("/") + ")",
+        });
+      }));
+      var laneSel = el("select", {
+        className: "wsh-select",
+        onChange: function (e) { st.infraLane = e.target.value; },
+      }, [
+        el("option", { value: "managed_cloud", selected: st.infraLane !== "byo", text: "Managed Cloud (Aitherium-hosted)" }),
+        el("option", { value: "byo", selected: st.infraLane === "byo", text: "BYO Cloud Account (Your Vast/RunPod/Anthropic key)" }),
+      ]);
+      var gpuIn = el("input", {
+        type: "text",
+        className: "wsh-input",
+        value: st.infraGpu || "RTX 4090",
+        placeholder: "GPU / size (e.g. RTX 4090, A100, H100, t3.large)",
+        onInput: function (e) { st.infraGpu = e.target.value; },
+      });
+      var mdlIn = el("input", {
+        type: "text",
+        className: "wsh-input",
+        value: st.infraModel || "aitherzeal-35b",
+        placeholder: "Workload / model (e.g. aitherzeal-35b, mcp-gateway)",
+        onInput: function (e) { st.infraModel = e.target.value; },
+      });
+      depCard.appendChild(el("div", { className: "wsh-grid-2", style: "margin-bottom:8px" }, [tgtSel, laneSel]));
+      depCard.appendChild(el("div", { className: "wsh-grid-2", style: "margin-bottom:10px" }, [gpuIn, mdlIn]));
+
+      async function runDeploy(dryRun) {
+        st.infraBusy = true;
+        render();
+        try {
+          var res = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/aitherium-infra/deploy", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              target: st.infraTarget || "vast",
+              lane: st.infraLane || "managed_cloud",
+              gpu_type: st.infraGpu || "RTX 4090",
+              model: st.infraModel || "aitherzeal-35b",
+              dry_run: dryRun,
+            }),
+          });
+          if (dryRun) {
+            st.infraQuote = res.result || res;
+            notify("Live quote fetched from Aitherium Deploy Plane for " + (st.infraTarget || "vast") + ".", false);
+          } else {
+            notify("Provisioning " + (st.infraTarget || "vast") + " (" + (st.infraLane || "managed_cloud") + ") on Aitherium Cloud for s/" + slug + ".", false);
+            await loadInfra(true);
+          }
+        } catch (err) {
+          notify(err.message || "Deploy Plane request failed.", true);
+        } finally {
+          st.infraBusy = false;
+          render();
+        }
+      }
+
+      depCard.appendChild(el("div", { className: "wsh-row" }, [
+        el("button", {
+          type: "button",
+          className: "wsh-btn-sec",
+          disabled: st.infraBusy,
+          text: st.infraBusy ? "Working…" : "Get Live Quote",
+          onClick: function () { runDeploy(true); },
+        }),
+        el("button", {
+          type: "button",
+          className: "wsh-btn",
+          disabled: st.infraBusy,
+          text: st.infraBusy ? "Provisioning…" : "Deploy to Workspace s/" + slug,
+          onClick: function () { runDeploy(false); },
+        }),
+      ]));
+      if (st.infraQuote) {
+        depCard.appendChild(el("div", { className: "wsh-code", style: "margin-top:8px", text: JSON.stringify(st.infraQuote, null, 2).slice(0, 800) }));
+      }
+      if (activeDeploys.length || wsLinks.length) {
+        depCard.appendChild(el("div", { style: "margin-top:12px" }, [
+          el("strong", { style: "font-size:12.5px", text: "Linked Cloud Deployments & Infra (" + (activeDeploys.length + wsLinks.length) + ")" }),
+          el("div", { className: "wsh-list", style: "margin-top:6px" },
+            activeDeploys.slice(0, 6).map(function (d) {
+              return el("li", { text: "[LIVE] " + (d.target || d.provider || "cloud") + " · " + (d.name || d.id || "") + " (" + (d.status || "running") + ")" });
+            }).concat(wsLinks.slice(0, 8).map(function (l) {
+              return el("li", { text: "[" + l.kind + "] " + l.title + " · " + l.status });
+            }))
+          ),
+        ]));
+      }
+      root.appendChild(depCard);
+
+      // 2. Live Aitherium Agent Fleet Integration
+      var flCard = el("div", { className: "wsh-card wsh-sec" });
+      flCard.appendChild(el("div", { className: "wsh-card-head" }, [
+        el("h4", { text: "Live Aitherium Agent Fleet (" + fleetAgents.length + " agents)" }),
+        el("a", { className: "wsh-btn-sec", href: apps.agent_fleet, target: "_blank", rel: "noopener noreferrer", text: "Full Agent Fleet App ↗" }),
+      ]));
+      if (!fleetAgents.length) {
+        flCard.appendChild(el("p", { className: "fine", text: "Link Aionyn SSO above to inspect and activate your live Aitherium Agent Fleet directly into s/" + slug + "." }));
+      } else {
+        flCard.appendChild(el("div", { className: "wsh-grid-2" }, fleetAgents.slice(0, 12).map(function (ag) {
+          var agId = String(ag.id || ag.name || "agent").toLowerCase();
+          return el("div", { className: "wsh-card", style: "padding:10px 12px" }, [
+            el("div", { className: "wsh-card-head" }, [
+              el("strong", { text: ag.name || agId }),
+              el("span", { className: ag.status === "online" ? "wsh-badge wsh-badge-ok" : "wsh-badge", text: ag.status || "ready" }),
+            ]),
+            el("p", { className: "fine", style: "margin:4px 0 8px", text: (ag.role || "Fleet specialist") + (ag.current_task ? " · " + ag.current_task : "") }),
+            el("div", { className: "wsh-row" }, [
+              el("button", {
+                type: "button",
+                className: "wsh-btn-sec",
+                text: "Activate in s/" + slug,
+                onClick: async function () {
+                  try {
+                    await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/aitherium-infra/fleet-sync", {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({ action: "activate", agent_id: agId, display_name: ag.name || agId, role: ag.role || "Aitherium Fleet Agent" }),
+                    });
+                    notify("Activated Fleet agent " + (ag.name || agId) + " as Managed Cloud agent in s/" + slug + ".", false);
+                    await load();
+                  } catch (err) {
+                    notify(err.message || "Could not activate fleet agent.", true);
+                  }
+                },
+              }),
+            ]),
+          ]);
+        })));
+      }
+      root.appendChild(flCard);
+
+      // 3. Managed MCP Servers on Aitherium Agent Binding Plane
+      var mcpCard = el("div", { className: "wsh-card" });
+      mcpCard.appendChild(el("div", { className: "wsh-card-head" }, [
+        el("h4", { text: "Aitherium Managed MCP Bindings (" + managedMcps.length + ")" }),
+        el("button", { type: "button", className: "wsh-btn-sec", text: "+ Bind Managed MCP", onClick: function () { st.subtab = "mcp"; render(); } }),
+      ]));
+      mcpCard.appendChild(el("p", {
+        className: "fine",
+        text: managedMcps.length
+          ? managedMcps.map(function (m) { return (m.name || m.id) + " (" + (m.url || "bound") + ")"; }).join(" · ")
+          : "No external MCP servers bound on Aitherium Fleet yet — register one in Tab 4 with 'Also bind to Aitherium Managed Agent Fleet' checked.",
+      }));
+      root.appendChild(mcpCard);
+
+      // Edge Workers (Cloudflare Workers for Platforms — openaw-apps Dispatch Namespace)
+      var wfpCard = el("div", { className: "wsh-card", style: "margin-top:12px" });
+      wfpCard.appendChild(el("div", { className: "wsh-card-head" }, [
+        el("h4", { text: "Edge Workers (Workers for Platforms · openaw-apps)" }),
+        el("span", { className: "wsh-badge wsh-badge-ok", text: "Isolated V8 · 50ms CPU cap" }),
+      ]));
+      wfpCard.appendChild(el("p", {
+        className: "fine",
+        text: "Deploy isolated Cloudflare Workers (apps, MCP endpoints, or microsites) scoped to s/" + slug + " and live immediately at /wfp/<script>/ with zero session cookie exposure.",
+      }));
+      var wfpNameIn = el("input", { className: "wsh-input", type: "text", placeholder: "worker-name (e.g. hello-mcp)" });
+      var wfpKindSel = el("select", { className: "wsh-select", style: "max-width:140px" }, [
+        el("option", { value: "app", text: "App" }),
+        el("option", { value: "mcp", text: "MCP Server" }),
+        el("option", { value: "microsite", text: "Microsite" }),
+        el("option", { value: "api", text: "API" }),
+      ]);
+      var wfpCodeIn = el("textarea", {
+        className: "wsh-input",
+        rows: "4",
+        style: "font-family:var(--mono,monospace);font-size:12px",
+        value: 'export default {\n  fetch(req) {\n    return Response.json({ ok: true, workspace: "' + slug + '", path: new URL(req.url).pathname });\n  }\n};',
+      });
+      var wfpListBox = el("div", { style: "display:grid;gap:6px;margin-top:8px" });
+      var loadWfpWorkers = async function () {
+        try {
+          var wRes = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/workers");
+          var list = (wRes && wRes.workers) || [];
+          wfpListBox.innerHTML = "";
+          if (!list.length) {
+            wfpListBox.appendChild(el("div", { className: "fine", text: "No Edge Workers deployed in s/" + slug + " yet." }));
+            return;
+          }
+          list.forEach(function (w) {
+            wfpListBox.appendChild(el("div", { className: "wsh-row", style: "justify-content:space-between;padding:6px 8px;border:1px solid var(--line);border-radius:8px" }, [
+              el("div", null, [
+                el("strong", { style: "font-size:12.5px", text: w.title || w.name }),
+                el("div", { className: "fine", text: w.script_name + " · " + (w.kind || "app") }),
+              ]),
+              el("div", { className: "wsh-row" }, [
+                el("a", { className: "wsh-btn-sec", href: w.url, target: "_blank", rel: "noopener noreferrer", text: "Open ↗" }),
+                el("button", {
+                  type: "button",
+                  className: "wsh-btn-danger",
+                  text: "Delete",
+                  onClick: async function () {
+                    try {
+                      await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/workers/" + encodeURIComponent(w.script_name), { method: "DELETE" });
+                      notify("Deleted Edge Worker " + w.script_name, false);
+                      loadWfpWorkers();
+                    } catch (err) {
+                      notify(err.message || "Delete failed", true);
+                    }
+                  },
+                }),
+              ]),
+            ]));
+          });
+        } catch (_) {}
+      };
+      wfpCard.appendChild(el("div", { className: "wsh-row", style: "margin-top:6px" }, [wfpNameIn, wfpKindSel]));
+      wfpCard.appendChild(wfpCodeIn);
+      wfpCard.appendChild(el("div", { className: "wsh-row", style: "margin-top:6px" }, [
+        el("button", {
+          type: "button",
+          className: "wsh-btn",
+          text: "Deploy Edge Worker",
+          onClick: async function () {
+            if (!wfpNameIn.value.trim()) return notify("Enter a worker name first.", true);
+            try {
+              var dep = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/workers", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ name: wfpNameIn.value.trim(), kind: wfpKindSel.value, script: wfpCodeIn.value }),
+              });
+              notify("Deployed " + dep.worker.script_name + " live at " + dep.worker.url, false);
+              wfpNameIn.value = "";
+              loadWfpWorkers();
+            } catch (err) {
+              notify(err.message || "Worker deploy failed", true);
+            }
+          },
+        }),
+      ]));
+      wfpCard.appendChild(wfpListBox);
+      root.appendChild(wfpCard);
+      loadWfpWorkers();
+    }
+
     function render() {
       container.innerHTML = "";
       var root = el("div", { className: "wsh" });
@@ -1200,7 +1831,7 @@
             el("h3", { className: "wsh-title", text: "Agents, App Permissions & Secure MCP · " + wsName }),
             el("p", {
               className: "wsh-sub",
-              text: "Activate agents in s/" + slug + ", give installed Workspace apps and exact files to specific agents, run Managed Cloud or $0 Local agents, and connect secure MCP servers & tools.",
+              text: "Activate agents in s/" + slug + ", give installed Workspace apps and exact files to specific agents, run Managed Cloud or Free Local agents, and connect secure MCP servers & tools.",
             }),
           ]),
           el("div", { className: "wsh-row" }, [
@@ -1219,6 +1850,7 @@
         { id: "access", label: "2. Give Apps & Files" },
         { id: "managed", label: "3. Managed & Local Fleet" },
         { id: "mcp", label: "4. Secure MCP & Tools" },
+        { id: "infra", label: "5. Cloud GPUs & Infra" },
       ];
       root.appendChild(
         el("div", { className: "wsh-pillbar" }, tabs.map(function (t) {
@@ -1267,6 +1899,7 @@
       if (st.subtab === "agents") renderSubtabAgents(root);
       else if (st.subtab === "access") renderSubtabAccess(root);
       else if (st.subtab === "managed") renderSubtabManaged(root);
+      else if (st.subtab === "infra") renderSubtabInfra(root);
       else renderSubtabMcp(root);
 
       container.appendChild(root);

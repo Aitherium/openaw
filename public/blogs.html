@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="aither">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -28,10 +28,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/blogs.css?v=20261207c">
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
-  <script defer src="/constellation-bar.js?v=20261207a"></script>
-  <script defer src="/openaw-themes.js?v=20261207a"></script>
+  <link rel="stylesheet" href="/blogs.css?v=20261228ac">
+  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
+  <script defer src="/openaw-themes.js?v=20261227p"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
@@ -39,14 +38,14 @@
     <div class="bl-brand">
       <a href="/" class="bl-home">← openAW</a>
       <span class="bl-sep">/</span>
-      <span class="bl-title">Blog Studio</span>
+      <h1 class="bl-title">Blog Studio</h1>
       <select id="blSiteSelect" class="bl-site-select" aria-label="Active publication">
         <option value="aitherium">Aitherium (aitherium)</option>
       </select>
       <span id="blModeBadge" class="bl-badge">Hybrid · Dual-Track</span>
       <div class="bl-links">
         <a id="lnkHosted" href="/b/aitherium" target="_blank" rel="noopener" class="bl-link">Reader /b/aitherium ↗</a>
-        <a id="lnkWebsite" href="https://blog.aitherium.com" target="_blank" rel="noopener" class="bl-link">Website ↗</a>
+        <a id="lnkWebsite" href="https://blog.aitherium.com" target="_blank" rel="noopener noreferrer" class="bl-link">Aitherium Blog ↗</a>
         <a id="lnkSubstack" href="https://aitherium.substack.com/" target="_blank" rel="noopener" class="bl-link bl-link-accent">Substack ↗</a>
         <a id="lnkEngRss" href="/api/blogs/rss/engineering.xml" target="_blank" rel="noopener" class="bl-link">Eng RSS</a>
         <a id="lnkJrnRss" href="/api/blogs/rss/journal.xml" target="_blank" rel="noopener" class="bl-link">Journal RSS</a>
@@ -203,14 +202,14 @@
 
           <div class="bl-field">
             <div class="bl-field-bar">
-              <span>Cover Image (optional)</span>
+              <label for="fCoverImage">Cover Image (optional)</label>
               <div class="bl-field-bar-actions">
                 <button id="fUploadCoverBtn" type="button" class="bl-btn bl-btn-sm" hidden>Upload Cover</button>
                 <button id="fCoverClearBtn" type="button" class="bl-btn bl-btn-sm" hidden>Clear</button>
-                <input id="fCoverFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+                <input id="fCoverFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Upload cover image file" hidden>
               </div>
             </div>
-            <input id="fCoverImage" type="text" class="bl-mono" placeholder="/api/blogs/sites/aitherium/media/... or https://...">
+            <input id="fCoverImage" type="text" class="bl-mono" aria-label="Cover image URL" placeholder="/api/blogs/sites/aitherium/media/... or https://...">
             <div id="fCoverPreviewWrap" class="bl-cover-preview" hidden>
               <img id="fCoverPreview" alt="Post cover preview">
             </div>
@@ -223,14 +222,14 @@
 
           <div class="bl-field bl-field-grow">
             <div class="bl-field-bar">
-              <span>Markdown Body</span>
+              <label for="fBody">Markdown Body</label>
               <div class="bl-field-bar-actions">
                 <span id="fMediaHint" class="bl-muted bl-mono" style="font-size:11px">PNG/JPG/WebP/GIF · max 750 KB</span>
                 <button id="fInsertImgBtn" type="button" class="bl-btn bl-btn-sm" hidden>Insert Image</button>
-                <input id="fInlineImgFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+                <input id="fInlineImgFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Upload inline image file" hidden>
               </div>
             </div>
-            <textarea id="fBody" rows="12" class="bl-mono" placeholder="# Heading&#10;&#10;Write markdown content here…"></textarea>
+            <textarea id="fBody" rows="12" class="bl-mono" aria-label="Markdown body" placeholder="# Heading&#10;&#10;Write markdown content here…"></textarea>
           </div>
         </form>
       </section>
@@ -272,7 +271,7 @@
           </label>
           <label class="bl-field">
             <span>Link openAW Project / Org (optional)</span>
-            <input id="smProject" type="text" maxlength="48" class="bl-mono" placeholder="e.g. wesyn (shares edit rights with leads)">
+            <input id="smProject" type="text" maxlength="48" class="bl-mono" placeholder="e.g. acme (shares edit rights with leads)">
           </label>
         </div>
 

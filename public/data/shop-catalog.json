@@ -129,7 +129,7 @@
         "platform_free"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/shop/aithershell-free",
+      "shop_url": "/store?app=aithershell-free",
       "openaw_app": "aitheros",
       "tags": [
         "platform",
@@ -151,7 +151,7 @@
         "platform_developer"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=aithershell-connected",
+      "shop_url": "/store?app=aithershell-connected",
       "openaw_app": "aitheros",
       "tags": [
         "platform",
@@ -175,7 +175,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "prospero",
-      "shop_url": "https://shop.aitherium.com/configure?sku=agent-pack-5",
+      "shop_url": "/store?app=agent-pack-5",
       "openaw_app": "awpack",
       "tags": [
         "agent",
@@ -195,7 +195,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/configure?sku=skill-pack",
+      "shop_url": "/store?app=skill-pack",
       "openaw_app": "awpack",
       "tags": [
         "tools",
@@ -215,7 +215,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/configure?sku=skill-pack-cloud",
+      "shop_url": "/store?app=skill-pack-cloud",
       "openaw_app": "awpack",
       "tags": [
         "tools",
@@ -239,7 +239,7 @@
         "fleet-slot-1"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=fleet-endpoint",
+      "shop_url": "/store?app=fleet-endpoint",
       "openaw_app": "aitheros",
       "tags": [
         "tools",
@@ -260,7 +260,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/configure?sku=custom-agent-build",
+      "shop_url": "/store?app=custom-agent-build",
       "openaw_app": "aitheros",
       "tags": [
         "services",
@@ -280,7 +280,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/configure?sku=app-creator",
+      "shop_url": "/store?app=app-creator",
       "openaw_app": "eusyra",
       "tags": [
         "services",
@@ -300,7 +300,7 @@
       "interval": "free",
       "entitlements": [],
       "owner_agent": "hera",
-      "shop_url": "https://shop.aitherium.com/?sku=aitheros-brand-kit",
+      "shop_url": "/store?app=aitheros-brand-kit",
       "openaw_app": "forge-ide",
       "tags": [
         "digital",
@@ -321,7 +321,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=company-room-whitelabel",
+      "shop_url": "/store?app=company-room-whitelabel",
       "openaw_app": "aitheros",
       "tags": [
         "room",
@@ -342,7 +342,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=company-room-operator",
+      "shop_url": "/store?app=company-room-operator",
       "openaw_app": "aitheros",
       "tags": [
         "room",
@@ -363,7 +363,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/configure?sku=enterprise-stack-lite",
+      "shop_url": "/store?app=enterprise-stack-lite",
       "openaw_app": "aithermesh",
       "tags": [
         "enterprise",
@@ -389,7 +389,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/configure?sku=enterprise-stack-entry",
+      "shop_url": "/store?app=enterprise-stack-entry",
       "openaw_app": "aithermesh",
       "tags": [
         "enterprise",
@@ -416,7 +416,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/configure?sku=enterprise-stack-pro",
+      "shop_url": "/store?app=enterprise-stack-pro",
       "openaw_app": "aithermesh",
       "tags": [
         "enterprise",
@@ -444,7 +444,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/configure?sku=enterprise-stack-pro-reasoning",
+      "shop_url": "/store?app=enterprise-stack-pro-reasoning",
       "openaw_app": "aithermesh",
       "tags": [
         "enterprise",
@@ -473,7 +473,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/configure?sku=enterprise-stack-full",
+      "shop_url": "/store?app=enterprise-stack-full",
       "openaw_app": "aithermesh",
       "tags": [
         "enterprise",
@@ -508,7 +508,7 @@
         "tunnel_pro_monthly"
       ],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/?sku=tunnel_pro_monthly",
+      "shop_url": "/store?app=tunnel_pro_monthly",
       "openaw_app": "aithermesh",
       "tags": [
         "tunnel",
@@ -530,7 +530,7 @@
       "interval": "free",
       "entitlements": [],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/community-feedback",
+      "shop_url": "/store?app=community-feedback",
       "openaw_app": "wesyn",
       "tags": []
     },
@@ -547,7 +547,7 @@
       "interval": "free",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/shop/community-relay",
+      "shop_url": "/store?app=community-relay",
       "openaw_app": "aithermesh",
       "tags": []
     },
@@ -564,7 +564,7 @@
       "interval": "free",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/shop/community-forums",
+      "shop_url": "/store?app=community-forums",
       "openaw_app": "wesyn",
       "tags": []
     },
@@ -581,7 +581,7 @@
       "interval": "free",
       "entitlements": [],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/community-awflow",
+      "shop_url": "/store?app=community-awflow",
       "openaw_app": "wesyn",
       "tags": []
     },
@@ -600,7 +600,7 @@
         "toolpack.site-builder"
       ],
       "owner_agent": "lyra",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.site-builder",
+      "shop_url": "/store?app=toolpack.site-builder",
       "openaw_app": "awpack",
       "tags": [
         "website",
@@ -626,7 +626,7 @@
         "agent.aither"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.aither",
+      "shop_url": "/store?app=agent.aither",
       "openaw_app": "aitheros",
       "tags": [
         "orchestrator",
@@ -651,7 +651,7 @@
         "agent.argus"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.argus",
+      "shop_url": "/store?app=agent.argus",
       "openaw_app": "aitheros",
       "tags": [
         "intelligence",
@@ -676,7 +676,7 @@
         "agent.athena"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.athena",
+      "shop_url": "/store?app=agent.athena",
       "openaw_app": "aitheros",
       "tags": [
         "security",
@@ -701,7 +701,7 @@
         "agent.atlas"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.atlas",
+      "shop_url": "/store?app=agent.atlas",
       "openaw_app": "aitheros",
       "tags": [
         "infra",
@@ -726,7 +726,7 @@
         "agent.chelle"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.chelle",
+      "shop_url": "/store?app=agent.chelle",
       "openaw_app": "aitheros",
       "tags": [
         "concierge",
@@ -751,7 +751,7 @@
         "agent.demiurge"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.demiurge",
+      "shop_url": "/store?app=agent.demiurge",
       "openaw_app": "forge-ide",
       "tags": [
         "code",
@@ -776,7 +776,7 @@
         "agent.gargbot"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.gargbot",
+      "shop_url": "/store?app=agent.gargbot",
       "openaw_app": "aitheros",
       "tags": [
         "knowledge",
@@ -801,7 +801,7 @@
         "agent.hera"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.hera",
+      "shop_url": "/store?app=agent.hera",
       "openaw_app": "aitheros",
       "tags": [
         "marketing",
@@ -827,7 +827,7 @@
         "agent.hermes"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.hermes",
+      "shop_url": "/store?app=agent.hermes",
       "openaw_app": "aitheros",
       "tags": [
         "gateway",
@@ -851,7 +851,7 @@
         "agent.hydra"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.hydra",
+      "shop_url": "/store?app=agent.hydra",
       "openaw_app": "aitheros",
       "tags": [
         "code",
@@ -876,7 +876,7 @@
         "agent.iris"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.iris",
+      "shop_url": "/store?app=agent.iris",
       "openaw_app": "media-forge",
       "tags": [
         "creative",
@@ -902,7 +902,7 @@
         "agent.lyra"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.lyra",
+      "shop_url": "/store?app=agent.lyra",
       "openaw_app": "aithersearch",
       "tags": [
         "research",
@@ -927,7 +927,7 @@
         "agent.morgana"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.morgana",
+      "shop_url": "/store?app=agent.morgana",
       "openaw_app": "aitheros",
       "tags": [
         "security",
@@ -952,7 +952,7 @@
         "agent.mrrobot"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.mrrobot",
+      "shop_url": "/store?app=agent.mrrobot",
       "openaw_app": "aitheros",
       "tags": [
         "security",
@@ -977,7 +977,7 @@
         "agent.nimue"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.nimue",
+      "shop_url": "/store?app=agent.nimue",
       "openaw_app": "aitheros",
       "tags": [
         "frontend",
@@ -1002,7 +1002,7 @@
         "agent.plutus"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.plutus",
+      "shop_url": "/store?app=plutus",
       "openaw_app": "plutus",
       "tags": [
         "finance",
@@ -1028,7 +1028,7 @@
         "agent.prometheus"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.prometheus",
+      "shop_url": "/store?app=agent.prometheus",
       "openaw_app": "prometheus",
       "tags": [
         "simulation",
@@ -1052,7 +1052,7 @@
         "agent.prospero"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.prospero",
+      "shop_url": "/store?app=agent.prospero",
       "openaw_app": "aitheros",
       "tags": [
         "sales",
@@ -1078,7 +1078,7 @@
         "agent.themis"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.themis",
+      "shop_url": "/store?app=agent.themis",
       "openaw_app": "aitheros",
       "tags": [
         "governance",
@@ -1102,7 +1102,7 @@
         "agent.vera"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.vera",
+      "shop_url": "/store?app=agent.vera",
       "openaw_app": "aitheros",
       "tags": [
         "documentation",
@@ -1126,7 +1126,7 @@
         "agent.viviane"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent.viviane",
+      "shop_url": "/store?app=agent.viviane",
       "openaw_app": "aithersearch",
       "tags": [
         "knowledge",
@@ -1150,7 +1150,7 @@
         "bundle.business-pilot"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/?sku=bundle.business-pilot",
+      "shop_url": "/store?app=bundle.business-pilot",
       "openaw_app": "plutus",
       "tags": [
         "premium",
@@ -1173,7 +1173,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/configure?sku=bundle.creator-stack",
+      "shop_url": "/store?app=bundle.creator-stack",
       "openaw_app": "eusyra",
       "tags": [
         "creator-stack",
@@ -1200,7 +1200,7 @@
         "bundle.devops-complete"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/?sku=bundle.devops-complete",
+      "shop_url": "/store?app=bundle.devops-complete",
       "openaw_app": "aitheros",
       "tags": [
         "premium",
@@ -1225,7 +1225,7 @@
         "bundle.research-engine"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/?sku=bundle.research-engine",
+      "shop_url": "/store?app=bundle.research-engine",
       "openaw_app": "aithersearch",
       "tags": [
         "premium",
@@ -1249,7 +1249,7 @@
         "bundle.security-suite"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/?sku=bundle.security-suite",
+      "shop_url": "/store?app=bundle.security-suite",
       "openaw_app": "aitheros",
       "tags": [
         "premium",
@@ -1279,7 +1279,7 @@
         "bundle.smb-field-kit"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/?sku=bundle.smb-field-kit",
+      "shop_url": "/store?app=bundle.smb-field-kit",
       "openaw_app": "aitheros",
       "tags": [
         "premium",
@@ -1305,7 +1305,7 @@
         "bundle.training-complete"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/?sku=bundle.training-complete",
+      "shop_url": "/store?app=bundle.training-complete",
       "openaw_app": "awnode",
       "tags": [
         "premium",
@@ -1330,7 +1330,7 @@
         "collection.elementals"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/?sku=collection.elementals",
+      "shop_url": "/store?app=collection.elementals",
       "openaw_app": "aitheros",
       "tags": [
         "collection",
@@ -1353,7 +1353,7 @@
         "collection.knights-of-the-round"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/?sku=collection.knights-of-the-round",
+      "shop_url": "/store?app=collection.knights-of-the-round",
       "openaw_app": "aitheros",
       "tags": [
         "collection",
@@ -1377,7 +1377,7 @@
         "collection.seven-sins"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/?sku=collection.seven-sins",
+      "shop_url": "/store?app=collection.seven-sins",
       "openaw_app": "aitheros",
       "tags": [
         "collection",
@@ -1400,7 +1400,7 @@
         "appliance.entry"
       ],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/?sku=appliance.entry",
+      "shop_url": "/store?app=appliance.entry",
       "openaw_app": "aithermesh",
       "tags": [
         "appliance",
@@ -1427,7 +1427,7 @@
         "appliance.full"
       ],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/?sku=appliance.full",
+      "shop_url": "/store?app=appliance.full",
       "openaw_app": "aithermesh",
       "tags": [
         "appliance",
@@ -1454,7 +1454,7 @@
         "appliance.lite"
       ],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/?sku=appliance.lite",
+      "shop_url": "/store?app=appliance.lite",
       "openaw_app": "aithermesh",
       "tags": [
         "appliance",
@@ -1480,7 +1480,7 @@
         "appliance.pro"
       ],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/?sku=appliance.pro",
+      "shop_url": "/store?app=appliance.pro",
       "openaw_app": "aithermesh",
       "tags": [
         "appliance",
@@ -1508,7 +1508,7 @@
         "appliance.pro-reasoning"
       ],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/?sku=appliance.pro-reasoning",
+      "shop_url": "/store?app=appliance.pro-reasoning",
       "openaw_app": "aithermesh",
       "tags": [
         "appliance",
@@ -1537,7 +1537,7 @@
         "appliance.sovereign-byo"
       ],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/?sku=appliance.sovereign-byo",
+      "shop_url": "/store?app=appliance.sovereign-byo",
       "openaw_app": "awnix",
       "tags": [
         "appliance",
@@ -1568,7 +1568,7 @@
         "agent_dedicated_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=agent_dedicated_monthly",
+      "shop_url": "/store?app=agent_dedicated_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -1596,7 +1596,7 @@
         "bastion_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=bastion_enterprise_monthly",
+      "shop_url": "/store?app=bastion_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -1622,7 +1622,7 @@
         "bastion_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=bastion_monthly",
+      "shop_url": "/store?app=bastion_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -1649,7 +1649,7 @@
         "ca_business_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=ca_business_monthly",
+      "shop_url": "/store?app=ca_business_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -1678,7 +1678,7 @@
         "ca_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=ca_enterprise_monthly",
+      "shop_url": "/store?app=ca_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -1705,7 +1705,7 @@
         "ca_selfhosted_license"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=ca_selfhosted_license",
+      "shop_url": "/store?app=ca_selfhosted_license",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -1731,7 +1731,7 @@
         "ca_starter_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=ca_starter_monthly",
+      "shop_url": "/store?app=ca_starter_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -1757,7 +1757,7 @@
         "canvas_seat_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=canvas_seat_monthly",
+      "shop_url": "/store?app=canvas_seat_monthly",
       "openaw_app": "aithercanvas",
       "tags": [
         "managed",
@@ -1786,7 +1786,7 @@
         "capture_pro_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=capture_pro_monthly",
+      "shop_url": "/store?app=capture_pro_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -1814,7 +1814,7 @@
         "chaos_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=chaos_enterprise_monthly",
+      "shop_url": "/store?app=chaos_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -1840,7 +1840,7 @@
         "chaos_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=chaos_monthly",
+      "shop_url": "/store?app=chaos_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -1867,7 +1867,7 @@
         "comfyui_dedicated_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=comfyui_dedicated_monthly",
+      "shop_url": "/store?app=comfyui_dedicated_monthly",
       "openaw_app": "media-forge",
       "tags": [
         "managed",
@@ -1897,7 +1897,7 @@
         "commerce_business_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=commerce_business_monthly",
+      "shop_url": "/store?app=commerce_business_monthly",
       "openaw_app": "aithershop",
       "tags": [
         "managed",
@@ -1930,7 +1930,7 @@
         "commerce_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=commerce_enterprise_monthly",
+      "shop_url": "/store?app=commerce_enterprise_monthly",
       "openaw_app": "aithershop",
       "tags": [
         "managed",
@@ -1957,7 +1957,7 @@
         "commerce_starter_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/shop/commerce-starter-monthly",
+      "shop_url": "/store?app=commerce-starter",
       "openaw_app": "aithershop",
       "tags": [
         "managed",
@@ -1986,7 +1986,7 @@
         "comms_hub_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=comms_hub_enterprise_monthly",
+      "shop_url": "/store?app=comms_hub_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2013,7 +2013,7 @@
         "comms_hub_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=comms_hub_monthly",
+      "shop_url": "/store?app=comms_hub_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2036,7 +2036,7 @@
         "deepresearch_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=deepresearch_monthly",
+      "shop_url": "/store?app=deepresearch_monthly",
       "openaw_app": "deep-research",
       "tags": [
         "managed",
@@ -2063,7 +2063,7 @@
         "directory_business_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=directory_business_monthly",
+      "shop_url": "/store?app=directory_business_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2088,7 +2088,7 @@
         "directory_starter_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=directory_starter_monthly",
+      "shop_url": "/store?app=directory_starter_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2117,7 +2117,7 @@
         "expeditions_scale_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=expeditions_scale_monthly",
+      "shop_url": "/store?app=expeditions_scale_monthly",
       "openaw_app": "awnode",
       "tags": [
         "expeditions",
@@ -2146,7 +2146,7 @@
         "expeditions_solo_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=expeditions_solo_monthly",
+      "shop_url": "/store?app=expeditions_solo_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "expeditions",
@@ -2175,7 +2175,7 @@
         "expeditions_team_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=expeditions_team_monthly",
+      "shop_url": "/store?app=expeditions_team_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "expeditions",
@@ -2206,7 +2206,7 @@
         "firewall_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=firewall_enterprise_monthly",
+      "shop_url": "/store?app=firewall_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2232,7 +2232,7 @@
         "firewall_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=firewall_monthly",
+      "shop_url": "/store?app=firewall_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2259,7 +2259,7 @@
         "gpu_reserved_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=gpu_reserved_monthly",
+      "shop_url": "/store?app=gpu_reserved_monthly",
       "openaw_app": "awnode",
       "tags": [
         "managed",
@@ -2294,7 +2294,7 @@
         "grid_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=grid_enterprise_monthly",
+      "shop_url": "/store?app=grid_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2324,7 +2324,7 @@
         "grid_pro_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=grid_pro_monthly",
+      "shop_url": "/store?app=grid_pro_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2357,7 +2357,7 @@
         "gtm_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=gtm_enterprise_monthly",
+      "shop_url": "/store?app=gtm_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "gtm",
@@ -2388,7 +2388,7 @@
         "gtm_essential_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=gtm_essential_monthly",
+      "shop_url": "/store?app=gtm_essential_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "gtm",
@@ -2420,7 +2420,7 @@
         "gtm_pro_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=gtm_pro_monthly",
+      "shop_url": "/store?app=gtm_pro_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "gtm",
@@ -2456,7 +2456,7 @@
         "gtm_sovereign_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=gtm_sovereign_monthly",
+      "shop_url": "/store?app=gtm_sovereign_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "gtm",
@@ -2486,7 +2486,7 @@
         "guard_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=guard_enterprise_monthly",
+      "shop_url": "/store?app=guard_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2511,7 +2511,7 @@
         "guard_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=guard_monthly",
+      "shop_url": "/store?app=guard_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2540,7 +2540,7 @@
         "identity_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=identity_enterprise_monthly",
+      "shop_url": "/store?app=identity_enterprise_monthly",
       "openaw_app": "forge-ide",
       "tags": [
         "managed",
@@ -2566,7 +2566,7 @@
         "identity_starter_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=identity_starter_monthly",
+      "shop_url": "/store?app=identity_starter_monthly",
       "openaw_app": "forge-ide",
       "tags": [
         "managed",
@@ -2594,7 +2594,7 @@
         "inspector_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=inspector_enterprise_monthly",
+      "shop_url": "/store?app=inspector_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2620,7 +2620,7 @@
         "inspector_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=inspector_monthly",
+      "shop_url": "/store?app=inspector_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2649,7 +2649,7 @@
         "intelligence_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=intelligence_enterprise_monthly",
+      "shop_url": "/store?app=intelligence_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2676,7 +2676,7 @@
         "intelligence_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=intelligence_monthly",
+      "shop_url": "/store?app=intelligence_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2702,7 +2702,7 @@
         "jgames_starter_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=jgames_starter_monthly",
+      "shop_url": "/store?app=jgames_starter_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "jgames",
@@ -2732,7 +2732,7 @@
         "mail_business_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=mail_business_monthly",
+      "shop_url": "/store?app=mail_business_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2758,7 +2758,7 @@
         "mail_starter_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=mail_starter_monthly",
+      "shop_url": "/store?app=mail_starter_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2790,7 +2790,7 @@
         "media_studio_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=media_studio_enterprise_monthly",
+      "shop_url": "/store?app=media_studio_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2820,7 +2820,7 @@
         "media_studio_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=media_studio_monthly",
+      "shop_url": "/store?app=media_studio_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2840,7 +2840,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=mediaforge_monthly",
+      "shop_url": "/store?app=mediaforge_monthly",
       "openaw_app": "media-forge",
       "tags": [
         "managed",
@@ -2866,7 +2866,7 @@
         "nanobrain_pro_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=nanobrain_pro_monthly",
+      "shop_url": "/store?app=nanobrain_pro_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2893,7 +2893,7 @@
         "nanobrain_team_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=nanobrain_team_monthly",
+      "shop_url": "/store?app=nanobrain_team_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2920,7 +2920,7 @@
         "roundtable_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=roundtable_enterprise_monthly",
+      "shop_url": "/store?app=roundtable_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2945,7 +2945,7 @@
         "roundtable_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=roundtable_monthly",
+      "shop_url": "/store?app=roundtable_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -2982,7 +2982,7 @@
         "secops_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=secops_enterprise_monthly",
+      "shop_url": "/store?app=secops_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3016,7 +3016,7 @@
         "secops_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=secops_monthly",
+      "shop_url": "/store?app=secops_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3052,7 +3052,7 @@
         "secstack_business_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=secstack_business_monthly",
+      "shop_url": "/store?app=secstack_business_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3091,7 +3091,7 @@
         "secstack_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=secstack_enterprise_monthly",
+      "shop_url": "/store?app=secstack_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3117,7 +3117,7 @@
         "secstack_selfhosted_license"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=secstack_selfhosted_license",
+      "shop_url": "/store?app=secstack_selfhosted_license",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3148,7 +3148,7 @@
         "secstack_starter_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=secstack_starter_monthly",
+      "shop_url": "/store?app=secstack_starter_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3177,7 +3177,7 @@
         "sentinel_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=sentinel_enterprise_monthly",
+      "shop_url": "/store?app=sentinel_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3203,7 +3203,7 @@
         "sentinel_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=sentinel_monthly",
+      "shop_url": "/store?app=sentinel_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3231,7 +3231,7 @@
         "sentry_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=sentry_enterprise_monthly",
+      "shop_url": "/store?app=sentry_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3257,7 +3257,7 @@
         "sentry_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=sentry_monthly",
+      "shop_url": "/store?app=sentry_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3287,7 +3287,7 @@
         "service.grid"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=service.grid",
+      "shop_url": "/store?app=service.grid",
       "openaw_app": "awnode",
       "tags": [
         "distributed",
@@ -3317,7 +3317,7 @@
         "service.strata"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=service.strata",
+      "shop_url": "/store?app=service.strata",
       "openaw_app": "aithermesh",
       "tags": [
         "storage",
@@ -3343,7 +3343,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.deploy.airgapped",
+      "shop_url": "/store?app=services.deploy.airgapped",
       "openaw_app": "aitheros",
       "tags": [
         "deployment",
@@ -3367,7 +3367,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.deploy.enterprise",
+      "shop_url": "/store?app=services.deploy.enterprise",
       "openaw_app": "aitheros",
       "tags": [
         "deployment",
@@ -3389,7 +3389,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.deploy.guided",
+      "shop_url": "/store?app=services.deploy.guided",
       "openaw_app": "forge-ide",
       "tags": [
         "deployment",
@@ -3410,7 +3410,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.deploy.standard",
+      "shop_url": "/store?app=services.deploy.standard",
       "openaw_app": "aitheros",
       "tags": [
         "deployment",
@@ -3431,7 +3431,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.dev.day",
+      "shop_url": "/store?app=services.dev.day",
       "openaw_app": "aitheros",
       "tags": [
         "development",
@@ -3452,7 +3452,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.dev.retainer",
+      "shop_url": "/store?app=services.dev.retainer",
       "openaw_app": "aitheros",
       "tags": [
         "development",
@@ -3473,7 +3473,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.dev.sprint",
+      "shop_url": "/store?app=services.dev.sprint",
       "openaw_app": "aitheros",
       "tags": [
         "development",
@@ -3494,7 +3494,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.hw.compact-gpu",
+      "shop_url": "/store?app=services.hw.compact-gpu",
       "openaw_app": "awnix",
       "tags": [
         "hardware",
@@ -3518,7 +3518,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.hw.edge",
+      "shop_url": "/store?app=services.hw.edge",
       "openaw_app": "awnix",
       "tags": [
         "hardware",
@@ -3540,7 +3540,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.hw.hosted",
+      "shop_url": "/store?app=services.hw.hosted",
       "openaw_app": "awnix",
       "tags": [
         "hardware",
@@ -3564,7 +3564,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.hw.rack",
+      "shop_url": "/store?app=services.hw.rack",
       "openaw_app": "awnix",
       "tags": [
         "hardware",
@@ -3588,7 +3588,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.hw.server",
+      "shop_url": "/store?app=services.hw.server",
       "openaw_app": "awnix",
       "tags": [
         "hardware",
@@ -3612,7 +3612,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.hw.spark-128",
+      "shop_url": "/store?app=services.hw.spark-128",
       "openaw_app": "awnix",
       "tags": [
         "hardware",
@@ -3637,7 +3637,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.hw.starter-gpu",
+      "shop_url": "/store?app=services.hw.starter-gpu",
       "openaw_app": "awnix",
       "tags": [
         "hardware",
@@ -3661,7 +3661,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.hw.unified-128",
+      "shop_url": "/store?app=services.hw.unified-128",
       "openaw_app": "awnix",
       "tags": [
         "hardware",
@@ -3685,7 +3685,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.hw.workstation",
+      "shop_url": "/store?app=services.hw.workstation",
       "openaw_app": "awnix",
       "tags": [
         "hardware",
@@ -3709,7 +3709,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.support.business",
+      "shop_url": "/store?app=services.support.business",
       "openaw_app": "aitheros",
       "tags": [
         "support",
@@ -3730,7 +3730,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.support.enterprise",
+      "shop_url": "/store?app=services.support.enterprise",
       "openaw_app": "aitheros",
       "tags": [
         "support",
@@ -3752,7 +3752,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=services.support.mission-critical",
+      "shop_url": "/store?app=services.support.mission-critical",
       "openaw_app": "aitheros",
       "tags": [
         "support",
@@ -3787,7 +3787,7 @@
         "shop_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=shop_enterprise_monthly",
+      "shop_url": "/store?app=shop_enterprise_monthly",
       "openaw_app": "aithershop",
       "tags": [
         "managed",
@@ -3816,7 +3816,7 @@
         "shop_professional_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=shop_professional_monthly",
+      "shop_url": "/store?app=shop_professional_monthly",
       "openaw_app": "aithershop",
       "tags": [
         "managed",
@@ -3843,7 +3843,7 @@
         "shop_starter_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=shop_starter_monthly",
+      "shop_url": "/store?app=shop_starter_monthly",
       "openaw_app": "aithershop",
       "tags": [
         "managed",
@@ -3870,7 +3870,7 @@
         "sovereign_license"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=sovereign_license",
+      "shop_url": "/store?app=sovereign_license",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3896,7 +3896,7 @@
         "sprite_family_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=sprite_family_monthly",
+      "shop_url": "/store?app=sprite_family_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3920,7 +3920,7 @@
         "sprite_plus_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=sprite_plus_monthly",
+      "shop_url": "/store?app=sprite_plus_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3947,7 +3947,7 @@
         "strata_business_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=strata_business_monthly",
+      "shop_url": "/store?app=strata_business_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3972,7 +3972,7 @@
         "strata_pro_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=strata_pro_monthly",
+      "shop_url": "/store?app=strata_pro_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -3995,7 +3995,7 @@
         "taxdesk_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=taxdesk_monthly",
+      "shop_url": "/store?app=taxdesk",
       "openaw_app": "taxdesk",
       "tags": [
         "managed",
@@ -4018,7 +4018,7 @@
         "themis_legal_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=themis_legal_monthly",
+      "shop_url": "/store?app=themis_legal_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -4046,7 +4046,7 @@
         "threatguard_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=threatguard_enterprise_monthly",
+      "shop_url": "/store?app=threatguard_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -4072,7 +4072,7 @@
         "threatguard_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=threatguard_monthly",
+      "shop_url": "/store?app=threatguard_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -4100,7 +4100,7 @@
         "training_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=training_enterprise_monthly",
+      "shop_url": "/store?app=training_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -4126,7 +4126,7 @@
         "training_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=training_monthly",
+      "shop_url": "/store?app=training_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "managed",
@@ -4156,7 +4156,7 @@
         "voice_vision_enterprise_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=voice_vision_enterprise_monthly",
+      "shop_url": "/store?app=voice_vision_enterprise_monthly",
       "openaw_app": "media-forge",
       "tags": [
         "managed",
@@ -4184,7 +4184,7 @@
         "voice_vision_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/?sku=voice_vision_monthly",
+      "shop_url": "/store?app=voice_vision_monthly",
       "openaw_app": "media-forge",
       "tags": [
         "managed",
@@ -4208,7 +4208,7 @@
         "esign_envelope_pack_50_onetime"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=esign_envelope_pack_50_onetime",
+      "shop_url": "/store?app=esign_envelope_pack_50_onetime",
       "openaw_app": "awpack",
       "tags": [
         "managed",
@@ -4231,7 +4231,7 @@
         "fleet-slot-1"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=fleet-slot-1",
+      "shop_url": "/store?app=fleet-slot-1",
       "openaw_app": "aitheros",
       "tags": [
         "fleet",
@@ -4257,7 +4257,7 @@
         "agent-slot-twin"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=agent-slot-twin",
+      "shop_url": "/store?app=agent-slot-twin",
       "openaw_app": "aitheros",
       "tags": [
         "fleet",
@@ -4283,7 +4283,7 @@
         "image_pack_1k"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=image_pack_1k",
+      "shop_url": "/store?app=image_pack_1k",
       "openaw_app": "media-forge",
       "tags": [
         "managed",
@@ -4307,7 +4307,7 @@
         "image_pack_5k"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=image_pack_5k",
+      "shop_url": "/store?app=image_pack_5k",
       "openaw_app": "media-forge",
       "tags": [
         "managed",
@@ -4342,7 +4342,7 @@
         "infra.grid-distributed"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=infra.grid-distributed",
+      "shop_url": "/store?app=infra.grid-distributed",
       "openaw_app": "wesyn",
       "tags": [
         "grid",
@@ -4370,7 +4370,7 @@
         "mcpserver.secure-crm"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=mcpserver.secure-crm",
+      "shop_url": "/store?app=mcpserver.secure-crm",
       "openaw_app": "aitheros",
       "tags": [
         "mcp",
@@ -4394,7 +4394,7 @@
         "mcpserver.secure-files"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=mcpserver.secure-files",
+      "shop_url": "/store?app=mcpserver.secure-files",
       "openaw_app": "aitheros",
       "tags": [
         "mcp",
@@ -4417,7 +4417,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/configure?sku=product.media-vpn",
+      "shop_url": "/store?app=product.media-vpn",
       "openaw_app": "aithermesh",
       "tags": [
         "vpn",
@@ -4442,7 +4442,7 @@
         "product.white-label-shop"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=product.white-label-shop",
+      "shop_url": "/store?app=product.white-label-shop",
       "openaw_app": "aithershop",
       "tags": [
         "commerce",
@@ -4468,7 +4468,7 @@
         "secure-mcp-hosting"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=secure-mcp-hosting",
+      "shop_url": "/store?app=secure-mcp-hosting",
       "openaw_app": "aithermesh",
       "tags": [
         "mcp",
@@ -4495,7 +4495,7 @@
         "skillpack.agent-mgmt"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=skillpack.agent-mgmt",
+      "shop_url": "/store?app=skillpack.agent-mgmt",
       "openaw_app": "awpack",
       "tags": [
         "skills",
@@ -4519,7 +4519,7 @@
         "skillpack.business-ops"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=skillpack.business-ops",
+      "shop_url": "/store?app=skillpack.business-ops",
       "openaw_app": "awpack",
       "tags": [
         "skills",
@@ -4543,7 +4543,7 @@
         "skillpack.code-craft"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=skillpack.code-craft",
+      "shop_url": "/store?app=skillpack.code-craft",
       "openaw_app": "awpack",
       "tags": [
         "skills",
@@ -4568,7 +4568,7 @@
         "skillpack.content-marketing"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=skillpack.content-marketing",
+      "shop_url": "/store?app=skillpack.content-marketing",
       "openaw_app": "wesyn",
       "tags": [
         "skills",
@@ -4593,7 +4593,7 @@
         "skillpack.creative"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=skillpack.creative",
+      "shop_url": "/store?app=skillpack.creative",
       "openaw_app": "media-forge",
       "tags": [
         "skills",
@@ -4618,7 +4618,7 @@
         "skillpack.data-integration"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=skillpack.data-integration",
+      "shop_url": "/store?app=skillpack.data-integration",
       "openaw_app": "awpack",
       "tags": [
         "skills",
@@ -4643,7 +4643,7 @@
         "skillpack.devops"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=skillpack.devops",
+      "shop_url": "/store?app=skillpack.devops",
       "openaw_app": "awpack",
       "tags": [
         "skills",
@@ -4668,7 +4668,7 @@
         "skillpack.security"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=skillpack.security",
+      "shop_url": "/store?app=skillpack.security",
       "openaw_app": "awpack",
       "tags": [
         "skills",
@@ -4692,7 +4692,7 @@
         "skillpack.web-dev"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=skillpack.web-dev",
+      "shop_url": "/store?app=skillpack.web-dev",
       "openaw_app": "awpack",
       "tags": [
         "skills",
@@ -4717,7 +4717,7 @@
         "toolpack.ai-engine"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.ai-engine",
+      "shop_url": "/store?app=toolpack.ai-engine",
       "openaw_app": "awpack",
       "tags": [
         "ai",
@@ -4742,7 +4742,7 @@
         "toolpack.aitherbrain"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.aitherbrain",
+      "shop_url": "/store?app=toolpack.aitherbrain",
       "openaw_app": "aithersearch",
       "tags": [
         "knowledge",
@@ -4769,7 +4769,7 @@
         "toolpack.aitherpilot"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.aitherpilot",
+      "shop_url": "/store?app=toolpack.aitherpilot",
       "openaw_app": "aitherbrowser",
       "tags": [
         "computer-use",
@@ -4794,7 +4794,7 @@
         "toolpack.analytics"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.analytics",
+      "shop_url": "/store?app=toolpack.analytics",
       "openaw_app": "awpack",
       "tags": [
         "analytics",
@@ -4817,7 +4817,7 @@
         "toolpack.app-builder"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.app-builder",
+      "shop_url": "/store?app=toolpack.app-builder",
       "openaw_app": "awpack",
       "tags": [
         "appforge",
@@ -4841,7 +4841,7 @@
         "toolpack.business-ops"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.business-ops",
+      "shop_url": "/store?app=toolpack.business-ops",
       "openaw_app": "awpack",
       "tags": [
         "business",
@@ -4865,7 +4865,7 @@
         "toolpack.canvas-studio"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.canvas-studio",
+      "shop_url": "/store?app=toolpack.canvas-studio",
       "openaw_app": "media-forge",
       "tags": [
         "creative",
@@ -4891,7 +4891,7 @@
         "toolpack.cloudflare-dns"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.cloudflare-dns",
+      "shop_url": "/store?app=toolpack.cloudflare-dns",
       "openaw_app": "awpack",
       "tags": [
         "cloudflare",
@@ -4916,7 +4916,7 @@
         "toolpack.cms"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.cms",
+      "shop_url": "/store?app=toolpack.cms",
       "openaw_app": "awnix",
       "tags": [
         "cms",
@@ -4944,7 +4944,7 @@
         "toolpack.code-intelligence"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.code-intelligence",
+      "shop_url": "/store?app=toolpack.code-intelligence",
       "openaw_app": "aithersearch",
       "tags": [
         "code",
@@ -4969,7 +4969,7 @@
         "toolpack.commerce"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.commerce",
+      "shop_url": "/store?app=toolpack.commerce",
       "openaw_app": "aithershop",
       "tags": [
         "commerce",
@@ -4993,7 +4993,7 @@
         "toolpack.communication"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.communication",
+      "shop_url": "/store?app=toolpack.communication",
       "openaw_app": "awpack",
       "tags": [
         "email",
@@ -5018,7 +5018,7 @@
         "toolpack.content-social"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.content-social",
+      "shop_url": "/store?app=toolpack.content-social",
       "openaw_app": "wesyn",
       "tags": [
         "content",
@@ -5043,7 +5043,7 @@
         "toolpack.deck-studio"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.deck-studio",
+      "shop_url": "/store?app=toolpack.deck-studio",
       "openaw_app": "awpack",
       "tags": [
         "decks",
@@ -5067,7 +5067,7 @@
         "toolpack.deep-research"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.deep-research",
+      "shop_url": "/store?app=toolpack.deep-research",
       "openaw_app": "deep-research",
       "tags": [
         "research",
@@ -5093,7 +5093,7 @@
         "toolpack.dgx-fleet"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.dgx-fleet",
+      "shop_url": "/store?app=toolpack.dgx-fleet",
       "openaw_app": "awnode",
       "tags": [
         "dgx",
@@ -5118,7 +5118,7 @@
         "toolpack.forge-dispatch"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.forge-dispatch",
+      "shop_url": "/store?app=toolpack.forge-dispatch",
       "openaw_app": "awpack",
       "tags": [
         "agents",
@@ -5142,7 +5142,7 @@
         "toolpack.formbridge"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.formbridge",
+      "shop_url": "/store?app=toolpack.formbridge",
       "openaw_app": "awpack",
       "tags": [
         "forms",
@@ -5169,7 +5169,7 @@
         "toolpack.gaming-3d"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.gaming-3d",
+      "shop_url": "/store?app=toolpack.gaming-3d",
       "openaw_app": "media-forge",
       "tags": [
         "3d",
@@ -5195,7 +5195,7 @@
         "toolpack.git-github"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.git-github",
+      "shop_url": "/store?app=toolpack.git-github",
       "openaw_app": "forge-ide",
       "tags": [
         "git",
@@ -5219,7 +5219,7 @@
         "toolpack.gpu-cluster-infrastructure"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.gpu-cluster-infrastructure",
+      "shop_url": "/store?app=toolpack.gpu-cluster-infrastructure",
       "openaw_app": "awnode",
       "tags": [
         "gpu",
@@ -5246,7 +5246,7 @@
         "toolpack.gpu-training"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.gpu-training",
+      "shop_url": "/store?app=toolpack.gpu-training",
       "openaw_app": "awnode",
       "tags": [
         "gpu",
@@ -5271,7 +5271,7 @@
         "toolpack.image-gen"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.image-gen",
+      "shop_url": "/store?app=toolpack.image-gen",
       "openaw_app": "media-forge",
       "tags": [
         "creative",
@@ -5293,7 +5293,7 @@
         "toolpack.infra-ops"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.infra-ops",
+      "shop_url": "/store?app=toolpack.infra-ops",
       "openaw_app": "awpack",
       "tags": [
         "infra",
@@ -5317,7 +5317,7 @@
         "toolpack.knowledge-rag"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.knowledge-rag",
+      "shop_url": "/store?app=toolpack.knowledge-rag",
       "openaw_app": "aithersearch",
       "tags": [
         "knowledge",
@@ -5342,7 +5342,7 @@
         "toolpack.lyra-wiki"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.lyra-wiki",
+      "shop_url": "/store?app=toolpack.lyra-wiki",
       "openaw_app": "awpack",
       "tags": [
         "wiki",
@@ -5367,7 +5367,7 @@
         "toolpack.observability"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.observability",
+      "shop_url": "/store?app=toolpack.observability",
       "openaw_app": "awpack",
       "tags": [
         "monitoring",
@@ -5391,7 +5391,7 @@
         "toolpack.platform-admin"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.platform-admin",
+      "shop_url": "/store?app=toolpack.platform-admin",
       "openaw_app": "awpack",
       "tags": [
         "admin",
@@ -5416,7 +5416,7 @@
         "toolpack.roboflow"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.roboflow",
+      "shop_url": "/store?app=toolpack.roboflow",
       "openaw_app": "media-forge",
       "tags": [
         "computer-vision",
@@ -5442,7 +5442,7 @@
         "toolpack.security-scan"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.security-scan",
+      "shop_url": "/store?app=toolpack.security-scan",
       "openaw_app": "awpack",
       "tags": [
         "security",
@@ -5465,7 +5465,7 @@
         "toolpack.structuredml"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.structuredml",
+      "shop_url": "/store?app=toolpack.structuredml",
       "openaw_app": "awpack",
       "tags": [
         "ml",
@@ -5491,7 +5491,7 @@
         "toolpack.swarm-engine"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.swarm-engine",
+      "shop_url": "/store?app=toolpack.swarm-engine",
       "openaw_app": "awpack",
       "tags": [
         "agents",
@@ -5517,7 +5517,7 @@
         "toolpack.taxdesk"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.taxdesk",
+      "shop_url": "/store?app=taxdesk",
       "openaw_app": "taxdesk",
       "tags": [
         "tax",
@@ -5543,7 +5543,7 @@
         "toolpack.teaser-forge"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.teaser-forge",
+      "shop_url": "/store?app=toolpack.teaser-forge",
       "openaw_app": "media-forge",
       "tags": [
         "video",
@@ -5570,7 +5570,7 @@
         "toolpack.themis-legal"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.themis-legal",
+      "shop_url": "/store?app=toolpack.themis-legal",
       "openaw_app": "awpack",
       "tags": [
         "legal",
@@ -5595,7 +5595,7 @@
         "toolpack.untether"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.untether",
+      "shop_url": "/store?app=toolpack.untether",
       "openaw_app": "awpack",
       "tags": [
         "crm",
@@ -5621,7 +5621,7 @@
         "toolpack.video-media"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.video-media",
+      "shop_url": "/store?app=toolpack.video-media",
       "openaw_app": "media-forge",
       "tags": [
         "video",
@@ -5645,7 +5645,7 @@
         "toolpack.video-studio"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.video-studio",
+      "shop_url": "/store?app=toolpack.video-studio",
       "openaw_app": "media-forge",
       "tags": [
         "video",
@@ -5670,7 +5670,7 @@
         "toolpack.voice-audio"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.voice-audio",
+      "shop_url": "/store?app=toolpack.voice-audio",
       "openaw_app": "media-forge",
       "tags": [
         "creative",
@@ -5693,7 +5693,7 @@
         "toolpack.workspace"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=toolpack.workspace",
+      "shop_url": "/store?app=toolpack.workspace",
       "openaw_app": "wesyn",
       "tags": [
         "workspace",
@@ -5717,7 +5717,7 @@
         "bundle.lyra-wiki"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/?sku=bundle.lyra-wiki",
+      "shop_url": "/store?app=bundle.lyra-wiki",
       "openaw_app": "aitheros",
       "tags": [
         "lyra",
@@ -5742,7 +5742,7 @@
         "awgym-solver"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=awgym-solver",
+      "shop_url": "/store?app=awgym-solver",
       "openaw_app": "awpack",
       "tags": [
         "awgym",
@@ -5767,7 +5767,7 @@
         "deep-research"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/deepresearch-lifetime",
+      "shop_url": "/store?app=deep-research-pro",
       "openaw_app": "deep-research",
       "tags": [
         "shop",
@@ -5789,7 +5789,7 @@
         "saga"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/shop/saga-lifetime",
+      "shop_url": "/store?app=saga-lifetime",
       "openaw_app": "forge-ide",
       "tags": [
         "shop",
@@ -5812,7 +5812,7 @@
         "saga_worldpack_cyber-feudalism"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/shop/saga-worldpack-cyber-feudalism",
+      "shop_url": "/store?app=saga-worldpack-cyber-feudalism",
       "openaw_app": "forge-ide",
       "tags": [
         "shop",
@@ -5835,7 +5835,7 @@
         "saga_worldpack_elysium"
       ],
       "owner_agent": "saga",
-      "shop_url": "https://shop.aitherium.com/shop/saga-worldpack-elysium",
+      "shop_url": "/store?app=saga-worldpack-elysium",
       "openaw_app": "forge-ide",
       "tags": [
         "shop",
@@ -5858,7 +5858,7 @@
         "agent_home_kit"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/agent-home-kit",
+      "shop_url": "/store?app=agent-home-kit",
       "openaw_app": "forge-ide",
       "tags": [
         "shop",
@@ -5883,7 +5883,7 @@
         "grokbot_power_pack"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/grokbot-power-pack",
+      "shop_url": "/store?app=grokbot-power-pack",
       "openaw_app": "forge-ide",
       "tags": [
         "shop",
@@ -5911,7 +5911,7 @@
         "grokbot_concierge_setup"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/shop/grokbot-concierge-setup",
+      "shop_url": "/store?app=grokbot-concierge-setup",
       "openaw_app": "aithershop",
       "tags": [
         "shop",
@@ -5937,7 +5937,7 @@
         "aither_studio_bundle"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=aither_studio_bundle",
+      "shop_url": "/store?app=aither_studio_bundle",
       "openaw_app": "aithershop",
       "tags": [
         "shop",
@@ -5959,7 +5959,7 @@
         "credits_10"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/credits-10",
+      "shop_url": "/store?app=credits-10",
       "openaw_app": "aithershop",
       "tags": [
         "shop",
@@ -5981,7 +5981,7 @@
         "credits_25"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/credits-25",
+      "shop_url": "/store?app=credits-25",
       "openaw_app": "aithershop",
       "tags": [
         "shop",
@@ -6003,7 +6003,7 @@
         "credits_50"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/credits-50",
+      "shop_url": "/store?app=credits-50",
       "openaw_app": "aithershop",
       "tags": [
         "shop",
@@ -6026,7 +6026,7 @@
         "iris_pro_monthly"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/iris-pro-monthly",
+      "shop_url": "/store?app=iris-pro-monthly",
       "openaw_app": "aithershop",
       "tags": [
         "shop",
@@ -6049,7 +6049,7 @@
         "aither_pass_monthly"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/aither-pass",
+      "shop_url": "/store?app=aither-pass",
       "openaw_app": "aithershop",
       "tags": [
         "shop",
@@ -6069,7 +6069,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "iris",
-      "shop_url": "https://shop.aitherium.com/shop/aither-and-the-fairies-pack",
+      "shop_url": "/store?app=aither-and-the-fairies-pack",
       "openaw_app": "eusyra",
       "tags": [
         "digital",
@@ -6092,7 +6092,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "iris",
-      "shop_url": "https://shop.aitherium.com/shop/aither-holiday-mini-pack",
+      "shop_url": "/store?app=aither-holiday-mini-pack",
       "openaw_app": "eusyra",
       "tags": [
         "digital",
@@ -6116,7 +6116,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "iris",
-      "shop_url": "https://shop.aitherium.com/shop/aither-social-media-pack",
+      "shop_url": "/store?app=aither-social-media-pack",
       "openaw_app": "eusyra",
       "tags": [
         "digital",
@@ -6140,7 +6140,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "iris",
-      "shop_url": "https://shop.aitherium.com/shop/silly-discord-dev-reactions",
+      "shop_url": "/store?app=silly-discord-dev-reactions",
       "openaw_app": "eusyra",
       "tags": [
         "digital",
@@ -6164,7 +6164,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "iris",
-      "shop_url": "https://shop.aitherium.com/shop/nixmas-content-pack-1",
+      "shop_url": "/store?app=nixmas-content-pack-1",
       "openaw_app": "eusyra",
       "tags": [
         "digital",
@@ -6188,7 +6188,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "iris",
-      "shop_url": "https://shop.aitherium.com/shop/revengineers-shinobi-pack",
+      "shop_url": "/store?app=revengineers-shinobi-pack",
       "openaw_app": "eusyra",
       "tags": [
         "digital",
@@ -6216,7 +6216,7 @@
         "world_studio_pro_monthly"
       ],
       "owner_agent": "iris",
-      "shop_url": "https://shop.aitherium.com/shop/world-studio-pro",
+      "shop_url": "/store?app=world-studio-pro",
       "openaw_app": "media-forge",
       "tags": [
         "subscriptions",
@@ -6247,7 +6247,7 @@
         "aither_fusion_pro_monthly"
       ],
       "owner_agent": "aither",
-      "shop_url": "https://shop.aitherium.com/shop/aither-fusion-pro",
+      "shop_url": "/store?app=aither-fusion-pro",
       "openaw_app": "aithershop",
       "tags": [
         "subscriptions",
@@ -6275,7 +6275,7 @@
         "aither_company_subworld_monthly"
       ],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/shop/company-subworld-smb",
+      "shop_url": "/store?app=company-subworld-smb",
       "openaw_app": "prometheus",
       "tags": [
         "subscriptions",
@@ -6298,7 +6298,7 @@
       "interval": "month",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/configure?sku=aither_appliance_managed_monthly",
+      "shop_url": "/store?app=aither_appliance_managed_monthly",
       "openaw_app": "awnix",
       "tags": [
         "enterprise",
@@ -6320,7 +6320,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/configure?sku=awzeal_qat_commercial_license",
+      "shop_url": "/store?app=awzeal_qat_commercial_license",
       "openaw_app": "aitheros",
       "tags": [
         "enterprise",
@@ -6345,7 +6345,7 @@
         "model_forge_sovereign"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/model-forge-sovereign",
+      "shop_url": "/store?app=model-forge-sovereign",
       "openaw_app": "aitheros",
       "tags": [
         "subscriptions",
@@ -6372,7 +6372,7 @@
         "model_forge_pro_monthly"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/model-forge-pro",
+      "shop_url": "/store?app=model-forge-pro",
       "openaw_app": "aithershop",
       "tags": [
         "subscriptions",
@@ -6395,7 +6395,7 @@
       "interval": "one_time",
       "entitlements": [],
       "owner_agent": "atlas",
-      "shop_url": "https://shop.aitherium.com/shop/premier-field-engineering",
+      "shop_url": "/store?app=premier-field-engineering",
       "openaw_app": "aitheros",
       "tags": [
         "services",
@@ -6421,7 +6421,7 @@
         "aithercore_custom_routed_expert_lora"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/aithercore-custom-routed-expert-lora",
+      "shop_url": "/store?app=aithercore-custom-routed-expert-lora",
       "openaw_app": "aithershop",
       "tags": [
         "tools",
@@ -6447,7 +6447,7 @@
         "custom_discord_sticker_pack"
       ],
       "owner_agent": "iris",
-      "shop_url": "https://shop.aitherium.com/shop/custom-discord-sticker-pack",
+      "shop_url": "/store?app=custom-discord-sticker-pack",
       "openaw_app": "eusyra",
       "tags": [
         "digital",
@@ -6473,7 +6473,7 @@
         "daydream"
       ],
       "owner_agent": "iris",
-      "shop_url": "https://shop.aitherium.com/shop/daydream",
+      "shop_url": "/store?app=daydream",
       "openaw_app": "forge-ide",
       "tags": [
         "digital",
@@ -6502,7 +6502,7 @@
         "aithermesh_failover"
       ],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/shop/uprizeos-enterprise",
+      "shop_url": "/store?app=uprizeos-enterprise",
       "openaw_app": "aithermesh",
       "tags": [
         "enterprise",
@@ -6528,7 +6528,7 @@
         "agent-home"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/homeos",
+      "shop_url": "/store?app=homeos",
       "openaw_app": "forge-ide",
       "tags": [
         "digital",
@@ -6556,7 +6556,7 @@
         "opencopilot_pro_monthly"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/opencopilot",
+      "shop_url": "/store?app=opencopilot",
       "openaw_app": "aitherbrowser",
       "tags": [
         "subscriptions",
@@ -6585,7 +6585,7 @@
         "aithercore_expert_factory_monthly"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/aithercore-expert-factory",
+      "shop_url": "/store?app=aithercore-expert-factory",
       "openaw_app": "aithershop",
       "tags": [
         "subscriptions",
@@ -6612,7 +6612,7 @@
         "awzeal_dedicated_lora_pool"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/shop/aithercore-expert-factory-enterprise",
+      "shop_url": "/store?app=aithercore-expert-factory-enterprise",
       "openaw_app": "aitheros",
       "tags": [
         "enterprise",
@@ -6638,7 +6638,7 @@
         "opencopilot_coding_free"
       ],
       "owner_agent": "aither",
-      "shop_url": "https://shop.aitherium.com/shop/opencopilot-coding-free",
+      "shop_url": "/store?app=opencopilot-coding-free",
       "openaw_app": "aitherbrowser",
       "tags": [
         "copilot",
@@ -6666,7 +6666,7 @@
         "copilot_plugin_deep_research"
       ],
       "owner_agent": "lyra",
-      "shop_url": "https://shop.aitherium.com/shop/copilot-plugin-deep-research",
+      "shop_url": "/store?app=copilot-plugin-deep-research",
       "openaw_app": "deep-research",
       "tags": [
         "copilot-plugin",
@@ -6694,7 +6694,7 @@
         "copilot_plugin_deep_research_onetime"
       ],
       "owner_agent": "lyra",
-      "shop_url": "https://shop.aitherium.com/?sku=copilot_plugin_deep_research_onetime",
+      "shop_url": "/store?app=copilot_plugin_deep_research_onetime",
       "openaw_app": "deep-research",
       "tags": [
         "copilot-plugin",
@@ -6720,7 +6720,7 @@
         "copilot_plugin_business_ops"
       ],
       "owner_agent": "prospero",
-      "shop_url": "https://shop.aitherium.com/shop/copilot-plugin-business-ops",
+      "shop_url": "/store?app=copilot-plugin-business-ops",
       "openaw_app": "aitherbrowser",
       "tags": [
         "copilot-plugin",
@@ -6747,7 +6747,7 @@
         "copilot_plugin_creative_studio"
       ],
       "owner_agent": "iris",
-      "shop_url": "https://shop.aitherium.com/shop/copilot-plugin-creative-studio",
+      "shop_url": "/store?app=copilot-plugin-creative-studio",
       "openaw_app": "aitherbrowser",
       "tags": [
         "copilot-plugin",
@@ -6774,7 +6774,7 @@
         "copilot_plugin_security_soc"
       ],
       "owner_agent": "athena",
-      "shop_url": "https://shop.aitherium.com/shop/copilot-plugin-security-soc",
+      "shop_url": "/store?app=copilot-plugin-security-soc",
       "openaw_app": "aitherbrowser",
       "tags": [
         "copilot-plugin",
@@ -6805,7 +6805,7 @@
         "copilot_all_access_pass"
       ],
       "owner_agent": "aither",
-      "shop_url": "https://shop.aitherium.com/shop/copilot-all-access-pass",
+      "shop_url": "/store?app=copilot-all-access-pass",
       "openaw_app": "aitherbrowser",
       "tags": [
         "copilot-plugin",
@@ -6832,7 +6832,7 @@
         "world_studio_pro"
       ],
       "owner_agent": "prometheus",
-      "shop_url": "https://shop.aitherium.com/?sku=darkmatter_engine",
+      "shop_url": "/store?app=darkmatter_engine",
       "openaw_app": "media-forge",
       "tags": [
         "darkmatter",
@@ -6857,7 +6857,7 @@
         "aitherone"
       ],
       "owner_agent": "aither",
-      "shop_url": "https://shop.aitherium.com/?sku=aitherone",
+      "shop_url": "/store?app=aitherone",
       "openaw_app": "forge-ide",
       "tags": [
         "aitherone",
@@ -6882,7 +6882,7 @@
         "book_year_one_sovereign_silicon"
       ],
       "owner_agent": "vera",
-      "shop_url": "https://shop.aitherium.com/shop/year-one-sovereign-silicon",
+      "shop_url": "/store?app=year-one-sovereign-silicon",
       "openaw_app": "forge-ide",
       "tags": [
         "book",
@@ -6910,7 +6910,7 @@
         "awblackbox_oss"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=awblackbox_oss",
+      "shop_url": "/store?app=awblackbox_oss",
       "openaw_app": "aithershop",
       "tags": [
         "awblackbox",
@@ -6940,7 +6940,7 @@
         "flight_recorder_pro_pack"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=flight_recorder_pro_pack",
+      "shop_url": "/store?app=flight_recorder_pro_pack",
       "openaw_app": "forge-ide",
       "tags": [
         "awblackbox",
@@ -6971,7 +6971,7 @@
         "flight_recorder_team_monthly"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/?sku=flight_recorder_team_monthly",
+      "shop_url": "/store?app=flight_recorder_team_monthly",
       "openaw_app": "aithershop",
       "tags": [
         "subscriptions",
@@ -6999,7 +6999,7 @@
         "flight_recorder_airgapped_compliance"
       ],
       "owner_agent": "demiurge",
-      "shop_url": "https://shop.aitherium.com/configure?sku=flight_recorder_enterprise_monthly",
+      "shop_url": "/store?app=flight_recorder_enterprise_monthly",
       "openaw_app": "aitheros",
       "tags": [
         "enterprise",

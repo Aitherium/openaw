@@ -192,18 +192,34 @@ function serializeRepoRow(r) {
   };
 }
 
-function serializeWorkspaceRow(w) {
+function serializeWorkspaceRow(w, projectSlug) {
+  const wsSlug = String(w.workspace_slug || "");
+  const slug = String(projectSlug || "").trim();
+  const baseOrigin = "https://www.openaw.org";
+  let tunnelUrl = String(w.tunnel_url || "");
+  let sshUrl = String(w.ssh_url || "");
+  let previewUrl = String(w.preview_url || "");
+  // Replace legacy synthetic 404/unclaimed URLs with live working routes
+  if (slug && (!tunnelUrl || /tunnel\.aitherium\.com\/\?workspace=/i.test(tunnelUrl))) {
+    tunnelUrl = `${baseOrigin}/#p=${encodeURIComponent(slug)}&c=__mesh__&ws=${encodeURIComponent(wsSlug)}`;
+  }
+  if (slug && (!sshUrl || /tunnel\.aitherium\.com\/tunnel\/ssh/i.test(sshUrl))) {
+    sshUrl = `${baseOrigin}/#p=${encodeURIComponent(slug)}&c=__terminals__&ws=${encodeURIComponent(wsSlug)}`;
+  }
+  if (slug && (!previewUrl || /^https:\/\/[^/]+\.a30\.run\/?$/i.test(previewUrl))) {
+    previewUrl = `${baseOrigin}/api/projects/${encodeURIComponent(slug)}/dev/workspaces/${encodeURIComponent(wsSlug)}/preview`;
+  }
   return {
     id: w.id,
-    workspace_slug: w.workspace_slug,
+    workspace_slug: wsSlug,
     repo_full_name: w.repo_full_name || "",
     branch: w.branch || "main",
     owner_user_id: w.owner_user_id,
     owner_login: w.owner_login || "",
     runtime_lane: w.runtime_lane || "tunnel+awrun",
-    tunnel_url: w.tunnel_url || "",
-    ssh_url: w.ssh_url || "",
-    preview_url: w.preview_url || "",
+    tunnel_url: tunnelUrl,
+    ssh_url: sshUrl,
+    preview_url: previewUrl,
     genesis_workspace_id: w.genesis_workspace_id || "",
     status: w.status || "ready",
     created_at: w.created_at,
@@ -374,7 +390,7 @@ export function createDevRoutes(deps) {
           genesis_provisioner_configured: Boolean(env && env.GENESIS_URL),
         },
         repos: repos.map(serializeRepoRow),
-        workspaces: workspaces.map(serializeWorkspaceRow),
+        workspaces: workspaces.map((w) => serializeWorkspaceRow(w, project.slug)),
         previews: previews.map(serializePreviewRow),
         cli: devCliSnippets({
           projectSlug: project.slug,
@@ -673,9 +689,10 @@ export function createDevRoutes(deps) {
         `${project.slug}-dev`
       );
 
-      const tunnelUrl = `https://tunnel.aitherium.com/?workspace=${encodeURIComponent(wsSlug)}&space=${encodeURIComponent(project.slug)}`;
-      const sshUrl = `https://tunnel.aitherium.com/tunnel/ssh?workspace=${encodeURIComponent(wsSlug)}`;
-      const previewUrl = `https://${wsSlug}.a30.run`;
+      const baseOrigin = (env && env.APP_ORIGIN ? String(env.APP_ORIGIN).replace(/\/+$/, "") : "https://www.openaw.org");
+      const tunnelUrl = `${baseOrigin}/#p=${encodeURIComponent(project.slug)}&c=__mesh__&ws=${encodeURIComponent(wsSlug)}`;
+      const sshUrl = `${baseOrigin}/#p=${encodeURIComponent(project.slug)}&c=__terminals__&ws=${encodeURIComponent(wsSlug)}`;
+      const previewUrl = `${baseOrigin}/api/projects/${encodeURIComponent(project.slug)}/dev/workspaces/${encodeURIComponent(wsSlug)}/preview`;
 
       let genesisWorkspaceId = "";
       let status = "ready";
@@ -733,9 +750,57 @@ export function createDevRoutes(deps) {
       const row = await one(env, "SELECT * FROM project_dev_workspaces WHERE id = ?", id);
       return json({
         ok: true,
-        workspace: serializeWorkspaceRow(row),
+        workspace: serializeWorkspaceRow(row, project.slug),
         cli: devCliSnippets({ projectSlug: project.slug, repoFullName: repoNorm, workspaceSlug: wsSlug }),
       }, 201);
+    }],
+
+    // GET /api/projects/:slug/dev/workspaces/:wsSlug/preview — Live Workspace Preview Page (zero unclaimed dead ends)
+    ["GET", /^\/api\/projects\/([\w-]+)\/dev\/workspaces\/([\w-]+)\/preview$/, async ({ env, user }, slug, wsSlug) => {
+      const { project } = await requireDevProjectAccess(env, slug, user, "member");
+      await ensureDevTables(env);
+      const row = await one(
+        env,
+        "SELECT * FROM project_dev_workspaces WHERE project_id = ? AND workspace_slug = ? ORDER BY created_at DESC LIMIT 1",
+        project.id,
+        wsSlug
+      );
+      if (!row) fail(404, "not_found", "Dev workspace preview not found");
+      const escHtml = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      const repoName = row.repo_full_name || "No repository attached yet";
+      const ghUrl = row.repo_full_name ? `https://github.com/${row.repo_full_name}` : "";
+      const baseOrigin = (env && env.APP_ORIGIN ? String(env.APP_ORIGIN).replace(/\/+$/, "") : "https://www.openaw.org");
+      const termUrl = `${baseOrigin}/#p=${encodeURIComponent(project.slug)}&c=__terminals__&ws=${encodeURIComponent(wsSlug)}`;
+      const spaceUrl = `${baseOrigin}/#p=${encodeURIComponent(project.slug)}`;
+      const cli = devCliSnippets({ projectSlug: project.slug, repoFullName: row.repo_full_name, workspaceSlug: wsSlug });
+      const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(wsSlug)} · Dev Workspace Preview · openAW</title><style>
+        body{margin:0;background:#07080B;color:#E2E8F0;font-family:Inter,system-ui,sans-serif;padding:28px 20px;line-height:1.55}
+        .wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+        .card{background:#0C0E13;border:1px solid rgba(255,255,255,.11);border-radius:14px;padding:18px 20px}
+        .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+        .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font:600 11.5px ui-monospace,monospace;background:rgba(0,229,255,.12);color:#00E5FF;border:1px solid rgba(0,229,255,.35)}
+        .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;text-decoration:none;font:600 13px Inter,sans-serif;color:#E2E8F0;border:1px solid rgba(255,255,255,.16);background:#131722}
+        .btn.pri{background:#00E5FF;color:#05090D;border-color:#00E5FF}
+        pre{margin:8px 0 0;background:#05070A;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:12px;overflow:auto;font:12px ui-monospace,monospace;color:#CBD5E1}
+        .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
+        .kv{background:#090B10;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px}
+        .kv span{display:block;font-size:11px;color:#94A3B8;text-transform:uppercase;letter-spacing:.05em}
+        .kv b{display:block;margin-top:3px;font-size:13.5px;color:#F8FAFC}
+      </style></head><body><div class="wrap">
+        <div class="card"><div class="row"><div><div class="pill">● ${escHtml(row.status || "ready")} · ${escHtml(row.runtime_lane || "tunnel+awrun")}</div><h1 style="margin:10px 0 4px;font-size:22px">${escHtml(wsSlug)}</h1><div style="color:#94A3B8;font-size:13px">Scoped Dev Workspace for <b>${escHtml(project.name || project.slug)}</b> (w/${escHtml(project.slug)})</div></div>
+        <div class="row"><a class="btn pri" href="${escHtml(termUrl)}">$_ Open Live Shell</a><a class="btn" href="${escHtml(spaceUrl)}">← Back to Space</a></div></div>
+        <div class="grid">
+          <div class="kv"><span>Repository</span><b>${ghUrl ? `<a style="color:#00E5FF;text-decoration:none" href="${escHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">${escHtml(repoName)} ↗</a>` : escHtml(repoName)}</b></div>
+          <div class="kv"><span>Branch</span><b>${escHtml(row.branch || "main")}</b></div>
+          <div class="kv"><span>Owner</span><b>@${escHtml(row.owner_login || "member")}</b></div>
+          <div class="kv"><span>Runtime Lane</span><b>${escHtml(row.runtime_lane || "tunnel+awrun")}</b></div>
+        </div></div>
+        <div class="card"><h2 style="margin:0 0 6px;font-size:15px">Connect or Publish Live Container to ${escHtml(wsSlug)}.a30.run</h2><div style="color:#94A3B8;font-size:13px">Run on your paired PC or AitherComet node to bind your local dev server directly to this workspace preview URL:</div><pre>${escHtml(cli.tunnel_workspace)}\n${escHtml(cli.awrun_preview)}</pre></div>
+      </div></body></html>`;
+      return new Response(page, {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+      });
     }],
 
     // DELETE /api/projects/:slug/dev/workspaces/:id

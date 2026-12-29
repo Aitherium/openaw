@@ -312,8 +312,17 @@ export async function ensureSocialTables(env) {
       id TEXT PRIMARY KEY,
       user_a TEXT NOT NULL,
       user_b TEXT NOT NULL,
+      is_group INTEGER NOT NULL DEFAULT 0,
+      title TEXT NOT NULL DEFAULT '',
       updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
       UNIQUE (user_a, user_b)
+    )`,
+    `CREATE TABLE IF NOT EXISTS dm_group_members (
+      conv_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'member',
+      joined_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      PRIMARY KEY (conv_id, user_id)
     )`,
     `CREATE TABLE IF NOT EXISTS dm_messages (
       id TEXT PRIMARY KEY,
@@ -390,7 +399,9 @@ export async function ensureSocialTables(env) {
     "ALTER TABLE reports ADD COLUMN resolved_by TEXT",
     "ALTER TABLE reports ADD COLUMN resolved_at TEXT",
     "ALTER TABLE reports ADD COLUMN resolution_action TEXT",
-    "ALTER TABLE reports ADD COLUMN created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+    "ALTER TABLE reports ADD COLUMN created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+    "ALTER TABLE dm_conversations ADD COLUMN is_group INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE dm_conversations ADD COLUMN title TEXT NOT NULL DEFAULT ''"
   ];
   for (const sql of alterMigrations) {
     try {
@@ -406,6 +417,7 @@ export async function ensureSocialTables(env) {
     "CREATE INDEX IF NOT EXISTS idx_feed_posts_created ON feed_posts (created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications (user_id, read_at, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_dm_messages_conv ON dm_messages (conv_id, created_at ASC)",
+    "CREATE INDEX IF NOT EXISTS idx_dm_group_members_user ON dm_group_members (user_id, conv_id)",
     "CREATE INDEX IF NOT EXISTS idx_opportunities_status ON opportunities (status, created_at DESC)",
     "CREATE INDEX IF NOT EXISTS idx_world_events_starts ON world_events (starts_at ASC)"
   ];
@@ -1169,9 +1181,19 @@ export function createSocialRoutes(deps) {
         }
       }
 
-      // Sort merged feed
+      // Sort merged feed — keep human posts & product launches ahead of automated security advisories on default Hot feed
+      const isAutomatedAdvisory = (item) => {
+        const t = String(item.title || "");
+        const slug = String(item.project_slug || "").toLowerCase();
+        return slug === "aitherium-security" || /^\[(HIGH|CRITICAL|MEDIUM|LOW)\]\s+AITH-ADV/i.test(t) || /\bAITH-ADV-\d{4}-\d+/i.test(t);
+      };
       if (sort === "hot") {
-        items.sort((a, b) => (b.hot_score - a.hot_score) || String(b.created_at).localeCompare(String(a.created_at)));
+        items.sort((a, b) => {
+          const aAdv = isAutomatedAdvisory(a) ? 1 : 0;
+          const bAdv = isAutomatedAdvisory(b) ? 1 : 0;
+          if (aAdv !== bAdv) return aAdv - bAdv;
+          return (b.hot_score - a.hot_score) || String(b.created_at).localeCompare(String(a.created_at));
+        });
       } else if (sort === "top") {
         items.sort((a, b) => (b.votes - a.votes) || (b.reply_count - a.reply_count) || String(b.created_at).localeCompare(String(a.created_at)));
       } else {
@@ -1594,19 +1616,19 @@ export function createSocialRoutes(deps) {
     }],
 
     // =========================================================================
-    // 6. Direct Messages (1:1, strictly participant-only)
+    // 6. Direct Messages (1:1 & Multi-Person Group Chats, participant-only)
     // =========================================================================
     ["GET", /^\/api\/dms$/, async ({ env, user }) => {
       requireAuth(user);
       await ensureSocialTables(env);
 
-      const convs = await all(
+      const directConvs = await all(
         env,
         `SELECT c.id, c.user_a, c.user_b, c.updated_at,
                 u.id AS peer_id, u.login AS peer_login, u.name AS peer_name, u.avatar_url AS peer_avatar
            FROM dm_conversations c
            JOIN users u ON u.id = CASE WHEN c.user_a = ? THEN c.user_b ELSE c.user_a END
-          WHERE (c.user_a = ? OR c.user_b = ?) AND u.banned_at IS NULL
+          WHERE COALESCE(c.is_group, 0) = 0 AND (c.user_a = ? OR c.user_b = ?) AND u.banned_at IS NULL
           ORDER BY c.updated_at DESC
           LIMIT 100`,
         user.id,
@@ -1614,8 +1636,19 @@ export function createSocialRoutes(deps) {
         user.id
       );
 
+      const groupConvs = await all(
+        env,
+        `SELECT c.id, c.title, c.updated_at
+           FROM dm_conversations c
+           JOIN dm_group_members gm ON gm.conv_id = c.id
+          WHERE gm.user_id = ? AND COALESCE(c.is_group, 0) = 1
+          ORDER BY c.updated_at DESC
+          LIMIT 100`,
+        user.id
+      );
+
       const conversations = [];
-      for (const c of convs) {
+      for (const c of directConvs) {
         const last = await one(
           env,
           "SELECT body, sender_id, created_at FROM dm_messages WHERE conv_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
@@ -1623,6 +1656,8 @@ export function createSocialRoutes(deps) {
         );
         conversations.push({
           id: c.id,
+          is_group: false,
+          title: null,
           peer: {
             login: c.peer_login,
             name: c.peer_name || c.peer_login,
@@ -1633,7 +1668,139 @@ export function createSocialRoutes(deps) {
           updated_at: c.updated_at
         });
       }
-      return json({ conversations });
+
+      for (const gc of groupConvs) {
+        const [members, last] = await Promise.all([
+          all(
+            env,
+            `SELECT u.id, u.login, u.name, u.avatar_url
+               FROM dm_group_members gm
+               JOIN users u ON u.id = gm.user_id
+              WHERE gm.conv_id = ? AND u.banned_at IS NULL
+              ORDER BY CASE WHEN gm.role = 'owner' THEN 0 ELSE 1 END, LOWER(u.login) ASC`,
+            gc.id
+          ),
+          one(
+            env,
+            `SELECT m.body, m.sender_id, m.created_at, u.login AS sender_login
+               FROM dm_messages m
+               LEFT JOIN users u ON u.id = m.sender_id
+              WHERE m.conv_id = ?
+              ORDER BY m.created_at DESC, m.rowid DESC
+              LIMIT 1`,
+            gc.id
+          )
+        ]);
+        const formattedMembers = members.map((m) => ({
+          id: m.id,
+          login: m.login,
+          name: m.name || m.login,
+          avatar_url: m.avatar_url || null
+        }));
+        conversations.push({
+          id: gc.id,
+          is_group: true,
+          title: gc.title || "Team Chat",
+          members: formattedMembers,
+          member_count: formattedMembers.length,
+          peer: null,
+          last_message: last ? last.body : "",
+          last_sender_login: last ? (last.sender_login || null) : null,
+          last_message_at: last ? last.created_at : null,
+          updated_at: gc.updated_at
+        });
+      }
+
+      conversations.sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+      return json({ conversations: conversations.slice(0, 100) });
+    }],
+
+    ["POST", /^\/api\/dms\/groups$/, async ({ req, env, user }) => {
+      requireAuth(user);
+      await ensureSocialTables(env);
+      const data = await readJson(req);
+      const rawTitle = String(data.title || "").trim();
+      const title = rawTitle ? str(rawTitle, 80, { min: 1, name: "title" }) : "Team Chat";
+
+      const rawLogins = Array.isArray(data.member_logins)
+        ? data.member_logins
+        : (Array.isArray(data.members) ? data.members : []);
+      const normalizedLogins = [];
+      const seen = new Set([String(user.login || "").toLowerCase()]);
+      for (const entry of rawLogins) {
+        const clean = String(entry || "").trim().replace(/^@+/, "").slice(0, 64);
+        const key = clean.toLowerCase();
+        if (!clean || seen.has(key)) continue;
+        seen.add(key);
+        normalizedLogins.push(clean);
+      }
+      if (normalizedLogins.length < 2) {
+        fail(400, "min_members_required", "Pick at least 2 teammates to create a group chat");
+      }
+      if (normalizedLogins.length > 50) {
+        fail(400, "too_many_members", "Group chats support up to 50 teammates");
+      }
+
+      const peers = [];
+      for (const login of normalizedLogins) {
+        const u = await findUserByLogin(env, login);
+        if (!u) fail(404, "not_found", `Member @${login} not found`);
+        if (u.id === user.id) continue;
+        peers.push(u);
+      }
+      if (peers.length < 2) {
+        fail(400, "min_members_required", "Pick at least 2 teammates to create a group chat");
+      }
+
+      const id = newId("dmg");
+      const now = nowIso();
+      const stmts = [
+        env.DB.prepare(
+          "INSERT INTO dm_conversations (id, user_a, user_b, is_group, title, updated_at) VALUES (?,?,?,1,?,?)"
+        ).bind(id, `grp:${id}`, user.id, title, now),
+        env.DB.prepare(
+          "INSERT OR IGNORE INTO dm_group_members (conv_id, user_id, role, joined_at) VALUES (?,?,'owner',?)"
+        ).bind(id, user.id, now)
+      ];
+      for (const p of peers) {
+        stmts.push(
+          env.DB.prepare(
+            "INSERT OR IGNORE INTO dm_group_members (conv_id, user_id, role, joined_at) VALUES (?,?,'member',?)"
+          ).bind(id, p.id, now)
+        );
+      }
+      await env.DB.batch(stmts);
+
+      const members = [
+        { id: user.id, login: user.login, name: user.name || user.login, avatar_url: user.avatar_url || null },
+        ...peers.map((p) => ({ id: p.id, login: p.login, name: p.name || p.login, avatar_url: p.avatar_url || null }))
+      ];
+
+      for (const p of peers) {
+        await emitNotification(env, {
+          userId: p.id,
+          actorId: user.id,
+          kind: "dm",
+          actorLogin: user.login,
+          title: `${user.login} added you to ${title}`,
+          body: `Group chat with ${members.length} members`,
+          targetUrl: `/messages#dm=${encodeURIComponent(id)}`
+        });
+      }
+
+      return json({
+        conversation: {
+          id,
+          is_group: true,
+          title,
+          members,
+          member_count: members.length,
+          peer: null,
+          last_message: "",
+          last_message_at: null,
+          updated_at: now
+        }
+      }, 201);
     }],
 
     ["POST", /^\/api\/dms\/start$/, async ({ req, env, user }) => {
@@ -1646,26 +1813,27 @@ export function createSocialRoutes(deps) {
       if (peer.id === user.id) fail(400, "cannot_dm_self", "You cannot message yourself");
 
       const [userA, userB] = [user.id, peer.id].sort();
-      let conv = await one(env, "SELECT * FROM dm_conversations WHERE user_a = ? AND user_b = ?", userA, userB);
+      let conv = await one(env, "SELECT * FROM dm_conversations WHERE user_a = ? AND user_b = ? AND COALESCE(is_group, 0) = 0", userA, userB);
       let created = false;
       if (!conv) {
         const id = newId("dm");
         const now = nowIso();
         await run(
           env,
-          "INSERT OR IGNORE INTO dm_conversations (id, user_a, user_b, updated_at) VALUES (?,?,?,?)",
+          "INSERT OR IGNORE INTO dm_conversations (id, user_a, user_b, is_group, title, updated_at) VALUES (?,?,?,0,'',?)",
           id,
           userA,
           userB,
           now
         );
-        conv = await one(env, "SELECT * FROM dm_conversations WHERE user_a = ? AND user_b = ?", userA, userB);
+        conv = await one(env, "SELECT * FROM dm_conversations WHERE user_a = ? AND user_b = ? AND COALESCE(is_group, 0) = 0", userA, userB);
         created = conv && conv.id === id;
       }
 
       return json({
         conversation: {
           id: conv.id,
+          is_group: false,
           peer: { login: peer.login, name: peer.name || peer.login, avatar_url: peer.avatar_url || null },
           updated_at: conv.updated_at
         }
@@ -1676,13 +1844,44 @@ export function createSocialRoutes(deps) {
       requireAuth(user);
       await ensureSocialTables(env);
       const conv = await one(env, "SELECT * FROM dm_conversations WHERE id = ?", convId);
-      if (!conv || (conv.user_a !== user.id && conv.user_b !== user.id)) {
-        fail(404, "not_found", "Conversation not found");
-      }
-      const limit = Math.max(1, Math.min(200, Number(url.searchParams.get("limit")) || 100));
-      const peerId = conv.user_a === user.id ? conv.user_b : conv.user_a;
-      const peer = await one(env, "SELECT login, name, avatar_url FROM users WHERE id = ?", peerId);
+      if (!conv) fail(404, "not_found", "Conversation not found");
 
+      const isGroup = Number(conv.is_group || 0) === 1;
+      let peer = null;
+      let members = null;
+      if (isGroup) {
+        const mem = await one(
+          env,
+          "SELECT 1 AS ok FROM dm_group_members WHERE conv_id = ? AND user_id = ?",
+          conv.id,
+          user.id
+        );
+        if (!mem) fail(403, "forbidden", "You are not a member of this group chat");
+        const memRows = await all(
+          env,
+          `SELECT u.id, u.login, u.name, u.avatar_url
+             FROM dm_group_members gm
+             JOIN users u ON u.id = gm.user_id
+            WHERE gm.conv_id = ? AND u.banned_at IS NULL
+            ORDER BY CASE WHEN gm.role = 'owner' THEN 0 ELSE 1 END, LOWER(u.login) ASC`,
+          conv.id
+        );
+        members = memRows.map((m) => ({
+          id: m.id,
+          login: m.login,
+          name: m.name || m.login,
+          avatar_url: m.avatar_url || null
+        }));
+      } else {
+        if (conv.user_a !== user.id && conv.user_b !== user.id) {
+          fail(404, "not_found", "Conversation not found");
+        }
+        const peerId = conv.user_a === user.id ? conv.user_b : conv.user_a;
+        const pRow = await one(env, "SELECT login, name, avatar_url FROM users WHERE id = ?", peerId);
+        peer = pRow ? { login: pRow.login, name: pRow.name || pRow.login, avatar_url: pRow.avatar_url || null } : null;
+      }
+
+      const limit = Math.max(1, Math.min(200, Number(url.searchParams.get("limit")) || 100));
       const rows = await all(
         env,
         `SELECT m.id, m.conv_id, m.sender_id, m.body, m.created_at,
@@ -1697,7 +1896,10 @@ export function createSocialRoutes(deps) {
       );
       return json({
         conversation_id: conv.id,
-        peer: peer ? { login: peer.login, name: peer.name || peer.login, avatar_url: peer.avatar_url || null } : null,
+        is_group: isGroup,
+        title: isGroup ? (conv.title || "Team Chat") : null,
+        members: isGroup ? members : undefined,
+        peer,
         messages: rows.map((m) => ({
           id: m.id,
           conv_id: m.conv_id,
@@ -1715,9 +1917,32 @@ export function createSocialRoutes(deps) {
       requireAuth(user);
       await ensureSocialTables(env);
       const conv = await one(env, "SELECT * FROM dm_conversations WHERE id = ?", convId);
-      if (!conv || (conv.user_a !== user.id && conv.user_b !== user.id)) {
-        fail(404, "not_found", "Conversation not found");
+      if (!conv) fail(404, "not_found", "Conversation not found");
+
+      const isGroup = Number(conv.is_group || 0) === 1;
+      let notifyUserIds = [];
+      if (isGroup) {
+        const mem = await one(
+          env,
+          "SELECT 1 AS ok FROM dm_group_members WHERE conv_id = ? AND user_id = ?",
+          conv.id,
+          user.id
+        );
+        if (!mem) fail(403, "forbidden", "You are not a member of this group chat");
+        const others = await all(
+          env,
+          "SELECT user_id FROM dm_group_members WHERE conv_id = ? AND user_id != ?",
+          conv.id,
+          user.id
+        );
+        notifyUserIds = others.map((r) => r.user_id);
+      } else {
+        if (conv.user_a !== user.id && conv.user_b !== user.id) {
+          fail(404, "not_found", "Conversation not found");
+        }
+        notifyUserIds = [conv.user_a === user.id ? conv.user_b : conv.user_a];
       }
+
       const data = await readJson(req);
       const body = str(data.body || "", 4000, { min: 1, name: "body" });
       const id = newId("dmm");
@@ -1730,16 +1955,17 @@ export function createSocialRoutes(deps) {
           .bind(now, conv.id)
       ]);
 
-      const peerId = conv.user_a === user.id ? conv.user_b : conv.user_a;
-      await emitNotification(env, {
-        userId: peerId,
-        actorId: user.id,
-        kind: "dm",
-        actorLogin: user.login,
-        title: `New message from ${user.login}`,
-        body: body.slice(0, 140),
-        targetUrl: `/#dms=${encodeURIComponent(conv.id)}`
-      });
+      for (const recipientId of notifyUserIds) {
+        await emitNotification(env, {
+          userId: recipientId,
+          actorId: user.id,
+          kind: "dm",
+          actorLogin: user.login,
+          title: isGroup ? `${user.login} in ${conv.title || "Team Chat"}` : `New message from ${user.login}`,
+          body: body.slice(0, 140),
+          targetUrl: `/#dms=${encodeURIComponent(conv.id)}`
+        });
+      }
 
       return json({
         message: {
@@ -2544,10 +2770,11 @@ ${extraBody}
     });
   }
 
-  // 2. /s/:slug
-  m = /^\/s\/([\w-]+)$/.exec(path);
+  // 2. /w/:slug (Worlds/Orgs), /h/:slug (HomeOS Spaces), /s/:slug (Spaces)
+  m = /^\/([wsh])\/([\w-]+)$/.exec(path);
   if (m) {
-    const slug = decodeURIComponent(m[1]).toLowerCase();
+    const reqPrefix = m[1];
+    const slug = decodeURIComponent(m[2]).toLowerCase();
     let project = null;
     if (typeof deps.projectBySlug === "function") {
       project = await deps.projectBySlug(env, slug);
@@ -2558,7 +2785,17 @@ ${extraBody}
         if (ov) project = { ...project, visibility: ov === "hidden" ? "private" : ov };
       }
     }
-    if (!project || project.visibility !== "public") return notFoundHtml();
+    if (!project) return notFoundHtml();
+    if (project.visibility !== "public") {
+      // Private Worlds, HomeOS Spaces & Team Spaces redirect into SPA so signed-in members open seamlessly
+      return renderPage({
+        title: `${reqPrefix}/${project.slug} · openAW`,
+        description: "Private openAW space — sign in with Aionyn to open.",
+        canonicalPath: `/${reqPrefix}/${encodeURIComponent(project.slug)}`,
+        hashRoute: `/#p=${encodeURIComponent(project.slug)}`,
+        ogType: "website",
+      });
+    }
     const desc = plainExcerpt(project.description || `${project.name} community Space on openAW.`, 200);
     const isOccupy = project.slug === "occupysaas";
     const isSec = project.slug === "aitherium-security" || /security/i.test(project.slug);
@@ -2583,7 +2820,7 @@ ${extraBody}
     return renderPage({
       title: `${project.name} · openAW`,
       description: desc,
-      canonicalPath: `/s/${encodeURIComponent(project.slug)}`,
+      canonicalPath: `/${reqPrefix}/${encodeURIComponent(project.slug)}`,
       hashRoute: `/#p=${encodeURIComponent(project.slug)}`,
       ogType: "website",
       extraBody

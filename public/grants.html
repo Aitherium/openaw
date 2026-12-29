@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="aither">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -26,12 +26,12 @@
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/grants.css?v=20261203j">
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
-  <script defer src="/constellation-bar.js?v=20261203h"></script>
-  <script defer src="/openaw-themes.js?v=20261207a"></script>
+  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
+  <script defer src="/openaw-themes.js?v=20261227p"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
+<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">GrantDesk & Global Law</h1>
   <header class="gd-topbar">
     <div class="gd-brand">
       <a href="/" class="gd-home-link">← openAW</a>
@@ -91,8 +91,8 @@
           <h2>Federal Nonprofit Grants</h2>
           <p class="gd-muted">Grants.gov + Federal Register · IRS 501(c)(3) code <code>25</code>.</p>
           <form id="form-opps" class="gd-row">
-            <input id="inp-opp-q" type="text" placeholder="e.g. disaster relief, youth literacy, clean water" value="community resilience" required>
-            <input id="inp-opp-elig" type="text" class="gd-sm" value="25" title="Eligibility code (25 = 501(c)(3))">
+            <input id="inp-opp-q" type="text" placeholder="e.g. disaster relief, youth literacy, clean water" value="community resilience" required aria-label="e.g. disaster relief, youth literacy, clean water">
+            <input id="inp-opp-elig" type="text" class="gd-sm" value="25" title="Eligibility code (25 = 501(c)(3))" aria-label="Form input">
             <button type="submit">Search NOFOs</button>
           </form>
           <div id="out-opps" class="gd-feed"></div>
@@ -102,14 +102,14 @@
           <h2>501(c)(3) Standing &amp; Funders</h2>
           <p class="gd-muted">Verify any 9-digit EIN or search ProPublica 990-PF &amp; USAspending awards.</p>
           <form id="form-ein" class="gd-row">
-            <input id="inp-ein" type="text" placeholder="9-digit EIN (e.g. 53-0196605)" required>
+            <input id="inp-ein" type="text" placeholder="9-digit EIN (e.g. 53-0196605)" required aria-label="9-digit EIN (e.g. 53-0196605)">
             <button type="submit">Verify EIN</button>
           </form>
           <div id="out-ein" class="gd-feed gd-compact"></div>
           <hr class="gd-hr">
           <form id="form-funders" class="gd-row">
-            <input id="inp-funder-q" type="text" placeholder="Foundation / topic (e.g. housing, STEM)" required>
-            <input id="inp-funder-state" type="text" class="gd-sm" maxlength="2" placeholder="ST">
+            <input id="inp-funder-q" type="text" placeholder="Foundation / topic (e.g. housing, STEM)" required aria-label="Foundation / topic (e.g. housing, STEM)">
+            <input id="inp-funder-state" type="text" class="gd-sm" maxlength="2" placeholder="ST" aria-label="ST">
             <button type="submit">Funder Dossier</button>
           </form>
           <div id="out-funders" class="gd-feed gd-compact"></div>
@@ -124,8 +124,8 @@
           <h2>Global Law Statute Lookup</h2>
           <p class="gd-muted">Point-in-time provisions across ~200 jurisdictions (<code>lexifina/global-law</code>).</p>
           <form id="form-law-find" class="gd-row">
-            <input id="inp-law-q" type="text" placeholder="Section or heading (e.g. 1182, 501, charitable)" value="1182" required>
-            <input id="inp-law-jur" type="text" class="gd-md" placeholder="Jurisdiction (optional, e.g. united-states)">
+            <input id="inp-law-q" type="text" placeholder="Section or heading (e.g. 1182, 501, charitable)" value="1182" required aria-label="Section or heading (e.g. 1182, 501, charitable)">
+            <input id="inp-law-jur" type="text" class="gd-md" placeholder="Jurisdiction (optional, e.g. united-states)" aria-label="Jurisdiction (optional, e.g. united-states)">
             <button type="submit">Find Provisions</button>
           </form>
           <div id="out-law-find" class="gd-feed"></div>
@@ -135,9 +135,9 @@
           <h2>Citation Verifier</h2>
           <p class="gd-muted">Resolves U.S.C., C.F.R., Pub. L., and 501(c)(3) citations against dated statutes.</p>
           <form id="form-law-cite" class="gd-col">
-            <textarea id="inp-law-text" rows="5" placeholder="Paste NOFO statutory authority or grant paragraph...">Authorized under 26 U.S.C. § 501(c)(3), 11 U.S.C. § 1182, and 2 CFR Part 200 Uniform Guidance.</textarea>
+            <textarea id="inp-law-text" rows="5" placeholder="Paste NOFO statutory authority or grant paragraph..." aria-label="Paste NOFO statutory authority or grant paragraph...">Authorized under 26 U.S.C. § 501(c)(3), 11 U.S.C. § 1182, and 2 CFR Part 200 Uniform Guidance.</textarea>
             <div class="gd-row">
-              <input id="inp-law-date" type="text" class="gd-md" placeholder="YYYY-MM-DD (optional)">
+              <input id="inp-law-date" type="text" class="gd-md" placeholder="YYYY-MM-DD (optional)" aria-label="YYYY-MM-DD (optional)">
               <button type="submit">Resolve Citations</button>
             </div>
           </form>
@@ -152,8 +152,8 @@
         <h2>ShadowBroker Leads (Read-Only)</h2>
         <p class="gd-warn-box">LEADS, NOT FACTS — Corroborate against primary registers (FEMA, Census, USAspending) before citing.</p>
         <form id="form-osint" class="gd-row">
-          <input id="inp-osint-q" type="text" placeholder="Region, disaster, or topic (e.g. flood Texas, power outage)" required>
-          <select id="sel-osint-kind" class="gd-md">
+          <input id="inp-osint-q" type="text" placeholder="Region, disaster, or topic (e.g. flood Texas, power outage)" required aria-label="Region, disaster, or topic (e.g. flood Texas, power outage)">
+          <select id="sel-osint-kind" class="gd-md" aria-label="OSINT feed type">
             <option value="news">OSINT News / Incidents</option>
             <option value="telemetry">Geospatial Telemetry</option>
           </select>
@@ -170,7 +170,7 @@
           <h2>Auto Ontology Pre-Flight &amp; SQL</h2>
           <p class="gd-muted">Semantic model linking nonprofits, NOFOs, Global Law, funders, and audits.</p>
           <form id="form-ont-query" class="gd-row">
-            <input id="inp-ont-q" type="text" placeholder="e.g. 501c3 opportunities by close date, unverified shadowbroker leads" value="501c3 opportunities" required>
+            <input id="inp-ont-q" type="text" placeholder="e.g. 501c3 opportunities by close date, unverified shadowbroker leads" value="501c3 opportunities" required aria-label="e.g. 501c3 opportunities by close date, unverified shadowbroker leads">
             <button type="submit">Check Ontology</button>
           </form>
           <div id="out-ont-query" class="gd-feed"></div>
@@ -192,7 +192,7 @@
         <h2>Compliance Audit Gate</h2>
         <p class="gd-muted">Checks statutory citations, blocks OSINT overclaims, flags 2 CFR 200.450/PII risks, and logs data gaps.</p>
         <form id="form-audit" class="gd-col">
-          <textarea id="inp-audit-md" rows="10"># Grant Draft — Community Resilience Fund
+          <textarea id="inp-audit-md" rows="10" aria-label="Form input"># Grant Draft — Community Resilience Fund
 
 ## Statement of Need
 Corroborated county flood impact baseline [EVID:USAspending]. Target families served: [NEEDS APPLICANT DATA: verified annual beneficiary count].
@@ -212,7 +212,7 @@ Active SAM.gov UEI and annual GAAP audit.
 ## Budget Narrative
 Allowable direct costs plus 2 CFR 200.414 de minimis indirect rate.</textarea>
           <div class="gd-row">
-            <input id="inp-audit-words" type="number" class="gd-md" placeholder="Max word limit (optional)">
+            <input id="inp-audit-words" type="number" class="gd-md" placeholder="Max word limit (optional)" aria-label="Max word limit (optional)">
             <button type="submit">Run Compliance Gate</button>
           </div>
         </form>
@@ -226,7 +226,7 @@ Allowable direct costs plus 2 CFR 200.414 de minimis indirect rate.</textarea>
         <div class="gd-card">
           <h2>Unified Knowledge Base (CC0 Global Law Cards + Grant Playbooks)</h2>
           <form id="form-kb" class="gd-row">
-            <input id="inp-kb-q" type="text" placeholder="Filter playbooks & jurisdiction cards (e.g. 2 CFR, ShadowBroker, ontology)">
+            <input id="inp-kb-q" type="text" placeholder="Filter playbooks & jurisdiction cards (e.g. 2 CFR, ShadowBroker, ontology)" aria-label="Filter playbooks & jurisdiction cards (e.g. 2 CFR, ShadowBroker, ontology)">
             <button type="submit">Search KB</button>
           </form>
           <div id="out-kb" class="gd-feed"></div>

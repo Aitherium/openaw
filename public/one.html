@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="aither">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -25,13 +25,13 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/one.css?v=20261207c">
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
-  <script defer src="/constellation-bar.js?v=20261203h"></script>
-  <script defer src="/openaw-themes.js?v=20261207a"></script>
+  <link rel="stylesheet" href="/one.css?v=20261228ac">
+  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
+  <script defer src="/openaw-themes.js?v=20261227p"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
+<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">AitherOne — Sovereign Office Suite</h1>
   <header class="one-topbar">
     <div class="one-brand">
       <a href="/" class="one-home-link">← openAW</a>
@@ -39,25 +39,27 @@
       <span class="one-title">AitherOne</span>
       <span class="one-badge">Office Suite · Free</span>
       <div class="one-cross-links one-desk-only">
-        <a href="/blogs" class="one-cross one-cross-accent">Blog Studio</a>
+        <a href="/store" class="one-cross one-cross-accent">App Store</a>
+        <a href="/blogs" class="one-cross">Blog Studio</a>
         <a href="/grants" class="one-cross">GrantDesk</a>
         <a href="/grants#law" class="one-cross">Global Law</a>
         <a href="/#app=taxdesk" class="one-cross">TaxDesk</a>
         <a href="/business" class="one-cross">Business Desk &amp; AI Staff</a>
-        <a href="https://app.aitherium.com/workspace/one" target="_blank" rel="noopener" class="one-cross">AitherOS Veil ↗</a>
+        <a href="https://app.aitherium.com/workspace/one" target="_blank" rel="noopener noreferrer" class="one-cross">Self-hosted AitherOS ↗</a>
       </div>
       <details class="one-apps-menu">
         <summary class="one-cross" aria-label="Aitherium Apps">Apps ▾</summary>
         <div class="one-apps-pop" role="menu">
+          <a href="/store">openAW App Store</a>
           <a href="/business">Aither Business Desk</a>
           <a href="/business#migrate">Switch from Claude</a>
-          <a href="https://workforce.aitherium.com" target="_blank" rel="noopener">.WORKFORCE Twins ↗</a>
           <a href="/blogs">Dual-Blog Studio</a>
           <a href="/grants">GrantDesk</a>
           <a href="/grants#law">Global Law</a>
           <a href="/grants#ontology">Auto Ontology</a>
           <a href="/#app=taxdesk">TaxDesk</a>
-          <a href="https://app.aitherium.com/workspace/one" target="_blank" rel="noopener">AitherOS Veil ↗</a>
+          <a href="https://workforce.aitherium.com" target="_blank" rel="noopener noreferrer">Aitherium .WORKFORCE ↗</a>
+          <a href="https://app.aitherium.com/workspace/one" target="_blank" rel="noopener noreferrer">Self-hosted AitherOS ↗</a>
           <a href="/">openAW Home</a>
         </div>
       </details>
@@ -116,8 +118,8 @@
           </div>
           <p class="one-muted">Scoped to your openAW Space. Switch to <code>s/aitherium</code> for the Aitherium Content OS.</p>
           <form id="form-nb" class="one-row">
-            <input id="inp-nb-title" type="text" placeholder="New notebook title (e.g. Q4 Engineering Specs)" required>
-            <input id="inp-nb-desc" type="text" placeholder="Short description (optional)">
+            <input id="inp-nb-title" type="text" placeholder="New notebook title (e.g. Q4 Engineering Specs)" required aria-label="New notebook title (e.g. Q4 Engineering Specs)">
+            <input id="inp-nb-desc" type="text" placeholder="Short description (optional)" aria-label="Short description (optional)">
             <button type="submit">New Notebook</button>
           </form>
           <div id="out-notebooks" class="one-feed one-compact"></div>
@@ -130,12 +132,12 @@
               <span class="one-muted-mono" id="doc-count-label"></span>
               <label class="one-btn-link one-file-btn" title="Import Microsoft Word .docx file">
                 Import .docx
-                <input type="file" id="inp-doc-docx" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+                <input type="file" id="inp-doc-docx" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden aria-label="Form input">
               </label>
             </div>
           </div>
           <form id="form-doc-new" class="one-row">
-            <input id="inp-doc-title" type="text" placeholder="New document title (synced with openAW Docs)" required>
+            <input id="inp-doc-title" type="text" placeholder="New document title (synced with openAW Docs)" required aria-label="New document title (synced with openAW Docs)">
             <button type="submit">Create Doc</button>
           </form>
           <div id="out-docs" class="one-feed"></div>
@@ -159,7 +161,7 @@
           <p id="editor-meta" class="one-muted">Select a document to edit with Markdown toolbar, Split View, native Word .docx export/import, or promote to Blog Studio.</p>
 
           <form id="form-doc-save" class="one-col">
-            <input id="inp-edit-title" type="text" placeholder="Document title" disabled>
+            <input id="inp-edit-title" type="text" placeholder="Document title" disabled aria-label="Document title">
 
             <div id="doc-toolbar" class="one-toolbar" role="toolbar" aria-label="Document formatting">
               <button type="button" class="one-tb-btn" data-fmt="h1" title="Heading 1" disabled>H1</button>
@@ -177,19 +179,19 @@
               <button type="button" class="one-tb-btn" data-fmt="link" title="Insert Link" disabled>🔗 Link</button>
               <label class="one-tb-btn one-file-btn" id="lbl-doc-img" title="Upload &amp; insert inline image (PNG/JPEG/WebP/GIF &le; 750 KB)">
                 🖼 Image
-                <input type="file" id="inp-doc-img" accept="image/png,image/jpeg,image/webp,image/gif" hidden disabled>
+                <input type="file" id="inp-doc-img" accept="image/png,image/jpeg,image/webp,image/gif" hidden disabled aria-label="Form input">
               </label>
               <span class="one-tb-spacer"></span>
               <span id="doc-word-stats" class="one-muted-mono">0 words · 0 chars</span>
             </div>
 
             <div id="doc-editor-stage" class="one-doc-stage mode-edit">
-              <textarea id="inp-edit-md" rows="14" placeholder="Select a document to read or edit Markdown… (Ctrl+B bold, Ctrl+I italic, Ctrl+S save)" disabled></textarea>
+              <textarea id="inp-edit-md" rows="14" placeholder="Select a document to read or edit Markdown… (Ctrl+B bold, Ctrl+I italic, Ctrl+S save)" disabled aria-label="Select a document to read or edit Markdown… (Ctrl+B bold, Ctrl+I italic, Ctrl+S save)"></textarea>
               <div id="doc-preview-box" class="one-preview" hidden></div>
             </div>
 
             <div class="one-row">
-              <input id="inp-edit-summary" type="text" placeholder="Revision summary (optional)" disabled>
+              <input id="inp-edit-summary" type="text" placeholder="Revision summary (optional)" disabled aria-label="Revision summary (optional)">
               <button id="btn-doc-save" type="submit" disabled>Save Revision (Ctrl+S)</button>
             </div>
           </form>
@@ -218,7 +220,7 @@
 
           <h3>Comments, Revisions &amp; Diff Trail</h3>
           <form id="form-comment" class="one-row">
-            <input id="inp-comment" type="text" placeholder="Add comment on this document…" disabled>
+            <input id="inp-comment" type="text" placeholder="Add comment on this document…" disabled aria-label="Add comment on this document…">
             <button id="btn-comment" type="submit" disabled>Comment</button>
           </form>
           <div id="out-comments" class="one-feed one-compact"></div>
@@ -236,8 +238,8 @@
           </div>
           <p class="one-muted">Live <code>SUMIF</code>, <code>COUNTIF</code>, <code>VLOOKUP</code>, <code>INDEX</code>/<code>MATCH</code>, <code>IFERROR</code>, <code>MEDIAN</code>, multi-tabs, charts, TSV copy/paste &amp; native <code>.xlsx</code>.</p>
           <form id="form-sheet-new" class="one-col">
-            <input id="inp-sheet-title" type="text" placeholder="New workbook title (e.g. Q4 Budget)" required>
-            <input id="inp-sheet-desc" type="text" placeholder="Description (optional)">
+            <input id="inp-sheet-title" type="text" placeholder="New workbook title (e.g. Q4 Budget)" required aria-label="New workbook title (e.g. Q4 Budget)">
+            <input id="inp-sheet-desc" type="text" placeholder="Description (optional)" aria-label="Description (optional)">
             <button type="submit">Create Workbook</button>
           </form>
           <div id="out-sheets" class="one-feed"></div>
@@ -254,11 +256,11 @@
               <button type="button" id="btn-sheet-add-col" class="one-btn-ghost" disabled>+ Col</button>
               <label class="one-btn-link one-file-btn" title="Import native Excel .xlsx workbook">
                 Import .xlsx
-                <input type="file" id="inp-sheet-xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+                <input type="file" id="inp-sheet-xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden aria-label="Form input">
               </label>
               <label class="one-btn-link one-file-btn" id="lbl-sheet-import">
                 Import CSV
-                <input type="file" id="inp-sheet-csv" accept=".csv,.tsv,text/csv" hidden>
+                <input type="file" id="inp-sheet-csv" accept=".csv,.tsv,text/csv" hidden aria-label="Form input">
               </label>
               <a id="btn-sheet-xlsx" class="one-btn-link one-btn-ok" href="#" hidden>Export .xlsx</a>
               <a id="btn-sheet-csv" class="one-btn-link" href="#" hidden>.csv</a>
@@ -296,7 +298,7 @@
           <div class="one-formula-bar">
             <span class="one-cell-badge" id="sheet-cell-ref">A1</span>
             <span class="one-fx-label">fx</span>
-            <input type="text" id="inp-formula" placeholder="Enter value or formula (e.g. =SUMIF(B2:B6,&quot;Hardware&quot;,E2:E6))" disabled>
+            <input type="text" id="inp-formula" placeholder="Enter value or formula (e.g. =SUMIF(B2:B6,&quot;Hardware&quot;,E2:E6))" disabled aria-label="Enter value or formula (e.g. =SUMIF(B2:B6,&quot;Hardware&quot;,E2:E6))">
             <button type="button" id="btn-formula-apply" disabled>Apply</button>
           </div>
 
@@ -336,7 +338,7 @@
             <span class="one-pill one-pill-ok">Native .pptx</span>
           </div>
           <form id="form-deck-new" class="one-col">
-            <input id="inp-deck-title" type="text" placeholder="New deck title (e.g. Partner Pitch)" required>
+            <input id="inp-deck-title" type="text" placeholder="New deck title (e.g. Partner Pitch)" required aria-label="New deck title (e.g. Partner Pitch)">
             <select id="sel-deck-theme-new" aria-label="Deck Theme">
               <option value="obsidian">Obsidian (Default)</option>
               <option value="cobalt">Cobalt Engineering</option>
@@ -383,7 +385,7 @@
 
           <div class="one-slide-editor">
             <div class="one-row">
-              <input type="text" id="inp-slide-title" placeholder="Slide headline" disabled>
+              <input type="text" id="inp-slide-title" placeholder="Slide headline" disabled aria-label="Slide headline">
               <select id="sel-slide-layout" aria-label="Slide layout" disabled style="flex:0 0 175px">
                 <option value="title">Title Slide</option>
                 <option value="bullets">Bullets</option>
@@ -393,18 +395,18 @@
                 <option value="code">Code Block</option>
               </select>
             </div>
-            <input type="text" id="inp-slide-sub" placeholder="Subtitle / takeaway" disabled>
-            <textarea id="inp-slide-bullets" rows="4" placeholder="Bullet points (one per line; for Metrics use 'Value | Label')…" disabled></textarea>
-            <textarea id="inp-slide-code" rows="5" placeholder="Code snippet (shown in Code Block layout)…" disabled hidden></textarea>
+            <input type="text" id="inp-slide-sub" placeholder="Subtitle / takeaway" disabled aria-label="Subtitle / takeaway">
+            <textarea id="inp-slide-bullets" rows="4" placeholder="Bullet points (one per line; for Metrics use 'Value | Label')…" disabled aria-label="Bullet points (one per line; for Metrics use 'Value | Label')…"></textarea>
+            <textarea id="inp-slide-code" rows="5" placeholder="Code snippet (shown in Code Block layout)…" disabled hidden aria-label="Code snippet (shown in Code Block layout)…"></textarea>
             <div class="one-row" id="slide-img-row">
-              <input type="text" id="inp-slide-img" placeholder="Slide image URL (/api/one/media/... or https://...)" disabled>
+              <input type="text" id="inp-slide-img" placeholder="Slide image URL (/api/one/media/... or https://...)" disabled aria-label="Slide image URL (/api/one/media/... or https://...)">
               <label class="one-btn-link one-file-btn" title="Upload PNG/JPEG/WebP/GIF image (<= 750 KB)">
                 Upload Image
-                <input type="file" id="inp-slide-img-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden disabled>
+                <input type="file" id="inp-slide-img-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden disabled aria-label="Form input">
               </label>
             </div>
             <div class="one-row">
-              <input type="text" id="inp-slide-notes" placeholder="Speaker notes (private to presenter)" disabled>
+              <input type="text" id="inp-slide-notes" placeholder="Speaker notes (private to presenter)" disabled aria-label="Speaker notes (private to presenter)">
               <button type="button" id="btn-slide-dup" class="one-btn-ghost" disabled>Duplicate</button>
               <button type="button" id="btn-slide-del" class="one-btn-bad" disabled>Delete Slide</button>
             </div>
@@ -420,8 +422,8 @@
           <h2>Structured Tables (Access / Lists)</h2>
           <p class="one-muted">Typed tables for editorial pipelines, grant trackers, and ontologies — queryable by humans and MCP agents.</p>
           <form id="form-db-new" class="one-row">
-            <input id="inp-db-name" type="text" placeholder="New table name (e.g. Editorial Pipeline)" required>
-            <input id="inp-db-cols" type="text" placeholder="Columns (comma-separated, e.g. Title,Track,Owner,Status)">
+            <input id="inp-db-name" type="text" placeholder="New table name (e.g. Editorial Pipeline)" required aria-label="New table name (e.g. Editorial Pipeline)">
+            <input id="inp-db-cols" type="text" placeholder="Columns (comma-separated, e.g. Title,Track,Owner,Status)" aria-label="Columns (comma-separated, e.g. Title,Track,Owner,Status)">
             <button type="submit">Create Table</button>
           </form>
           <div id="out-databases" class="one-feed"></div>
@@ -489,11 +491,11 @@
               <div class="one-item-meta">Split Engineering (/blog/engineering/rss.xml) vs. Journal + Substack (/blog/journal/rss.xml) publishing studio</div>
             </div>
             <div class="one-item">
-              <div class="one-item-title"><a href="https://app.aitherium.com/workspace/one?tab=mail" target="_blank" rel="noopener">AitherMail, Calendar, Strata &amp; CRM ↗</a> <span class="one-pill">AitherOS Veil</span></div>
+              <div class="one-item-title"><a href="https://app.aitherium.com/workspace/one?tab=mail" target="_blank" rel="noopener noreferrer">Self-hosted AitherMail, Calendar &amp; CRM ↗</a> <span class="one-pill">AitherOS Veil</span></div>
               <div class="one-item-meta">Sovereign Proton Bridge mail, calendar, Strata Drive, Company Brain &amp; SalesCompel CRM · Local awnix0 app on <code>127.0.0.1:8224</code></div>
             </div>
             <div class="one-item">
-              <div class="one-item-title"><a href="https://app.aitherium.com/workspace/one?tab=craft" target="_blank" rel="noopener">ArtCraft Creative Studio (Separate Suite) ↗</a> <span class="one-pill one-pill-warn">Photoshop / 3D</span></div>
+              <div class="one-item-title"><a href="https://app.aitherium.com/workspace/one?tab=craft" target="_blank" rel="noopener noreferrer">ArtCraft Creative Studio (AitherOS) ↗</a> <span class="one-pill one-pill-warn">Photoshop / 3D</span></div>
               <div class="one-item-meta">Dedicated native creative app on awnix0 (<code>~/.local/bin/artcraft</code>) for image editing, ComfyUI/Iris diffusion &amp; Eusyra video</div>
             </div>
           </div>

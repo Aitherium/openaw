@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="aither">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -26,12 +26,11 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/core.css">
-<link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
-<script defer src="/constellation-bar.js?v=20261203h"></script>
-<script defer src="/openaw-themes.js?v=20261207a"></script>
-<script type="module" src="/core.js?v=20261201c"></script>
-<script src="/webmcp.js" defer></script>
+<link rel="stylesheet" href="/core.css?v=01a5e66a">
+<link rel="stylesheet" href="/openaw-themes.css?v=ef718640">
+<script defer src="/openaw-themes.js?v=fea07afe"></script>
+<script type="module" src="/core.js?v=a7dd07fe"></script>
+<script src="/webmcp.js?v=75274b1c" defer></script>
 </head>
 <body>
 
@@ -40,12 +39,13 @@
     <a class="brand" href="/">open<span>AW</span><span class="badge">core + pro</span></a>
     <nav class="topnav" aria-label="Primary">
       <a href="/">Home</a>
+      <a href="/store">App Store</a>
       <a href="/start">Start Here</a>
       <a href="/partners">Partners</a>
-      <a href="https://aithernet.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker</a>
-      <a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">AitherShop</a>
-      <a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Aionyn Sign-In</a>
-      <a class="btn-primary" href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Install Core Free</a>
+      <a href="/pro">Pro ($20/mo)</a>
+      <a href="https://aithernet.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker ↗</a>
+      <a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
+      <a class="btn-primary" href="/#signin">Sign In Free</a>
     </nav>
   </div>
 </header>
@@ -56,9 +56,10 @@
     <h1 id="hero-title">What You Get With Core Install — And When You Go Premium.</h1>
     <p class="lede">Start local-first for $0 on your own hardware with 1 default spirit (<strong>Aither</strong>), 8 core apps, and 40+ built-in local tools. Upgrade only when you want specialist Forge agents, commercial MCP tool packs, Deep Research, studio media pipelines, finance/tax automation, or sovereign enterprise appliances.</p>
     <div class="hero-actions">
-      <a class="btn-primary" href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Start Free with Aionyn</a>
+      <a class="btn-primary" href="/#signin">Start Free on openAW →</a>
+      <a class="btn-secondary" href="/store">Browse App Store →</a>
+      <a class="btn-secondary" href="/pro">openAW Pro ($20/mo)</a>
       <a class="btn-secondary" href="/deck">Launch Interactive Pitch Deck →</a>
-      <a class="btn-secondary" href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">Aither Pass ($20/mo)</a>
       <button type="button" class="btn-secondary" id="btn-print">Print 1-Pager PDF</button>
     </div>
 
@@ -70,13 +71,13 @@
       <div class="stat-cell"><span class="stat-num">0 B</span><span class="stat-lbl">Data forced off your hardware</span></div>
     </div>
 
-    <div class="fusion-banner" style="margin-top:18px;padding:18px 20px;border:1px solid rgba(94,201,204,0.35);border-radius:10px;background:rgba(12,18,26,0.75);display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
+    <div class="fusion-banner" style="margin-top:18px;padding:18px 20px;border:1px solid rgba(56, 189, 248,0.35);border-radius:10px;background:rgba(12,18,26,0.75);display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
       <div style="max-width:740px">
-        <p style="margin:0 0 4px;font-family:var(--mono,monospace);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#5EC9CC">OpenCopilot × Aither Fusion · Aither Router + awsh + awcopilot + aw* Stack</p>
+        <p style="margin:0 0 4px;font-family:var(--mono,monospace);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#38BDF8">OpenCopilot × Aither Fusion · Aither Router + awsh + awcopilot + aw* Stack</p>
         <p style="margin:0;font-size:14px;line-height:1.55"><strong>The harness beats the model:</strong> 287 containerized Harbor trials — <strong>80.4% HARD-51</strong> ($0.37/task), <strong>100% vs 28.6%</strong> head-to-head vs Hermes v1.0 on identical DeepSeek weights, <strong>58.87% SWE-Atlas-124</strong> at $0.1144/task (96.1% prefix cache), and <strong>174.37 tok/s</strong> local RTX 5090 on <code>AitherZeal-35B</code>.</p>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
-        <a class="btn-primary" href="https://opencopilot.dev/" target="_blank" rel="noopener noreferrer">OpenCopilot × Fusion ↗</a>
+        <a class="btn-primary" href="/copilot">OpenCopilot × Fusion →</a>
         <a class="btn-secondary" href="https://hermes-vs-aither.a30.run/" target="_blank" rel="noopener noreferrer">287 Harbor Receipts ↗</a>
         <a class="btn-secondary" href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face ↗</a>
       </div>
@@ -142,7 +143,7 @@
           </tr>
           <tr>
             <td><strong>Threat Intercept &amp; OSINT</strong></td>
-            <td class="col-aither"><a href="https://aithernet.aitherium.com/" target="_blank" rel="noopener noreferrer"><code>ShadowBroker</code></a> (Obsidian Radial Command Console · 66 live OSINT layers across 6 tactical domains)</td>
+            <td class="col-aither"><a href="https://aithernet.aitherium.com/" target="_blank" rel="noopener noreferrer"><code>ShadowBroker ↗</code></a> (Obsidian Radial Command Console · 66 live OSINT layers across 6 tactical domains)</td>
             <td>Third-party SIEM</td>
             <td>Defender / Sentinel</td>
             <td>Third-party SaaS</td>
@@ -204,7 +205,7 @@
         <div class="card-top"><span class="card-num">01</span><span class="tag tag-core">Included · 1 Agent</span></div>
         <h3>AitherOS Workspace &amp; Relay</h3>
         <p>Local-first workspace with your default <strong>Aither</strong> spirit, encrypted Relay chat (Discord-mirrored rooms &amp; DMs), persistent memory, and scheduled <code>awrise</code> wakes. Specialist agents unlock separately.</p>
-        <div class="card-foot"><span>Aither Core (1 spirit)</span><a href="https://app.aitherium.com/" target="_blank" rel="noopener noreferrer">Open →</a></div>
+        <div class="card-foot"><span>Aither Core (1 spirit)</span><a href="https://app.aitherium.com/" target="_blank" rel="noopener noreferrer">Self-hosted AitherOS ↗</a></div>
       </article>
 
       <article class="card">
@@ -218,7 +219,7 @@
         <div class="card-top"><span class="card-num">03</span><span class="tag tag-core">Included · Free</span></div>
         <h3>Aionyn Identity &amp; Lockbox</h3>
         <p>Zero-cost encrypted password vault plus one-click Aitherium OIDC single sign-on activating all 7 Constellation services.</p>
-        <div class="card-foot"><span>OIDC + Vault</span><a href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Sign In →</a></div>
+        <div class="card-foot"><span>OIDC + Vault</span><a href="/#signin">Sign In →</a></div>
       </article>
 
       <article class="card">
@@ -253,7 +254,7 @@
         <div class="card-top"><span class="card-num">08</span><span class="tag tag-core">Included · Free</span></div>
         <h3>Wesyn &amp; Aither Spaces</h3>
         <p>Reputation-based open network for public Aither Spaces pages, community worlds, project RFCs, and Discord-mirrored forums.</p>
-        <div class="card-foot"><span>wesyn.aitherium.com</span><a href="https://wesyn.aitherium.com/" target="_blank" rel="noopener noreferrer">Visit →</a></div>
+        <div class="card-foot"><span>wesyn.aitherium.com</span><a href="https://wesyn.aitherium.com/" target="_blank" rel="noopener noreferrer">Wesyn Library ↗</a></div>
       </article>
     </div>
   </section>
@@ -271,23 +272,23 @@
     <div class="card-grid">
       <article class="card">
         <div class="card-top"><span class="card-num">P1</span><span class="tag tag-premium">$20/mo</span></div>
-        <h3>Aither Pass + Hosted Credits</h3>
-        <p>All-access subscription across the storefront pass pool (<code>aither_pass_monthly</code>) and entitled MCP packs, plus pay-as-you-go Hosted Credits ($10 / $25) for cloud burst.</p>
-        <div class="card-foot"><span>Self-serve</span><a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">Get Pass →</a></div>
+        <h3>openAW Pro + Aither Pass</h3>
+        <p>Live 3-hour threat &amp; OSINT intel feeds (<code>AitherThreatFeed</code> + ShadowBroker), curated news wire, AitherSearch (500/mo) &amp; Deep Research (50/mo), plus 5M tokens/mo API, Hosted MCP Gateway (2,775 tools) &amp; 1 Secure Tunnel.</p>
+        <div class="card-foot"><span>Self-serve · $49/$149 business tiers</span><a href="/pro">Get Pro Pass →</a></div>
       </article>
 
       <article class="card">
         <div class="card-top"><span class="card-num">P2</span><span class="tag tag-premium">$39 Lifetime · $29/mo</span></div>
         <h3>Deep Research Studio</h3>
         <p>Multi-angle keyless web sweeps, cached page extraction, citable findings knowledge graph, and publication-ready Markdown/PDF/DOCX dossiers.</p>
-        <div class="card-foot"><span>awpack/deep-research</span><a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">Unlock →</a></div>
+        <div class="card-foot"><span>awpack/deep-research</span><a href="/store">Open in Store →</a></div>
       </article>
 
       <article class="card">
         <div class="card-top"><span class="card-num">P3</span><span class="tag tag-premium">$39–$249/mo</span></div>
         <h3>Eusyra Studio &amp; Media Forge</h3>
         <p>Creator studio and rendering engine for narrated films, music, 3D VRM avatars, ComfyUI/Sana pipelines, LoRA training, and LUT/EXR grading.</p>
-        <div class="card-foot"><span>Iris $39 · Pro $210</span><a href="https://studio.aitherium.com/" target="_blank" rel="noopener noreferrer">Open Studio →</a></div>
+        <div class="card-foot"><span>Iris $39 · Pro $210</span><a href="https://studio.aitherium.com/" target="_blank" rel="noopener noreferrer">Eusyra Studio ↗</a></div>
       </article>
 
       <article class="card">
@@ -301,28 +302,28 @@
         <div class="card-top"><span class="card-num">P5</span><span class="tag tag-soon">Coming Soon · $29/mo</span></div>
         <h3>Plutus Markets</h3>
         <p>Broker &amp; prediction-market mirror, live news catalyst forecasts, <code>awpredict</code> World Model, Co-Pilot Decision Cards, and 1099-B wash-sale bridge.</p>
-        <div class="card-foot"><span>$29/mo or $149 once</span><a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">Waitlist →</a></div>
+        <div class="card-foot"><span>Coming Soon · Waitlist</span><a href="/pro#addons">Early Access →</a></div>
       </article>
 
       <article class="card">
-        <div class="card-top"><span class="card-num">P6</span><span class="tag tag-soon">Coming Soon · $199/mo</span></div>
+        <div class="card-top"><span class="card-num">P6</span><span class="tag tag-premium">$199 one-time</span></div>
         <h3>TaxDesk</h3>
         <p>Privacy-first local 1040 &amp; Schedule C preparation: W-2/1099/broker lot ingestion, bank/receipt categorization, and CPA-ready DOCX/XLSX packages.</p>
-        <div class="card-foot"><span>Local-only tax prep</span><a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">Waitlist →</a></div>
+        <div class="card-foot"><span>Available now · $199 once</span><a href="/store">View in Store →</a></div>
       </article>
 
       <article class="card">
         <div class="card-top"><span class="card-num">P7</span><span class="tag tag-premium">$5–$199/mo</span></div>
         <h3>Specialist Agents, MCP Packs &amp; Prometheus</h3>
-        <p>License specialist Forge agents from the 62-agent roster ($9–$199/mo), unlock 2,090+ MCP tools across 68 commercial tool packs ($5–$199/mo), and add the <code>awpredict</code> World Engine ($29/mo).</p>
-        <div class="card-foot"><span>62 agents · 68 packs (paid)</span><a href="/#app=mcp-portal">Browse Catalog →</a></div>
+        <p>License specialist Forge agents from the 64-agent roster ($9–$199/mo), unlock 2,775 MCP tools across 357 modules, and scale into Sovereign Agent ($49/mo) or Autonomous Ops Business Workspace ($149/mo).</p>
+        <div class="card-foot"><span>64 agents · 2,775 MCP tools</span><a href="/#app=mcp-portal">Browse Catalog →</a></div>
       </article>
 
       <article class="card">
         <div class="card-top"><span class="card-num">P8</span><span class="tag tag-premium">$299–$12,000/mo · HPC</span></div>
         <h3>FAIRIES HPC Clusters, Enterprise Appliances &amp; Rooms</h3>
-        <p>Scale from single nodes to <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer"><strong>FAIRIES</strong></a> multi-node HPC &amp; supercomputer clusters (<code>awnix</code> PXE + <code>awzeal-3fs</code> KV + <code>AitherApex-284B/552B</code>), hardened <code>aither-core</code> Base Security Appliances, <a href="https://aithernet.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker</a> threat intercept (66 OSINT layers), and Company Rooms ($999–$2,999/mo).</p>
-        <div class="card-foot"><span><a href="https://fairies.space/" target="_blank" rel="noopener noreferrer">FAIRIES HPC ↗</a></span><a href="/partners">Field Partners →</a></div>
+        <p>Scale from single nodes to <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer"><strong>FAIRIES ↗</strong></a> multi-node HPC &amp; supercomputer clusters (<code>awnix</code> PXE + <code>awzeal-3fs</code> KV + <code>AitherApex-284B/552B</code>), hardened <code>aither-core</code> Base Security Appliances, <a href="https://aithernet.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker ↗</a> threat intercept (66 OSINT layers), and Company Rooms ($999–$2,999/mo).</p>
+        <div class="card-foot"><span><a href="/enterprise">Enterprise Self-Host →</a></span><a href="/partners">Field Partners →</a></div>
       </article>
     </div>
   </section>
@@ -341,7 +342,7 @@
 
 <footer class="wrap site-footer">
   <span>openAW · awnix × awsh × awdk + Aitherium · Customizable Self-Extending Sovereign OS</span>
-  <span><a href="https://aitherium.io/" target="_blank" rel="noopener noreferrer">AitherOS</a> · <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer">FAIRIES HPC</a> · <a href="/copilot">OpenCopilot</a> · <a href="/start">5-Track Onboarding</a> · <a href="/partners">Field Partners</a> · <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></span>
+  <span><a href="/store">App Store</a> · <a href="/pro">Pro</a> · <a href="/copilot">OpenCopilot</a> · <a href="/start">5-Track Onboarding</a> · <a href="/partners">Field Partners</a> · <a href="https://aitherium.io/" target="_blank" rel="noopener noreferrer">AitherOS ↗</a> · <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer">FAIRIES HPC ↗</a> · <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face ↗</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></span>
 </footer>
 
 </body>

@@ -26,6 +26,14 @@
     if (!res.ok) return;
     const d = await res.json();
     const st = d.stats || {};
+    const totalActivity =
+      Number(st.open_gigs || 0) +
+      Number(st.active_gigs || 0) +
+      Number(st.delivered_gigs || 0) +
+      Number(st.total_builder_payout_usd || 0) +
+      Number(st.total_foundation_fee_usd || 0);
+    const kpiStrip = document.querySelector(".kpi-strip");
+    if (kpiStrip) kpiStrip.style.display = totalActivity > 0 ? "" : "none";
     document.getElementById("st-open").textContent = String(st.open_gigs || 0);
     document.getElementById("st-active").textContent = String(st.active_gigs || 0);
     document.getElementById("st-delivered").textContent = String(st.delivered_gigs || 0);

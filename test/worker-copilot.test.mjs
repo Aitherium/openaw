@@ -34,16 +34,12 @@ test('public/copilot.html surfaces Fireworks, Subconscious & Crusoe prefix-cache
   assert.doesNotMatch(html, /\bAether/i)
 })
 
-test('opencopilot.dev /pricing, /buy, and /pro redirect cleanly to pricing anchor and live Stripe shop', async () => {
-  const rPricing = await worker.fetch(new Request('https://opencopilot.dev/pricing'), BASE_ENV, {})
-  assert.equal(rPricing.status, 301)
-  assert.equal(rPricing.headers.get('location'), 'https://opencopilot.dev/#pricing')
-  const rBuy = await worker.fetch(new Request('https://opencopilot.dev/buy'), BASE_ENV, {})
-  assert.equal(rBuy.status, 302)
-  assert.equal(rBuy.headers.get('location'), 'https://shop.aitherium.com/shop/aither-pass')
-  const rPro = await worker.fetch(new Request('https://opencopilot.dev/pro'), BASE_ENV, {})
-  assert.equal(rPro.status, 302)
-  assert.equal(rPro.headers.get('location'), 'https://shop.aitherium.com/shop/aither-pass')
+test('opencopilot.dev /pricing, /buy, and /pro redirect 301 off openaw.org to shop.aitherium.com/pass', async () => {
+  for (const p of ['/pricing', '/buy', '/pro']) {
+    const r = await worker.fetch(new Request(`https://opencopilot.dev${p}`), BASE_ENV, {})
+    assert.equal(r.status, 301)
+    assert.equal(r.headers.get('location'), 'https://shop.aitherium.com/pass')
+  }
 })
 
 test('www.opencopilot.dev redirects 301 to canonical https://opencopilot.dev', async () => {

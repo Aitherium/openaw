@@ -897,7 +897,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "deepresearch_lifetime",
       "shopSale": "self_serve",
       "shopPrice": "$39 one-time",
-      "shopUrl": "https://shop.aitherium.com/shop/deepresearch-lifetime",
+      "shopUrl": "/store?app=deep-research-pro",
       "community": "openaw",
       "tier": "application",
       "appCategory": "Search & Research"
@@ -909,9 +909,9 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "category": "Storefront & SKUs",
       "status": "Live",
       "comingSoon": false,
-      "domainNote": "Live at shop.aitherium.com · 267 active SKUs (49 core storefront)",
+      "domainNote": "Live at openaw.org/store · 267 active SKUs (49 core storefront)",
       "summary": "Canonical Aitherium storefront for 267 active agents, tool packs, Aither Pass, bundles, and local-first lifetime software.",
-      "url": "https://shop.aitherium.com/",
+      "url": "/store",
       "openawRoute": "/#app=aithershop",
       "installCmd": "adk pack list",
       "repoUrl": "https://github.com/Aitherium/AitherOS",
@@ -937,7 +937,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "aither_pass_monthly",
       "shopSale": "self_serve",
       "shopPrice": "$20/mo",
-      "shopUrl": "https://shop.aitherium.com/shop/aither-pass",
+      "shopUrl": "/store?app=aither-pass",
       "community": "aitherium",
       "tier": "application",
       "appCategory": "Network & Commerce"
@@ -1051,7 +1051,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "agent.plutus",
       "shopSale": "self_serve",
       "shopPrice": "$29/mo",
-      "shopUrl": "https://shop.aitherium.com/?sku=agent.plutus",
+      "shopUrl": "/store?app=plutus",
       "community": "openaw",
       "tier": "project",
       "appCategory": "Finance"
@@ -1087,7 +1087,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "toolpack.taxdesk",
       "shopSale": "self_serve",
       "shopPrice": "$199/mo",
-      "shopUrl": "https://shop.aitherium.com/?sku=toolpack.taxdesk",
+      "shopUrl": "/store?app=taxdesk",
       "community": "openaw",
       "tier": "project",
       "appCategory": "Finance"
@@ -1129,7 +1129,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "agent.iris",
       "shopSale": "self_serve",
       "shopPrice": "$39/mo",
-      "shopUrl": "https://shop.aitherium.com/?sku=agent.iris",
+      "shopUrl": "/store?app=agent.iris",
       "community": "openaw",
       "tier": "project",
       "appCategory": "Creative & Media"
@@ -1193,7 +1193,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "canvas_seat_monthly",
       "shopSale": "self_serve",
       "shopPrice": "$49/mo",
-      "shopUrl": "https://shop.aitherium.com/?sku=canvas_seat_monthly",
+      "shopUrl": "/store?app=canvas_seat_monthly",
       "community": "aitherium",
       "tier": "project",
       "appCategory": "Creative & Media"
@@ -1261,7 +1261,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "agent.prometheus",
       "shopSale": "self_serve",
       "shopPrice": "$29/mo",
-      "shopUrl": "https://shop.aitherium.com/?sku=agent.prometheus",
+      "shopUrl": "/store?app=agent.prometheus",
       "community": "aitherium",
       "tier": "project",
       "appCategory": "Search & Research"
@@ -1445,7 +1445,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "aithershell-free",
       "shopSale": "free",
       "shopPrice": "Free",
-      "shopUrl": "https://shop.aitherium.com/shop/aithershell-free",
+      "shopUrl": "/store?app=aithershell-free",
       "community": "aitherium",
       "tier": "project",
       "appCategory": "Desktop, Mobile & OS"
@@ -1675,7 +1675,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "domainNote": "Live at developer.aitherium.com/enterprise · awnix bootc · AD/OIDC directory · zero-cloud self-host",
       "summary": "Sovereign self-hosted AitherOS appliances on immutable awnix Linux: enterprise OIDC/LDAP directory, air-gapped GPU/CPU inference, awflow governance, and private openAW workspaces.",
       "url": "https://developer.aitherium.com/enterprise",
-      "secondaryUrl": "https://shop.aitherium.com/",
+      "secondaryUrl": "/store",
       "secondaryLabel": "Appliance SKUs",
       "openawRoute": "/#app=aitheros-enterprise",
       "installCmd": "pip install awdk awrouter awnode && adk doctor",
@@ -1701,7 +1701,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shopId": "appliance.lite",
       "shopSale": "self_serve",
       "shopPrice": "$299/mo",
-      "shopUrl": "https://shop.aitherium.com/configure?sku=appliance-lite",
+      "shopUrl": "/store?app=appliance-lite",
       "community": "aitherium",
       "tier": "application",
       "appCategory": "Security & Enterprise"
@@ -1885,7 +1885,7 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "id": "shop",
         "name": "Aitherium Shop",
         "line": "Packs, entitlements, and creator add-ons tied to your Aitherium account.",
-        "url": "https://shop.aitherium.com/",
+        "url": "/store",
         "price": "free",
         "always": false
       },

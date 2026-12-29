@@ -1304,6 +1304,215 @@ export function createGidoraRoutes(deps) {
       }
 
       return json({ ok: true, issue });
+    }],
+
+    // ----- POST /api/projects/:slug/gidora/sync (lead/owner idempotent batch or GitHub sync) -----
+    ["POST", /^\/api\/projects\/([\w-]+)\/gidora\/sync$/, async ({ req, env, user }, slug) => {
+      if (!user) fail(401, "sign_in_required", "Sign in to sync Gidora issues");
+      const { project, membership } = await requireRead(env, user, slug);
+      if (!canLead({ user, membership, project, can, isSiteAdmin })) {
+        forbid("Only Space leads or owners can sync Gidora issues");
+      }
+      await ensureGidoraTables(env);
+      const body = await readJson(req);
+
+      const REPO_KEY_PREFIX = {
+        gidora: "GID",
+        zeroauthy: "ZA",
+        salescompel: "SC",
+        signxline: "SX",
+        website: "WEB"
+      };
+      const repoPrefixFor = (fullRepo) => {
+        const name = String(fullRepo || "").split("/").pop().toLowerCase();
+        if (REPO_KEY_PREFIX[name]) return REPO_KEY_PREFIX[name];
+        const clean = name.replace(/[^a-z0-9]/gi, "").toUpperCase().replace(/^[0-9]+/, "").slice(0, 6);
+        return clean.length >= 2 ? clean : "GH";
+      };
+
+      const toUpsert = [];
+      const reposChecked = [];
+      const errors = [];
+
+      if (Array.isArray(body.issues)) {
+        for (const raw of body.issues.slice(0, 200)) {
+          if (!raw || typeof raw !== "object") continue;
+          const issueKey = String(raw.issue_key || "").trim().toUpperCase();
+          if (!ISSUE_KEY_RE.test(issueKey)) continue;
+          const summary = String(raw.summary || raw.title || "").trim().slice(0, 240);
+          if (summary.length < 2) continue;
+          const labels = normalizeLabels(raw.labels);
+          const status = normalizeStatus(raw.status, labels.includes("claimed") ? "in_progress" : "todo") || "todo";
+          const priority = normalizePriority(raw.priority, "medium") || "medium";
+          const issueType = normalizeIssueType(raw.issue_type, labels.includes("bug") ? "bug" : "task") || "task";
+          const sp = normalizeStoryPoints(raw.story_points);
+          const externalUrl = cleanHttpsUrl(raw.external_url || raw.html_url || "") || "";
+          toUpsert.push({
+            issue_key: issueKey,
+            summary,
+            description: String(raw.description || "").trim().slice(0, 8000),
+            status,
+            priority,
+            issue_type: issueType,
+            assignee: String(raw.assignee || "").trim().slice(0, 160),
+            reporter: String(raw.reporter || user.login || user.id || "").trim().slice(0, 160),
+            sprint: String(raw.sprint || "").trim().slice(0, 120),
+            labels,
+            story_points: sp === undefined ? null : sp,
+            external_url: externalUrl,
+            last_event_id: String(raw.last_event_id || "sync:batch").slice(0, 160)
+          });
+        }
+      } else {
+        const wlRepos = (project.world_link && Array.isArray(project.world_link.repos))
+          ? project.world_link.repos.map((r) => (typeof r === "string" ? r : r && r.repo)).filter(Boolean)
+          : [];
+        const rawRepos = Array.isArray(body.repos) && body.repos.length
+          ? body.repos
+          : [...new Set([project.repo_full_name, ...wlRepos].filter(Boolean))];
+        const cleanRepos = rawRepos
+          .map((r) => String(r || "").trim())
+          .filter((r) => /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(r))
+          .slice(0, 10);
+        if (!cleanRepos.length) {
+          fail(400, "repos_required", "Provide repos (owner/name[]) or issues[] to sync");
+        }
+        const perRepo = Math.max(1, Math.min(50, parseInt(body.per_repo || "25", 10) || 25));
+        const ghTok = String((env && (env.GITHUB_TOKEN || env.GH_TOKEN)) || "").trim();
+        const ghHeaders = {
+          accept: "application/vnd.github+json",
+          "user-agent": "openaw-gidora-sync/1.0"
+        };
+        if (ghTok) ghHeaders.authorization = `Bearer ${ghTok}`;
+        const fetchFn = (deps && typeof deps.fetchImpl === "function") ? deps.fetchImpl : fetch;
+
+        for (const repo of cleanRepos) {
+          reposChecked.push(repo);
+          try {
+            const resp = await fetchFn(
+              `https://api.github.com/repos/${repo}/issues?state=open&per_page=${perRepo}`,
+              { headers: ghHeaders, signal: AbortSignal.timeout(8000) }
+            );
+            if (!resp.ok) {
+              errors.push({ repo, status: resp.status });
+              continue;
+            }
+            const items = await resp.json();
+            if (!Array.isArray(items)) continue;
+            const prefix = repoPrefixFor(repo);
+            const repoTag = String(repo.split("/").pop() || "").toLowerCase();
+            for (const it of items) {
+              if (!it || it.pull_request || !it.number) continue;
+              const rawLabels = Array.isArray(it.labels)
+                ? it.labels.map((l) => (typeof l === "string" ? l : l && l.name)).filter(Boolean)
+                : [];
+              const labels = normalizeLabels([repoTag, ...rawLabels]);
+              const status = labels.includes("claimed") ? "in_progress" : "todo";
+              const issueType = labels.includes("bug") ? "bug" : "task";
+              const priority = labels.includes("critical")
+                ? "critical"
+                : (labels.includes("high") || labels.includes("bug") ? "high" : "medium");
+              const assignee = (it.assignee && it.assignee.login) ? String(it.assignee.login) : "";
+              const reporter = (it.user && it.user.login) ? String(it.user.login) : "";
+              toUpsert.push({
+                issue_key: `${prefix}-${it.number}`,
+                summary: String(it.title || `${repo}#${it.number}`).trim().slice(0, 240),
+                description: String(it.body || "").trim().slice(0, 8000),
+                status,
+                priority,
+                issue_type: issueType,
+                assignee,
+                reporter,
+                sprint: repo,
+                labels,
+                story_points: null,
+                external_url: cleanHttpsUrl(it.html_url || "") || "",
+                last_event_id: `gh:${repo}#${it.number}`
+              });
+            }
+          } catch (err) {
+            errors.push({ repo, error: String((err && err.message) || "fetch_failed").slice(0, 120) });
+          }
+        }
+      }
+
+      const now = nowIso();
+      const actor = String(user.login || user.id || "sync").slice(0, 80);
+      let created = 0;
+      let updated = 0;
+      for (const item of toUpsert) {
+        const existing = await one(
+          env,
+          "SELECT id, created_at, created_by FROM project_gidora_issues WHERE project_id = ? AND issue_key = ?",
+          project.id,
+          item.issue_key
+        );
+        const issueId = existing ? existing.id : newId("gis");
+        const createdAt = existing ? existing.created_at : now;
+        const createdBy = existing ? existing.created_by : `sync:${actor}`;
+        if (existing) updated += 1;
+        else created += 1;
+        await run(
+          env,
+          `INSERT INTO project_gidora_issues
+            (id, project_id, issue_key, summary, description, status, priority, issue_type,
+             assignee, reporter, sprint, labels, story_points, external_url, last_event_id,
+             created_by, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(project_id, issue_key) DO UPDATE SET
+            summary = excluded.summary,
+            description = excluded.description,
+            status = excluded.status,
+            priority = excluded.priority,
+            issue_type = excluded.issue_type,
+            assignee = excluded.assignee,
+            reporter = excluded.reporter,
+            sprint = excluded.sprint,
+            labels = excluded.labels,
+            story_points = excluded.story_points,
+            external_url = excluded.external_url,
+            last_event_id = excluded.last_event_id,
+            updated_at = excluded.updated_at`,
+          issueId,
+          project.id,
+          item.issue_key,
+          item.summary,
+          item.description,
+          item.status,
+          item.priority,
+          item.issue_type,
+          item.assignee,
+          item.reporter,
+          item.sprint,
+          JSON.stringify(item.labels),
+          item.story_points,
+          item.external_url,
+          item.last_event_id,
+          createdBy,
+          createdAt,
+          now
+        );
+      }
+
+      if (typeof audit === "function") {
+        await audit(env, {
+          projectId: project.id,
+          actorId: user.id,
+          action: "gidora.sync",
+          target: project.slug,
+          detail: { synced: toUpsert.length, created, updated, repos_checked: reposChecked.length }
+        });
+      }
+
+      return json({
+        ok: true,
+        slug: project.slug,
+        synced: toUpsert.length,
+        created,
+        updated,
+        repos_checked: reposChecked,
+        errors
+      });
     }]
   ];
 }
@@ -1479,5 +1688,8 @@ export const GIDORA_OPENAPI_PATHS = {
   },
   "/api/projects/{slug}/gidora/issues/{issueId}": {
     patch: { summary: "Update a Gidora issue by id or issue_key (contributors/leads only)", security: [{ bearerAuth: [] }] }
+  },
+  "/api/projects/{slug}/gidora/sync": {
+    post: { summary: "Idempotently sync GitHub or batch issues into a Space's Gidora D1 table (lead/owner only)", security: [{ bearerAuth: [] }] }
   }
 };

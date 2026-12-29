@@ -186,7 +186,7 @@ function renderDemoStep(index) {
   badge.textContent = cur.badge;
   badge.className = "demo-badge" + (cur.badgeClass ? " " + cur.badgeClass : "");
   document.getElementById("demoProtoTag").textContent = cur.proto;
-  document.getElementById("demoStatusNote").textContent = cur.note;
+  document.getElementById("demoStatusNote").textContent = "Demo data · " + cur.note;
   document.getElementById("demoLog").textContent = cur.log;
 
   const kvEl = document.getElementById("demoKvList");
