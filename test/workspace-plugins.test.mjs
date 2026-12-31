@@ -160,18 +160,22 @@ async function req(path, { method = 'GET', body, token } = {}) {
   const text = await r.text()
   let data = null
   try { data = JSON.parse(text) } catch {}
-  return { status: r.status, text, data }
+  return { status: r.status, headers: r.headers, text, data }
 }
 
 test('openaw plugins, connectors, webhooks, awbeam device pairing & MCP', async (t) => {
   await seedUsers()
 
   await t.test('public /plugins HTML, /api/plugins, /api/connectors & OpenAPI', async () => {
-    for (const page of ['/plugins', '/connectors', '/beam']) {
-      const r = await req(page)
-      assert.equal(r.status, 200)
-      assert.match(r.text, /awbeam/i)
-      assert.match(r.text, /\/api\/plugins\/client\.js/)
+    const r = await req('/plugins')
+    assert.equal(r.status, 200)
+    assert.match(r.text, /awbeam/i)
+    assert.match(r.text, /\/api\/plugins\/client\.js/)
+    assert.match(r.text, /rel="canonical"[^>]+href="[^"]+\/plugins"/)
+    for (const legacy of ['/connectors', '/beam']) {
+      const redir = await req(legacy)
+      assert.equal(redir.status, 301)
+      assert.equal(redir.headers.get('location'), '/plugins')
     }
     const clientJs = await req('/api/plugins/client.js')
     assert.equal(clientJs.status, 200)

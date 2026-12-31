@@ -3,6 +3,9 @@
   "private": true,
   "name": "openaw-app",
   "scripts": {
+    "start": "node src/selfhost-server.mjs",
+    "start:local": "OPENAW_PRIVATE_INSTANCE=0 OPENAW_DATA_DIR=.openaw-data node src/selfhost-server.mjs",
+    "backup": "node src/selfhost-server.mjs --backup",
     "test": "node --test test/*.test.mjs",
     "build:og": "python3 tools/build-og-assets.py"
   },

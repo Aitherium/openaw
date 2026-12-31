@@ -8,20 +8,20 @@
   --surface-2: #12151d;
   --surface-3: #171b26;
   --ink: #f1ece2;
-  --muted: #9da4b3;
-  --subtle: #6e7687;
+  --muted: #a6b0c3;
+  --subtle: #949eb3;
   --line: rgba(241, 236, 226, 0.11);
   --line-strong: rgba(241, 236, 226, 0.22);
   --accent: #38BDF8;
   --accent-soft: rgba(56, 189, 248, 0.14);
   --accent-border: rgba(56, 189, 248, 0.38);
   --on-accent: #05090D;
-  --ok: #4cc3a3;
-  --ok-soft: rgba(76, 195, 163, 0.13);
-  --ok-border: rgba(76, 195, 163, 0.42);
-  --cyan: #06b6d4;
-  --cyan-soft: rgba(6, 182, 212, 0.12);
-  --cyan-border: rgba(6, 182, 212, 0.36);
+  --ok: #38BDF8;
+  --ok-soft: rgba(56, 189, 248, 0.13);
+  --ok-border: rgba(56, 189, 248, 0.42);
+  --cyan: #38BDF8;
+  --cyan-soft: rgba(56, 189, 248, 0.12);
+  --cyan-border: rgba(56, 189, 248, 0.36);
   --blurple: #7c89ff;
   --blurple-soft: rgba(124, 137, 255, 0.13);
   --blurple-border: rgba(124, 137, 255, 0.38);
@@ -63,7 +63,7 @@ code {
   border: 1px solid var(--line);
   padding: 1px 6px;
   border-radius: 5px;
-  color: #A8FAFF;
+  color: #93C5FD;
 }
 
 .skip {
@@ -370,7 +370,7 @@ textarea:focus-visible {
   border: 1px solid var(--ok-border);
   border-radius: 12px;
   padding: 18px 20px;
-  box-shadow: inset 0 1px 0 rgba(76, 195, 163, 0.14);
+  box-shadow: inset 0 1px 0 rgba(56, 189, 248, 0.14);
 }
 
 .honest-head {
@@ -1097,8 +1097,8 @@ textarea:focus-visible {
 
 .agent-card.is-free.is-selected {
   border-color: var(--ok);
-  background: linear-gradient(180deg, rgba(76, 195, 163, 0.11), var(--surface));
-  box-shadow: inset 0 0 0 1px rgba(76, 195, 163, 0.3);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.11), var(--surface));
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.3);
 }
 
 .agent-top {
@@ -1277,8 +1277,8 @@ textarea:focus-visible {
 
 .mode-card.is-selfhost.is-selected {
   border-color: var(--cyan);
-  background: linear-gradient(180deg, rgba(6, 182, 212, 0.12), var(--surface-2));
-  box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.28);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.12), var(--surface-2));
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.28);
 }
 
 .mode-top {
@@ -1516,7 +1516,7 @@ textarea:focus-visible {
 
 .sku-row.is-free {
   border-color: var(--ok-border);
-  background: rgba(76, 195, 163, 0.07);
+  background: rgba(56, 189, 248, 0.07);
 }
 
 .sku-info {

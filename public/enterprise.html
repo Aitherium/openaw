@@ -42,7 +42,7 @@
     --accent: #38BDF8;
     --cta-bg: var(--accent, #38BDF8);
     --cta-bg-hover: #8FD4E8;
-    --gold: #A8FAFF;
+    --gold: #93C5FD;
     --green: #38BDF8;
     --sans: 'Inter', system-ui, -apple-system, sans-serif;
     --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -181,15 +181,15 @@
   }
   .ent-check input { accent-color: var(--cta-bg); }
   .ent-status { margin-top: 14px; border-radius: 10px; padding: 14px 16px; border: 1px solid var(--border); }
-  .ent-status-ok { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.10); color: #D1FAE5; }
+  .ent-status-ok { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.10); color: #DBEAFE; }
   .ent-status-error { border-color: rgba(242, 107, 120, 0.5); background: rgba(242, 107, 120, 0.10); color: #FECDD3; }
   .ent-status-head { font-family: var(--mono); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
   .ent-status-body { font-size: 13.5px; color: var(--text); opacity: 0.92; }
   footer { padding: 30px 0 46px; color: var(--dim); font-size: 13px; }
   .foot-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 </style>
-<link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
-<script defer src="/openaw-themes.js?v=20261227p"></script>
+<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+<script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
 </head>
 <body>
 <header class="topbar">
@@ -201,8 +201,8 @@
     <nav class="topnav" aria-label="Primary">
       <a href="/enterprise" class="active">Enterprise Self-Host</a>
       <a href="#deploy">2-Command Install</a>
-      <a href="/gtm#demo">Headless GTM Demo</a>
-      <a href="/pro">Solo Pro ($20/mo)</a>
+      <a href="/workforce">Workforce</a>
+      <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ($20/mo) ↗</a>
       <a class="btn btn-primary" style="padding:8px 15px;font-size:13px" href="#deploy">Install on Your Servers</a>
     </nav>
   </div>
@@ -223,7 +223,7 @@
       <div class="hero-proof">
         <span><strong>8 tools</strong> replaced in one stack</span>
         <span><strong>Bring-Your-Own</strong> or Docker Postgres</span>
-        <span><strong>131 MCP tools</strong> built in</span>
+        <span><strong>2,775 MCP tools</strong> (357 modules)</span>
       </div>
     </div>
   </section>
@@ -233,7 +233,7 @@
       <p class="sec-kicker">01 · Easy Button Interactive Installer (macOS / Linux / Docker)</p>
       <h2>Up and Running in Two Commands — Zero Manual Secret Editing</h2>
       <p class="sec-sub"><code>adk enterprise init</code> asks for your domain and PostgreSQL choice (<strong>Bring-Your-Own PostgreSQL</strong> or local Docker PostgreSQL 17), generates all cryptographic keys into a <code>0600</code> <code>.env.enterprise</code>, and boots the full TLS stack.</p>
-      <pre class="code-box"># 1. Install the Aither CLI via Homebrew (or `pip install awdk`)
+      <pre tabindex="0" class="code-box"># 1. Install the Aither CLI via Homebrew (or `pip install awdk`)
 brew tap aitherium/tap &amp;&amp; brew install awdk
 
 # 2. Run the interactive setup wizard &amp; launch your private stack
@@ -305,7 +305,7 @@ adk enterprise backup --out openaw-backup.sqlite</pre>
             </tr>
             <tr>
               <td><strong>Zapier / Make / Cloud AI Copilots</strong></td>
-              <td class="good">openAW Event Workflows + 131 MCP Tools + AitherOS / UpRizeOS / FAIRIES HPC</td>
+              <td class="good">openAW Event Workflows + 2,775 MCP Tools (357 modules) + AitherOS / UpRizeOS / FAIRIES HPC</td>
               <td>BSL 1.1 Commercial License · local GPU weights + Decision Card safety gates</td>
             </tr>
           </tbody>
@@ -343,7 +343,7 @@ adk enterprise backup --out openaw-backup.sqlite</pre>
       <div class="card" style="border-color: var(--border-strong); background: linear-gradient(135deg, rgba(56,189,248,0.08), var(--surface) 60%); padding: 28px;">
         <p class="sec-kicker">04 · Commercial Licensing &amp; Private Deployment Scoping · Aitherium, LLC</p>
         <h2 style="margin-bottom:10px">Scope Your Private openAW Enterprise + UpRizeOS Deployment</h2>
-        <p class="sec-sub" style="margin-bottom:16px">Solo builders can start on hosted <strong>openAW Pro ($20/mo, single-user only)</strong>. Private self-hosted enterprise hubs (<code>openaw_enterprise_selfhost</code>, from $1,500/mo), OccupySaaS bundles, UpRizeOS ($3,500/mo+), and FAIRIES HPC deployments are licensed directly with Aitherium engineering.</p>
+        <p class="sec-sub" style="margin-bottom:16px">Solo builders can start with <strong>Aither Pass ($20/mo — pick any 3 of 6 products)</strong>. Private self-hosted enterprise hubs (<code>openaw_enterprise_selfhost</code>, from $1,500/mo), OccupySaaS bundles, UpRizeOS ($3,500/mo+), and FAIRIES HPC deployments are licensed directly with Aitherium engineering.</p>
 
         <form data-enterprise-scoping-form action="/api/enterprise/inquiries" method="post" novalidate>
           <div class="ent-form-grid">
@@ -396,7 +396,7 @@ adk enterprise backup --out openaw-backup.sqlite</pre>
           <div class="cta-row cta-row-left">
             <button class="btn btn-primary" type="submit">Submit Enterprise Scoping Request →</button>
             <a class="btn btn-secondary" href="mailto:licensing@aitherium.com?subject=openAW%20Enterprise%20Private%20Deployment">Email licensing@aitherium.com Directly</a>
-            <a class="btn btn-secondary" href="/gtm#licensing">View Full Edition &amp; License Matrix</a>
+            <a class="btn btn-secondary" href="https://a30.sh/workforce" target="_blank" rel="noopener noreferrer">View Workforce &amp; Licensing ↗</a>
           </div>
           <div data-ent-status role="status" aria-live="polite" hidden></div>
         </form>
@@ -409,10 +409,10 @@ adk enterprise backup --out openaw-backup.sqlite</pre>
   <div class="wrap foot-row">
     <span>openAW Enterprise · AitherOS / HomeOS / UpRizeOS / FAIRIES (BSL 1.1 · Aitherium, LLC)</span>
     <div style="display:flex;gap:16px;flex-wrap:wrap">
-      <a href="/gtm">Headless GTM</a>
-      <a href="/gtm#licensing">Licensing</a>
-      <a href="/terms">Terms</a>
-      <a href="/business">Business Desk</a>
+      <a href="/workforce">Workforce</a>
+      <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a>
+      <a href="/terms.html">Terms</a>
+      <a href="https://aitherium.com/business/" target="_blank" rel="noopener noreferrer">Business Desk ↗</a>
       <a href="mailto:licensing@aitherium.com">licensing@aitherium.com</a>
     </div>
   </div>

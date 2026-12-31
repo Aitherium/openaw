@@ -43,19 +43,25 @@
 
   function renderPresets(presets) {
     if (!els.presetButtons || !Array.isArray(presets)) return;
+    const isCloudRouter = state.router === "aitherium";
     els.presetButtons.innerHTML = presets.map((p) => {
       const badge = p.id === "byok-starter"
         ? "Zero GPU · BYOK First"
         : p.requires_byok
           ? "BYOK Optional"
-          : "100% Local · Default";
+          : isCloudRouter
+            ? "Hosted · api.aitherium.com"
+            : "100% Local · Default";
+      const desc = (!p.requires_byok && p.id === "sovereign" && isCloudRouter)
+        ? "Routes through Aitherium Cloud Router (api.aitherium.com) with zero third-party BYOK keys required. Switch Router Target to Local :8150 for 100% local GPU execution."
+        : p.description;
       return `
       <button type="button" class="cp-preset-btn ${p.id === state.preset ? "active" : ""}" data-preset="${esc(p.id)}">
         <div class="cp-preset-title">
           <span>${esc(p.label)}</span>
           <span class="cp-mono">${badge}</span>
         </div>
-        <div class="cp-preset-desc">${esc(p.description)}</div>
+        <div class="cp-preset-desc">${esc(desc)}</div>
       </button>
     `;
     }).join("");
@@ -123,6 +129,9 @@
       btn.addEventListener("click", () => {
         state.router = btn.dataset.router || "local";
         document.querySelectorAll(".cp-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        if (state.manifest && Array.isArray(state.manifest.presets)) {
+          renderPresets(state.manifest.presets);
+        }
         refreshConfig();
       });
     });
@@ -130,7 +139,10 @@
     document.querySelectorAll(".cp-client-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.client = btn.dataset.client || "awdk";
-        document.querySelectorAll(".cp-client-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".cp-client-btn").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+          b.setAttribute("aria-selected", b === btn ? "true" : "false");
+        });
         refreshConfig();
       });
     });

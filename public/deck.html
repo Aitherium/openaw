@@ -25,15 +25,15 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/deck.css?v=20261227p">
-<link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
-<script defer src="/openaw-themes.js?v=20261227p"></script>
+<link rel="stylesheet" href="/deck.css?v=0b4d8c29">
+<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+<script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
 <script type="module" src="/deck.js"></script>
 </head>
 <body>
 
 <header class="deck-chrome">
-  <a class="brand" href="/core">Aither<span>OS</span><span class="pill">Pitch Deck</span></a>
+  <a class="brand" href="/">Aither<span>OS</span><span class="pill">Pitch Deck</span></a>
   <div class="chrome-right">
     <span class="slide-counter" id="slide-counter">01 / 10</span>
     <button type="button" class="btn" id="btn-prev" aria-label="Previous slide">← Prev</button>
@@ -53,7 +53,7 @@
     <p class="lede">Every computing era created a new operating system. AI still runs inside rented browser tabs. We built the complete sovereign OS stack — from immutable bare-metal Linux (<code>awnix</code>) and a zero-libc inference kernel (<code>awzeal</code>) up to a Living Desktop (<code>AitherDesktop</code>).</p>
     <div class="grid-4">
       <div class="panel highlight"><span class="metric-num gold">1 / 62</span><span class="metric-lbl">Aither in Core · 62 Forge agents (paid / Enterprise)</span></div>
-      <div class="panel"><span class="metric-num em">40+ / 2,543</span><span class="metric-lbl">Core local tools · Paid packs &amp; Enterprise catalog</span></div>
+      <div class="panel"><span class="metric-num em">40+ / 2,775</span><span class="metric-lbl">Core local tools · Full AitherOS MCP catalog (357 modules)</span></div>
       <div class="panel"><span class="metric-num">Core / 314</span><span class="metric-lbl">Free local OS · 314 full Enterprise services</span></div>
       <div class="panel"><span class="metric-num gold">0 B</span><span class="metric-lbl">Data forced off your hardware</span></div>
     </div>
@@ -188,7 +188,7 @@
     <p class="kicker em">04 · Bare-Metal &amp; Fleet Provisioning</p>
     <h2>Plug Into Gigabit LAN. Provisioned in 60 Seconds.</h2>
     <p class="lede"><code>awnix</code> is an immutable <code>bootc</code> Linux OS paired with <code>awboot</code> (built-in ProxyDHCP + TFTP + HTTP Boot + remote <code>inst.sshd</code> console + automatic error log telemetry).</p>
-    <pre class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://192.168.1.112:8141
+    <pre tabindex="0" class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://192.168.1.112:8141
 $ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
   [proxydhcp] mac=9c:bf:0d:02:47:dd ipxe=True -> http://192.168.1.112:8141/boot/9c:bf:0d:02:47:dd.ipxe
   [http]      streaming container.tar 2087M @ 105 MB/s (19s) -> /tmp/awnix-container
@@ -218,7 +218,7 @@ $ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
 
   <!-- SLIDE 7: TOP 8 CORE VS PREMIUM -->
   <section class="slide" aria-label="Slide 7">
-    <p class="kicker">06 · Commercial Ladder (Live at openaw.org/core)</p>
+    <p class="kicker">06 · Commercial Ladder (Live at shop.aitherium.com)</p>
     <h2>Free Sovereign Core. High-Margin Premium Upgrades.</h2>
     <div class="grid-2">
       <div class="panel">
@@ -226,22 +226,21 @@ $ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
         <p>1. <strong>AitherOS Workspace &amp; Relay</strong> (Aither spirit + encrypted chat + memory)<br>
            2. <strong>openAW + AitherSearch</strong> (private search + PWA builder)<br>
            3. <strong>Aionyn Identity &amp; Lockbox Vault</strong> (free OIDC + vault)<br>
-           4. <strong>awdesk + AitherBrowser + awcopilot</strong><br>
+           4. <strong>awdesk + AitherBrowser + awconnect</strong><br>
            5. <strong>awnode &amp; awdk Core</strong> (40+ local hardware &amp; IDE tools)<br>
            6. <strong>ForgeIDE</strong> (CodeGraph + <code>awgit</code> leases)<br>
            7. <strong>AitherMesh, AitherZero &amp; awboot</strong><br>
-           8. <strong>Wesyn &amp; Aither Spaces</strong></p>
+           8. <strong>Wesyn, Aither Spaces &amp; TaxDesk</strong> (Free for signed-in members)</p>
       </div>
       <div class="panel highlight">
-        <h3 class="gold-text">Premium Upgrades (AitherShop · 241 SKUs)</h3>
-        <p>1. <strong>Aither Pass</strong> ($20/mo) + Hosted Credits ($10/$25)<br>
-           2. <strong>Deep Research Studio</strong> ($39 Lifetime / $29/mo)<br>
-           3. <strong>Eusyra Studio &amp; Media Forge</strong> ($39–$249/mo · Pro $210/mo)<br>
-           4. <strong>AitherCanvas</strong> ($49/mo spatial workflows)<br>
-           5. <strong>Plutus Markets</strong> ($29/mo or $149 once · Coming Soon)<br>
-           6. <strong>TaxDesk</strong> ($199/mo local 1040/1099-B · Coming Soon)<br>
-           7. <strong>Specialist Forge Agents &amp; 68 MCP Packs</strong> (62-agent catalog · 2,090+ tools · $5–$199/mo)<br>
-           8. <strong>Enterprise Appliances, 406 Operator Tools &amp; Rooms</strong> ($299–$12k/mo)</p>
+        <h3 class="gold-text">Premium Upgrades (AitherShop · 254 SKUs)</h3>
+        <p>1. <strong>Aither Pass</strong> ($20/mo — pick any 3 of 6 products in the pass pool; cancel anytime)<br>
+           2. <strong>HomeOS Personal Living OS / Aither Hearth</strong> ($19 one-time · $0 Free base open-source desktop)<br>
+           3. <strong>Deep Research Studio</strong> (included in Aither Pass pool or standalone in AitherShop)<br>
+           4. <strong>Eusyra Studio &amp; Media Forge</strong> (Creator &amp; World Studio tiers in AitherShop)<br>
+           5. <strong>AitherCanvas &amp; Plutus Markets</strong> (spatial workflows &amp; market intelligence in AitherShop)<br>
+           6. <strong>Specialist Forge Agents &amp; MCP Packs</strong> (62-agent catalog · 2,775 MCP tools across 357 modules)<br>
+           7. <strong>Enterprise Appliances &amp; Company Rooms</strong> (custom licensing via Aitherium engineering)</p>
       </div>
     </div>
   </section>
@@ -299,7 +298,7 @@ $ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
       <div class="panel highlight">
         <h3>Core vs. Premium One-Pager</h3>
         <p>Explore all 16 apps &amp; services with interactive stack demos.</p>
-        <p class="mt-10"><a href="/core">www.openaw.org/core →</a></p>
+        <p class="mt-10"><a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">shop.aitherium.com/pass ↗</a></p>
       </div>
       <div class="panel">
         <h3>5-Track Onboarding Hub</h3>
@@ -319,7 +318,7 @@ $ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
 <footer class="deck-footer">
   <span>Use ← / → or Space to navigate · Press Export PDF for slide handout</span>
   <div class="dots" id="deck-dots" aria-label="Slide indicators"></div>
-  <a href="/core">Back to /core One-Pager</a>
+  <a href="/">Back to openAW Home</a>
 </footer>
 
 </body>

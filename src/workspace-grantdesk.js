@@ -542,10 +542,83 @@ async function callUpstreamLaw(env, pathWithQuery, { method = "GET", body = unde
   return res;
 }
 
+const HTML_NAMED_ENTITIES = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  ndash: "–",
+  mdash: "—",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  hellip: "…",
+  middot: "·",
+  bull: "•",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+};
+
+function decodeHtmlEntities(raw) {
+  let out = String(raw || "");
+  if (!out.includes("&")) return out.trim();
+  for (let pass = 0; pass < 2; pass++) {
+    const next = out.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, code) => {
+      if (code.startsWith("#x") || code.startsWith("#X")) {
+        const cp = parseInt(code.slice(2), 16);
+        return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+      }
+      if (code.startsWith("#")) {
+        const cp = parseInt(code.slice(1), 10);
+        return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+      }
+      const mapped = HTML_NAMED_ENTITIES[code.toLowerCase()];
+      return mapped !== undefined ? mapped : m;
+    });
+    if (next === out) break;
+    out = next;
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+function parseUsGrantDateMs(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+  if (m) {
+    const ms = Date.UTC(Number(m[3]), Number(m[1]) - 1, Number(m[2]), 23, 59, 59);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  const iso = Date.parse(s);
+  return Number.isFinite(iso) ? iso : null;
+}
+
+function isStaleGrantOpportunity(opp, nowMs = Date.now()) {
+  const closeMs = parseUsGrantDateMs(opp.close_date);
+  if (closeMs !== null && closeMs < nowMs) return true;
+  if (closeMs === null) {
+    const openMs = parseUsGrantDateMs(opp.open_date);
+    const maxUndatedAgeMs = 18 * 30 * 24 * 60 * 60 * 1000;
+    if (openMs !== null && nowMs - openMs > maxUndatedAgeMs) return true;
+    const currentYear = new Date(nowMs).getUTCFullYear();
+    const fyMatches = [...String(opp.title || "").matchAll(/\bFY\s*-?\s*(20\d{2})\b/gi)];
+    if (fyMatches.length) {
+      const newestFy = Math.max(...fyMatches.map((m) => Number(m[1])));
+      if (newestFy < currentYear) return true;
+    }
+  }
+  return false;
+}
+
 async function edgeGrantsGovSearch(keyword, eligibilityCode, limit, fetchImpl = fetch) {
+  const requestedRows = Math.max(1, Math.min(25, Number(limit) || 10));
   const payload = {
     keyword: String(keyword || "").slice(0, 200),
-    rows: Math.max(1, Math.min(25, Number(limit) || 10)),
+    rows: Math.min(50, Math.max(requestedRows * 3, 25)),
     oppStatuses: "forecasted|posted"
   };
   if (eligibilityCode) payload.eligibilities = String(eligibilityCode);
@@ -553,23 +626,38 @@ async function edgeGrantsGovSearch(keyword, eligibilityCode, limit, fetchImpl = 
   if (!res.ok) return { ok: false, source: "grants.gov", error: res.error, opportunities: [] };
   const inner = res.data && typeof res.data.data === "object" ? res.data.data : res.data || {};
   const hits = Array.isArray(inner.oppHits) ? inner.oppHits : Array.isArray(inner.opportunities) ? inner.opportunities : [];
+  const nowMs = Date.now();
+  const normalized = hits.map((h) => ({
+    id: String(h.id || h.opportunity_id || ""),
+    number: decodeHtmlEntities(h.number || h.opportunity_number || ""),
+    title: decodeHtmlEntities(h.title || h.opportunity_title || ""),
+    agency: decodeHtmlEntities(h.agency || h.agencyName || h.agencyCode || ""),
+    status: String(h.oppStatus || h.status || ""),
+    open_date: String(h.openDate || ""),
+    close_date: String(h.closeDate || ""),
+    aln_list: Array.isArray(h.cfdaList) ? h.cfdaList : [],
+    url: h.id ? `https://www.grants.gov/search-results-detail/${h.id}` : "https://www.grants.gov/search-grants",
+    source: "grants.gov"
+  }));
+  const fresh = normalized.filter((opp) => !isStaleGrantOpportunity(opp, nowMs));
+  fresh.sort((a, b) => {
+    const aPosted = String(a.status).toLowerCase() === "posted" ? 0 : 1;
+    const bPosted = String(b.status).toLowerCase() === "posted" ? 0 : 1;
+    if (aPosted !== bPosted) return aPosted - bPosted;
+    const aClose = parseUsGrantDateMs(a.close_date);
+    const bClose = parseUsGrantDateMs(b.close_date);
+    if (aClose !== null && bClose !== null) return aClose - bClose;
+    if (aClose !== null) return -1;
+    if (bClose !== null) return 1;
+    return (parseUsGrantDateMs(b.open_date) || 0) - (parseUsGrantDateMs(a.open_date) || 0);
+  });
   return {
     ok: true,
     source: "grants.gov",
     error: "",
-    total_hits: Number(inner.hitCount || hits.length),
-    opportunities: hits.slice(0, payload.rows).map((h) => ({
-      id: String(h.id || h.opportunity_id || ""),
-      number: String(h.number || h.opportunity_number || ""),
-      title: String(h.title || h.opportunity_title || "").trim(),
-      agency: String(h.agency || h.agencyName || h.agencyCode || ""),
-      status: String(h.oppStatus || h.status || ""),
-      open_date: String(h.openDate || ""),
-      close_date: String(h.closeDate || ""),
-      aln_list: Array.isArray(h.cfdaList) ? h.cfdaList : [],
-      url: h.id ? `https://www.grants.gov/search-results-detail/${h.id}` : "https://www.grants.gov/search-grants",
-      source: "grants.gov"
-    }))
+    total_hits: Number(inner.hitCount || fresh.length),
+    filtered_stale: normalized.length - fresh.length,
+    opportunities: fresh.slice(0, requestedRows)
   };
 }
 
@@ -948,7 +1036,7 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
     const user = await resolveUser();
     if (!user) return errorResponse(401, "unauthorized", "Sign in or send a Bearer PAT with write scope to sync Global Law KB cards.");
     if (user.scopes && !user.scopes.includes("write")) return errorResponse(403, "forbidden", "Token requires write scope.");
-    if (typeof isSiteAdmin === "function" && !isSiteAdmin(user)) {
+    if (typeof isSiteAdmin === "function" && !isSiteAdmin(user, env)) {
       return errorResponse(403, "forbidden", "Global Law KB sync is restricted to site administrators.");
     }
     await ensureGrantDeskTables(env);

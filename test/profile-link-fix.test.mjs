@@ -46,24 +46,20 @@ function makeSessionEnv(userRow) {
 
 test("clicking signed-in user name opens openAW profile (viewprofile), not account/off-domain settings", () => {
   const appJs = fs.readFileSync(path.join(PUBLIC_DIR, "app.js"), "utf8");
+  const paneJs = fs.readFileSync(path.join(PUBLIC_DIR, "workspace-3pane.js"), "utf8");
 
-  // 1. Sidebar footer identity button opens own profile
-  assert.match(
-    appJs,
-    /class="user-foot-id"\s+data-act="viewprofile"\s+data-login="' \+ esc\(ME\.login\)/,
-    "Sidebar footer user-foot-id must open viewprofile for ME.login"
-  );
+  // 1. Account modal never binds user-foot-id to account
   assert.doesNotMatch(
     appJs,
     /class="user-foot-id"\s+data-act="account"/,
     "Sidebar footer user-foot-id must not bind data-act=account"
   );
 
-  // 2. Top auth bar @ME.login button opens own profile
+  // 2. Top auth bar menu exposes My Profile -> viewprofile for userLogin
   assert.match(
-    appJs,
-    /data-act="viewprofile"\s+data-login="' \+ esc\(ME\.login\) \+ '"\s+title="View your openAW profile \(@' \+ esc\(ME\.login\) \+ '\)">@' \+ esc\(ME\.login\)/,
-    "Top auth bar @ME.login button must open viewprofile"
+    paneJs,
+    /data-act="viewprofile"\s+data-login="' \+ esc\(userLogin\) \+ '"[^>]*><span>My Profile<\/span>/,
+    "Top auth bar account menu must open viewprofile"
   );
 
   // 3. Built-in app bar 'Signed in as @ME.login' opens own profile

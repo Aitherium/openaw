@@ -26,10 +26,10 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/discord.css?v=20261227p">
-<link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
-<script defer src="/openaw-themes.js?v=20261227p"></script>
-<script type="module" src="/discord.js?v=20261202c"></script>
+<link rel="stylesheet" href="/discord.css?v=a091ff5a">
+<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+<script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
+<script type="module" src="/discord.js?v=30e1fbb2"></script>
 <script src="/webmcp.js" defer></script>
 </head>
 <body>
@@ -44,12 +44,11 @@
     </a>
     <nav class="topnav" aria-label="Primary">
       <a href="/">Home</a>
-      <a href="/store">App Store</a>
       <a href="/start">Start Here</a>
       <a class="is-current" href="/discord" aria-current="page">Discord Agents</a>
-      <a href="/partners">Partners</a>
-      <a href="/core">Core vs. Pro</a>
-      <a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
+      <a href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Partners ↗</a>
+      <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a>
+      <a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
       <a class="btn btn-primary" href="#step-validate">Connect Server</a>
     </nav>
   </div>
@@ -510,7 +509,7 @@
           <div class="credits-strip" id="credits-strip">
             <span><strong>Pay-as-you-go Burst Credits:</strong> Need temporary extra GPU capacity without upgrading tiers? Top up anytime:</span>
             <div class="credits-links" id="credits-links">
-              <a class="btn btn-sm" href="/store">openAW Store</a>
+              <a class="btn btn-sm" href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
               <a class="btn btn-sm" href="https://shop.aitherium.com/?sku=credits_10" target="_blank" rel="noopener noreferrer">$10 AitherShop Credits ↗</a>
               <a class="btn btn-sm" href="https://shop.aitherium.com/?sku=credits_25" target="_blank" rel="noopener noreferrer">$25 AitherShop Credits ↗</a>
             </div>
@@ -528,7 +527,7 @@
             <!-- Populated from inference_modes (lane === 'self_host') -->
           </div>
 
-          <pre class="selfhost-cli-preview" id="selfhost-cli-preview">pip install "awdiscord[gateway]"
+          <pre tabindex="0" class="selfhost-cli-preview" id="selfhost-cli-preview">pip install "awdiscord[gateway]"
 awdiscord setup
 awdiscord run
 # In Discord: /selfhost  ·  /model setup
@@ -623,7 +622,7 @@ awdiscord run
                   <span>Terminal · awdiscord</span>
                   <button type="button" class="copy-btn" id="btn-copy-cli">Copy Commands</button>
                 </div>
-                <pre class="code-pre" id="plan-cli-pre"></pre>
+                <pre tabindex="0" class="code-pre" id="plan-cli-pre"></pre>
               </div>
             </div>
 
@@ -634,7 +633,7 @@ awdiscord run
                   <span>.env · Server Config</span>
                   <button type="button" class="copy-btn" id="btn-copy-env">Copy .env</button>
                 </div>
-                <pre class="code-pre" id="plan-env-pre"></pre>
+                <pre tabindex="0" class="code-pre" id="plan-env-pre"></pre>
               </div>
             </div>
 
@@ -645,7 +644,7 @@ awdiscord run
                   <span>In Your Discord Channel</span>
                   <button type="button" class="copy-btn" id="btn-copy-slash">Copy Slash Setup</button>
                 </div>
-                <pre class="code-pre" id="plan-slash-pre"></pre>
+                <pre tabindex="0" class="code-pre" id="plan-slash-pre"></pre>
               </div>
             </div>
           </div>
@@ -690,7 +689,7 @@ awdiscord run
 
           <div>
             <p class="plan-section-title">Exact JSON Returned by <code>POST /api/discord/feedback</code></p>
-            <pre class="feedback-json-pre" id="feedback-json-output" aria-live="polite">{
+            <pre tabindex="0" class="feedback-json-pre" id="feedback-json-output" aria-live="polite">{
   "status": "awaiting_click",
   "endpoint": "POST /api/discord/feedback",
   "guarantee": "Zero user IDs, zero guild IDs, zero IP addresses, zero message text stored."
@@ -709,9 +708,9 @@ awdiscord run
       <a href="/">Home</a> ·
       <a href="/start">Start Here</a> ·
       <a href="/discord">Discord Agents</a> ·
-      <a href="/partners">Field Partners</a> ·
-      <a href="/store">App Store</a> ·
-      <a href="/core">Core vs. Pro</a> ·
+      <a href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Field Partners ↗</a> ·
+      <a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop ↗</a> ·
+      <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a> ·
       <a href="https://shop.aitherium.com/" target="_blank" rel="noopener noreferrer">AitherShop ↗</a> ·
       <a href="/terms.html">Terms</a> ·
       <a href="/privacy.html">Privacy</a>

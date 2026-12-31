@@ -100,7 +100,7 @@ export function recommendLocalModelForHardware(ramMb, vramMb) {
   const vram = Math.max(0, Number(vramMb) || 0);
   if (vram >= 15000) {
     return {
-      model: "aitherzeal-35b-v2",
+      model: "aitherzeal-35b",
       engine: "awzeal-core",
       kv_quant: "fp16",
       note: "Fits 16 GB+ GPU at ~10.5 GB VRAM (fp16 KV, ~118 tok/s on RTX 4070 Ti SUPER, 19/20 accuracy).",
@@ -261,16 +261,29 @@ async function resolveWorkspaceContext(req, env, deps, slug) {
   const cleanSlug = String(slug || "").trim().toLowerCase();
   let project = null;
   if (cleanSlug) {
-    try {
-      project = await one(env, "SELECT id, slug, name, description, visibility FROM projects WHERE LOWER(slug) = ?", cleanSlug);
-    } catch {
-      project = await one(env, "SELECT id, slug, name, description FROM projects WHERE LOWER(slug) = ?", cleanSlug);
-    }
-    if (project && (!project.visibility || String(project.visibility).toLowerCase() === "public")) {
+    if (typeof deps.projectBySlug === "function") {
       try {
-        const ov = await one(env, "SELECT visibility FROM project_private_overrides WHERE project_id = ?", project.id);
-        if (ov && ov.visibility) project = { ...project, visibility: ov.visibility };
-      } catch {}
+        project = await deps.projectBySlug(env, cleanSlug);
+      } catch {
+        project = null;
+      }
+    }
+    if (!project) {
+      try {
+        project = await one(env, "SELECT id, slug, name, description, visibility, group_kind FROM projects WHERE LOWER(slug) = ?", cleanSlug);
+      } catch {
+        project = await one(env, "SELECT id, slug, name, description FROM projects WHERE LOWER(slug) = ?", cleanSlug);
+      }
+      if (project) {
+        try {
+          const ov = await one(env, "SELECT visibility FROM project_privacy WHERE project_id = ?", project.id);
+          if (ov && ov.visibility) project = { ...project, visibility: ov.visibility === "hidden" ? "private" : ov.visibility };
+        } catch {}
+        try {
+          const wm = await one(env, "SELECT group_kind FROM project_world_meta WHERE project_id = ?", project.id);
+          if (wm && wm.group_kind) project = { ...project, group_kind: wm.group_kind };
+        } catch {}
+      }
     }
   }
   if (!project) {
@@ -487,7 +500,7 @@ export async function ensureWorkspaceSwarmsTables(env) {
       mirror_mode       TEXT NOT NULL DEFAULT 'digital_twin',
       persona_summary   TEXT NOT NULL DEFAULT '',
       capabilities_json TEXT NOT NULL DEFAULT '["graphrag","a2a_delegate","swarm_gists"]',
-      model_hint        TEXT NOT NULL DEFAULT 'aitherzeal-35b-v2',
+      model_hint        TEXT NOT NULL DEFAULT 'aitherzeal-35b',
       status            TEXT NOT NULL DEFAULT 'online',
       last_heartbeat_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
       created_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
@@ -723,7 +736,7 @@ async function fetchWorkspaceRooms(env, deps, wsId, slug, origin) {
   const baseOrigin = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
   const roomsRaw = await deps.all(
     env,
-    "SELECT * FROM workspace_rooms WHERE workspace_id = ? ORDER BY updated_at DESC LIMIT 20",
+    "SELECT * FROM workspace_rooms WHERE workspace_id = ? AND COALESCE(status, 'live') NOT IN ('closed', 'archived') ORDER BY updated_at DESC LIMIT 20",
     wsId
   );
   const out = [];
@@ -816,7 +829,7 @@ function serializeTwinRow(t, slug, origin) {
     mirror_mode: t.mirror_mode,
     persona_summary: t.persona_summary || "",
     capabilities,
-    model_hint: t.model_hint || "aitherzeal-35b-v2",
+    model_hint: t.model_hint || "aitherzeal-35b",
     status: t.status || "online",
     last_heartbeat_at: t.last_heartbeat_at,
     created_at: t.created_at,
@@ -1251,7 +1264,7 @@ export const WORKSPACE_BRAIN_MCP_TOOLS = Object.freeze([
         mirror_mode: { type: "string", enum: ["digital_twin", "managed_agent", "copilot_mirror"] },
         persona_summary: { type: "string", description: "Role, specialties, and operating boundaries of this Digital Twin." },
         capabilities: { type: "array", items: { type: "string" }, description: "A2A skills advertised on this twin's Agent Card." },
-        model_hint: { type: "string", description: "Underlying model (e.g. 'aitherzeal-35b-v2', 'claude-sonnet', 'bonsai2.5-27b')." },
+        model_hint: { type: "string", description: "Underlying model (e.g. 'aitherzeal-35b', 'claude-sonnet', 'bonsai2.5-27b')." },
       },
     },
   },
@@ -1388,7 +1401,7 @@ export async function handleWorkspaceBrainMcpTool(name, args, {
   const mem = user && user.id
     ? await one(env, "SELECT role, banned_at FROM memberships WHERE project_id = ? AND user_id = ?", project.id, user.id)
     : null;
-  const admin = Boolean(user && typeof isSiteAdmin === "function" && isSiteAdmin(user));
+  const admin = Boolean(user && typeof isSiteAdmin === "function" && isSiteAdmin(user, env));
   const isMember = Boolean((mem && !mem.banned_at) || admin);
   if (!isMember) {
     throw new ToolError(`Access denied: join Workspace s/${slug} to connect an agent to its Company Brain.`);
@@ -1537,7 +1550,7 @@ export async function handleWorkspaceBrainMcpTool(name, args, {
     const caps = Array.isArray(args && args.capabilities) && args.capabilities.length
       ? args.capabilities.map((c) => String(c).trim()).filter(Boolean).slice(0, 12)
       : ["graphrag", "a2a_delegate", "swarm_gists"];
-    const modelHint = String((args && args.model_hint) || "aitherzeal-35b-v2").trim().slice(0, 80);
+    const modelHint = String((args && args.model_hint) || "aitherzeal-35b").trim().slice(0, 80);
     const now = nowIso();
     const twinId = newId("twin");
     const ownerLogin = user.login || user.id;
@@ -1914,7 +1927,7 @@ function buildPairingInstructions(code, slug) {
     recommended_tiers: [
       { hardware: "8 GB RAM (CPU only)", model: "aithercore-8b-mixed", engine: "awzeal-core (fp16)" },
       { hardware: "16 GB RAM (CPU only)", model: "bonsai2.5-27b", engine: "llama.cpp (fp16)" },
-      { hardware: "16 GB+ NVIDIA GPU", model: "aitherzeal-35b-v2", engine: "awzeal-core CUDA (fp16, ~118 tok/s)" },
+      { hardware: "16 GB+ NVIDIA GPU", model: "aitherzeal-35b", engine: "awzeal-core CUDA (fp16, ~118 tok/s)" },
     ],
   };
 }
@@ -2184,7 +2197,10 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
   const mA2ATasksRoot = /^\/api\/workspaces\/([^/]+)\/a2a\/tasks$/.exec(path);
   const mA2ATaskOne = /^\/api\/workspaces\/([^/]+)\/a2a\/tasks\/([^/]+)(?:\/(respond|execute))?$/.exec(path);
   const mRoomsRoot = /^\/api\/workspaces\/([^/]+)\/rooms$/.exec(path);
+  const mRoomOne = /^\/api\/workspaces\/([^/]+)\/rooms\/([^/]+)$/.exec(path);
   const mRoomJoin = /^\/api\/workspaces\/([^/]+)\/rooms\/([^/]+)\/join$/.exec(path);
+  const mRoomLeave = /^\/api\/workspaces\/([^/]+)\/rooms\/([^/]+)\/leave$/.exec(path);
+  const mRoomClose = /^\/api\/workspaces\/([^/]+)\/rooms\/([^/]+)\/(?:close|end)$/.exec(path);
   const mRoomPartDel = /^\/api\/workspaces\/([^/]+)\/rooms\/([^/]+)\/participants\/([^/]+)$/.exec(path);
   const mRoomWb = /^\/api\/workspaces\/([^/]+)\/rooms\/([^/]+)\/whiteboard$/.exec(path);
   const mRoomWbDel = /^\/api\/workspaces\/([^/]+)\/rooms\/([^/]+)\/whiteboard\/([^/]+)$/.exec(path);
@@ -2214,7 +2230,7 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
 
   const match =
     mOverview || mCognitive || mBrainConnect || mTwinsRoot || mTwinConnsRoot || mTwinConnect || mTwinOne || mA2ACard || mA2AInbox || mA2ATasksRoot || mA2ATaskOne ||
-    mRoomsRoot || mRoomJoin || mRoomPartDel || mRoomWb || mRoomWbDel || mRoomPasses || mRoomPassDel || mRoomAudit || mRoomSeal || mRoomShareRoot || mRoomShareOne ||
+    mRoomsRoot || mRoomOne || mRoomJoin || mRoomLeave || mRoomClose || mRoomPartDel || mRoomWb || mRoomWbDel || mRoomPasses || mRoomPassDel || mRoomAudit || mRoomSeal || mRoomShareRoot || mRoomShareOne ||
     mNexusRoot || mNexusOne || mOntologyRun || mPolicy || mPair || mFleetAttach || mNodeReg || mNodeDel ||
     mSwarmsRoot || mSwarmFromResearch || mSwarmResearch || mSwarmNeuronsFire ||
     mSwarmOne || mGists || mGistsGrep || mGistsUnfold || mGistPromote;
@@ -2756,13 +2772,13 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
         await run(
           env,
           "UPDATE workspace_agent_twins SET display_name = ?, source_runtime = ?, persona_summary = ?, model_hint = ?, status = 'online', last_heartbeat_at = ? WHERE id = ?",
-          ag.display_name, ag.source_runtime, ag.persona_summary, ag.model_id || "aitherzeal-35b-v2", now, existing.id
+          ag.display_name, ag.source_runtime, ag.persona_summary, ag.model_id || "aitherzeal-35b", now, existing.id
         );
       } else {
         await run(
           env,
           "INSERT INTO workspace_agent_twins (id, workspace_id, handle, display_name, owner_user_id, owner_login, source_runtime, mirror_mode, persona_summary, capabilities_json, model_hint, status, last_heartbeat_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'managed_agent', ?, ?, ?, 'online', ?, ?)",
-          newId("wtwin"), wsId, ag.handle, ag.display_name, wctx.user.id, uLogin, ag.source_runtime, ag.persona_summary, ag.capabilities_json || '["graphrag","a2a_delegate","swarm_gists"]', ag.model_id || "aitherzeal-35b-v2", now, now
+          newId("wtwin"), wsId, ag.handle, ag.display_name, wctx.user.id, uLogin, ag.source_runtime, ag.persona_summary, ag.capabilities_json || '["graphrag","a2a_delegate","swarm_gists"]', ag.model_id || "aitherzeal-35b", now, now
         );
       }
       linkedAgents++;
@@ -2834,6 +2850,62 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
     );
     const audit = await appendRoomAudit(env, newId, now, { roomId, workspaceId: wsId, action: kind === "twin" ? "TWIN_JOINED" : "PARTICIPANT_JOINED", actor: displayName, brick: "awiam", detail: { participant_id: partId, kind, presence_mode: presenceMode, avatar_id: avatarId } });
     return json({ ok: true, participant_id: partId, room_id: roomId, display_name: displayName, presence_mode: presenceMode, audit }, 201);
+  }
+
+  // Leave a Company Room (revokes caller's active session(s) without closing room for others)
+  if (mRoomLeave && method === "POST") {
+    const authErr = requireMember();
+    if (authErr) return authErr;
+    const roomId = decodeURIComponent(mRoomLeave[2]);
+    const rm = await one(env, "SELECT * FROM workspace_rooms WHERE id = ? AND workspace_id = ?", roomId, wsId);
+    if (!rm) return errorResponse(404, "room_not_found", "Meeting room not found.");
+    const now = nowIso();
+    const actor = wctx.user.login || wctx.user.id;
+    await run(
+      env,
+      "UPDATE workspace_room_participants SET status = 'revoked', revoked_at = ? WHERE room_id = ? AND workspace_id = ? AND status = 'active' AND (actor_id = ? OR LOWER(owner_login) = LOWER(?))",
+      now, roomId, wsId, wctx.user.id, actor
+    );
+    const remRow = await one(
+      env,
+      "SELECT COUNT(*) AS cnt FROM workspace_room_participants WHERE room_id = ? AND workspace_id = ? AND status = 'active'",
+      roomId, wsId
+    );
+    const remaining = Number((remRow && remRow.cnt) || 0);
+    await run(env, "UPDATE workspace_rooms SET updated_at = ? WHERE id = ? AND workspace_id = ?", now, roomId, wsId);
+    const audit = await appendRoomAudit(env, newId, now, {
+      roomId,
+      workspaceId: wsId,
+      action: "PARTICIPANT_LEFT",
+      actor,
+      brick: "awiam",
+      detail: { remaining_participants: remaining },
+    });
+    return json({ ok: true, left: roomId, remaining_participants: remaining, audit });
+  }
+
+  // End / Close a Company Room (marks status='closed' and revokes all active participant sessions)
+  if ((mRoomClose && method === "POST") || (mRoomOne && method === "DELETE")) {
+    const authErr = requireMember();
+    if (authErr) return authErr;
+    const roomId = decodeURIComponent((mRoomClose || mRoomOne)[2]);
+    const rm = await one(env, "SELECT * FROM workspace_rooms WHERE id = ? AND workspace_id = ?", roomId, wsId);
+    if (!rm) return errorResponse(404, "room_not_found", "Meeting room not found.");
+    const now = nowIso();
+    const actor = wctx.user.login || wctx.user.id;
+    await env.DB.batch([
+      env.DB.prepare("UPDATE workspace_rooms SET status = 'closed', updated_at = ? WHERE id = ? AND workspace_id = ?").bind(now, roomId, wsId),
+      env.DB.prepare("UPDATE workspace_room_participants SET status = 'revoked', revoked_at = ? WHERE room_id = ? AND workspace_id = ? AND status = 'active'").bind(now, roomId, wsId),
+    ]);
+    const audit = await appendRoomAudit(env, newId, now, {
+      roomId,
+      workspaceId: wsId,
+      action: "ROOM_CLOSED",
+      actor,
+      brick: "awdit",
+      detail: { title: rm.title || roomId },
+    });
+    return json({ ok: true, closed: roomId, room_id: roomId, status: "closed", audit });
   }
 
   // awiam immediate session revocation
@@ -3061,7 +3133,7 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
     const caps = Array.isArray(body.capabilities) && body.capabilities.length
       ? body.capabilities.map((c) => String(c).trim()).filter(Boolean).slice(0, 12)
       : ["graphrag", "a2a_delegate", "swarm_gists"];
-    const modelHint = String(body.model_hint || "aitherzeal-35b-v2").trim().slice(0, 80);
+    const modelHint = String(body.model_hint || "aitherzeal-35b").trim().slice(0, 80);
     const now = nowIso();
     const ownerLogin = wctx.user.login || wctx.user.id;
     await env.DB.batch([

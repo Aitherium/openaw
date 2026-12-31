@@ -28,9 +28,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/blogs.css?v=20261228ac">
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
-  <script defer src="/openaw-themes.js?v=20261227p"></script>
+  <link rel="stylesheet" href="/blogs.css?v=de4f37cd">
+  <link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+  <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
@@ -92,9 +92,9 @@
 
     <section class="bl-toolbar" aria-label="Filter blog posts">
       <div class="bl-tabs" role="tablist" aria-label="Track filter">
-        <button type="button" class="bl-tab is-active" data-track="">All <span id="tAll">0</span></button>
-        <button type="button" class="bl-tab" data-track="engineering"><em id="tEngLbl" style="font-style:normal">Engineering</em> <span id="tEng">0</span></button>
-        <button type="button" class="bl-tab" data-track="journal"><em id="tJrnLbl" style="font-style:normal">Journal</em> <span id="tJrn">0</span></button>
+        <button type="button" role="tab" aria-selected="true" class="bl-tab is-active" data-track="">All <span id="tAll">0</span></button>
+        <button type="button" role="tab" aria-selected="false" class="bl-tab" data-track="engineering"><em id="tEngLbl" style="font-style:normal">Engineering</em> <span id="tEng">0</span></button>
+        <button type="button" role="tab" aria-selected="false" class="bl-tab" data-track="journal"><em id="tJrnLbl" style="font-style:normal">Journal</em> <span id="tJrn">0</span></button>
       </div>
       <div class="bl-status-group" id="blStatusGroup">
         <button type="button" class="bl-chip is-active" data-status="">All</button>
@@ -126,7 +126,7 @@
           </div>
           <div class="bl-feed-box">
             <span class="bl-mono-label">Embed on Your Own Website (Next.js / Astro / Static HTML):</span>
-            <pre id="embedSnippet" class="bl-code">const feed = await fetch("https://www.openaw.org/api/blogs/sites/aitherium/feed.json").then(r => r.json());
+            <pre tabindex="0" id="embedSnippet" class="bl-code">const feed = await fetch("https://www.openaw.org/api/blogs/sites/aitherium/feed.json").then(r => r.json());
 // feed.items -> [{ title, url, summary, content_text, date_published, tags }]</pre>
           </div>
         </div>
@@ -399,6 +399,6 @@
     </div>
   </div>
 
-  <script src="/blogs.js?v=20261207c"></script>
+  <script src="/blogs.js?v=cf1f2801"></script>
 </body>
 </html>

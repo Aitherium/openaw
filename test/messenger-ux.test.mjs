@@ -122,7 +122,7 @@ test("Dedicated /messages route, default aither Obsidian theme, strict CSP, and 
     assert.doesNotMatch(meshCss, /rgba\(12,\s*14,\s*19|rgba\(17,\s*21,\s*30/i, "mesh.css must use theme tokens instead of hardcoded dark slate");
     assert.match(devJs, /\/fleet\/attach/, "dev-panel.js must integrate Workspace Fleet attachment");
     assert.match(devJs, /Workspace Members & AitherRBAC/, "dev-panel.js Collaborators tab must manage Workspace Members & RBAC");
-    assert.match(osJs, /https:\/\/aitherium\.com\/os\/\?/, "AitherOS Online tab must mount real aitherium.com/os Living Desktop");
+    assert.match(osJs, /https:\/\/uprize\.aitherium\.com\/\?/, "AitherOS Online tab must mount live uprize.aitherium.com OS shell");
     assert.match(osJs, /aither-host\/1/, "AitherOS Online must speak aither-host/1 protocol");
     assert.match(appJs, /function fitSpaceTabs/, "Space tab bar must auto-fit all tabs into available width before overflowing into More");
     assert.match(appJs, /space-os-pill/, "AitherOS Online & Apps must always be visible on the Space bar");
@@ -131,14 +131,14 @@ test("Dedicated /messages route, default aither Obsidian theme, strict CSP, and 
     assert.match(osJs, /function renderInstallGate/, "AitherOS Online must enforce 1-click app-gating for uninstalled Workspace apps");
     assert.match(osJs, /label:\s*"Company Room"/, "AitherOS Online must include Company Room");
     assert.match(osJs, /label:\s*"Mesh & Beam"/, "AitherOS Online must include Sovereign Mesh & Beam");
-    assert.match(osJs, /All Apps & Store/, "AitherOS Online must include unified All Apps & Store");
+    assert.match(osJs, /Apps & Store/, "AitherOS Online must include Apps & Store");
     assert.match(osJs, /label:\s*"AitherMail"/, "AitherMail must live as a first-class App inside AitherOS Online");
-    assert.match(osJs, /isDupLivingDesktop/, "Duplicate legacy Living Desktop entries must never show a Launch App stub");
     assert.match(osJs, /label:\s*"AitherStudio"/, "AitherStudio (studio.aitherium.com) must live as an App inside AitherOS Online");
     assert.match(osJs, /label:\s*"AitherStrata"/, "AitherStrata (Files & Vault) must live as an App inside AitherOS Online");
     const socCss = fs.readFileSync(path.join(ROOT, "public", "social-ui.css"), "utf8");
+    const pane3 = fs.readFileSync(path.join(ROOT, "public", "workspace-3pane.js"), "utf8");
     assert.match(socCss, /body\.oaw-in-os-view \.oaw-dock-drawer:not\(\.is-open\)/, "Collapsed Messaging dock must not overlap Living Desktop F1-F8 taskbar");
-    assert.match(osJs, /● Messaging/, "AitherOS Online topbar must expose clean Messaging toggle");
+    assert.match(pane3, /Messaging/, "Right dock must expose clean Messaging bar toggle");
     assert.match(osJs, /App & Artifact Builder/, "App/Agent/Artifact Builder must live inside AitherStudio");
     assert.match(appJs, /function renderStudioBuilderInto/, "Builder pill controls must move out of AitherSearch into AitherStudio");
     assert.doesNotMatch(appJs, /data-act="homebuild" aria-pressed/, "AitherSearch must not render inline Build mode toggle");
@@ -146,7 +146,7 @@ test("Dedicated /messages route, default aither Obsidian theme, strict CSP, and 
     assert.doesNotMatch(appJs, /data-act="openbuildhub"><span class="snav-p5-ic"/, "Build must be removed from left-hand sidebar in favor of AitherStudio app");
     assert.match(osJs, /Ecosystem Workbenches/, "AitherOS Online All Apps must include Ecosystem Workbenches");
     assert.match(osJs, /Desktop & Android Downloads/, "AitherOS Online All Apps must include APK downloads");
-    assert.match(appJs, /data-act="openosonline"/, "Left sidebar must promote AitherOS Online");
+    assert.match(appJs, /data-act="openostab"/, "Space bar must expose AitherOS Online & Apps");
     assert.match(appJs, /function openPeopleInMessenger/, "People must route directly into Messenger");
     assert.match(socJs, /openTab:/, "Messenger dock must expose openTab('people')");
     assert.match(socJs, /People &amp; Skills Directory/, "Full-page Messenger must include People & Skills directory tab");

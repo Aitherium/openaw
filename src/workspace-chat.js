@@ -18,6 +18,7 @@ const PROTECTED_CHANNEL_KEYS = new Set([
 ]);
 
 const DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+const WORKSPACE_FILE_URL_RE = /^\/api\/(?:workspaces|projects)\/[a-z0-9-]+\/files\/[a-zA-Z0-9_-]+$/;
 export const MAX_IMAGE_DATA_URL_LEN = 360000; // ~270 KB binary per image
 export const MAX_ATTACHMENTS_PER_MSG = 4;
 
@@ -109,17 +110,31 @@ export function sanitizeChatAttachments(rawAttachments, fail) {
     if (!item || typeof item !== "object") {
       fail(400, "invalid_attachment", "Each attachment must be an object");
     }
-    const dataUrl = String(item.data_url || item.url || "").trim();
-    if (!dataUrl || dataUrl.length > MAX_IMAGE_DATA_URL_LEN) {
+    const kind = String(item.kind || "").trim().toLowerCase();
+    const rawUrl = String(item.url || "").trim();
+    const dataUrl = String(item.data_url || "").trim();
+    if (kind === "file" || (!dataUrl && WORKSPACE_FILE_URL_RE.test(rawUrl))) {
+      if (!WORKSPACE_FILE_URL_RE.test(rawUrl)) {
+        fail(400, "invalid_attachment_url", "File attachment URL must reference a workspace file");
+      }
+      const name = String(item.name || "file").replace(/[^\w.\- ()+]/g, "_").slice(0, 140) || "file";
+      const contentType = String(item.content_type || "application/octet-stream").split(";")[0].trim().toLowerCase().slice(0, 120) || "application/octet-stream";
+      const byteSize = Number.isFinite(Number(item.byte_size)) ? Math.max(0, Math.min(20 * 1024 * 1024, Math.round(Number(item.byte_size)))) : 0;
+      const fileId = String(item.file_id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || null;
+      clean.push({ kind: "file", url: rawUrl, file_id: fileId, name, content_type: contentType, byte_size: byteSize });
+      continue;
+    }
+    const imgDataUrl = dataUrl || rawUrl;
+    if (!imgDataUrl || imgDataUrl.length > MAX_IMAGE_DATA_URL_LEN) {
       fail(400, "attachment_too_large", "Image attachment exceeds the 270 KB limit (compress/resize before sending)");
     }
-    if (!DATA_IMAGE_RE.test(dataUrl)) {
-      fail(400, "unsupported_attachment", "Only PNG, JPEG, WebP, and GIF image uploads are supported");
+    if (!DATA_IMAGE_RE.test(imgDataUrl)) {
+      fail(400, "unsupported_attachment", "Only raster images or uploaded workspace files are supported");
     }
     const name = String(item.name || "image").replace(/[^\w.\- ()]/g, "").slice(0, 80) || "image";
     const width = Number.isFinite(Number(item.width)) ? Math.max(1, Math.min(4096, Math.round(Number(item.width)))) : null;
     const height = Number.isFinite(Number(item.height)) ? Math.max(1, Math.min(4096, Math.round(Number(item.height)))) : null;
-    clean.push({ kind: "image", data_url: dataUrl, name, width, height });
+    clean.push({ kind: "image", data_url: imgDataUrl, name, width, height });
   }
   return clean;
 }
@@ -148,7 +163,7 @@ export async function notifyChatMentions(env, deps, { project, channel, user, me
 
   await ensureSocialTables(env);
 
-  const isLeadOrAdmin = deps.can("lead", { user, membership, project });
+  const isLeadOrAdmin = deps.can("lead", { user, membership, project, env });
   const wantsBroadcast = isLeadOrAdmin && (tokens.includes("channel") || tokens.includes("here"));
   const directLogins = tokens.filter((t) => t !== "channel" && t !== "here");
 
@@ -258,7 +273,7 @@ export function createChatRoutes(deps) {
       if (!row) fail(404, "not_found", "Message not found");
       const { channel, project, membership } = await loadChannel(env, row.channel_id, user);
       const isAuthor = row.author_id === user.id;
-      const isLead = can("lead", { user, membership, project });
+      const isLead = can("lead", { user, membership, project, env });
       if (!isAuthor && !isLead) deny("Only the author or Space leads can delete this message");
       await run(env, "UPDATE messages SET deleted_at = ? WHERE id = ?", nowIso(), id);
       if (row.thread_id) {
@@ -285,7 +300,7 @@ export function createChatRoutes(deps) {
     ["PATCH", /^\/api\/channels\/([\w-]+)$/, async ({ req, env, user }, id) => {
       if (!user) fail(401, "sign_in_required", "Sign in to update channels");
       const { channel, project, membership } = await loadChannel(env, id, user);
-      if (!can("lead", { user, membership, project })) deny("Leads only");
+      if (!can("lead", { user, membership, project, env })) deny("Leads only");
       const body = await readJson(req);
       let nextName = channel.name;
       let nextTopic = channel.topic;
@@ -308,7 +323,7 @@ export function createChatRoutes(deps) {
     ["DELETE", /^\/api\/channels\/([\w-]+)$/, async ({ env, user }, id) => {
       if (!user) fail(401, "sign_in_required", "Sign in to delete channels");
       const { channel, project, membership } = await loadChannel(env, id, user);
-      if (!can("lead", { user, membership, project })) deny("Leads only");
+      if (!can("lead", { user, membership, project, env })) deny("Leads only");
       if (PROTECTED_CHANNEL_KEYS.has(channel.key)) {
         fail(400, "protected_channel", `Core channel #${channel.key} cannot be deleted`);
       }

@@ -18,10 +18,10 @@
     { id: "white", label: "Pure White", sub: "stark", scheme: "light" },
   ];
 
-  // Layer 2: Complementary accent augments (Platinum default + Electric Blue & clean augments — zero teal)
+  // Layer 2: Complementary accent augments (Electric Blue default + clean augments — zero teal)
   const ACCENTS = [
-    { id: "platinum", label: "Platinum", icon: "◇", tag: "mono", snow: false },
     { id: "aither", label: "Electric Blue", icon: "✦", tag: "blue", snow: false },
+    { id: "platinum", label: "Platinum", icon: "◇", tag: "mono", snow: false },
     { id: "gold", label: "Gold", icon: "◆", tag: "brass", snow: false },
     { id: "hearth", label: "Hearth", icon: "🔥", tag: "ember", snow: false },
     { id: "frost", label: "Frost", icon: "❄", tag: "snow", snow: true },
@@ -30,9 +30,9 @@
 
   // Backward-compatible legacy theme registry (preserves ?theme=... & existing tests)
   const THEMES = [
-    { id: "aither", label: "Platinum Glass", icon: "◇", tag: "mono", snow: false, surface: "obsidian", accent: "platinum" },
-    { id: "dark", label: "Obsidian Gold", icon: "◆", tag: "dark", snow: false, surface: "obsidian", accent: "gold" },
-    { id: "light", label: "Papyrus", icon: "☀", tag: "light", snow: false, surface: "papyrus", accent: "gold" },
+    { id: "aither", label: "Electric Blue", icon: "✦", tag: "blue", snow: false, surface: "obsidian", accent: "aither" },
+    { id: "dark", label: "Graphite Blue", icon: "◆", tag: "dark", snow: false, surface: "grey", accent: "aither" },
+    { id: "light", label: "Papyrus", icon: "☀", tag: "light", snow: false, surface: "papyrus", accent: "aither" },
     { id: "frost", label: "Frost", icon: "❄", tag: "snow", snow: true, surface: null, accent: "frost" },
     { id: "hearth", label: "Hearth", icon: "🔥", tag: "warm", snow: false, surface: null, accent: "hearth" },
     { id: "nixmas", label: "Nixmas", icon: "🎄", tag: "snow", snow: true, surface: null, accent: "nixmas" },
@@ -69,7 +69,7 @@
 
   function resolveInitialAppearance() {
     let surface = "obsidian";
-    let accent = "platinum";
+    let accent = "aither";
     const p = (window.location.pathname || "/").toLowerCase();
 
     try {

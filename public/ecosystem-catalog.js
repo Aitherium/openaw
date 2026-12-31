@@ -670,6 +670,128 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "shelfUrl": "https://aitherium.github.io/awpack/"
     },
     {
+      "id": "servidora",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Servidora ITSM (OccupySaaS) — ServiceNow-compatible /api/now/table/* help desk, incidents, problems, service catalog, SLAs, W1 flows, portal & Aither AI triage.",
+      "install": "# Source (Apache-2.0): https://github.com/occupysaas/servidora\nadk pack install servidora\nadk pack enable servidora",
+      "tools": [
+        "servidora_list_incidents",
+        "servidora_create_incident",
+        "servidora_update_incident",
+        "servidora_triage_incident",
+        "servidora_sla_status"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/servidora",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "sophidora",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Sophidora Knowledge (OccupySaaS) — Team Wiki & Knowledge Base with spaces, SHA-256 revision history, ranked full-text search, Servidora S6 incident-to-KB linking & AI runbook drafts.",
+      "install": "# Source (Apache-2.0): https://github.com/occupysaas/sophidora\nadk pack install sophidora\nadk pack enable sophidora",
+      "tools": [
+        "sophidora_search_kb",
+        "sophidora_list_articles",
+        "sophidora_create_article",
+        "sophidora_link_incident",
+        "sophidora_draft_from_incident"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/sophidora",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "whisperwell",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Whisperwell Chat (OccupySaaS) — Zulip-compatible topic-threaded team chat with Hydra linkifiers and AitherRelay federation.",
+      "install": "# Source (Apache-2.0): https://github.com/occupysaas/whisperwell\nadk pack install whisperwell\nadk pack enable whisperwell",
+      "tools": [
+        "whisperwell_send_message",
+        "whisperwell_list_messages",
+        "whisperwell_manage_streams"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/whisperwell",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "serenehr",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "SereneHR People (OccupySaaS) — BambooHR-compatible employee directory, org chart, PTO requests, Who's Out & onboarding checklists.",
+      "install": "# Source (Apache-2.0): https://github.com/occupysaas/serenehr\nadk pack install serenehr\nadk pack enable serenehr",
+      "tools": [
+        "serenehr_list_employees",
+        "serenehr_list_time_off",
+        "serenehr_decide_time_off",
+        "serenehr_create_checklist"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/serenehr",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "greetwell",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Greetwell Support (OccupySaaS) — Intercom-compatible customer support inbox, contacts/tags, embeddable website widget & Help Center.",
+      "install": "# Source (Apache-2.0): https://github.com/occupysaas/greetwell\nadk pack install greetwell\nadk pack enable greetwell",
+      "tools": [
+        "greetwell_list_conversations",
+        "greetwell_reply_conversation",
+        "greetwell_search_help_center",
+        "greetwell_create_contact"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/greetwell",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "datawell",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Datawell Lakehouse (OccupySaaS) — Databricks-compatible Unity Catalog, strictly read-only SQL sandbox, notebooks & scheduled jobs.",
+      "install": "# Source (Apache-2.0): https://github.com/occupysaas/datawell\nadk pack install datawell\nadk pack enable datawell",
+      "tools": [
+        "datawell_list_catalogs",
+        "datawell_run_readonly_sql",
+        "datawell_list_jobs",
+        "datawell_trigger_job"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/datawell",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
+      "id": "hydra-autopilot",
+      "version": "0.1.0",
+      "status": "preview",
+      "licence": "Apache-2.0",
+      "runtime": "awdk>=3.8.0",
+      "summary": "Occupy Hydra Ops Autopilot — 60-second Morning Brief, graduated T0/T1/T2 trust tiers, Earned Autonomy & tamper-evident rollback receipts across all Hydra heads.",
+      "install": "adk pack install hydra-autopilot\nadk pack enable hydra-autopilot",
+      "tools": [
+        "hydra_morning_brief",
+        "hydra_dispatch_event",
+        "hydra_trust_policy",
+        "hydra_execute_playbook",
+        "hydra_rollback_receipt",
+        "hydra_earned_autonomy_report"
+      ],
+      "docsUrl": "https://github.com/Aitherium/awpack/tree/main/packs/hydra-autopilot",
+      "shelfUrl": "https://aitherium.github.io/awpack/"
+    },
+    {
       "id": "secure-mcp",
       "version": "0.1.0",
       "status": "preview",
@@ -1899,6 +2021,68 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
         "repoUrl": "https://github.com/occupysaas/salescompel"
       },
       {
+        "id": "servidora",
+        "name": "Servidora ITSM",
+        "line": "ServiceNow-compatible sovereign help desk, service catalog, SLAs, W1 flows & AI triage.",
+        "url": "https://www.openaw.org/#c=__servidora__",
+        "price": "free",
+        "always": false,
+        "repoUrl": "https://github.com/occupysaas/servidora"
+      },
+      {
+        "id": "sophidora",
+        "name": "Sophidora Knowledge",
+        "line": "Team wiki & knowledge base with SHA-256 revisions, full-text search & Servidora S6 linking.",
+        "url": "https://www.openaw.org/#c=__sophidora__",
+        "price": "free",
+        "always": false,
+        "repoUrl": "https://github.com/occupysaas/sophidora"
+      },
+      {
+        "id": "whisperwell",
+        "name": "Whisperwell Chat",
+        "line": "Zulip-compatible topic-threaded chat with Hydra linkifiers & AitherRelay federation.",
+        "url": "https://www.openaw.org/#c=__whisperwell__",
+        "price": "free",
+        "always": false,
+        "repoUrl": "https://github.com/occupysaas/whisperwell"
+      },
+      {
+        "id": "serenehr",
+        "name": "SereneHR People",
+        "line": "BambooHR-compatible directory, org chart, PTO approvals & onboarding checklists.",
+        "url": "https://www.openaw.org/#c=__serenehr__",
+        "price": "free",
+        "always": false,
+        "repoUrl": "https://github.com/occupysaas/serenehr"
+      },
+      {
+        "id": "greetwell",
+        "name": "Greetwell Support",
+        "line": "Intercom-compatible customer support inbox, contacts, widget & Help Center.",
+        "url": "https://www.openaw.org/#c=__greetwell__",
+        "price": "free",
+        "always": false,
+        "repoUrl": "https://github.com/occupysaas/greetwell"
+      },
+      {
+        "id": "datawell",
+        "name": "Datawell Lakehouse",
+        "line": "Databricks-compatible Unity Catalog, read-only SQL sandbox, notebooks & jobs.",
+        "url": "https://www.openaw.org/#c=__datawell__",
+        "price": "free",
+        "always": false,
+        "repoUrl": "https://github.com/occupysaas/datawell"
+      },
+      {
+        "id": "hydra_ops",
+        "name": "Ops Autopilot & Morning Brief",
+        "line": "One-inbox 60-second Morning Brief with T0/T1/T2 Decision Cards & rollback receipts.",
+        "url": "https://www.openaw.org/#c=__hydra_ops__",
+        "price": "free",
+        "always": false
+      },
+      {
         "id": "auto_ontology",
         "name": "NVIDIA Auto Ontology",
         "line": "Sovereign semantic layer and deterministic Text-to-SQL MCP server.",
@@ -1922,11 +2106,19 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       {
         "id": "business",
         "name": "Business",
-        "line": "Run a team with agents and chat.",
+        "line": "Run a team with CRM, ITSM, Knowledge Base, agents and chat.",
         "services": [
           "workspace",
           "relay",
-          "wesyn"
+          "wesyn",
+          "salescompel",
+          "servidora",
+          "sophidora",
+          "whisperwell",
+          "serenehr",
+          "greetwell",
+          "datawell",
+          "hydra_ops"
         ],
         "price": "free"
       },

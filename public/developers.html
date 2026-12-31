@@ -6,11 +6,27 @@
 <title>openAW Developers — Worlds, Spaces, Projects, Publishing &amp; API Reference</title>
 <meta name="description" content="Official developer documentation and live OpenAPI 3.1 + MCP reference for openAW: create Worlds, Spaces, and Projects, manage docs/tasks/members/repos, and publish software and apps.">
 <link rel="canonical" href="https://www.openaw.org/developers">
+<meta property="og:site_name" content="openAW — Open Access World">
+<meta property="og:type" content="website">
+<meta property="og:title" content="openAW Developers — Worlds, Spaces, Projects, Publishing &amp; API Reference">
+<meta property="og:description" content="Official developer documentation and live OpenAPI 3.1 + MCP reference for openAW: create Worlds, Spaces, and Projects, manage docs/tasks/members/repos, and publish software and apps.">
+<meta property="og:url" content="https://www.openaw.org/developers">
+<meta property="og:image" content="https://www.openaw.org/og.png">
+<meta property="og:image:secure_url" content="https://www.openaw.org/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="openAW Developers — Worlds, Spaces, Projects, Publishing &amp; API Reference">
+<meta name="twitter:description" content="Official developer documentation and live OpenAPI 3.1 + MCP reference for openAW: create Worlds, Spaces, and Projects, manage docs/tasks/members/repos, and publish software and apps.">
+<meta name="twitter:image" content="https://www.openaw.org/og.png">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/openaw-themes.css?v=20261229p">
-<link rel="stylesheet" href="/developers.css?v=20261229a">
-<script src="/openaw-themes.js?v=20261229p" defer></script>
-<script src="/developers.js?v=20261229a" defer></script>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+<link rel="stylesheet" href="/developers.css?v=1978851b">
+<script src="/openaw-themes.js?v=9d4cb6e1" defer></script>
+<script src="/developers.js?v=4cca4490" defer></script>
 </head>
 <body>
 <header class="dev-top">
@@ -21,6 +37,8 @@
   </a>
   <nav class="dev-top-nav" aria-label="Developer links">
     <button type="button" class="dev-btn" id="devThemeBtn" title="Appearance: Surface &amp; Accent" aria-label="Appearance: Surface and Accent">◐</button>
+    <a class="dev-btn" href="/#p=openaw&amp;c=__docs__">s/openaw Docs</a>
+    <a class="dev-btn" href="/docs/agents">Agent Docs</a>
     <a class="dev-btn" href="/api/openapi.json" target="_blank" rel="noopener noreferrer">OpenAPI JSON ↗</a>
     <a class="dev-btn" href="/.well-known/mcp.json" target="_blank" rel="noopener noreferrer">MCP Discovery ↗</a>
     <a class="dev-btn" href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
@@ -99,7 +117,7 @@
 
         <div class="dev-code">
           <div class="dev-code-hd"><span>Verify your identity · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
-          <pre><code>export OPENAW_TOKEN="oaw_pat_your_token_here"
+          <pre tabindex="0"><code>export OPENAW_TOKEN="oaw_pat_your_token_here"
 
 curl -fsS "https://www.openaw.org/api/me" \
   -H "Authorization: Bearer $OPENAW_TOKEN" \
@@ -163,7 +181,7 @@ curl -fsS "https://www.openaw.org/api/me" \
 
         <div class="dev-code">
           <div class="dev-code-hd"><span>Create World → nested Space → nested Software Project · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
-          <pre><code># 1. Create a top-level World (w/acme-labs)
+          <pre tabindex="0"><code># 1. Create a top-level World (w/acme-labs)
 curl -fsS -X POST "https://www.openaw.org/api/projects" \
   -H "Authorization: Bearer $OPENAW_TOKEN" \
   -H "Content-Type: application/json" \
@@ -214,7 +232,7 @@ curl -fsS -X POST "https://www.openaw.org/api/projects" \
 
         <div class="dev-code">
           <div class="dev-code-hd"><span>Update or delete an entity · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
-          <pre><code># Update visibility, repos, or description (leads/owners)
+          <pre tabindex="0"><code># Update visibility, repos, or description (leads/owners)
 curl -fsS -X PATCH "https://www.openaw.org/api/projects/acme-sdk" \
   -H "Authorization: Bearer $OPENAW_TOKEN" \
   -H "Content-Type: application/json" \
@@ -237,7 +255,7 @@ curl -fsS -X PUT "https://www.openaw.org/api/projects/acme-sdk/repos" \
 
         <div class="dev-code">
           <div class="dev-code-hd"><span>Channels, roles &amp; invite links · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
-          <pre><code># Create a channel inside p/acme-sdk
+          <pre tabindex="0"><code># Create a channel inside p/acme-sdk
 curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/channels" \
   -H "Authorization: Bearer $OPENAW_TOKEN" \
   -H "Content-Type: application/json" \
@@ -265,7 +283,7 @@ curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/invites" \
         </p>
         <div class="dev-code">
           <div class="dev-code-hd"><span>Create docs, tasks &amp; trigger GitHub sync · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
-          <pre><code># Publish a nested Markdown doc page
+          <pre tabindex="0"><code># Publish a nested Markdown doc page
 curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/docs" \
   -H "Authorization: Bearer $OPENAW_TOKEN" \
   -H "Content-Type: application/json" \
@@ -326,7 +344,7 @@ curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/github/sync" \
         <h3>Lane A — Publish a Standalone Web App (<code class="dev-ic">POST /api/studio/projects</code>)</h3>
         <div class="dev-code">
           <div class="dev-code-hd"><span>Deploy a public app to https://www.openaw.org/apps/acme-console · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
-          <pre><code>curl -fsS -X POST "https://www.openaw.org/api/studio/projects" \
+          <pre tabindex="0"><code>curl -fsS -X POST "https://www.openaw.org/api/studio/projects" \
   -H "Authorization: Bearer $OPENAW_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -343,7 +361,7 @@ curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/github/sync" \
         <h3>Lane B — Deploy an Isolated Edge Worker (<code class="dev-ic">POST /api/wfp/build</code>)</h3>
         <div class="dev-code">
           <div class="dev-code-hd"><span>Build &amp; deploy on Cloudflare Workers for Platforms · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
-          <pre><code>curl -fsS -X POST "https://www.openaw.org/api/wfp/build" \
+          <pre tabindex="0"><code>curl -fsS -X POST "https://www.openaw.org/api/wfp/build" \
   -H "Authorization: Bearer $OPENAW_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
@@ -357,7 +375,7 @@ curl -fsS -X POST "https://www.openaw.org/api/projects/acme-sdk/github/sync" \
         <h3>Lane C — Package &amp; Install an <code class="dev-ic">awpack</code> Toolpack</h3>
         <div class="dev-code">
           <div class="dev-code-hd"><span>Author, validate &amp; install a toolpack into a Workspace · bash</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
-          <pre><code># Scaffold and validate locally with awdk
+          <pre tabindex="0"><code># Scaffold and validate locally with awdk
 adk pack new acme-tools
 adk pack validate ./acme-tools
 adk pack build ./acme-tools
@@ -378,7 +396,7 @@ curl -fsS -X POST "https://www.openaw.org/api/store/install" \
         </p>
         <div class="dev-code">
           <div class="dev-code-hd"><span>MCP client configuration (Claude Code / Cursor / awdk) · json</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
-          <pre><code>{
+          <pre tabindex="0"><code>{
   "mcpServers": {
     "openaw": {
       "type": "http",
@@ -392,7 +410,7 @@ curl -fsS -X POST "https://www.openaw.org/api/store/install" \
         </div>
         <div class="dev-code">
           <div class="dev-code-hd"><span>Call an MCP tool directly over HTTP · curl</span><button type="button" class="dev-copy" data-copy-prev="1">Copy</button></div>
-          <pre><code>curl -fsS -X POST "https://www.openaw.org/mcp" \
+          <pre tabindex="0"><code>curl -fsS -X POST "https://www.openaw.org/mcp" \
   -H "Authorization: Bearer $OPENAW_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{

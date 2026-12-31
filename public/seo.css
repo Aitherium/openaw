@@ -11,8 +11,8 @@
   --code-bg: #0a0d14;
   --ink: #f1f3f7;
   --ink-soft: #d2d7e2;
-  --muted: #949db0;
-  --subtle: #697287;
+  --muted: #9aa5ba;
+  --subtle: #8c96ad;
   --line: rgba(255, 255, 255, 0.08);
   --line-strong: rgba(255, 255, 255, 0.16);
   --accent: #38BDF8;
@@ -30,9 +30,9 @@
   --sev-high-bg: rgba(251, 146, 60, 0.14);
   --sev-high-border: rgba(251, 146, 60, 0.38);
 
-  --sev-medium: #22d3ee;
-  --sev-medium-bg: rgba(6, 182, 212, 0.14);
-  --sev-medium-border: rgba(34, 211, 238, 0.36);
+  --sev-medium: #38BDF8;
+  --sev-medium-bg: rgba(56, 189, 248, 0.14);
+  --sev-medium-border: rgba(56, 189, 248, 0.36);
 
   --sev-low: #94a3b8;
   --sev-low-bg: rgba(148, 163, 184, 0.14);
@@ -302,7 +302,10 @@ main {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 500 12px/1 var(--mono);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font: 500 12px/1.2 var(--mono);
   color: var(--ink-soft);
   background: var(--elevated);
   border: 1px solid var(--line);
@@ -378,7 +381,7 @@ main {
 /* Thread / Advisory Cards on /p/:slug */
 .thread-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -387,6 +390,8 @@ main {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -464,7 +469,10 @@ main {
 .meta-chip {
   display: inline-flex;
   align-items: center;
-  font: 500 11.5px/1 var(--mono);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font: 500 11.5px/1.2 var(--mono);
   color: var(--ink-soft);
   background: var(--elevated);
   border: 1px solid var(--line);
@@ -473,7 +481,7 @@ main {
 }
 
 .chip-adv {
-  color: #A8FAFF;
+  color: #93C5FD;
   border-color: rgba(56, 189, 248, 0.28);
 }
 
@@ -496,9 +504,9 @@ main {
 }
 
 .chip-mitre {
-  color: #67e8f9;
-  background: rgba(6, 182, 212, 0.1);
-  border-color: rgba(34, 211, 238, 0.28);
+  color: #60A5FA;
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.28);
 }
 
 .chip-surface {
@@ -552,6 +560,9 @@ main {
   font: 650 17.5px/1.35 var(--sans);
   letter-spacing: -0.015em;
   color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .card-title a {
@@ -571,6 +582,9 @@ main {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .card-foot {
@@ -847,7 +861,7 @@ main {
   font: 500 13px/1.4 var(--mono);
   background: var(--elevated);
   border: 1px solid var(--line);
-  color: #A8FAFF;
+  color: #93C5FD;
   padding: 1.5px 6px;
   border-radius: 5px;
   overflow-wrap: anywhere;
@@ -1207,6 +1221,23 @@ main {
 
 /* Mobile Responsive */
 @media (max-width: 680px) {
+  main {
+    overflow-x: clip;
+  }
+  .space-hero,
+  .article-card,
+  .discussion-card,
+  .constellation-links {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .space-hero h1,
+  .lede,
+  .section-topic,
+  .constellation-chip {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
   .top-inner {
     padding: 11px 14px;
   }
@@ -1247,4 +1278,11 @@ main {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* WCAG 2 AA: distinguish inline prose links on legal, docs, and community pages */
+main p a:not(.btn):not(.constellation-chip):not(.card-cta),
+.prose a:not(.btn) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }

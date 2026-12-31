@@ -981,19 +981,22 @@ test('renderOgPermalink: /u/:login, /s/:slug, /t/:id with strict HTML escaping, 
   assert.ok(uHtml.includes('http-equiv="refresh" content="0;url=/#u=david"'))
   assert.ok(uHtml.includes('window.location.replace("/#u=david")'))
 
-  // 2. Public Space permalink
+  // 2. Public Workspace permalink (canonicalized to /p/:slug with noindex, follow)
   const sRes = await renderOgPermalink(BASE_ENV, new URL(`${ORIGIN}/s/openaw`), deps)
   assert.equal(sRes.status, 200)
   const sHtml = await sRes.text()
   assert.ok(sHtml.includes('property="og:title" content="openAW Hub · openAW"'))
   assert.ok(sHtml.includes('&lt;img src=x&gt;'))
   assert.ok(sHtml.includes('http-equiv="refresh" content="0;url=/#p=openaw"'))
+  assert.ok(sHtml.includes(`<link rel="canonical" href="${ORIGIN}/p/openaw">`))
+  assert.ok(sHtml.includes('<meta name="robots" content="noindex, follow">'))
 
-  // 3. Private Space permalink -> 404 (no leak!)
+  // 3. Private Workspace permalink -> SPA redirect without leaking workspace title or secret metadata!
   const sPriv = await renderOgPermalink(BASE_ENV, new URL(`${ORIGIN}/s/secret-lab`), deps)
-  assert.equal(sPriv.status, 404)
+  assert.equal(sPriv.status, 200)
   const sPrivHtml = await sPriv.text()
   assert.equal(sPrivHtml.includes('Secret Lab'), false)
+  assert.ok(sPrivHtml.includes('Private openAW workspace'))
 
   // 4. Public Thread permalink
   const tRes = await renderOgPermalink(BASE_ENV, new URL(`${ORIGIN}/t/thr_pub_1`), deps)

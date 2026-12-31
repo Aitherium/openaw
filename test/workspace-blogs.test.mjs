@@ -405,11 +405,11 @@ test('dual-blog studio: classifier, CRUD, fail-closed auth, track flip, RSS feed
   assert.doesNotMatch(aithRssCheck, /Alice First Letter/)
 })
 
-test('P0 homepage discoverability & Blog Studio UI controls', async () => {
+test('P0 homepage focus & Blog Studio UI controls', async () => {
   const indexHtml = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
   assert.match(indexHtml, /<a href="\/one">/)
-  assert.match(indexHtml, /<a href="\/blogs">Blogs<\/a>/)
-  assert.match(indexHtml, /<a href="\/b">Publications<\/a>/)
+  // Homepage stays focused on center Ask/Search with zero premature Blog or off-site links
+  assert.doesNotMatch(indexHtml, /<a[^>]+href="https?:\/\//i)
 
   const blogsHtml = readFileSync(new URL('../public/blogs.html', import.meta.url), 'utf8')
   assert.match(blogsHtml, /id="fUploadCoverBtn"/)

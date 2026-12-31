@@ -83,10 +83,10 @@ function repoForProject(project) {
   return null;
 }
 
-function canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin }) {
+function canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env }) {
   if (!user) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
-  if (can("lead", { user, membership, project })) return true;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
+  if (can("lead", { user, membership, project, env })) return true;
   if (membership && ["owner", "lead", "contributor", "member"].includes(membership.role)) return true;
   return false;
 }
@@ -158,7 +158,7 @@ export function createDocRoutes(deps) {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
     if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
-    if (!canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin })) {
+    if (!canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env })) {
       fail(403, "forbidden", "Join this workspace to create or edit docs");
     }
     return { project, membership };
@@ -296,14 +296,81 @@ export function createDocRoutes(deps) {
       repo: repoForProject(project),
       docs: filtered.map(formatDocSummary),
       total: rows.length,
-      can_edit: canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin })
+      can_edit: canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env })
     };
+  }
+
+  async function seedPlatformDocsIfNeeded(env, project) {
+    if (!project || String(project.slug || "").toLowerCase() !== "openaw") return;
+    const seeds = [
+      {
+        slug: "personal-agents",
+        title: "Personal Agents Guide & Portable Blueprints",
+        icon: "✦",
+        pinned: 1,
+        pos: 0,
+        source_url: "https://www.openaw.org/docs/agents",
+        content_md: [
+          "# Personal Agents on openAW",
+          "",
+          "Creating an agent happens **interactively inside the openAW chat** — click **✦ Create Your Agent** (or open [/?create-agent=1](/?create-agent=1)), describe what you want off your plate in plain English, assign it to a **World, Space, or Project** (or keep it Personal), test it live, save to your account, or export a portable `.aither-agent.json` blueprint.",
+          "",
+          "## Autonomy Tiers & Hard T2 Safety Floor",
+          "- **T2 · Ask First (Full Control):** Prepares every draft, reply, or action and waits for your tap.",
+          "- **T1 · 60-Second Morning Brief (Recommended):** Organizes overnight updates into one calm daily brief you approve in 1 click.",
+          "- **T0 · Quiet Autopilot with Receipts:** Safe routine tasks run quietly with timestamped, undoable receipts.",
+          "- **Hard T2 Floor:** `external_send`, `delete_data`, `security_patch`, and `billing_write` always require explicit human approval.",
+          "",
+          "## Portable Blueprint Schema & Full Reference",
+          "- Read the full interactive schema, REST API table, and Android/Desktop/`awdk` import commands on [/docs/agents](/docs/agents).",
+          "- Import locally via CLI: `pip install awdk && adk agent import my-agent.aither-agent.json`"
+        ].join("\n")
+      },
+      {
+        slug: "developers-api",
+        title: "Developers, Worlds/Spaces/Projects & API Reference",
+        icon: "⌘",
+        pinned: 1,
+        pos: 1,
+        source_url: "https://www.openaw.org/developers",
+        content_md: [
+          "# openAW Developers — Worlds, Spaces, Projects & MCP",
+          "",
+          "Every surface on openAW is backed by an edge-native REST API, OpenAPI 3.1 schema (`/api/openapi.json`), and Streamable HTTP MCP server (`/mcp`).",
+          "",
+          "## Hierarchy",
+          "- **Worlds (`w/`):** Top-level sovereign workspaces and ecosystems.",
+          "- **Spaces (`s/`):** Focused communities, teams, docs, chat, and agent rosters.",
+          "- **Projects (`p/`):** Public or private software, docs, tasks, and GitHub-synced repositories.",
+          "",
+          "## Full Reference",
+          "- Open the live Interactive API Explorer and MCP Tool Catalog at [/developers](/developers).",
+          "- Authenticate via Personal Access Token (`oaw_pat_...`) or RFC 8628 device flow (`adk login`)."
+        ].join("\n")
+      }
+    ];
+    const now = nowIso();
+    for (const s of seeds) {
+      const ex = await one(env, "SELECT id FROM workspace_docs WHERE project_id = ? AND slug = ?", project.id, s.slug);
+      if (ex) continue;
+      const id = newId("doc");
+      await run(
+        env,
+        `INSERT INTO workspace_docs (
+           id, project_id, parent_id, slug, title, icon, content_md, pinned, source_url, position, version,
+           created_by, updated_by, created_at, updated_at
+         ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        id, project.id, null, s.slug, s.title, s.icon, s.content_md, s.pinned, s.source_url, s.pos, 1,
+        "openaw", "openaw", now, now
+      );
+    }
   }
 
   return [
     ["GET", /^\/api\/projects\/([\w-]+)\/docs$/, async ({ env, url, user }, slug) => {
       const { project, membership } = await requireRead(env, user, slug);
       await ensureDocsTables(env);
+      await seedPlatformDocsIfNeeded(env, project).catch(() => null);
 
       const repo = repoForProject(project);
       let syncNote = null;
@@ -329,7 +396,7 @@ export function createDocRoutes(deps) {
     ["POST", /^\/api\/projects\/([\w-]+)\/docs\/sync-github$/, async ({ env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to sync GitHub docs");
       const { project, membership } = await requireRead(env, user, slug);
-      if (project.visibility !== "public" && !canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin })) {
+      if (project.visibility !== "public" && !canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env })) {
         fail(403, "forbidden", "Join this workspace to sync GitHub docs");
       }
       const sr = await syncGithubIntoDocs(env, project, user.login || user.id, { throwOnError: true });
@@ -423,7 +490,7 @@ export function createDocRoutes(deps) {
         project: project.slug,
         doc: formatDocFull(doc),
         revisions,
-        can_edit: canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin })
+        can_edit: canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env })
       });
     }],
 
@@ -544,7 +611,7 @@ export function createDocRoutes(deps) {
       await ensureDocsTables(env);
       const existing = await findDoc(env, project.id, docKey);
       if (!existing) fail(404, "not_found", "Document not found");
-      const isLeadOrAdmin = can("lead", { user, membership, project }) || (typeof isSiteAdmin === "function" && isSiteAdmin(user));
+      const isLeadOrAdmin = can("lead", { user, membership, project, env }) || (typeof isSiteAdmin === "function" && isSiteAdmin(user, env));
       const actor = user.login || user.id;
       if (!isLeadOrAdmin && existing.created_by !== actor && existing.created_by !== user.id) {
         fail(403, "forbidden", "Only the page creator or a workspace lead can delete pages");

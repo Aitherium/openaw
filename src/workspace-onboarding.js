@@ -197,9 +197,9 @@ function cleanStepInput(raw, idx) {
   return { id, title, description_md, command_hint, pack_id, doc_url: safeDocUrl, required, position };
 }
 
-function canManageOnboarding({ user, membership, project, can, isSiteAdmin }) {
+function canManageOnboarding({ user, membership, project, can, isSiteAdmin, env }) {
   if (!user) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
   if (membership && ["owner", "lead"].includes(String(membership.role || "").toLowerCase())) return true;
   if (typeof can === "function" && can("manage", { user, membership, project })) return true;
   return false;
@@ -223,7 +223,7 @@ export function createOnboardingRoutes(deps) {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
     if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
-    const isAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user);
+    const isAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
     if (!membership && !isAdmin) {
       fail(403, "forbidden", "Join this project to track onboarding progress");
     }
@@ -235,7 +235,7 @@ export function createOnboardingRoutes(deps) {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
     if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
-    if (!canManageOnboarding({ user, membership, project, can, isSiteAdmin })) {
+    if (!canManageOnboarding({ user, membership, project, can, isSiteAdmin, env })) {
       fail(403, "forbidden", "Only project owners and leads can edit onboarding checklists");
     }
     return { project, membership };
@@ -282,7 +282,7 @@ export function createOnboardingRoutes(deps) {
     const requiredCompleted = steps.filter((s) => s.required && s.completed).length;
     const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
 
-    const canEdit = canManageOnboarding({ user, membership, project, can, isSiteAdmin });
+    const canEdit = canManageOnboarding({ user, membership, project, can, isSiteAdmin, env });
     let membersProgress = [];
     if (canEdit) {
       const memRows = await all(

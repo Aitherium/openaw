@@ -22,9 +22,9 @@ import { buildSensePromptBlock } from "./workspace-sense.js";
 const ID_RE = /^[a-z]+_[a-f0-9]{8,40}$/;
 const CURATED_CHAT_META = Object.freeze({
   "aither-auto": { label: "Aither Auto (Fastest Sovereign · $0)", description: "Automatically routes to the fastest live sovereign GPU lane", priority: 0 },
-  "aitherzeal-35b": { label: "AitherZeal 35B (Flagship Coding & Reasoning)", description: "Flagship 35B sovereign coding & reasoning model", priority: 1 },
+  "aitherzeal-35b": { label: "AitherZeal 35B v3 (Flagship Coding & Reasoning)", description: "Flagship 35B sovereign coding & reasoning model", priority: 1 },
   "superintelligence-1": { label: "Superintelligence 1 (Fast Local)", description: "Ultra-low-latency sovereign local chat model", priority: 2 },
-  "aitherapex": { label: "AitherApex 284B (Deep Reasoning MoE)", description: "Deep reasoning MoE flagship", priority: 3 }
+  "bonsai2.5-27b": { label: "Bonsai 2.5 27B (Ternary Reasoning)", description: "High-throughput ternary reasoning model on DGX Spark", priority: 3 }
 });
 const DEFAULT_CHAT_MODELS = Object.freeze(["aither-auto", "aitherzeal-35b", "superintelligence-1"]);
 const BLOCKED_MODEL_RE = /(embed|abliterated|nano-73m|whisper|tts|-5090\b|-dgx\b|-8065s\b|-ptq1\b|-q8\b|-v2\b|-v2-|-mote\b|:metaskills\b|aither-zeal-)/i;

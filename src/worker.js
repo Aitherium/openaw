@@ -1,5 +1,16 @@
 import { OPENAW_BUILD_META } from "./build-meta.js";
+import { handleWorldModelRoute, recordServerSearchTransition } from "./workspace-worldmodel.js";
 import { handleIntelSwarmRoute } from "./intel-swarm.js";
+import { callA30Search, streamA30Ask, isA30SearchEnabled } from "./a30-search-client.js";
+import {
+  BUILTIN_CHAT_TEMPLATES,
+  BUILTIN_TEMPLATE_MAP,
+  DYNAMIC_LORAS,
+  loadDynamicTemplates,
+  renderTemplateSystemPrompt,
+  resolveDynamicTemplate,
+  resolveSovereignModelWithLora,
+} from "./templates.js";
 import { ensureSocialTables, createSocialRoutes, renderOgPermalink } from "./social/social-api.js";
 import { NIXMAS_SOURCE, getNixmasDay, buildNixmasPayload, buildNixmasIcs, NIXMAS_PERIODIC_SCHEDULE } from "./nixmas-data.js";
 import { ensureTasksTables, createTaskRoutes, TASK_MCP_TOOLS, handleTaskMcpTool, TASK_OPENAPI_PATHS } from "./workspace-tasks.js";
@@ -14,8 +25,10 @@ import { ensureGigsTables, handleGigsPage, handleGigsRoute, GIGS_MCP_TOOLS, hand
 import { ensureMeshTables, handleMeshPage, handleMeshJoinPage, handleMeshRoute, MESH_MCP_TOOLS, handleMeshMcpTool, MESH_OPENAPI_PATHS } from "./workspace-mesh.js";
 import { isBrowserPath, handleBrowserRoute, callEdge, BROWSER_MCP_TOOLS, handleBrowserMcpTool, BROWSER_OPENAPI_PATHS } from "./workspace-browser.js";
 import { isOsPath, handleOsRoute, OS_MCP_TOOLS, handleOsMcpTool, OS_OPENAPI_PATHS } from "./workspace-os.js";
-import { isChatServicePath, handleChatServiceRoute } from "./workspace-chat-service.js";
+import { isChatServicePath, handleChatServiceRoute, CHAT_SERVICE_MCP_TOOLS, handleChatServiceMcpTool, CHAT_SERVICE_OPENAPI_PATHS } from "./workspace-chat-service.js";
 import { isNexusPath, handleNexusRoute, NEXUS_MCP_TOOLS, handleNexusMcpTool, NEXUS_OPENAPI_PATHS } from "./workspace-nexus.js";
+import { isSensePath, handleSenseRoute, SENSE_MCP_TOOLS, handleSenseMcpTool, SENSE_OPENAPI_PATHS } from "./workspace-sense.js";
+import { isAeonPath, handleAeonRoute, AEON_MCP_TOOLS, handleAeonMcpTool, AEON_OPENAPI_PATHS } from "./workspace-aeon.js";
 import { isCopilotHost, handleCopilotPage, handleGuardPage, handleCopilotRoute, COPILOT_MCP_TOOLS, handleCopilotMcpTool } from "./workspace-copilot.js";
 import { buildBusinessDeskManifest, handleBusinessManifest, handleBusinessPage } from "./workspace-business.js";
 import {
@@ -34,6 +47,16 @@ import { ensureCrmTables, createCrmRoutes, advanceDealOnSignxSigned, CRM_MCP_TOO
 import { ensureGtmTables, createGtmRoutes, dispatchGtmEvent, GTM_MCP_TOOLS, handleGtmMcpTool, GTM_OPENAPI_PATHS } from "./workspace-gtm.js";
 import { ensureSignxTables, createSignxRoutes, SIGNX_MCP_TOOLS, handleSignxMcpTool, SIGNX_OPENAPI_PATHS } from "./workspace-signx.js";
 import { ensureGidoraTables, createGidoraRoutes, GIDORA_MCP_TOOLS, handleGidoraMcpTool, GIDORA_OPENAPI_PATHS } from "./workspace-gidora.js";
+import { ensureServidoraTables, createServidoraRoutes, createOnboardingIncidentFromDeal, SERVIDORA_MCP_TOOLS, handleServidoraMcpTool, SERVIDORA_OPENAPI_PATHS } from "./workspace-servidora.js";
+import { ensureSophidoraTables, createSophidoraRoutes, SOPHIDORA_MCP_TOOLS, handleSophidoraMcpTool, SOPHIDORA_OPENAPI_PATHS } from "./workspace-sophidora.js";
+import { ensureWhisperwellTables, createWhisperwellRoutes, WHISPERWELL_OPENAPI_PATHS } from "./workspace-whisperwell.js";
+import { ensureSereneHrTables, createSereneHrRoutes, SERENEHR_MCP_TOOLS, handleSereneHrMcpTool, SERENEHR_OPENAPI_PATHS } from "./workspace-serenehr.js";
+import { ensureHydraOpsTables, createHydraOpsRoutes, HYDRA_OPS_MCP_TOOLS, handleHydraOpsMcpTool, HYDRA_OPS_OPENAPI_PATHS } from "./workspace-hydra-ops.js";
+import { ensureUprizeRolesTables, createUprizeRolesRoutes, UPRIZE_ROLES_OPENAPI_PATHS } from "./workspace-uprize-roles.js";
+import { ensureGreetwellTables, createGreetwellRoutes, GREETWELL_MCP_TOOLS, handleGreetwellMcpTool, GREETWELL_OPENAPI_PATHS } from "./workspace-greetwell.js";
+import { ensureDatawellTables, createDatawellRoutes, DATAWELL_MCP_TOOLS, handleDatawellMcpTool, DATAWELL_OPENAPI_PATHS } from "./workspace-datawell.js";
+import { createHydraDemoSeedRoutes } from "./workspace-hydra-demo-seed.js";
+import { createAgentPortalRoutes, handleAgentPortalPage, handleCreateAgentRedirect, AGENT_PORTAL_OPENAPI_PATHS } from "./agent-portal.js";
 import { ensureDevTables, createDevRoutes, findProjectForGithubRepo, syncPrPreviewFromWebhook, DEV_MCP_TOOLS, handleDevMcpTool, DEV_OPENAPI_PATHS } from "./workspace-dev.js";
 import { extractAitheriumBearer, handleWalletPage, handleWalletRoute, WALLET_MCP_TOOLS, handleWalletMcpTool, WALLET_OPENAPI_PATHS } from "./workspace-wallet.js";
 import { EXA_LLM_SYSTEM_PROMPT_GUIDANCE, EXA_MCP_TOOLS, EXA_OPENAPI_PATHS, ExaValidationError, extractExaByokHeader, getUserExaByokMeta, handleExaMcpTool, handleExaRoute, exaEdgeAnswer, exaEdgeSearch, hasExaKey, resolveExaCredentials } from "./workspace-exa.js";
@@ -42,6 +65,10 @@ import { STUDIO_THEMES, STUDIO_MODELS, lintStudioBundle, parseLlmFileBlocks, ens
 import { STUDIO_PLANS, CONNECTOR_SKU_MAP, ensureCommerceTables, checkBuildQuota, checkRuntimeQuota, checkProjectPublishQuota, getKvQuotaBytes, handleStudioCommerceRoute } from "./studio-commerce.js";
 import { STORE_APPS, ensureAppStoreTables, handleAppStoreRoute } from "./app-store.js";
 import { ensureWorkspaceControlTables, handleWorkspaceControlRoute } from "./workspace-control.js";
+import { handleWorkspaceConnectorsRoute, gatherWorkspaceConnectorContext, runByoLlmChat } from "./workspace-connectors.js";
+import { handleWorkspaceDecisionsRoute } from "./workspace-decisions.js";
+import { ensureWorkspaceFilesTables, handleWorkspaceFilesRoute } from "./workspace-files.js";
+import { handleWorkspaceConnectRoute } from "./workspace-connect.js";
 import { WORKSPACE_BRAIN_MCP_TOOLS, ensureWorkspaceSwarmsTables, handleWorkspaceBrainMcpTool, handleWorkspaceSwarmsRoute } from "./workspace-swarms.js";
 import { WORKSPACE_MAIL_MCP_TOOLS, ensureWorkspaceMailTables, handleInboundEmail, handleWorkspaceMailMcpTool, handleWorkspaceMailRoute } from "./workspace-mail.js";
 import { isRtcPath, handleRtcRoute } from "./workspace-rtc.js";
@@ -49,6 +76,8 @@ import { isWfpPath, handleWfpRoute } from "./workspace-wfp.js";
 import { normalizeCacheQuery, computeCacheTtlSec, scoreWorldModelSurprise, readPopEdgeCache, writePopEdgeCache, readStrataTierCache, writeStrataTierCache, isSearchCacheApiPath, handleSearchCacheApiRoute } from "./workspace-search-cache.js";
 import { buildGenesisManifest, GENESIS_MCP_TOOLS, handleGenesisMcpTool, renderOpenAwWebMcpJs } from "./genesis-webmcp.js";
 import { WORKFORCE_OPENAPI_PATHS, WORKFORCE_MCP_TOOLS, handleWorkforceMcpTool, isWorkforceApiPath, handleWorkforceApiRoute, handleWorkforcePage } from "./workspace-workforce.js";
+import { isOpsWorkloadsPath, handleOpsWorkloadsRoute, OPS_WORKLOADS_OPENAPI_PATHS } from "./workspace-workloads.js";
+import { handleUnkernelEdgeRoute, handleWorkersProxy, isWorkersEdgePath } from "./unkernel-edge.js";
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
@@ -68,13 +97,13 @@ var fail = /* @__PURE__ */ __name((status, code, message) => {
 }, "fail");
 var CSP = [
   "default-src 'self'",
-  "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
+  "script-src 'self' 'sha256-g0678YNcvzB1JV91X8xJ9KPB78vwp3+enKLkAw6KVpg=' 'sha256-yQZG7l3+sZfV2oI0JJgik47Ivl7HkRgMZGPMsXImWPA=' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "style-src-attr 'unsafe-inline'",
   "img-src 'self' data: blob: https://avatars.githubusercontent.com https://cdn.discordapp.com https://*.a30.link https://*.aitherium.com",
   "media-src 'self' https://media.openaw.org https://receipts.aitherium.com https://receipts.a30.run",
-  "connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com https://index.aitherium.com https://*.a30.link wss://*.a30.link https://*.aitherium.com wss://*.aitherium.com https://api.github.com http://127.0.0.1:* https://127.0.0.1:*",
-  "frame-src 'self' https://challenges.cloudflare.com https://arc.aitherium.com https://aitherium.com https://studio.aitherium.com https://index.aitherium.com",
+  "connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com https://index.aitherium.com https://*.a30.link wss://*.a30.link https://*.aitherium.com wss://*.aitherium.com https://api.github.com http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*",
+  "frame-src 'self' https://challenges.cloudflare.com https://arc.aitherium.com https://aitherium.com https://app.aitherium.com https://studio.aitherium.com https://index.aitherium.com https://uprize.aitherium.com",
   "worker-src 'self' blob:",
   "font-src 'self'",
   "manifest-src 'self'",
@@ -91,7 +120,8 @@ var SECURITY_HEADERS = {
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(self), microphone=(self), display-capture=(self), local-network-access=(self \"https://studio.aitherium.com\" \"https://aitherium.com\"), geolocation=(), payment=(), usb=()",
-  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Embedder-Policy": "credentialless",
   "Cross-Origin-Resource-Policy": "same-origin"
 };
 function withSecurity(res, env) {
@@ -99,19 +129,33 @@ function withSecurity(res, env) {
   const headers = new Headers(res.headers);
   const ct = (headers.get("content-type") || "").toLowerCase();
   const isImageAsset = ct.startsWith("image/");
+  const isStaticScriptOrStyle = ct.includes("javascript") || ct.startsWith("text/css");
   const existingCsp = headers.get("Content-Security-Policy") || "";
-  const allowsFraming = /frame-ancestors\s+(?!'none')/i.test(existingCsp);
+  const allowsFraming = /frame-ancestors\s+[^;]*(?:https?:|chrome-extension:|\*)/i.test(existingCsp);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
-    if (isImageAsset && (k === "Content-Security-Policy" || k === "X-Frame-Options" || k === "Cross-Origin-Opener-Policy" || k === "Cross-Origin-Resource-Policy")) {
+    if (isImageAsset && (k === "Content-Security-Policy" || k === "X-Frame-Options" || k === "Cross-Origin-Opener-Policy" || k === "Cross-Origin-Embedder-Policy" || k === "Cross-Origin-Resource-Policy")) {
       continue;
     }
-    if (allowsFraming && (k === "X-Frame-Options" || k === "Cross-Origin-Opener-Policy" || k === "Cross-Origin-Resource-Policy")) {
+    if (isStaticScriptOrStyle && (k === "Cross-Origin-Embedder-Policy" || k === "Cross-Origin-Resource-Policy")) {
+      continue;
+    }
+    if (allowsFraming && (k === "X-Frame-Options" || k === "Cross-Origin-Opener-Policy" || k === "Cross-Origin-Embedder-Policy" || k === "Cross-Origin-Resource-Policy")) {
       continue;
     }
     if (!headers.has(k)) headers.set(k, v);
   }
+  if (isStaticScriptOrStyle) {
+    headers.delete("Cross-Origin-Embedder-Policy");
+    headers.set("Cross-Origin-Resource-Policy", "cross-origin");
+  }
   if (allowsFraming) {
     headers.delete("X-Frame-Options");
+    // Preserve COEP: credentialless so framed apps (/wfp/*, /one?embed=1, /feed?embed=1)
+    // load cleanly inside openaw.org's COEP: credentialless top-level shell (awnix WASM)
+    // without Chromium blocking the iframe with ERR_BLOCKED_BY_RESPONSE.
+    if (!headers.has("Cross-Origin-Embedder-Policy")) {
+      headers.set("Cross-Origin-Embedder-Policy", "credentialless");
+    }
     headers.set("Cross-Origin-Resource-Policy", "cross-origin");
     headers.set("Cross-Origin-Opener-Policy", "unsafe-none");
   }
@@ -2914,12 +2958,24 @@ async function aitheriumSsoHandoff(req, env, url) {
   return redirect(`${appBase}/login?returnUrl=${encodeURIComponent(nextPath)}`, 303);
 }
 __name(aitheriumSsoHandoff, "aitheriumSsoHandoff");
-var SITE_ADMIN_LOGINS = new Set(["david", "wizzense"]);
+var SITE_ADMIN_LOGINS = new Set(["david", "wizzense", "jason"]);
+var FIRST_PARTY_ADMIN_ORIGINS = new Set(["https://openaw.org", "https://www.openaw.org", "https://openaw-preview.aitherium.com"]);
 function isSiteAdmin(user, env) {
   if (!user || user.banned_at || !user.login) return false;
-  const extra = env && env.SITE_ADMIN_LOGINS ? String(env.SITE_ADMIN_LOGINS).split(",").map((s) => s.trim().toLowerCase()).filter(Boolean) : [];
   const login = String(user.login).toLowerCase();
-  return SITE_ADMIN_LOGINS.has(login) || extra.includes(login);
+  const configured = env && env.SITE_ADMIN_LOGINS != null ? String(env.SITE_ADMIN_LOGINS).trim() : "";
+  if (configured !== "") {
+    const allowed = configured.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+    return allowed.includes(login);
+  }
+  if (env && (env.OPENAW_PRIVATE_INSTANCE === "1" || env.OPENAW_PRIVATE_INSTANCE === "true")) {
+    return false;
+  }
+  const origin = env ? appOrigin(env).toLowerCase() : "";
+  if (origin && FIRST_PARTY_ADMIN_ORIGINS.has(origin)) {
+    return SITE_ADMIN_LOGINS.has(login);
+  }
+  return false;
 }
 var publicUser = /* @__PURE__ */ __name((u, env) => u ? { login: u.login, name: u.name || u.login, avatar_url: u.avatar_url || null, provider: Number(u.github_id) < 0 ? "aionyn" : "github", is_site_admin: isSiteAdmin(u, env) } : null, "publicUser");
 
@@ -2932,7 +2988,7 @@ function effectiveRole(user, membership) {
 }
 __name(effectiveRole, "effectiveRole");
 var muted = /* @__PURE__ */ __name((m) => m && m.muted_until && m.muted_until > (/* @__PURE__ */ new Date()).toISOString(), "muted");
-function can(action, { user, membership, project, channel, thread }) {
+function can(action, { user, membership, project, channel, thread, env }) {
   const role = effectiveRole(user, membership);
   const r = RANK[role];
   if (action === "read") {
@@ -2956,7 +3012,7 @@ function can(action, { user, membership, project, channel, thread }) {
       if (channel.type === "info") return r >= 3;
       return false;
     case "create_thread":
-      return channel.type === "forum" && ((r >= 2 && !muted(membership)) || isSiteAdmin(user));
+      return channel.type === "forum" && ((r >= 2 && !muted(membership)) || isSiteAdmin(user, env));
     case "reply_thread":
       if (muted(membership) || !thread) return false;
       if (channel.type === "feed") return r >= 1;
@@ -2965,9 +3021,9 @@ function can(action, { user, membership, project, channel, thread }) {
     case "vote":
       return r >= 2;
     case "lead":
-      return r >= 3 || isSiteAdmin(user);
+      return r >= 3 || isSiteAdmin(user, env);
     case "owner":
-      return r >= 4 || isSiteAdmin(user);
+      return r >= 4 || isSiteAdmin(user, env);
     default:
       return false;
   }
@@ -3021,8 +3077,11 @@ async function handleApi(req, env, ctx, url, userOverride) {
   const isSignedIngest = method === "POST" && (
     path === "/api/crosstalk/ingest" ||
     path === "/api/bridge/discord/inbound" ||
-    /^\/api\/projects\/[\w-]+\/integrations\/(?:salescompel|signx|gidora)\/webhook$/.test(path) ||
-    path === "/integrations/gidora/webhook"
+    /^\/api\/projects\/[\w-]+\/integrations\/(?:salescompel|signx|gidora|servidora|sophidora)\/webhook$/.test(path) ||
+    /^\/api\/projects\/[\w-]+\/hydra-ops\/events$/.test(path) ||
+    path === "/integrations/gidora/webhook" ||
+    path === "/integrations/servidora/webhook" ||
+    path === "/integrations/sophidora/webhook"
   );
   const isPublicReport = method === "POST" && path === "/api/report-link";
   const write = method !== "GET" && method !== "HEAD";
@@ -3122,13 +3181,14 @@ async function handleApi(req, env, ctx, url, userOverride) {
     };
     const isAdmin = isSiteAdmin(me, env);
     const nowIso = new Date().toISOString();
-    const [tokens, workspaces, docs, notebooks, databases, mediaFiles, agents, workspaceInstalls, shortlinks, recentThreads, sessRows, fleetNodes, fleetAgents, userSecrets, platformSecrets, studioProjects, roomBundles, a30Links, receiptsList] = await Promise.all([
+    const [tokens, workspaces, docs, notebooks, databases, mediaFiles, wsFiles, agents, workspaceInstalls, shortlinks, recentThreads, sessRows, fleetNodes, fleetAgents, userSecrets, platformSecrets, studioProjects, roomBundles, a30Links, receiptsList] = await Promise.all([
       safeAll("SELECT id, name, scopes, created_at, last_used_at, expires_at FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 20", me.id),
       safeAll("SELECT p.id, p.slug, p.name, COALESCE(pp.visibility, 'public') AS visibility, p.description AS tagline, m.role FROM projects p JOIN memberships m ON m.project_id = p.id LEFT JOIN project_privacy pp ON pp.project_id = p.id WHERE m.user_id = ? ORDER BY CASE WHEN COALESCE(pp.visibility, 'public') = 'private' THEN 0 ELSE 1 END, p.name ASC LIMIT 80", me.id),
       safeAll("SELECT d.id, d.title, d.slug, d.updated_at, p.slug AS project_slug, p.name AS project_name FROM workspace_docs d JOIN projects p ON p.id = d.project_id JOIN memberships m ON m.project_id = p.id WHERE m.user_id = ? ORDER BY d.updated_at DESC LIMIT 30", me.id),
       safeAll("SELECT n.id, n.title, n.description, n.project_slug FROM aitherone_notebooks n JOIN projects p ON p.slug = n.project_slug JOIN memberships m ON m.project_id = p.id WHERE m.user_id = ? ORDER BY n.rowid DESC LIMIT 25", me.id),
       safeAll("SELECT db.id, db.name, db.description, db.project_slug FROM aitherone_databases db JOIN projects p ON p.slug = db.project_slug JOIN memberships m ON m.project_id = p.id WHERE m.user_id = ? ORDER BY db.rowid DESC LIMIT 20", me.id),
       safeAll("SELECT om.id, om.filename, om.content_type, om.byte_size, om.project_slug FROM one_media om JOIN projects p ON p.slug = om.project_slug JOIN memberships m ON m.project_id = p.id WHERE m.user_id = ? ORDER BY om.rowid DESC LIMIT 25", me.id),
+      safeAll("SELECT wf.id, wf.filename, wf.content_type, wf.byte_size, wf.project_slug, wf.uploaded_by, wf.created_at FROM workspace_files wf JOIN memberships m ON m.project_id = wf.project_id WHERE m.user_id = ? AND m.banned_at IS NULL ORDER BY wf.created_at DESC LIMIT 50", me.id),
       safeAll("SELECT id, guild_id, openaw_space, agents_json, inference_mode, status, updated_at FROM discord_installs WHERE owner_user_id = ? OR LOWER(owner_login) = LOWER(?) ORDER BY updated_at DESC LIMIT 15", me.id, me.login || ""),
       safeAll("SELECT i.id, i.app_slug, i.status, i.installed_at, p.slug AS project_slug, p.name AS project_name FROM app_installs i JOIN projects p ON ('ws_proj_' || p.id) = i.workspace_id JOIN memberships m ON m.project_id = p.id WHERE m.user_id = ? AND m.banned_at IS NULL AND i.status != 'removed' ORDER BY i.installed_at DESC LIMIT 30", me.id),
       safeAll("SELECT slug, target_url, project_slug, created_at FROM member_shortlinks WHERE user_id = ? ORDER BY created_at DESC LIMIT 30", me.id),
@@ -3235,7 +3295,21 @@ async function handleApi(req, env, ctx, url, userOverride) {
         is_platform_admin: isAdmin,
         platform_secrets: platformSecrets,
       },
-      strata: { docs, files: mediaFiles },
+      strata: {
+        docs,
+        files: [
+          ...wsFiles.map((f) => ({
+            ...f,
+            source: "workspace_file",
+            download_url: `/api/workspaces/${encodeURIComponent(String(f.project_slug || "").toLowerCase())}/files/${encodeURIComponent(f.id)}`,
+          })),
+          ...mediaFiles.map((f) => ({
+            ...f,
+            source: "one_media",
+            download_url: `/api/one/media/${encodeURIComponent(f.id)}`,
+          })),
+        ],
+      },
       brain: { workspaces, doc_count: docs.length, notebook_count: notebooks.length },
       fleet: { nodes: fleetNodes, agents: fleetAgents },
       agents: {
@@ -3475,6 +3549,31 @@ var ROUTES = [
     );
     await audit(env, { actorId: user.id, action: "profile.update", detail: { skills_count: skills.length, projects_count: featuredProjects.length, space_handle: spaceHandle } });
     return json({ ok: true, profile: await getMemberProfile(env, user.id) });
+  }],
+  ["POST", /^\/api\/me\/username$/, async ({ req, env, user }) => {
+    if (!user) fail(401, "unauthenticated", "Sign in to choose your username");
+    await rateLimit(env.RL_WRITE, `uname:${user.id}`);
+    const body = await readJson(req);
+    const raw = String((body && body.login) || "").trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(raw)) {
+      fail(400, "invalid_username", "Username must be 3-30 lowercase letters, numbers, hyphens, or underscores, starting with a letter or number.");
+    }
+    const RESERVED_LOGINS = new Set([
+      "admin", "administrator", "root", "system", "support", "help", "api", "auth",
+      "openaw", "aither", "aitherium", "aitheros", "aionyn", "github", "login", "signup",
+      "settings", "profile", "workspace", "workspaces", "developers", "docs", "feed", "shop", "pass", "me"
+    ]);
+    if (RESERVED_LOGINS.has(raw) && String(user.login || "").toLowerCase() !== raw) {
+      fail(400, "reserved_username", "That username is reserved. Please pick another handle.");
+    }
+    const taken = await one(env, "SELECT id FROM users WHERE LOWER(login) = LOWER(?) AND id != ? LIMIT 1", raw, user.id);
+    if (taken) {
+      fail(409, "username_taken", `Username @${raw} is already taken.`);
+    }
+    await run(env, "UPDATE users SET login = ? WHERE id = ?", raw, user.id);
+    const updated = await one(env, "SELECT * FROM users WHERE id = ?", user.id);
+    await audit(env, { actorId: user.id, action: "user.username_change", detail: { from: user.login, to: raw } });
+    return json({ ok: true, user: publicUser(updated || { ...user, login: raw }, env) });
   }],
   ["POST", /^\/api\/me\/profile\/import-github$/, async ({ req, env, user }) => {
     await ensureMemberProfilesTable(env);
@@ -3959,7 +4058,7 @@ var ROUTES = [
   ["PATCH", /^\/api\/projects\/([\w-]+)$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     await ensureProjectWorldMetaTable(env);
     const body = await readJson(req);
     const sets = [], args = [], detail = {};
@@ -3979,7 +4078,7 @@ var ROUTES = [
     let nextVisibility = project.visibility;
     const schemaInfo = await getProjectSchemaInfo(env);
     if (body.visibility !== void 0) {
-      if (!can("owner", { user, membership, project })) deny("Only the project owner can change visibility");
+      if (!can("owner", { user, membership, project, env })) deny("Only the project owner can change visibility");
       if (project.is_hub) fail(400, "invalid", "The openAW hub must remain public");
       const v = String(body.visibility).toLowerCase();
       if (!VALID_VISIBILITIES.has(v)) fail(400, "invalid", "visibility must be private, unlisted, or public");
@@ -3994,14 +4093,14 @@ var ROUTES = [
       if (nextVisibility === "private") { sets.push("join_policy = ?"); args.push(schemaInfo.invitePolicy); detail.join_policy = "invite"; }
     }
     if (body.join_policy !== void 0 && nextVisibility !== "private" && nextGroupKind !== "family") {
-      if (!can("owner", { user, membership, project })) deny("Only the project owner can change join policy");
+      if (!can("owner", { user, membership, project, env })) deny("Only the project owner can change join policy");
       if (!VALID_JOIN_POLICIES.has(body.join_policy)) fail(400, "invalid", "join_policy must be open or invite");
       sets.push("join_policy = ?"); args.push(body.join_policy === "open" ? "open" : schemaInfo.invitePolicy); detail.join_policy = body.join_policy;
     }
     let metaChanged = false;
     let nextWorldLink = project.world_link || null;
     if (body.group_kind !== void 0) {
-      if (!can("owner", { user, membership, project })) deny("Only the project owner can change group_kind");
+      if (!can("owner", { user, membership, project, env })) deny("Only the project owner can change group_kind");
       if (project.is_hub && nextGroupKind !== "community") fail(400, "invalid", "The openAW hub must remain a community");
       metaChanged = true;
       detail.group_kind = nextGroupKind;
@@ -4058,7 +4157,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("owner", { user, membership, project })) deny("Only the project owner can delete a project");
+    if (!can("owner", { user, membership, project, env })) deny("Only the project owner can delete a project");
     if (project.is_hub) fail(400, "invalid", "The openAW hub cannot be deleted");
     const safeRun = async (sql, ...params) => {
       try { await run(env, sql, ...params); } catch (err) {
@@ -4105,7 +4204,7 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("lead", { user, membership, project }) && !isSiteAdmin(user, env)) deny("Leads only");
+    if (!can("lead", { user, membership, project, env }) && !isSiteAdmin(user, env)) deny("Leads only");
     await ensureProjectWorldMetaTable(env);
     const body = await readJson(req);
     if (!Array.isArray(body.repos)) fail(400, "invalid", "repos must be an array");
@@ -4146,7 +4245,7 @@ var ROUTES = [
     const channels = (await channelsOf(env, project.id)).map((c) => ({
       ...serializeChannel(c),
       can_chat: can("chat", { user, membership, project, channel: c }),
-      can_post: can("create_thread", { user, membership, project, channel: c })
+      can_post: can("create_thread", { user, membership, project, channel: c, env })
     }));
     const spaceLink = await getProjectSpaceLink(env, project.id);
     const wikiLink = await getProjectWikiLink(env, project.id, false);
@@ -4179,7 +4278,7 @@ var ROUTES = [
     return json({
       ok: true,
       slug: cleanSlug,
-      can_edit: !!user && can("lead", { user, membership, project }),
+      can_edit: !!user && can("lead", { user, membership, project, env }),
       has_builtin_periodic: cleanSlug === "aitherium" || cleanSlug === "openaw",
       elements: rows.map((r) => ({
         id: r.id,
@@ -4201,7 +4300,7 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads/owners only");
     await ensureSpaceElementsTables(env);
     const body = await readJson(req);
     const symbol = str(body.symbol, 8, { min: 1, name: "symbol" });
@@ -4230,7 +4329,7 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads/owners only");
     await ensureSpaceElementsTables(env);
     await run(env, "DELETE FROM space_elements WHERE id = ? AND project_id = ?", elId, project.id);
     return json({ ok: true, deleted: elId });
@@ -4244,7 +4343,7 @@ var ROUTES = [
     return json({
       ok: true,
       slug: project.slug,
-      can_edit: !!user && can("lead", { user, membership, project }),
+      can_edit: !!user && can("lead", { user, membership, project, env }),
       pages: rows.map((r) => ({
         id: r.id,
         page_slug: r.page_slug,
@@ -4262,7 +4361,7 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads/owners only");
     await ensureSpaceElementsTables(env);
     const body = await readJson(req);
     const title = str(body.title, 60, { min: 1, name: "title" });
@@ -4309,7 +4408,7 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads/owners only");
     await ensureSpaceElementsTables(env);
     const row = await one(env, "SELECT * FROM space_custom_pages WHERE project_id = ? AND page_slug = ?", project.id, pageSlug);
     if (!row || row.mode !== "github_repo" || !String(row.external_url || "").startsWith("gh:")) {
@@ -4487,12 +4586,13 @@ var ROUTES = [
     if (!user) fail(401, "unauthorized", "Sign in required");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads/owners only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads/owners only");
     await ensureSpaceElementsTables(env);
     await run(env, "DELETE FROM space_custom_pages WHERE project_id = ? AND page_slug = ?", project.id, pageSlug);
     return json({ ok: true, deleted: pageSlug });
   }],
   ["GET", /^\/api\/projects\/([\w-]+)\/members$/, async ({ env, user }, slug) => {
+    if (!user) fail(401, "auth_required", "Sign in to view workspace members");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
     if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
@@ -4522,12 +4622,12 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/members$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const body = await readJson(req);
     const login = str(body.login, 80, { min: 1, name: "login" }).replace(/^@/, "");
     const targetRole = body.role === void 0 ? "contributor" : String(body.role).toLowerCase();
     if (!VALID_INVITE_ROLES.has(targetRole)) fail(400, "invalid", "role must be member, contributor, or lead");
-    if (targetRole === "lead" && !can("owner", { user, membership, project })) deny("Only the project owner can add leads");
+    if (targetRole === "lead" && !can("owner", { user, membership, project, env })) deny("Only the project owner can add leads");
     let target = await one(env, "SELECT id, login, name, avatar_url, banned_at FROM users WHERE lower(login) = lower(?)", login);
     if (!target) {
       const byName = await all(env, "SELECT id, login, name, avatar_url, banned_at FROM users WHERE banned_at IS NULL AND lower(trim(COALESCE(name,''))) = lower(?) LIMIT 2", login);
@@ -4547,7 +4647,7 @@ var ROUTES = [
   ["PATCH", /^\/api\/projects\/([\w-]+)\/members\/([\w.-]+)$/, async ({ req, env, user }, slug, login) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const body = await readJson(req);
     const targetRole = String(body.role || "").toLowerCase();
     if (!VALID_INVITE_ROLES.has(targetRole)) fail(400, "invalid", "role must be member, contributor, or lead");
@@ -4555,7 +4655,7 @@ var ROUTES = [
     const tm = target && await membershipOf(env, project.id, target.id);
     if (!tm || tm.banned_at) fail(404, "not_found", "Member not found");
     if (tm.role === "owner") fail(400, "invalid", "Cannot modify the project owner");
-    if ((tm.role === "lead" || targetRole === "lead") && !can("owner", { user, membership, project })) deny("Only the project owner can promote or demote leads");
+    if ((tm.role === "lead" || targetRole === "lead") && !can("owner", { user, membership, project, env })) deny("Only the project owner can promote or demote leads");
     await run(env, "UPDATE memberships SET role = ? WHERE project_id = ? AND user_id = ?", targetRole, project.id, target.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "member.role", target: target.id, detail: { role: targetRole } });
     return json({ ok: true, login: target.login, role: targetRole });
@@ -4563,12 +4663,12 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/members\/([\w.-]+)$/, async ({ env, user }, slug, login) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const target = await one(env, "SELECT id, login FROM users WHERE lower(login) = lower(?)", login);
     const tm = target && await membershipOf(env, project.id, target.id);
     if (!tm) fail(404, "not_found", "Member not found");
     if (tm.role === "owner") fail(400, "invalid", "Cannot remove the project owner");
-    if (tm.role === "lead" && !can("owner", { user, membership, project })) deny("Only the project owner can remove leads");
+    if (tm.role === "lead" && !can("owner", { user, membership, project, env })) deny("Only the project owner can remove leads");
     await run(env, "DELETE FROM memberships WHERE project_id = ? AND user_id = ?", project.id, target.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "member.remove", target: target.id, detail: { login: target.login } });
     return json({ ok: true });
@@ -4577,7 +4677,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/invites$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     await ensureInvitesTable(env);
     const invites = await all(
       env,
@@ -4592,12 +4692,12 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/invites$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     await ensureInvitesTable(env);
     const body = await readJson(req);
     const targetRole = body.role === void 0 ? "contributor" : String(body.role).toLowerCase();
     if (!VALID_INVITE_ROLES.has(targetRole)) fail(400, "invalid", "role must be member, contributor, or lead");
-    if (targetRole === "lead" && !can("owner", { user, membership, project })) deny("Only the project owner can mint lead invites");
+    if (targetRole === "lead" && !can("owner", { user, membership, project, env })) deny("Only the project owner can mint lead invites");
     const maxUses = body.max_uses === null ? null : Math.max(1, Math.min(100, Number(body.max_uses || 1) | 0));
     const days = Math.max(1, Math.min(90, Number(body.expires_in_days || 7) | 0));
     const activeCount = await one(env, "SELECT COUNT(*) AS n FROM project_invites WHERE project_id = ? AND revoked_at IS NULL", project.id);
@@ -4623,7 +4723,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/invites\/([\w-]+)$/, async ({ env, user }, slug, id) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     await ensureInvitesTable(env);
     await run(env, "UPDATE project_invites SET revoked_at = ? WHERE id = ? AND project_id = ?", nowIso(), id, project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "invite.revoke", target: id });
@@ -4668,7 +4768,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/channels$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const body = await readJson(req);
     const name = slugify(str(body.name, 40, { min: 2, name: "name" }));
     if (await channelByKey(env, project.id, name)) fail(409, "exists", "A channel with that name exists");
@@ -4777,7 +4877,7 @@ var ROUTES = [
   }],
   ["POST", /^\/api\/channels\/([\w-]+)\/threads$/, async ({ req, env, ctx, user }, id) => {
     const { channel, project, membership } = await loadChannel(env, id, user);
-    if (!can("create_thread", { user, membership, project, channel })) deny("Contributors and leads post here");
+    if (!can("create_thread", { user, membership, project, channel, env })) deny("Contributors and leads post here");
     requireAccountAge(env, user);
     const body = await readJson(req);
     const allowed = JSON.parse(channel.tags || "[]");
@@ -4850,7 +4950,12 @@ var ROUTES = [
       deny(!membership ? `Join ${project.name} to join the discussion` : "Discussion here is limited to contributors");
     requireAccountAge(env, user);
     const body = await readJson(req);
-    const msg = await insertMessage(env, { channel, threadId: thread.id, userId: user.id, body: str(body.body, MAX_BODY2, { min: 1, name: "message" }), replyTo: body.reply_to || null });
+    const cleanAttachments = sanitizeChatAttachments(body.attachments, fail);
+    const rawText = typeof body.body === "string" ? body.body.trim() : "";
+    if (!rawText && !cleanAttachments.length) fail(400, "invalid", "message is required");
+    const msgBody = rawText ? str(body.body, MAX_BODY2, { min: 1, name: "message" }) : "";
+    const msgEmbed = cleanAttachments.length ? { type: "attachments", images: cleanAttachments } : null;
+    const msg = await insertMessage(env, { channel, threadId: thread.id, userId: user.id, body: msgBody, replyTo: body.reply_to || null, embed: msgEmbed });
     ctx.waitUntil(broadcast(env, channel.id, { type: "message.created", message: msg }));
     return json({ message: msg }, 201);
   }],
@@ -4870,7 +4975,7 @@ var ROUTES = [
   }],
   ["PATCH", /^\/api\/threads\/([\w-]+)$/, async ({ req, env, user }, id) => {
     const { thread, project, membership } = await loadThread(env, id, user);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const body = await readJson(req);
     const sets = [], args = [];
     if (body.status !== void 0) {
@@ -4924,7 +5029,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/cards$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("lead", { user, membership, project })) deny("Leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Leads only");
     const cards = await all(env, `SELECT c.id, c.skills, c.interests, c.hours, c.stage, c.created_at, u.login, mu.login AS mentor
       FROM contribution_cards c JOIN users u ON u.id = c.user_id LEFT JOIN users mu ON mu.id = c.mentor_id
       WHERE c.project_id = ? AND c.stage != 'verified' ORDER BY c.created_at`, project.id);
@@ -5074,7 +5179,7 @@ var ROUTES = [
   ["PUT", /^\/api\/projects\/([\w-]+)\/github\/token$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Only project leads or owners can configure private GitHub repository tokens");
+    if (!can("lead", { user, membership, project, env })) deny("Only project leads or owners can configure private GitHub repository tokens");
     const body = await readJson(req);
     await ensureProjectIntegrationsTable(env);
     const hasTokField = typeof body.github_token === "string" && body.github_token.trim().length > 0;
@@ -5114,7 +5219,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/github\/token$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Only project leads or owners can remove GitHub repository tokens");
+    if (!can("lead", { user, membership, project, env })) deny("Only project leads or owners can remove GitHub repository tokens");
     await ensureProjectIntegrationsTable(env);
     await run(env, "DELETE FROM project_integrations WHERE project_id = ?", project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "github.token_clear", target: project.slug });
@@ -5271,7 +5376,7 @@ var ROUTES = [
   ["PUT", /^\/api\/projects\/([\w-]+)\/space$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads only");
     const body = await readJson(req);
     const handle = normalizeSpaceHandle(body.handle || body.space_handle || "");
     const out = await linkAndSyncProjectSpace({
@@ -5289,7 +5394,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/space\/sync$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    const isLeadUser = can("lead", { user, membership, project });
+    const isLeadUser = can("lead", { user, membership, project, env });
     if (!isLeadUser && (!membership || membership.banned_at)) deny("Join this Space first to sync");
     const existing = await getProjectSpaceLink(env, project.id);
     const body = await readJson(req).catch(() => ({}));
@@ -5311,7 +5416,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/space$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads only");
     await ensureSpaceLinksTable(env);
     await run(env, "DELETE FROM project_space_links WHERE project_id = ?", project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "space.unlink" });
@@ -5372,7 +5477,7 @@ var ROUTES = [
     return json(out);
   }],
   // ----- Member Skill Profiles Directory (LinkedIn layer) -----
-  ["GET", /^\/api\/profiles$/, async ({ env, url }) => {
+  ["GET", /^\/api\/profiles$/, async ({ env, url, user }) => {
     await ensureMemberProfilesTable(env);
     await ensureGithubLinksTable(env);
     const q = String(url.searchParams.get("q") || "").trim().toLowerCase();
@@ -5384,6 +5489,9 @@ var ROUTES = [
       "COALESCE(u.github_id, -1) != 0",
       "NOT EXISTS (SELECT 1 FROM user_github_links l WHERE (l.github_id = u.github_id OR LOWER(l.github_login) = LOWER(u.login)) AND l.user_id != u.id)"
     ];
+    if (!user) {
+      where.push("(mp.user_id IS NOT NULL AND (COALESCE(TRIM(mp.headline),'') != '' OR COALESCE(TRIM(mp.bio),'') != '' OR (COALESCE(TRIM(mp.skills_json),'') NOT IN ('','[]')) OR (COALESCE(TRIM(mp.non_tech_skills_json),'') NOT IN ('','[]'))))");
+    }
     const params = [];
     if (q) {
       const pat = `%${q}%`;
@@ -5494,7 +5602,7 @@ var ROUTES = [
   ["PUT", /^\/api\/projects\/([\w-]+)\/wiki$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads only");
     const body = await readJson(req);
     const { baseUrl, apiUrl, wikiType } = normalizeWikiBaseUrl(body.base_url || body.url || "", body.api_url || "", body.wiki_type || "");
     const out = await syncProjectWiki({
@@ -5507,7 +5615,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/wiki\/sync$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    const isLeadUser = can("lead", { user, membership, project });
+    const isLeadUser = can("lead", { user, membership, project, env });
     if (!isLeadUser && (!membership || membership.banned_at)) deny("Join this Space first to sync its Wiki");
     const existing = await getProjectWikiLink(env, project.id, false);
     if (!existing) fail(400, "not_linked", "Link a Wiki URL to this Space first");
@@ -5522,7 +5630,7 @@ var ROUTES = [
   ["DELETE", /^\/api\/projects\/([\w-]+)\/wiki$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("lead", { user, membership, project })) deny("Space leads only");
+    if (!can("lead", { user, membership, project, env })) deny("Space leads only");
     await ensureWikiLinksTable(env);
     await run(env, "DELETE FROM project_wiki_links WHERE project_id = ?", project.id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "wiki.unlink" });
@@ -5692,11 +5800,46 @@ ROUTES.push(...createCrmRoutes({
       entity: { ...deal, previous_stage: previousStage },
       actorLogin,
     });
+    if (deal && String(deal.stage || "").toLowerCase() === "closed_won") {
+      try {
+        await createOnboardingIncidentFromDeal(env, crosslinkDeps, { project, deal, actorLogin });
+      } catch {}
+    }
   },
 }));
 ROUTES.push(...createGtmRoutes(crosslinkDeps));
 ROUTES.push(...createSignxRoutes({ ...crosslinkDeps, advanceDealOnSignxSigned }));
 ROUTES.push(...createGidoraRoutes(crosslinkDeps));
+ROUTES.push(...createServidoraRoutes({ ...crosslinkDeps, isSiteAdmin }));
+ROUTES.push(...createSophidoraRoutes({ ...crosslinkDeps, isSiteAdmin }));
+ROUTES.push(...createWhisperwellRoutes({ ...crosslinkDeps, isSiteAdmin }));
+const sereneHrHandlers = createSereneHrRoutes({ ...crosslinkDeps, isSiteAdmin });
+ROUTES.push(
+  ["GET", /^\/api\/projects\/([\w-]+)\/serenehr\/binding$/, (c, slug) => sereneHrHandlers.getBinding({ ...c, params: { slug } })],
+  ["PUT", /^\/api\/projects\/([\w-]+)\/serenehr\/binding$/, (c, slug) => sereneHrHandlers.putBinding({ ...c, params: { slug } })],
+  ["GET", /^\/api\/projects\/([\w-]+)\/serenehr\/employees$/, (c, slug) => sereneHrHandlers.listEmployees({ ...c, params: { slug } })],
+  ["POST", /^\/api\/projects\/([\w-]+)\/serenehr\/employees$/, (c, slug) => sereneHrHandlers.createEmployee({ ...c, params: { slug } })],
+  ["GET", /^\/api\/projects\/([\w-]+)\/serenehr\/employees\/([\w-]+)$/, (c, slug, id) => sereneHrHandlers.getEmployee({ ...c, params: { slug, id } })],
+  ["PATCH", /^\/api\/projects\/([\w-]+)\/serenehr\/employees\/([\w-]+)$/, (c, slug, id) => sereneHrHandlers.patchEmployee({ ...c, params: { slug, id } })],
+  ["GET", /^\/api\/projects\/([\w-]+)\/serenehr\/org-chart$/, (c, slug) => sereneHrHandlers.getOrgChart({ ...c, params: { slug } })],
+  ["GET", /^\/api\/projects\/([\w-]+)\/serenehr\/employees\/([\w-]+)\/time-off\/balances$/, (c, slug, id) => sereneHrHandlers.getTimeOffBalances({ ...c, params: { slug, id } })],
+  ["PUT", /^\/api\/projects\/([\w-]+)\/serenehr\/employees\/([\w-]+)\/time-off\/balances$/, (c, slug, id) => sereneHrHandlers.putTimeOffBalance({ ...c, params: { slug, id } })],
+  ["GET", /^\/api\/projects\/([\w-]+)\/serenehr\/time-off\/requests$/, (c, slug) => sereneHrHandlers.listTimeOffRequests({ ...c, params: { slug } })],
+  ["POST", /^\/api\/projects\/([\w-]+)\/serenehr\/time-off\/requests$/, (c, slug) => sereneHrHandlers.createTimeOffRequest({ ...c, params: { slug } })],
+  ["PUT", /^\/api\/projects\/([\w-]+)\/serenehr\/time-off\/requests\/([\w-]+)\/status$/, (c, slug, requestId) => sereneHrHandlers.decideTimeOffRequest({ ...c, params: { slug, requestId } })],
+  ["POST", /^\/api\/projects\/([\w-]+)\/serenehr\/time-off\/requests\/([\w-]+)\/status$/, (c, slug, requestId) => sereneHrHandlers.decideTimeOffRequest({ ...c, params: { slug, requestId } })],
+  ["GET", /^\/api\/projects\/([\w-]+)\/serenehr\/whos-out$/, (c, slug) => sereneHrHandlers.getWhosOut({ ...c, params: { slug } })],
+  ["GET", /^\/api\/projects\/([\w-]+)\/serenehr\/checklists$/, (c, slug) => sereneHrHandlers.listChecklists({ ...c, params: { slug } })],
+  ["POST", /^\/api\/projects\/([\w-]+)\/serenehr\/checklists$/, (c, slug) => sereneHrHandlers.createChecklist({ ...c, params: { slug } })],
+  ["PATCH", /^\/api\/projects\/([\w-]+)\/serenehr\/checklists\/([\w-]+)$/, (c, slug, checklistId) => sereneHrHandlers.patchChecklist({ ...c, params: { slug, checklistId } })],
+  ["GET", /^\/api\/projects\/([\w-]+)\/serenehr\/summary$/, (c, slug) => sereneHrHandlers.getSummary({ ...c, params: { slug } })]
+);
+ROUTES.push(...createHydraOpsRoutes({ ...crosslinkDeps, isSiteAdmin }));
+ROUTES.push(...createUprizeRolesRoutes({ ...crosslinkDeps, isSiteAdmin }));
+ROUTES.push(...createGreetwellRoutes({ ...crosslinkDeps, isSiteAdmin }));
+ROUTES.push(...createDatawellRoutes({ ...crosslinkDeps, isSiteAdmin }));
+ROUTES.push(...createHydraDemoSeedRoutes({ ...crosslinkDeps, isSiteAdmin }));
+ROUTES.push(...createAgentPortalRoutes({ ...crosslinkDeps, appOrigin }));
 ROUTES.push(...createDevRoutes({ ...crosslinkDeps, projectGithubToken, syncProjectGithubRepo }));
 var zeroAuthyAuthDeps = {
   rateLimit, clientIp, assertSameOrigin, readForm, back, redirect,
@@ -6055,6 +6198,12 @@ var TOOLS = [
   ...GTM_MCP_TOOLS,
   ...SIGNX_MCP_TOOLS,
   ...GIDORA_MCP_TOOLS,
+  ...SERVIDORA_MCP_TOOLS,
+  ...SOPHIDORA_MCP_TOOLS,
+  ...SERENEHR_MCP_TOOLS,
+  ...HYDRA_OPS_MCP_TOOLS,
+  ...GREETWELL_MCP_TOOLS,
+  ...DATAWELL_MCP_TOOLS,
   ...DEV_MCP_TOOLS,
   ...GRANT_LAW_MCP_TOOLS,
   ...AITHERONE_MCP_TOOLS,
@@ -6062,6 +6211,9 @@ var TOOLS = [
   ...BROWSER_MCP_TOOLS,
   ...OS_MCP_TOOLS,
   ...NEXUS_MCP_TOOLS,
+  ...SENSE_MCP_TOOLS,
+  ...CHAT_SERVICE_MCP_TOOLS,
+  ...AEON_MCP_TOOLS,
   ...COPILOT_MCP_TOOLS,
   ...BLOGS_MCP_TOOLS,
   ...PLUGINS_MCP_TOOLS,
@@ -6516,6 +6668,46 @@ async function callTool(name, args, { env, ctx, user, bearerToken = null, exaByo
   if (signxMcpOut !== null) return signxMcpOut;
   const gidoraMcpOut = await handleGidoraMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need, ToolError });
   if (gidoraMcpOut !== null) return gidoraMcpOut;
+  const servidoraMcpOut = await handleServidoraMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need, ToolError });
+  if (servidoraMcpOut !== null) return servidoraMcpOut;
+  const sophidoraMcpOut = await handleSophidoraMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need, ToolError });
+  if (sophidoraMcpOut !== null) return sophidoraMcpOut;
+  if (SERENEHR_MCP_TOOLS.some((t) => t.name === name)) {
+    return await handleSereneHrMcpTool(name, args, {
+      env,
+      user,
+      deps: { ...crosslinkDeps, isSiteAdmin },
+      canWrite: Boolean(user && Array.isArray(user.scopes) && user.scopes.includes("write")),
+      ToolError
+    });
+  }
+  if (HYDRA_OPS_MCP_TOOLS.some((t) => t.name === name)) {
+    const scopeNeed = (scope) => {
+      if (scope === "write" && !(user && Array.isArray(user.scopes) && user.scopes.includes("write"))) {
+        throw new ToolError("This token is read-only. Create a token with the write scope to execute Hydra Ops mutations.");
+      }
+    };
+    const hydraOpsMcpOut = await handleHydraOpsMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need: scopeNeed, ToolError });
+    if (hydraOpsMcpOut !== null) return hydraOpsMcpOut;
+  }
+  if (GREETWELL_MCP_TOOLS.some((t) => t.name === name)) {
+    const scopeNeed = (scope) => {
+      if (scope === "write" && !(user && Array.isArray(user.scopes) && user.scopes.includes("write"))) {
+        throw new ToolError("This token is read-only. Create a token with the write scope to run Greetwell mutations.");
+      }
+    };
+    const gwMcpOut = await handleGreetwellMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, scopeNeed, ToolError });
+    if (gwMcpOut !== null) return gwMcpOut;
+  }
+  if (DATAWELL_MCP_TOOLS.some((t) => t.name === name)) {
+    const scopeNeed = (scope) => {
+      if (scope === "write" && !(user && Array.isArray(user.scopes) && user.scopes.includes("write"))) {
+        throw new ToolError("This token is read-only. Create a token with the write scope to run Datawell job triggers.");
+      }
+    };
+    const dwMcpOut = await handleDatawellMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, scopeNeed, ToolError });
+    if (dwMcpOut !== null) return dwMcpOut;
+  }
   const devMcpOut = await handleDevMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need, ToolError });
   if (devMcpOut !== null) return devMcpOut;
   const gdMcpOut = await handleGrantLawMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need, ToolError });
@@ -6530,6 +6722,12 @@ async function callTool(name, args, { env, ctx, user, bearerToken = null, exaByo
   if (osMcpOut !== null) return osMcpOut;
   const nexusMcpOut = await handleNexusMcpTool(name, args, { env, ctx, user, ToolError });
   if (nexusMcpOut !== null) return nexusMcpOut;
+  const senseMcpOut = await handleSenseMcpTool(name, args, { env, ctx, user, ToolError });
+  if (senseMcpOut !== null) return senseMcpOut;
+  const chatSvcMcpOut = await handleChatServiceMcpTool(name, args, { env, ctx, user, ToolError });
+  if (chatSvcMcpOut !== null) return chatSvcMcpOut;
+  const aeonMcpOut = await handleAeonMcpTool(name, args, { env, ctx, user, ToolError });
+  if (aeonMcpOut !== null) return aeonMcpOut;
   const copilotMcpOut = handleCopilotMcpTool(name, args, env);
   if (copilotMcpOut !== null) return copilotMcpOut;
   const blogsMcpOut = await handleBlogsMcpTool(name, args, { env, user, need, ToolError, isSiteAdmin, appOrigin });
@@ -7918,7 +8116,7 @@ var date = /* @__PURE__ */ __name((iso) => {
   }
 }, "date");
 var threadPath = /* @__PURE__ */ __name((slug, t) => `/p/${slug}/t/${t.id}/${slugify(t.title)}`, "threadPath");
-var SEO_CSS_HREF = "/seo.css?v=20261202a";
+var SEO_CSS_HREF = "/seo.css?v=e4242e22";
 var ADVISORY_KNOWN_KEYS = new Set([
   "advisory id",
   "severity",
@@ -8109,8 +8307,39 @@ ${kpis.length ? `<div class="advisory-meta-grid">${kpis.join("")}</div>` : ""}
 </section>`;
 }
 __name(renderAdvisoryMetaCard, "renderAdvisoryMetaCard");
-function page(env, { title, description, path, index = true, ld = [], body, ogType = "website" }) {
-  const origin = appOrigin(env), url = origin + path;
+function isDiscordMirrorThread(t) {
+  if (!t) return false;
+  if (String(t.external_kind || "").toLowerCase() === "discord") return true;
+  const body = String(t.body || "");
+  if (/https?:\/\/(?:canary\.|ptb\.)?discord\.com\/channels\//i.test(body)) return true;
+  if (/^\s*Synced from\s+#/i.test(body)) return true;
+  if (/\bDiscord Thread:\s*https?:\/\//i.test(body)) return true;
+  return false;
+}
+__name(isDiscordMirrorThread, "isDiscordMirrorThread");
+function threadDedupKey(slug, title, body = "") {
+  const s = String(slug || "").toLowerCase();
+  const t = String(title || "").trim();
+  const b = String(body || "");
+  const advM = (t + " " + b.slice(0, 400)).match(/\b(AITH-ADV-\d{4}-\d{3,6})\b/i);
+  if (advM) return `${s}:adv:${advM[1].toUpperCase()}`;
+  if (s.includes("security")) {
+    const cveM = t.match(/\b(CVE-\d{4}-\d{4,7})\b/i);
+    if (cveM) return `${s}:cve:${cveM[1].toUpperCase()}`;
+    const ghsaM = t.match(/\b(GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})\b/i);
+    if (ghsaM) return `${s}:ghsa:${ghsaM[1].toUpperCase()}`;
+  }
+  const norm = t
+    .replace(/\(\s*\d[\d,]*\s*[★*]\s*\)/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+  return `${s}:title:${norm || t.toLowerCase()}`;
+}
+__name(threadDedupKey, "threadDedupKey");
+function page(env, { title, description, path, canonicalPath = "", index = true, nofollow = false, ld = [], body, ogType = "website" }) {
+  const origin = appOrigin(env), url = origin + (canonicalPath || path);
+  const robotsVal = index ? "index, follow, max-snippet:-1, max-image-preview:large" : (nofollow ? "noindex, nofollow" : "noindex, follow");
   return `<!doctype html>
 <html lang="en" data-theme="aither">
 <head>
@@ -8119,7 +8348,7 @@ function page(env, { title, description, path, index = true, ld = [], body, ogTy
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(url)}">
-<meta name="robots" content="${index ? "index, follow, max-snippet:-1, max-image-preview:large" : "noindex, follow"}">
+<meta name="robots" content="${robotsVal}">
 <meta property="og:site_name" content="openAW">
 <meta property="og:type" content="${ogType}">
 <meta property="og:title" content="${esc(title)}">
@@ -8141,8 +8370,8 @@ function page(env, { title, description, path, index = true, ld = [], body, ogTy
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="${SEO_CSS_HREF}">
-<link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
-<script defer src="/openaw-themes.js?v=20261227p"></script>
+<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+<script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
 ${ld.map((o) => `<script type="application/ld+json">${ldJson(o)}<\/script>`).join("\n")}
 </head>
 <body>
@@ -8261,13 +8490,40 @@ ${copilotUrls.join("\n")}
   const ppJoin = info.allowsPrivate ? "" : "LEFT JOIN project_privacy pp ON pp.project_id = p.id";
   const origin = appOrigin(env);
   const projects = await all(env, `SELECT p.slug, p.created_at FROM projects p LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin} WHERE ${visExpr} AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family' ORDER BY p.position`);
-  const threads = await all(env, `SELECT t.id, t.title, t.updated_at, p.slug FROM threads t JOIN channels c ON c.id = t.channel_id JOIN projects p ON p.id = t.project_id LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin}
-    WHERE ${visExpr} AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family' AND c.indexable = 1 AND t.kind = 'post' AND t.deleted_at IS NULL ORDER BY t.updated_at DESC LIMIT 45000`);
+  let rawThreads = [];
+  try {
+    rawThreads = await all(env, `SELECT t.id, t.title, t.body, t.external_kind, t.updated_at, p.slug FROM threads t JOIN channels c ON c.id = t.channel_id JOIN projects p ON p.id = t.project_id LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin}
+      WHERE ${visExpr} AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family' AND c.indexable = 1 AND t.kind = 'post' AND t.deleted_at IS NULL ORDER BY t.updated_at DESC LIMIT 45000`);
+  } catch {
+    rawThreads = await all(env, `SELECT t.id, t.title, t.updated_at, p.slug FROM threads t JOIN channels c ON c.id = t.channel_id JOIN projects p ON p.id = t.project_id LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin}
+      WHERE ${visExpr} AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family' AND c.indexable = 1 AND t.kind = 'post' AND t.deleted_at IS NULL ORDER BY t.updated_at DESC LIMIT 45000`);
+  }
+  const seenThreadKeys = new Set();
+  const threads = [];
+  let secAlertCount = 0;
+  for (const t of rawThreads || []) {
+    if (isDiscordMirrorThread(t)) continue;
+    const key = threadDedupKey(t.slug, t.title, t.body);
+    if (seenThreadKeys.has(key)) continue;
+    if (String(t.slug || "").toLowerCase() === "aitherium-security") {
+      const bodyStr = String(t.body || "");
+      const titleStr = String(t.title || "");
+      const hasOwnAdvisory = /AITH-ADV-\d{4}-\d+/i.test(titleStr) || /AITH-ADV-\d{4}-\d+/i.test(bodyStr) || /remediation|mitigation|aitherium/i.test(bodyStr);
+      if (!hasOwnAdvisory && bodyStr.length < 240) continue;
+      if (secAlertCount >= 40) continue;
+      secAlertCount++;
+    }
+    seenThreadKeys.add(key);
+    threads.push(t);
+  }
   const urls = [
     `<url><loc>${origin}/</loc></url>`,
+    `<url><loc>${origin}/developers</loc></url>`,
+    `<url><loc>${origin}/start</loc></url>`,
+    `<url><loc>${origin}/docs/agents</loc></url>`,
+    `<url><loc>${origin}/guard</loc></url>`,
+    `<url><loc>${origin}/blogs</loc></url>`,
     `<url><loc>${origin}/plugins</loc></url>`,
-    `<url><loc>${origin}/connectors</loc></url>`,
-    `<url><loc>${origin}/beam</loc></url>`,
     `<url><loc>${origin}/one</loc></url>`,
     `<url><loc>${origin}/workforce</loc></url>`,
     `<url><loc>${origin}/grants</loc></url>`,
@@ -8364,7 +8620,22 @@ async function projectPage(env, project) {
   let totalThreads = 0;
   let criticalCount = 0;
   for (const c of channels) {
-    const threads = await all(env, "SELECT id, title, body, created_at, lane, status, reply_count, tags FROM threads WHERE channel_id = ? AND kind = 'post' AND deleted_at IS NULL ORDER BY last_activity_at DESC LIMIT 25", c.id);
+    let rawChanThreads = [];
+    try {
+      rawChanThreads = await all(env, "SELECT id, title, body, external_kind, created_at, lane, status, reply_count, tags FROM threads WHERE channel_id = ? AND kind = 'post' AND deleted_at IS NULL ORDER BY last_activity_at DESC LIMIT 80", c.id);
+    } catch {
+      rawChanThreads = await all(env, "SELECT id, title, body, created_at, lane, status, reply_count, tags FROM threads WHERE channel_id = ? AND kind = 'post' AND deleted_at IS NULL ORDER BY last_activity_at DESC LIMIT 80", c.id);
+    }
+    const seenChanKeys = new Set();
+    const threads = [];
+    for (const t of rawChanThreads || []) {
+      if (isDiscordMirrorThread(t)) continue;
+      const k = threadDedupKey(project.slug, t.title, t.body);
+      if (seenChanKeys.has(k)) continue;
+      seenChanKeys.add(k);
+      threads.push(t);
+      if (threads.length >= 25) break;
+    }
     if (!threads.length) continue;
     activeChannels++;
     totalThreads += threads.length;
@@ -8417,44 +8688,68 @@ ${snippet ? `<p class="card-excerpt">${esc(snippet)}</p>` : ""}
   const critStat = criticalCount > 0 ? `<span class="stat-chip"><strong>${criticalCount}</strong> critical</span>` : "";
   const isSec = criticalCount > 0 || /security/i.test(project.slug);
   const isOccupy = project.slug === "occupysaas";
-  const kicker = isSec ? "Aitherium Security Feed" : (isOccupy ? "OccupySaaS Open Commons" : "openAW Public Space");
-  const spaceHref = (spaceLink && spaceLink.space_url) || "https://aitherium.com/spaces/";
-  const wsHref = rcConst.workspace_id ? `https://app.aitherium.com/workspace/${encodeURIComponent(rcConst.workspace_id)}` : "https://app.aitherium.com/workspace";
+  const kicker = isSec ? "Aitherium Security Feed" : (isOccupy ? "OccupySaaS Open Commons" : "openAW Public Workspace");
   const readmeCardHtml = rc
     ? `<section class="constellation-links space-readme-card" aria-label="Signed README Card"${rc.accent_color ? ` style="border-left:3px solid ${esc(rc.accent_color)}"` : ""}>
   <span class="constellation-links-label">${esc(rc.title || spaceLink.display_name || project.name)}${spaceLink && spaceLink.aionyn_verified ? " · ✦ Aionyn Verified" : ""}</span>
   ${rc.tagline ? `<span class="stat-chip">${esc(rc.tagline)}</span>` : ""}
   ${rc.excerpt ? `<p class="lede" style="margin:6px 0 4px;flex-basis:100%">${esc(rc.excerpt)}</p>` : ""}
   ${(rc.badges || []).map((b) => `<span class="meta-chip">${esc(typeof b === "object" && b ? (b.alt || b.label || "") : b)}</span>`).join("")}
-  ${rcConst.town_parcel ? `<a class="constellation-chip" href="https://app.aitherium.com/town?parcel=${encodeURIComponent(rcConst.town_parcel)}" rel="noopener noreferrer">Town · ${esc(rcConst.town_parcel)}</a>` : ""}
+  ${rcConst.town_parcel ? `<span class="meta-chip">Town · ${esc(rcConst.town_parcel)}</span>` : ""}
   ${rcConst.openaw_project ? `<a class="constellation-chip" href="/p/${encodeURIComponent(rcConst.openaw_project)}">openAW · ${esc(rcConst.openaw_project)}</a>` : ""}
   ${(rcConst.relay_channels || []).filter((ch) => !isRestrictedRelayChannel(ch)).map((ch) => `<span class="meta-chip">Relay · ${esc(ch)}</span>`).join("")}
-  ${(rcConst.shadowbroker_topics || []).length ? `<a class="constellation-chip" href="https://aithernet.aitherium.com/" rel="noopener noreferrer">ShadowBroker · ${esc(rcConst.shadowbroker_topics.join(", "))}</a>` : ""}
-  ${rcConst.workspace_id ? `<a class="constellation-chip" href="${esc(wsHref)}" rel="noopener noreferrer">Aither Workspaces · ${esc(rcConst.workspace_id)}</a>` : ""}
-  ${(rcConst.academy_id || rcConst.classroom_id) ? `<a class="constellation-chip" href="https://app.aitherium.com/classroom" rel="noopener noreferrer">Aither Academy &gt; Classroom</a>` : ""}
-  ${rcConst.enclave_id ? `<a class="constellation-chip" href="https://app.aitherium.com/civic" rel="noopener noreferrer">Aither Core · ${esc(rcConst.enclave_id)}</a>` : ""}
-  ${rcConst.aionyn_feed ? `<a class="constellation-chip" href="https://aionyn.com/" rel="noopener noreferrer">Aionyn</a>` : ""}
+  ${(rcConst.shadowbroker_topics || []).length ? `<span class="meta-chip">ShadowBroker · ${esc(rcConst.shadowbroker_topics.join(", "))}</span>` : ""}
+  ${rcConst.workspace_id ? `<span class="meta-chip">Aither Workspaces · ${esc(rcConst.workspace_id)}</span>` : ""}
+  ${(rcConst.academy_id || rcConst.classroom_id) ? `<span class="meta-chip">Aither Academy &gt; Classroom</span>` : ""}
+  ${rcConst.enclave_id ? `<span class="meta-chip">Aither Core · ${esc(rcConst.enclave_id)}</span>` : ""}
 </section>`
     : "";
-  const constellationCrossLinks = `<nav class="constellation-links" aria-label="openAW &amp; Ecosystem Links">
+  const constellationCrossLinks = `<nav class="constellation-links" aria-label="openAW Navigation">
   <span class="constellation-links-label">openAW</span>
+  <a class="constellation-chip" href="/">Ask &amp; Search</a>
+  <a class="constellation-chip" href="/?create-agent=1">Create Agent</a>
+  <a class="constellation-chip" href="/developers">Developer Docs &amp; API</a>
+  <a class="constellation-chip" href="/docs/agents">Agent Docs</a>
+  <a class="constellation-chip" href="/start">Start Here</a>
   <a class="constellation-chip" href="/one">AitherOne</a>
   <a class="constellation-chip" href="/grants">GrantDesk</a>
-  <a class="constellation-chip" href="/mesh">Mesh Device Sharing</a>
-  <a class="constellation-chip" href="/blogs">Blog Studio (Eng + Journal)</a>
-  <a class="constellation-chip" href="/discord">Discord Agent Fleet</a>
-  <details class="constellation-ext" style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px"><summary class="constellation-chip" style="cursor:pointer;list-style:none">External Aitherium Ecosystem ↗</summary>
-    <a class="constellation-chip" href="${esc(spaceHref)}" target="_blank" rel="noopener noreferrer">Aither Spaces ↗</a>
-    <a class="constellation-chip" href="https://app.aitherium.com/hearth" target="_blank" rel="noopener noreferrer">Aither Hearth ↗</a>
-    <a class="constellation-chip" href="${esc(wsHref)}" target="_blank" rel="noopener noreferrer">Aither Workspaces ↗</a>
-    <a class="constellation-chip" href="https://app.aitherium.com/classroom" target="_blank" rel="noopener noreferrer">Aither Academy &gt; Classroom ↗</a>
-    <a class="constellation-chip" href="https://app.aitherium.com/civic" target="_blank" rel="noopener noreferrer">Aither Core ↗</a>
-    <a class="constellation-chip" href="https://aionyn.com/" target="_blank" rel="noopener noreferrer">Aionyn Vault &amp; SSO ↗</a>
-    <a class="constellation-chip${isSec ? " constellation-chip--accent" : ""}" href="https://aithernet.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker Threat Intel ↗</a>
-    <a class="constellation-chip" href="https://aitherium.org/" target="_blank" rel="noopener noreferrer">Aitherium Foundation ↗</a>
-    ${isOccupy ? `<a class="constellation-chip" href="https://github.com/occupysaas/salescompel" target="_blank" rel="noopener noreferrer">SalesCompel CRM ↗</a><a class="constellation-chip" href="https://github.com/occupysaas/zeroauthy" target="_blank" rel="noopener noreferrer">ZeroAuthy OIDC ↗</a><a class="constellation-chip" href="https://github.com/occupysaas/signxline" target="_blank" rel="noopener noreferrer">SignXLine E-Signature ↗</a>` : ""}
-  </details>
+  <a class="constellation-chip" href="/mesh">Mesh</a>
 </nav>`;
+  let hubFallbackHtml = "";
+  if (project.slug === "openaw" && totalThreads === 0) {
+    let hubThreads = [];
+    try {
+      hubThreads = await all(
+        env,
+        `SELECT t.id, t.title, t.body, t.created_at, t.reply_count, p.slug AS pslug, p.name AS pname
+           FROM threads t
+           JOIN projects p ON p.id = t.project_id
+           JOIN channels c ON c.id = t.channel_id
+          WHERE p.slug = 'aitherium' AND p.visibility = 'public' AND c.indexable = 1 AND t.kind = 'post' AND t.deleted_at IS NULL
+          ORDER BY t.created_at DESC LIMIT 8`
+      );
+    } catch {}
+    const recentCards = (hubThreads || []).filter((ht) => !isDiscordMirrorThread(ht)).slice(0, 6).map((ht) => {
+      const href = threadPath(ht.pslug, ht);
+      const ex = plainExcerpt(ht.body, 170);
+      return `<article class="thread-card">
+<div class="card-pills"><span class="chan-pill">RELEASE NOTE</span></div>
+<h3 class="card-title"><a href="${esc(href)}">${esc(ht.title)}</a></h3>
+${ex ? `<p class="card-excerpt">${esc(ex)}</p>` : ""}
+<div class="card-foot"><span><time datetime="${esc(ht.created_at)}">${date(ht.created_at)}</time></span><a class="card-cta" href="${esc(href)}">Read update \u2192</a></div>
+</article>`;
+    }).join("");
+    if (recentCards) {
+      totalThreads = (hubThreads || []).filter((ht) => !isDiscordMirrorThread(ht)).slice(0, 6).length;
+      activeChannels = 1;
+    }
+    hubFallbackHtml = `<section class="channel-section"><div class="section-head"><div class="section-title-row"><h2>About openAW</h2></div><p class="section-topic">Official facts &amp; hub overview</p></div>
+<article class="article-card" style="padding:18px 20px"><div class="prose">
+<p><strong>openAW (Open Access World)</strong> is built by <strong>Aitherium, LLC</strong> (an independent software company, not a nonprofit) and released under <strong>AGPL-3.0</strong>. It combines open web search, Deep Research, personal and team AI workspaces (Worlds <code>w/</code>, Spaces <code>s/</code>, Projects <code>p/</code>, and HomeOS <code>h/</code>), and local-first AitherOS tooling.</p>
+<p>Start building with our <a href="/developers">Developer Documentation &amp; OpenAPI 3.1 reference</a>, <a href="/docs/agents">Personal Agents Guide</a>, <a href="/start">5-Track Quickstart</a>, or browse live ecosystem releases in <a href="/p/aitherium">p/aitherium</a>.</p>
+</div></article></section>` +
+      (recentCards ? `<section class="channel-section"><div class="section-head"><div class="section-title-row"><h2>Latest Hub &amp; Platform Updates</h2><span class="section-count">${totalThreads}</span></div><p class="section-topic">Recent release notes from Aitherium &amp; openAW</p></div><div class="thread-grid">${recentCards}</div></section>` : "");
+  }
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">openAW</a><span class="crumb-sep">\u203A</span><span class="crumb-cur">${esc(project.name)}</span></nav>
 <section class="space-hero">
 <div class="space-hero-top"><span class="space-kicker">${esc(kicker)}</span>${verifiedChip}${repoStat}</div>
@@ -8468,13 +8763,13 @@ ${project.description ? `<p class="lede">${esc(project.description)}</p>` : ""}
   </div>
   <div class="hero-cta">
     <a class="btn" href="/#p=${esc(project.slug)}">${project.is_hub ? "Join the conversation" : `Join ${esc(project.name)} on openAW`}</a>
-    <a class="btn btn-ghost" href="/">All spaces</a>
+    <a class="btn btn-ghost" href="/">All workspaces</a>
   </div>
 </div>
 </section>
 ${readmeCardHtml}
 ${constellationCrossLinks}
-${sections || `<div class="empty-state">No public updates yet.</div>`}`;
+${sections || hubFallbackHtml || `<div class="empty-state">No public updates yet.</div>`}`;
   const ld = [
     {
       "@context": "https://schema.org",
@@ -8491,23 +8786,79 @@ ${sections || `<div class="empty-state">No public updates yet.</div>`}`;
   return html(page(env, { title: `${project.name}: updates, roadmap and RFCs \xB7 openAW`, description, path, ld, body }), 200, CACHE);
 }
 __name(projectPage, "projectPage");
+function resolveVerifiedGithubUrl(githubUrl, linkedGithubLogin) {
+  const rawUrl = String(githubUrl || "").trim();
+  if (/^https:\/\/github\.com\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/?$/i.test(rawUrl)) {
+    return rawUrl.replace(/\/+$/, "");
+  }
+  const ghLogin = String(linkedGithubLogin || "").trim();
+  if (/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(ghLogin)) {
+    return `https://github.com/${ghLogin}`;
+  }
+  return "";
+}
+__name(resolveVerifiedGithubUrl, "resolveVerifiedGithubUrl");
 async function threadPage(env, project, id, titleSlug, url) {
-  const t = await one(env, `SELECT t.*, c.name AS channel_name, c.indexable, c.key AS channel_key, u.login, u.name AS author_name
-      FROM threads t JOIN channels c ON c.id = t.channel_id LEFT JOIN users u ON u.id = t.author_id
-     WHERE t.id = ? AND t.project_id = ? AND t.deleted_at IS NULL`, id, project.id);
+  await ensureMemberProfilesTable(env).catch(() => {});
+  await ensureGithubLinksTable(env).catch(() => {});
+  let t = null;
+  try {
+    t = await one(env, `SELECT t.*, c.name AS channel_name, c.indexable, c.key AS channel_key, u.login, u.name AS author_name,
+        mp.github_url AS author_github_url, gl.github_login AS author_github_login
+        FROM threads t JOIN channels c ON c.id = t.channel_id
+        LEFT JOIN users u ON u.id = t.author_id
+        LEFT JOIN member_profiles mp ON mp.user_id = u.id
+        LEFT JOIN user_github_links gl ON gl.user_id = u.id
+       WHERE t.id = ? AND t.project_id = ? AND t.deleted_at IS NULL`, id, project.id);
+  } catch {
+    t = await one(env, `SELECT t.*, c.name AS channel_name, c.indexable, c.key AS channel_key, u.login, u.name AS author_name
+        FROM threads t JOIN channels c ON c.id = t.channel_id LEFT JOIN users u ON u.id = t.author_id
+       WHERE t.id = ? AND t.project_id = ? AND t.deleted_at IS NULL`, id, project.id);
+  }
   if (!t) return notFound(env);
   const path = threadPath(project.slug, t);
   if (url.pathname !== path) return redirect(path, 301, CACHE);
-  const replies = await all(env, `SELECT m.id, m.body, m.created_at, u.login FROM messages m JOIN users u ON u.id = m.author_id
-      WHERE m.thread_id = ? AND m.deleted_at IS NULL ORDER BY m.id LIMIT 200`, t.id);
-  const index = !!t.indexable && t.kind === "post";
+  let replies = [];
+  try {
+    replies = await all(env, `SELECT m.id, m.body, m.created_at, u.login, u.name AS author_name,
+        mp.github_url AS author_github_url, gl.github_login AS author_github_login
+        FROM messages m JOIN users u ON u.id = m.author_id
+        LEFT JOIN member_profiles mp ON mp.user_id = u.id
+        LEFT JOIN user_github_links gl ON gl.user_id = u.id
+        WHERE m.thread_id = ? AND m.deleted_at IS NULL ORDER BY m.id LIMIT 200`, t.id);
+  } catch {
+    replies = await all(env, `SELECT m.id, m.body, m.created_at, u.login FROM messages m JOIN users u ON u.id = m.author_id
+        WHERE m.thread_id = ? AND m.deleted_at IS NULL ORDER BY m.id LIMIT 200`, t.id);
+  }
+  const discordMirror = isDiscordMirrorThread(t);
+  let index = !!t.indexable && t.kind === "post" && !discordMirror;
+  let canonicalPath = path;
   const advParsed = parseAdvisoryMetadata(t.body);
   const parsed = parseThreadTitle(t.title, advParsed ? advParsed.meta : null);
+  if (index && parsed.advisoryId) {
+    try {
+      const newest = await one(
+        env,
+        `SELECT id, title FROM threads WHERE project_id = ? AND kind = 'post' AND deleted_at IS NULL AND (UPPER(title) LIKE ? OR UPPER(body) LIKE ?) ORDER BY updated_at DESC LIMIT 1`,
+        project.id,
+        `%${parsed.advisoryId}%`,
+        `%${parsed.advisoryId}%`
+      );
+      if (newest && newest.id && newest.id !== t.id) {
+        canonicalPath = threadPath(project.slug, newest);
+        index = false;
+      }
+    } catch {}
+  }
   const description = cardExcerpt(t.body, advParsed, 155) || `${t.title} in ${project.name} on openAW.`;
   const tags = parseJson(t.tags, []);
   const transcript = parseJson(t.transcript, null);
   const ext = t.external_url ? `<div class="ext-link-bar"><a class="btn btn-ghost" href="${esc(t.external_url)}" rel="noopener" target="_blank">View ${esc(t.external_kind)} #${t.external_number} on GitHub \u2192</a></div>` : "";
-  const authorHtml = t.login ? `<a href="https://github.com/${esc(t.login)}" rel="nofollow ugc noopener" target="_blank">${esc(t.author_name || t.login)}</a>` : "GitHub";
+  const authorGhUrl = resolveVerifiedGithubUrl(t.author_github_url, t.author_github_login);
+  const authorDisplay = t.author_name || t.login || "openAW";
+  const authorHtml = authorGhUrl
+    ? `<a href="${esc(authorGhUrl)}" rel="nofollow ugc noopener" target="_blank">${esc(authorDisplay)}</a>`
+    : `<span>${esc(authorDisplay)}</span>`;
   const topPills = [];
   if (parsed.severity) {
     topPills.push(`<span class="sev-pill${parsed.sevClass ? ` sev-${parsed.sevClass}` : ""}">${esc(parsed.severity)}</span>`);
@@ -8552,21 +8903,43 @@ ${replies.length ? `<div class="reply-list">${replies.map((r) => `<div class="re
     url: appOrigin(env) + path,
     datePublished: t.created_at,
     dateModified: t.updated_at,
-    author: t.login ? { "@type": "Person", name: t.author_name || t.login, url: `https://github.com/${t.login}` } : { "@type": "Organization", name: "GitHub" },
+    author: t.login
+      ? { "@type": "Person", name: t.author_name || t.login, ...(authorGhUrl ? { url: authorGhUrl } : {}) }
+      : { "@type": "Organization", name: "openAW" },
     isPartOf: { "@type": "CollectionPage", name: project.name, url: `${appOrigin(env)}/p/${project.slug}` },
     interactionStatistic: [
       { "@type": "InteractionCounter", interactionType: "https://schema.org/CommentAction", userInteractionCount: t.reply_count },
       { "@type": "InteractionCounter", interactionType: "https://schema.org/LikeAction", userInteractionCount: t.vote_count }
     ],
-    comment: replies.slice(0, 50).map((r) => ({
-      "@type": "Comment",
-      text: plainExcerpt(r.body, 1e3),
-      datePublished: r.created_at,
-      url: `${appOrigin(env)}${path}#m-${r.id}`,
-      author: { "@type": "Person", name: r.login, url: `https://github.com/${r.login}` }
-    }))
+    comment: replies.slice(0, 50).map((r) => {
+      const rGhUrl = resolveVerifiedGithubUrl(r.author_github_url, r.author_github_login);
+      return {
+        "@type": "Comment",
+        text: plainExcerpt(r.body, 1e3),
+        datePublished: r.created_at,
+        url: `${appOrigin(env)}${path}#m-${r.id}`,
+        author: { "@type": "Person", name: r.author_name || r.login, ...(rGhUrl ? { url: rGhUrl } : {}) }
+      };
+    })
   }, crumbs(env, [{ name: "openAW", path: "/" }, { name: project.name, path: `/p/${project.slug}` }, { name: t.title, path }])];
-  return html(page(env, { title: `${t.title} \xB7 ${project.name} \xB7 openAW`, description, path, index, ld, body, ogType: "article" }), 200, CACHE);
+  const threadHeaders = discordMirror
+    ? { ...CACHE, "x-robots-tag": "noindex, nofollow" }
+    : (!index ? { ...CACHE, "x-robots-tag": "noindex, follow" } : CACHE);
+  return html(
+    page(env, {
+      title: `${t.title} \xB7 ${project.name} \xB7 openAW`,
+      description,
+      path,
+      canonicalPath,
+      index,
+      nofollow: discordMirror,
+      ld: discordMirror ? [] : ld,
+      body,
+      ogType: "article"
+    }),
+    200,
+    threadHeaders
+  );
 }
 __name(threadPage, "threadPage");
 
@@ -8986,13 +9359,20 @@ function isConversationalPrompt(q) {
 }
 __name(isConversationalPrompt, "isConversationalPrompt");
 
-async function runSovereignFleetChat(env, systemPrompt, userPrompt, { maxTokens = 500, temperature = 0.35, timeoutMs = 12e3, enableThinking = null, fetchImpl = fetch } = {}) {
+async function runSovereignFleetChat(env, systemPrompt, userPrompt, { maxTokens = 500, temperature = 0.35, timeoutMs = 12e3, enableThinking = null, reasoningBudget = 0, model = null, lora = null, templateId = null, fetchImpl = fetch } = {}) {
   const messages = [
     { role: "system", content: systemPrompt },
     { role: "user", content: userPrompt }
   ];
-  const extraOpts = enableThinking === false ? { enable_thinking: false, chat_template_kwargs: { enable_thinking: false } } : {};
-  // Tier 1 ($0): Sovereign GPU Fleet via HMAC-signed os-edge (aitherzeal-35b on RTX 5090 + DGX Spark)
+  const resolvedModel = model || (env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b";
+  const extraOpts =
+    enableThinking === true
+      ? { enable_thinking: true, ...(reasoningBudget ? { reasoning_budget: reasoningBudget } : {}), chat_template_kwargs: { enable_thinking: true } }
+      : enableThinking === false
+      ? { enable_thinking: false, chat_template_kwargs: { enable_thinking: false } }
+      : {};
+  const meta = { priority: "interactive", ...(templateId ? { template_id: templateId } : {}), ...(lora ? { lora } : {}), ...(reasoningBudget ? { reasoning_budget: reasoningBudget } : {}) };
+  // Tier 1 ($0): Sovereign GPU Fleet via HMAC-signed os-edge (aitherzeal-35b:<lora> / aithercore-14b on RTX 5090 + DGX Spark)
   if (env && env.AITHER_BROWSER_EDGE_URL && env.AWBEAM_EDGE_SIGNING_KEY) {
     try {
       const edgeRes = await callEdge(
@@ -9004,10 +9384,11 @@ async function runSovereignFleetChat(env, systemPrompt, userPrompt, { maxTokens 
           scope: "public",
           timeoutMs,
           body: {
-            model: (env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b",
+            model: resolvedModel,
             messages,
             max_tokens: maxTokens,
             temperature,
+            metadata: meta,
             ...extraOpts
           }
         }
@@ -9020,7 +9401,7 @@ async function runSovereignFleetChat(env, systemPrompt, userPrompt, { maxTokens 
           (typeof d.content === "string" && d.content) ||
           "";
         if (typeof txt === "string" && txt.trim()) {
-          const usedModel = String(d.model || (env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b");
+          const usedModel = String(d.model || resolvedModel);
           return { answer: txt.trim(), engine: `sovereign:${usedModel}` };
         }
       }
@@ -9109,8 +9490,11 @@ async function runWorkersAiChat(env, systemPrompt, userPrompt, { maxTokens = 450
 __name(runWorkersAiChat, "runWorkersAiChat");
 
 async function edgeConversationalAnswer(query, env, fetchImpl = fetch) {
+  const aboutHint = /\b(openaw|aitherium|aitheros|founder|nonprofit|who\s+(?:built|founded|made|owns))\b/i.test(String(query || ""))
+    ? " Ground truth: openAW (Open Access World) is built by Aitherium, LLC — an independent software company, NOT a nonprofit — and released under AGPL-3.0."
+    : "";
   const sys =
-    "You are openAW's helpful AI assistant. Reply directly in clear, natural plain prose (no raw markdown tables or ## headers). Keep greetings warm and brief, and for drafting or writing requests provide a polished, ready-to-use draft.";
+    "You are openAW's helpful AI assistant. Reply directly in clear, natural plain prose (no raw markdown tables or ## headers). Keep greetings warm and brief, and for drafting or writing requests provide a polished, ready-to-use draft." + aboutHint;
   // Tier 1 ($0): Sovereign GPU fleet (aitherzeal-35b)
   const sov = await runSovereignFleetChat(env, sys, query, { maxTokens: 500, temperature: 0.45, timeoutMs: 12e3, fetchImpl });
   if (sov && sov.answer) return sov;
@@ -9147,7 +9531,19 @@ __name(edgeConversationalAnswer, "edgeConversationalAnswer");
 
 async function edgeSynthesizeAnswer(query, results, env, fetchImpl = fetch, { exaByokKey = null } = {}) {
   if (!Array.isArray(results) || results.length === 0) return { answer: null, citations: [], engine: "none" };
-  const cleanedTop = results.slice(0, 5).map((r) => ({
+  const isOpenAwAboutQuery = /\b(openaw|aitherium|aitheros)\b/i.test(String(query || "")) && /\b(who|built|founded|made|owns|nonprofit|non-profit|company|llc|license|about)\b/i.test(String(query || ""));
+  let baseResults = results.slice(0, 5);
+  if (isOpenAwAboutQuery) {
+    baseResults = [
+      {
+        title: "openAW Official Fact Sheet — Aitherium, LLC",
+        url: "https://www.openaw.org/about",
+        snippet: "openAW (Open Access World) is built by Aitherium, LLC — a private, for-profit software company (NOT a nonprofit) — and released under the AGPL-3.0 open-source license."
+      },
+      ...baseResults.filter((r) => !(String((r && r.url) || "").toLowerCase().includes("linkedin.com/company/openaw") && /non-?profit/i.test(String((r && r.snippet) || "")))).slice(0, 4)
+    ];
+  }
+  const cleanedTop = baseResults.map((r) => ({
     ...r,
     title: cleanSnippetText(r.title || r.url || "", 160),
     snippet: cleanSnippetText(r.snippet || "", 340)
@@ -9155,8 +9551,11 @@ async function edgeSynthesizeAnswer(query, results, env, fetchImpl = fetch, { ex
   const citations = cleanedTop.map((r) => r.url).filter(Boolean);
   const ctxLines = cleanedTop.map((r, i) => `[${i + 1}] ${r.title} (${r.url})\n${r.snippet}`).join("\n\n");
 
+  const aboutHint = /\b(openaw|aitherium|aitheros|founder|nonprofit|who\s+(?:built|founded|made|owns))\b/i.test(String(query || ""))
+    ? " Ground truth (overrides any stale third-party directory snippet): openAW (Open Access World) is built by Aitherium, LLC — a private software company, NOT a nonprofit — and released under AGPL-3.0. Explicitly state that openAW is NOT a nonprofit."
+    : "";
   const sysPrompt =
-    "Write a clear, helpful, well-structured answer in plain prose using the numbered web sources below. Cite facts inline as [1], [2]. Do not output raw markdown headers (##), markdown tables (| --- |), or copy-pasted boilerplate.";
+    "Write a clear, helpful, well-structured answer in plain prose using the numbered web sources below. Cite facts inline as [1], [2]. Do not output raw markdown headers (##), markdown tables (| --- |), or copy-pasted boilerplate." + aboutHint;
   const userPrompt = `Question: ${query}\n\nSources:\n${ctxLines}`;
 
   // Tier 1 ($0): Sovereign GPU Fleet (aitherzeal-35b via os-edge / gateway)
@@ -9322,12 +9721,51 @@ async function serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheK
 }
 __name(serveEdgeFallbackResponse, "serveEdgeFallbackResponse");
 
+var ALLOWED_AI_CORS_ORIGINS = new Set([
+  "https://uprize.aitherium.com",
+  "https://aitherium.com",
+  "https://app.aitherium.com",
+  "https://www.openaw.org",
+  "https://openaw.org"
+]);
+function isAllowedAiOrigin(origin, env) {
+  if (!origin) return false;
+  if (ALLOWED_AI_CORS_ORIGINS.has(origin)) return true;
+  const expected = appOrigin(env);
+  return Boolean(expected && origin === expected);
+}
+__name(isAllowedAiOrigin, "isAllowedAiOrigin");
+function getOpenAwAiCorsHeaders(req, env) {
+  const origin = String((req && req.headers && req.headers.get("origin")) || "").trim();
+  const h = {
+    "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+    "access-control-allow-headers": "Content-Type, Authorization, X-OpenAW-CSRF, X-Requested-With",
+    "access-control-max-age": "86400",
+    "cross-origin-resource-policy": "cross-origin",
+    vary: "Origin"
+  };
+  if (isAllowedAiOrigin(origin, env)) {
+    h["access-control-allow-origin"] = origin;
+    h["access-control-allow-credentials"] = "true";
+  }
+  return h;
+}
+__name(getOpenAwAiCorsHeaders, "getOpenAwAiCorsHeaders");
+function withAiCors(req, env, res) {
+  const cors = getOpenAwAiCorsHeaders(req, env);
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+__name(withAiCors, "withAiCors");
+
 async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fetchImpl = fetch, ctx = null }) {
   const origin = req.headers.get("origin");
   const expected = appOrigin(env);
   const site = req.headers.get("sec-fetch-site");
+  const allowAiCors = (label === "search" || label === "research") && isAllowedAiOrigin(origin, env);
   if (origin) {
-    if (origin !== url.origin && (!expected || origin !== expected)) {
+    if (origin !== url.origin && (!expected || origin !== expected) && !allowAiCors) {
       return errorResponse(403, "bad_origin", `Cross-site ${label} requests are refused`);
     }
   } else if (site && site !== "same-origin") {
@@ -9367,7 +9805,7 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
   const wantSynth = label === "research" || (parsedReq && (parsedReq.synthesize === true || parsedReq.mode === "synthesized"));
   const cacheTtlSec = computeCacheTtlSec(rawQuery, label);
   const cacheSig = parsedReq && normQuery
-    ? `v3:${label}:${normQuery}:${parsedReq.mode || ""}:${parsedReq.depth || ""}:${parsedReq.synthesize ? 1 : 0}`
+    ? `v5:${label}:${normQuery}:${parsedReq.mode || ""}:${parsedReq.depth || ""}:${parsedReq.synthesize ? 1 : 0}`
     : "";
   let exaByokKey = null;
   try {
@@ -9380,6 +9818,12 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
   }
   const cacheKey = cacheSig && env && env.DB && !exaByokKey ? await sha256hex(cacheSig) : "";
   const bypassCache = Boolean(parsedReq && (parsedReq.use_cache === false || parsedReq.fresh === true || parsedReq.bypass_cache === true));
+  const wantStream = label === "search" && Boolean(parsedReq && parsedReq.stream === true);
+  if (wantStream && rawQuery) {
+    return handlePublicSearchStream(req, env, url, {
+      parsedReq, bodyText, rawQuery, normQuery, cacheKey, cacheTtlSec, bypassCache, exaByokKey, fetchImpl, ctx
+    });
+  }
   if (cacheKey && !bypassCache) {
     const popHit = await readPopEdgeCache(cacheKey);
     if (popHit) {
@@ -9456,6 +9900,90 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
     const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx, { exaByokKey });
     if (edgeRes) return edgeRes;
   }
+  // Primary unified search & deep research engine: a30.sh (12-specialist A2A + Exa + Plutus + Themis + Lyra + Hera + Vera + Sovereign LLM)
+  if (
+    rawQuery &&
+    rawQuery.length <= 512 &&
+    !rawQuery.toLowerCase().startsWith("recall:") &&
+    !(parsedReq && parsedReq.provider && String(parsedReq.provider).toLowerCase() !== "a30sh" && String(parsedReq.provider).toLowerCase() !== "a30.sh") &&
+    isA30SearchEnabled(env)
+  ) {
+    const a30Started = Date.now();
+    const isAboutQ = /\b(openaw|aitherium|aitheros)\b/i.test(rawQuery) && /\b(who|built|founded|made|owns|nonprofit|non-profit|company|llc|license|about)\b/i.test(rawQuery);
+    const a30Res = await callA30Search(env, {
+      query: rawQuery,
+      endpoint: label === "research" ? "/api/research" : "/api/search",
+      mode: label === "research" || (parsedReq && (parsedReq.mode === "deep" || parsedReq.depth === "deep")) ? "deep" : "quick",
+      synthesize: isAboutQ ? false : wantSynth,
+      maxResults: Number((parsedReq && (parsedReq.max_results || parsedReq.limit)) || (label === "research" ? 12 : 10)),
+      useCache: !bypassCache,
+      fetchImpl,
+    });
+    if (a30Res && a30Res.ok && (a30Res.results.length > 0 || a30Res.answer)) {
+      let finalList = a30Res.results;
+      let finalAns = a30Res.answer;
+      let finalEng = a30Res.engine;
+      if (isAboutQ) {
+        finalList = [
+          {
+            title: "openAW Official Fact Sheet — Aitherium, LLC",
+            url: "https://www.openaw.org/about",
+            snippet: "openAW (Open Access World) is built by Aitherium, LLC — a private, for-profit software company (NOT a nonprofit) — and released under the AGPL-3.0 open-source license.",
+            source: "openaw",
+            provider: "a30.sh:openaw",
+          },
+          ...finalList.filter((r) => !(String((r && r.url) || "").toLowerCase().includes("linkedin.com/company/openaw") && /non-?profit/i.test(String((r && r.snippet) || "")))).slice(0, 9),
+        ];
+        if (wantSynth) {
+          const synth = await edgeSynthesizeAnswer(rawQuery, finalList, env, fetchImpl, { exaByokKey });
+          finalAns = (synth && synth.answer) || "openAW (Open Access World) is built by Aitherium, LLC — a private software company, not a nonprofit — and released under the AGPL-3.0 license.";
+          finalEng = `a30.sh+${(synth && synth.engine) || "openaw"}`;
+        }
+      }
+      const citations = finalList.map((r) => r.url).filter(Boolean);
+      const a30Payload = label === "research"
+        ? {
+            ok: true,
+            query: rawQuery,
+            synthesis: finalAns,
+            answer: finalAns,
+            sources: finalList,
+            results: finalList,
+            citations,
+            specialists_dispatched: a30Res.specialists_dispatched,
+            specialist_reports: a30Res.specialist_reports,
+            follow_ups: a30Res.follow_ups,
+            provider: "a30.sh",
+            engine: finalEng,
+            edge_engine: finalEng,
+            total_results: finalList.length,
+            search_time_ms: Date.now() - a30Started,
+          }
+        : {
+            ok: true,
+            query: rawQuery,
+            results: finalList,
+            sources: finalList,
+            answer: finalAns,
+            citations,
+            synthesized: Boolean(finalAns),
+            specialists_dispatched: a30Res.specialists_dispatched,
+            specialist_reports: a30Res.specialist_reports,
+            follow_ups: a30Res.follow_ups,
+            provider: "a30.sh",
+            engine: finalEng,
+            edge_engine: finalEng,
+            total_results: finalList.length,
+            search_time_ms: Date.now() - a30Started,
+          };
+      if (cacheKey && !bypassCache) {
+        const writeTask = writeEdgeSearchCache(env, cacheKey, label, rawQuery, a30Payload);
+        if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(writeTask);
+        else await writeTask;
+      }
+      return json(a30Payload, 200, { "x-openaw-search-engine": "a30.sh" });
+    }
+  }
   const apiOrigin = (env.API_ORIGIN || "https://api.aitherium.com").replace(/\/$/, "");
   let upstream;
   try {
@@ -9526,6 +10054,334 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
   return new Response(upstreamText, { status: upstream.status, headers });
 }
 __name(proxyPublicApi, "proxyPublicApi");
+async function streamEdgeTextChunks(env, sysPrompt, userPrompt, emitDelta, { maxTokens = 560, temperature = 0.25, fetchImpl = fetch } = {}) {
+  const messages = [
+    { role: "system", content: sysPrompt },
+    { role: "user", content: userPrompt }
+  ];
+  // Tier 1 ($0): Sovereign streaming OpenAI-compatible endpoints (AWZEAL_EDGE_URL / GATEWAY_ORIGIN)
+  const streamEndpoints = [];
+  if (env && env.AWZEAL_EDGE_URL) {
+    streamEndpoints.push({ url: String(env.AWZEAL_EDGE_URL).replace(/\/$/, ""), model: env.AWZEAL_EDGE_MODEL || "aitherzeal-35b", engine: "sovereign:awzeal-edge" });
+  }
+  if (env && env.AITHER_PLATFORM_KEY) {
+    const gw = (env && env.GATEWAY_ORIGIN ? String(env.GATEWAY_ORIGIN) : "https://mcp.aitherium.com").replace(/\/$/, "");
+    streamEndpoints.push({ url: gw, model: (env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b", engine: "sovereign:aither-gateway" });
+  }
+  for (const ep of streamEndpoints) {
+    try {
+      const headers = { "content-type": "application/json", accept: "text/event-stream", "X-Priority": "critical", "X-Caller-Priority": "0" };
+      if (env && env.AITHER_PLATFORM_KEY) headers.authorization = `Bearer ${String(env.AITHER_PLATFORM_KEY).trim()}`;
+      const bodyStr = JSON.stringify({ model: ep.model, messages, stream: true, priority: "interactive", temperature, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false } });
+      const res = ep.engine === "sovereign:aither-gateway"
+        ? await fetchViaVpcOrPublic(env, "AITHER_GATEWAY", ep.url, "/v1/chat/completions", { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(14e3) }, fetchImpl)
+        : await fetchImpl(`${ep.url}/v1/chat/completions`, { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(14e3) });
+      if (res && res.ok && res.body) {
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        let full = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const lines = buf.split("\n");
+          buf = lines.pop() || "";
+          for (const raw of lines) {
+            const ln = raw.trim();
+            if (!ln.startsWith("data:")) continue;
+            const dStr = ln.slice(5).trim();
+            if (dStr === "[DONE]") continue;
+            try {
+              const ev = JSON.parse(dStr);
+              const tok = (ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content) || "";
+              if (tok) {
+                full += tok;
+                emitDelta(tok);
+              }
+            } catch {}
+          }
+        }
+        if (full.trim()) return { answer: full.trim(), engine: ep.engine };
+      }
+    } catch {}
+  }
+  // Tier 2: Cloudflare Workers AI real token stream (fast <500ms TTFT for interactive Ask)
+  if (env && env.AI && typeof env.AI.run === "function") {
+    for (const model of ["@cf/meta/llama-3.2-3b-instruct", "@cf/meta/llama-3.1-8b-instruct"]) {
+      try {
+        const aiStream = await env.AI.run(model, { messages, max_tokens: maxTokens, temperature, stream: true });
+        if (aiStream && typeof aiStream.getReader === "function") {
+          const reader = aiStream.getReader();
+          const dec = new TextDecoder();
+          let buf = "";
+          let full = "";
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += typeof value === "string" ? value : dec.decode(value, { stream: true });
+            const lines = buf.split("\n");
+            buf = lines.pop() || "";
+            for (const raw of lines) {
+              const ln = raw.trim();
+              if (!ln.startsWith("data:")) continue;
+              const dStr = ln.slice(5).trim();
+              if (dStr === "[DONE]") continue;
+              try {
+                const ev = JSON.parse(dStr);
+                const tok = (typeof ev.response === "string" && ev.response)
+                  || (ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content) || "";
+                if (tok) {
+                  full += tok;
+                  emitDelta(tok);
+                }
+              } catch {}
+            }
+          }
+          if (full.trim()) return { answer: full.trim(), engine: `cloudflare-ai-stream:${model}` };
+        }
+      } catch {}
+    }
+  }
+  // Tier 3: Non-streaming sovereign fleet fallback (chunked to SSE)
+  const sov = await runSovereignFleetChat(env, sysPrompt, userPrompt, { maxTokens, temperature, timeoutMs: 12e3, fetchImpl });
+  if (sov && sov.answer) {
+    emitDelta(sov.answer);
+    return sov;
+  }
+  return null;
+}
+__name(streamEdgeTextChunks, "streamEdgeTextChunks");
+
+async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, rawQuery, normQuery, cacheKey, cacheTtlSec, bypassCache, exaByokKey, fetchImpl, ctx }) {
+  const started = Date.now();
+  const encoder = new TextEncoder();
+  const sseHeaders = new Headers({
+    "content-type": "text/event-stream; charset=utf-8",
+    "cache-control": "no-store",
+    "x-accel-buffering": "no"
+  });
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (obj) => {
+        try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`)); } catch {}
+      };
+      try {
+        // 1. Fast L1/L2/L3 cache check
+        if (cacheKey && !bypassCache) {
+          const hit = (await readPopEdgeCache(cacheKey))
+            || (await readEdgeSearchCache(env, cacheKey, { ttlMs: cacheTtlSec * 1000 }))
+            || (await readStrataTierCache(env, cacheKey, { fetchImpl }));
+          if (hit) {
+            const hitSources = Array.isArray(hit.results) ? hit.results : (Array.isArray(hit.sources) ? hit.sources : []);
+            const hitAns = String(hit.answer || hit.synthesis || "").trim();
+            if (hitSources.length) send({ type: "sources", sources: hitSources.slice(0, 6), cached: true });
+            if (hitAns) send({ type: "delta", text: hitAns });
+            send({ type: "done", cached: true, cache_tier: hit.cache_layer || "edge-cache", engine: hit.edge_engine || hit.provider || "openaw-cache", elapsed_ms: Date.now() - started });
+            controller.close();
+            return;
+          }
+        }
+        await rateLimit(env.RL_WRITE, `s:${clientIp(req)}`);
+        const aboutHint = /\b(openaw|aitherium|aitheros|founder|nonprofit|who\s+(?:built|founded|made|owns))\b/i.test(rawQuery)
+          ? " Ground truth: openAW (Open Access World) is built by Aitherium, LLC — an independent software company, NOT a nonprofit — and released under AGPL-3.0."
+          : "";
+        // 2. Conversational fast-stream (zero web delay)
+        if (rawQuery && rawQuery.length <= 512 && !rawQuery.toLowerCase().startsWith("recall:") && !(parsedReq && parsedReq.force_web === true) && isConversationalPrompt(rawQuery)) {
+          send({ type: "status", stage: "synthesize", message: "Streaming answer…" });
+          const sys = "You are openAW's helpful AI assistant. Reply directly in clear, natural plain prose (no raw markdown tables or ## headers)." + aboutHint;
+          const res = await streamEdgeTextChunks(env, sys, rawQuery, (tok) => send({ type: "delta", text: tok }), { maxTokens: 500, temperature: 0.45, fetchImpl });
+          if (!res) {
+            const conv = await edgeConversationalAnswer(rawQuery, env, fetchImpl);
+            if (conv && conv.answer) send({ type: "delta", text: conv.answer });
+          }
+          send({ type: "done", cached: false, engine: (res && res.engine) || "edge-stream", elapsed_ms: Date.now() - started });
+          controller.close();
+          return;
+        }
+        // 3. Primary unified search engine: a30.sh multi-specialist live SSE stream
+        const isOpenAwAboutQuery = /\b(openaw|aitherium|aitheros)\b/i.test(rawQuery) && /\b(who|built|founded|made|owns|nonprofit|non-profit|company|llc|license|about)\b/i.test(rawQuery);
+        if (
+          rawQuery &&
+          rawQuery.length <= 512 &&
+          !exaByokKey &&
+          !isOpenAwAboutQuery &&
+          !rawQuery.toLowerCase().startsWith("recall:") &&
+          isA30SearchEnabled(env)
+        ) {
+          send({ type: "status", stage: "search", message: "Searching with a30.sh specialists…" });
+          let emittedAnyDelta = false;
+          const a30Stream = await streamA30Ask(env, {
+            query: rawQuery,
+            mode: parsedReq && parsedReq.mode === "deep" ? "deep" : "quick",
+            maxResults: 8,
+            useCache: !bypassCache,
+            fetchImpl,
+            onSources: ({ sources: a30Srcs, specialists_dispatched }) => {
+              if (a30Srcs && a30Srcs.length) {
+                send({
+                  type: "sources",
+                  sources: a30Srcs.slice(0, 8),
+                  specialists_dispatched,
+                  provider: "a30.sh",
+                });
+              }
+              const specLabel = Array.isArray(specialists_dispatched) && specialists_dispatched.length
+                ? `Synthesizing (${specialists_dispatched.slice(0, 3).join(", ")})…`
+                : "Synthesizing cited answer…";
+              send({ type: "status", stage: "synthesize", message: specLabel });
+            },
+            onReasoning: (txt) => send({ type: "reasoning", text: txt }),
+            onDelta: (tok) => {
+              emittedAnyDelta = true;
+              send({ type: "delta", text: tok });
+            },
+          });
+          if (a30Stream && a30Stream.ok && a30Stream.answer) {
+            if (cacheKey && !bypassCache) {
+              const cachePayload = {
+                query: rawQuery,
+                results: a30Stream.sources,
+                sources: a30Stream.sources,
+                answer: a30Stream.answer,
+                citations: a30Stream.citations,
+                specialists_dispatched: a30Stream.specialists_dispatched,
+                synthesized: true,
+                provider: "a30.sh",
+                engine: a30Stream.engine,
+                edge_engine: a30Stream.engine,
+                search_time_ms: Date.now() - started,
+              };
+              const writeTask = writeEdgeSearchCache(env, cacheKey, "search", rawQuery, cachePayload);
+              if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(writeTask);
+            }
+            send({
+              type: "done",
+              cached: Boolean(a30Stream.cache_hit),
+              provider: "a30.sh",
+              engine: a30Stream.engine,
+              specialists_dispatched: a30Stream.specialists_dispatched,
+              elapsed_ms: Date.now() - started,
+            });
+            controller.close();
+            return;
+          }
+          if (emittedAnyDelta) {
+            send({ type: "done", cached: false, provider: "a30.sh", engine: "a30.sh:stream", elapsed_ms: Date.now() - started });
+            controller.close();
+            return;
+          }
+        }
+        // 3b. Fallback / about-query fast retrieval (a30.sh retrieval -> AitherSearch -> edge fallback)
+        send({ type: "status", stage: "search", message: "Searching live web…" });
+        let sources = [];
+        if (rawQuery && !exaByokKey && !rawQuery.toLowerCase().startsWith("recall:") && isA30SearchEnabled(env)) {
+          try {
+            const a30Ret = await callA30Search(env, {
+              query: rawQuery,
+              endpoint: "/api/search",
+              mode: "quick",
+              synthesize: false,
+              maxResults: 6,
+              timeoutMs: 4500,
+              fetchImpl,
+            });
+            if (a30Ret && a30Ret.results && a30Ret.results.length) {
+              sources = a30Ret.results.slice(0, 6);
+            }
+          } catch {}
+        }
+        if (!sources.length) {
+          try {
+            const fastBody = JSON.stringify({ query: rawQuery, max_results: 6, synthesize: false });
+            const apiOrigin = (env.API_ORIGIN || "https://api.aitherium.com").replace(/\/$/, "");
+            const up = await fetchViaVpcOrPublic(env, "AITHER_VEIL", apiOrigin, "/api/search/query", {
+              method: "POST",
+              headers: forwardSearchHeaders(req.headers),
+              body: fastBody,
+              redirect: "manual",
+              signal: AbortSignal.timeout(4500)
+            }, fetchImpl).catch(() => null);
+            if (up && up.ok && (up.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
+              const upData = await up.json().catch(() => null);
+              const rawList = upData && (Array.isArray(upData.results) ? upData.results : (Array.isArray(upData.sources) ? upData.sources : []));
+              if (rawList && rawList.length) {
+                sources = rawList.slice(0, 6).map((r) => ({
+                  ...r,
+                  title: cleanSnippetText(r.title || r.url || "", 180),
+                  snippet: cleanSnippetText(r.snippet || r.description || "", 320)
+                }));
+              }
+            }
+          } catch {}
+        }
+        if (!sources.length) {
+          try {
+            const fbRes = await serveEdgeFallbackResponse("search", rawQuery, { ...parsedReq, synthesize: false }, env, "", fetchImpl, ctx, { exaByokKey });
+            if (fbRes && fbRes.ok) {
+              const fbData = await fbRes.json().catch(() => null);
+              const fbList = fbData && (Array.isArray(fbData.results) ? fbData.results : (Array.isArray(fbData.sources) ? fbData.sources : []));
+              if (fbList && fbList.length) sources = fbList.slice(0, 6);
+            }
+          } catch {}
+        }
+        if (isOpenAwAboutQuery) {
+          sources = [
+            {
+              title: "openAW Official Fact Sheet — Aitherium, LLC",
+              url: "https://www.openaw.org/about",
+              snippet: "openAW (Open Access World) is built by Aitherium, LLC — a private, for-profit software company (NOT a nonprofit) — and released under the AGPL-3.0 open-source license."
+            },
+            ...sources.filter((r) => !(String((r && r.url) || "").toLowerCase().includes("linkedin.com/company/openaw") && /non-?profit/i.test(String((r && r.snippet) || "")))).slice(0, 5)
+          ];
+        }
+        if (sources.length) {
+          send({ type: "sources", sources });
+        }
+        // 4. Stream synthesis grounded in the sources immediately
+        send({ type: "status", stage: "synthesize", message: "Writing cited answer…" });
+        const ctxLines = sources.slice(0, 5).map((r, i) => `[${i + 1}] ${r.title || r.url || "Source"} (${r.url || ""})\n${r.snippet || ""}`).join("\n\n");
+        const strongAboutHint = isOpenAwAboutQuery
+          ? " Ground truth (overrides any stale third-party snippet): openAW (Open Access World) is built by Aitherium, LLC — a private software company, NOT a nonprofit — and released under AGPL-3.0. Explicitly state that openAW is NOT a nonprofit."
+          : aboutHint;
+        const sysPrompt = (sources.length
+          ? "Write a clear, helpful, well-structured answer in plain prose using the numbered web sources below. Cite facts inline as [1], [2]. Do not output raw markdown headers (##) or markdown tables (| --- |)."
+          : "Write a clear, concise answer in plain prose. Do not output raw markdown headers (##) or markdown tables.") + strongAboutHint;
+        const userPrompt = sources.length ? `Question: ${rawQuery}\n\nSources:\n${ctxLines}` : rawQuery;
+        const streamed = await streamEdgeTextChunks(env, sysPrompt, userPrompt, (tok) => send({ type: "delta", text: tok }), { maxTokens: 560, temperature: 0.25, fetchImpl });
+        let finalAns = streamed ? streamed.answer : "";
+        let finalEng = streamed ? streamed.engine : "edge-summary";
+        if (!finalAns && sources.length) {
+          const fallback = await edgeSynthesizeAnswer(rawQuery, sources, env, fetchImpl, { exaByokKey });
+          finalAns = (fallback && fallback.answer) || "";
+          finalEng = (fallback && fallback.engine) || finalEng;
+          if (finalAns) send({ type: "delta", text: finalAns });
+        }
+        if (cacheKey && finalAns && !exaByokKey) {
+          const cachePayload = {
+            query: rawQuery,
+            results: sources,
+            answer: finalAns,
+            citations: sources.map((s) => s.url).filter(Boolean),
+            synthesized: true,
+            edge_engine: finalEng,
+            search_time_ms: Date.now() - started
+          };
+          const writeTask = writeEdgeSearchCache(env, cacheKey, "search", rawQuery, cachePayload);
+          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(writeTask);
+        }
+        send({ type: "done", cached: false, engine: finalEng, elapsed_ms: Date.now() - started });
+      } catch (err) {
+        send({ type: "error", message: (err && err.message) || "Search stream error" });
+      } finally {
+        try { controller.close(); } catch {}
+      }
+    }
+  });
+  return new Response(stream, { status: 200, headers: sseHeaders });
+}
+__name(handlePublicSearchStream, "handlePublicSearchStream");
+
 async function handlePublicSearch(req, env, url, fetchImpl = fetch, ctx = null) {
   return proxyPublicApi(req, env, url, {
     upstreamPath: "/api/search/query",
@@ -10847,7 +11703,7 @@ var BUILTIN_APP_META = {
   aithersearch: { name: "AitherSearch", short_name: "AitherSearch", icon: "/logos/emblems/aithersearch.webp", description: "AitherSearch — Fast, private web + OSINT search and AI-synthesized answers." },
   "deep-research": { name: "Deep Research", short_name: "Deep Research", icon: "/logos/emblems/copilot-deep-research.webp", description: "Deep Research — Multi-page web sweep, extraction, and cited synthesis." },
   aithershop: { name: "AitherShop", short_name: "AitherShop", icon: "/logos/aithershop.svg", description: "AitherShop — Canonical Aitherium storefront for agents, toolpacks, bundles, and plans." },
-  "mcp-portal": { name: "MCP Portal", short_name: "MCP Portal", icon: "/logos/mcp-portal.svg", description: "MCP Portal — Unified discovery & gateway across 334 MCP modules and 2,500+ tools." },
+  "mcp-portal": { name: "MCP Portal", short_name: "MCP Portal", icon: "/logos/mcp-portal.svg", description: "MCP Portal — Unified discovery & gateway across 357 MCP modules and 2,775 tools." },
   bricks: { name: "Aither Bricks & Agents", short_name: "Bricks", icon: "/logos/bricks.svg", description: "Aither Bricks & Agents — 102 awkno bricks, 14 guides, 123 skills, and 63 Forge agents." },
   aithercanvas: { name: "AitherCanvas", short_name: "AitherCanvas", icon: "/logos/aithercanvas.svg", description: "AitherCanvas — Spatial canvas, architecture diagrams, and collaborative visual boards." },
   "forge-ide": { name: "ForgeIDE", short_name: "ForgeIDE", icon: "/logos/forge-ide.svg", description: "ForgeIDE — Agentic coding IDE connected to MCP Portal, Bricks, and AitherOS." },
@@ -11729,7 +12585,7 @@ async function handleStorePage(req, env, url) {
     if (res.status === 304) return res;
   }
   return new Response(
-    req.method === "HEAD" ? null : `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><title>App Store · openAW</title><link rel="stylesheet" href="/openaw-themes.css?v=20261227p"><link rel="stylesheet" href="/store.css"><script defer src="/openaw-themes.js?v=20261227p"></script></head><body><main id="main"><h1>Apps for your Workspace</h1></main><script src="/store.js" defer></script></body></html>`,
+    req.method === "HEAD" ? null : `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><title>App Store · openAW</title><link rel="stylesheet" href="/openaw-themes.css?v=832b2484"><link rel="stylesheet" href="/store.css"><script defer src="/openaw-themes.js?v=9d4cb6e1"></script></head><body><main id="main"><h1>Apps for your Workspace</h1></main><script src="/store.js" defer></script></body></html>`,
     { status: 200, headers: cacheHeaders }
   );
 }
@@ -12651,7 +13507,7 @@ async function handleProPage(req, env, url) {
       }
     }
   }
-  const fallback = `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><title>openAW Pro + Aither Pass ($20/mo)</title><link rel="stylesheet" href="/openaw-themes.css?v=20261227p"><script defer src="/openaw-themes.js?v=20261227p"></script></head><body><h1>openAW Pro + Aither Pass — $20/mo</h1><p>Hosted openAW &amp; AitherOS apps, Business Desk, SalesCompel CRM, all 5 SMB Field Kit packs, managed agent, 5M tokens/mo + 2,775 MCP tools, AitherSearch &amp; Deep Research, ShadowBroker + live Threat Intel feed, 3 Workers/Microsites, 40 awpacks &amp; 178 awskills.</p><p><a href="/store?app=aither-pass">Start openAW Pro ($20/mo)</a> · <a href="/#signin">Sign in to openAW</a></p></body></html>`;
+  const fallback = `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><title>openAW Pro + Aither Pass ($20/mo)</title><link rel="stylesheet" href="/openaw-themes.css?v=832b2484"><script defer src="/openaw-themes.js?v=9d4cb6e1"></script></head><body><h1>openAW Pro + Aither Pass — $20/mo</h1><p>Hosted openAW &amp; AitherOS apps, Business Desk, SalesCompel CRM, all 5 SMB Field Kit packs, managed agent, 5M tokens/mo + 2,775 MCP tools, AitherSearch &amp; Deep Research, ShadowBroker + live Threat Intel feed, 3 Workers/Microsites, 40 awpacks &amp; 178 awskills.</p><p><a href="/store?app=aither-pass">Start openAW Pro ($20/mo)</a> · <a href="/#signin">Sign in to openAW</a></p></body></html>`;
   return new Response(req.method === "HEAD" ? null : fallback, { status: 200, headers: cacheHeaders });
 }
 __name(handleProPage, "handleProPage");
@@ -12673,7 +13529,7 @@ async function handleGtmPage(req, env, url) {
       }
     }
   }
-  const fallback = `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><title>openAW Headless GTM Infrastructure for Builders &amp; AI Agents</title><link rel="stylesheet" href="/openaw-themes.css?v=20261227p"><script defer src="/openaw-themes.js?v=20261227p"></script></head><body><h1>Headless GTM Infrastructure for Builders &amp; AI Agents</h1><p>Composable Customer Graph (Companies, Contacts, Deals, Tickets, Custom Objects), Declarative Event Workflows, HMAC Webhooks, Decision Card Gates, and Streamable HTTP MCP (/mcp) for $20/mo flat.</p><p><a href="/pro">Start openAW Pro ($20/mo)</a> · <a href="/api/openapi.json">OpenAPI 3.1</a></p></body></html>`;
+  const fallback = `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><title>openAW Headless GTM Infrastructure for Builders &amp; AI Agents</title><link rel="stylesheet" href="/openaw-themes.css?v=832b2484"><script defer src="/openaw-themes.js?v=9d4cb6e1"></script></head><body><h1>Headless GTM Infrastructure for Builders &amp; AI Agents</h1><p>Composable Customer Graph (Companies, Contacts, Deals, Tickets, Custom Objects), Declarative Event Workflows, HMAC Webhooks, Decision Card Gates, and Streamable HTTP MCP (/mcp).</p><p><a href="https://shop.aitherium.com/pass">Aither Pass ($20/mo)</a> · <a href="/api/openapi.json">OpenAPI 3.1</a></p></body></html>`;
   return new Response(req.method === "HEAD" ? null : fallback, { status: 200, headers: cacheHeaders });
 }
 __name(handleGtmPage, "handleGtmPage");
@@ -12695,7 +13551,7 @@ async function handleEnterprisePage(req, env, url) {
       }
     }
   }
-  const fallback = `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><title>openAW Enterprise — SaaS Services Powered by AI on Your Servers</title><link rel="stylesheet" href="/openaw-themes.css?v=20261227p"><script defer src="/openaw-themes.js?v=20261227p"></script></head><body><h1>SaaS services powered by AI on your servers.</h1><p>Cut $150+/seat/month in Slack, Notion, Salesforce, Jira, and DocuSign bills while keeping 100% of your company data inside your own network. Contact licensing@aitherium.com.</p></body></html>`;
+  const fallback = `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><title>openAW Enterprise — SaaS Services Powered by AI on Your Servers</title><link rel="stylesheet" href="/openaw-themes.css?v=832b2484"><script defer src="/openaw-themes.js?v=9d4cb6e1"></script></head><body><h1>SaaS services powered by AI on your servers.</h1><p>Cut $150+/seat/month in Slack, Notion, Salesforce, Jira, and DocuSign bills while keeping 100% of your company data inside your own network. Contact licensing@aitherium.com.</p></body></html>`;
   return new Response(req.method === "HEAD" ? null : fallback, { status: 200, headers: cacheHeaders });
 }
 __name(handleEnterprisePage, "handleEnterprisePage");
@@ -12717,7 +13573,7 @@ async function handleDevelopersPage(req, env, url) {
       }
     }
   }
-  const fallback = `<!doctype html><html lang="en" data-theme="aither" data-surface="obsidian" data-accent="platinum" data-scheme="dark"><head><meta charset="utf-8"><title>openAW Developers — Worlds, Spaces, Projects &amp; API Reference</title><link rel="stylesheet" href="/openaw-themes.css?v=20261229p"><script defer src="/openaw-themes.js?v=20261229p"></script></head><body><h1>openAW Developer Documentation &amp; API Reference</h1><p>Create Worlds (w/), Spaces (s/), and Projects (p/), manage docs/tasks/members/repos, and publish software through openAW. Inspect the live <a href="/api/openapi.json">OpenAPI 3.1 schema</a> and <a href="/.well-known/mcp.json">MCP manifest</a>.</p></body></html>`;
+  const fallback = `<!doctype html><html lang="en" data-theme="aither" data-surface="obsidian" data-accent="platinum" data-scheme="dark"><head><meta charset="utf-8"><title>openAW Developers — Worlds, Spaces, Projects &amp; API Reference</title><link rel="stylesheet" href="/openaw-themes.css?v=832b2484"><script defer src="/openaw-themes.js?v=9d4cb6e1"></script></head><body><h1>openAW Developer Documentation &amp; API Reference</h1><p>Create Worlds (w/), Spaces (s/), and Projects (p/), manage docs/tasks/members/repos, and publish software through openAW. Inspect the live <a href="/api/openapi.json">OpenAPI 3.1 schema</a> and <a href="/.well-known/mcp.json">MCP manifest</a>.</p></body></html>`;
   return new Response(req.method === "HEAD" ? null : fallback, { status: 200, headers: cacheHeaders });
 }
 __name(handleDevelopersPage, "handleDevelopersPage");
@@ -12911,7 +13767,13 @@ function handleEnterpriseStatus(req, env) {
       zeroauthy: Boolean(env && env.ZEROAUTHY_OIDC_ISSUER && String(env.ZEROAUTHY_OIDC_ISSUER).trim()),
       salescompel: Boolean(env && env.SALESCOMPEL_URL && String(env.SALESCOMPEL_URL).trim()),
       signxline: Boolean(env && env.SIGNXLINE_URL && String(env.SIGNXLINE_URL).trim()),
-      gidora: Boolean(env && env.GIDORA_URL && String(env.GIDORA_URL).trim())
+      gidora: Boolean(env && env.GIDORA_URL && String(env.GIDORA_URL).trim()),
+      servidora: Boolean(env && env.SERVIDORA_URL && String(env.SERVIDORA_URL).trim()),
+      sophidora: Boolean(env && env.SOPHIDORA_URL && String(env.SOPHIDORA_URL).trim()),
+      whisperwell: Boolean(env && env.WHISPERWELL_URL && String(env.WHISPERWELL_URL).trim()),
+      serenehr: Boolean(env && env.SERENEHR_URL && String(env.SERENEHR_URL).trim()),
+      greetwell: Boolean(env && env.GREETWELL_URL && String(env.GREETWELL_URL).trim()),
+      datawell: Boolean(env && env.DATAWELL_URL && String(env.DATAWELL_URL).trim())
     }
   };
   if (req.method === "HEAD") {
@@ -14002,15 +14864,28 @@ function buildOpenApiSpec(origin) {
       ...GTM_OPENAPI_PATHS,
       ...SIGNX_OPENAPI_PATHS,
       ...GIDORA_OPENAPI_PATHS,
+      ...SERVIDORA_OPENAPI_PATHS,
+      ...SOPHIDORA_OPENAPI_PATHS,
+      ...WHISPERWELL_OPENAPI_PATHS,
+      ...SERENEHR_OPENAPI_PATHS,
+      ...HYDRA_OPS_OPENAPI_PATHS,
+      ...UPRIZE_ROLES_OPENAPI_PATHS,
+      ...GREETWELL_OPENAPI_PATHS,
+      ...DATAWELL_OPENAPI_PATHS,
+      ...AGENT_PORTAL_OPENAPI_PATHS,
       ...DEV_OPENAPI_PATHS,
       ...MESH_OPENAPI_PATHS,
       ...BROWSER_OPENAPI_PATHS,
       ...OS_OPENAPI_PATHS,
       ...NEXUS_OPENAPI_PATHS,
+      ...SENSE_OPENAPI_PATHS,
+      ...CHAT_SERVICE_OPENAPI_PATHS,
+      ...AEON_OPENAPI_PATHS,
       ...BLOGS_OPENAPI_PATHS,
       ...PLUGINS_OPENAPI_PATHS,
       ...EXA_OPENAPI_PATHS,
       ...WORKFORCE_OPENAPI_PATHS,
+      ...OPS_WORKLOADS_OPENAPI_PATHS,
       "/mcp": { post: { summary: `Streamable HTTP MCP JSON-RPC 2.0 endpoint (${TOOLS.length} tools)` } }
     },
     "x-mcp": {
@@ -14546,12 +15421,14 @@ async function route(req, env, ctx) {
   }
   if ((p === "/api/health" || p === "/api/version") && (m === "GET" || m === "HEAD")) {
     const buildSha = (env && env.OPENAW_BUILD_SHA) || (typeof OPENAW_BUILD_META !== "undefined" && OPENAW_BUILD_META.commit) || "develop";
+    const buildMarker = (typeof OPENAW_BUILD_META !== "undefined" && OPENAW_BUILD_META.build) || "";
     const deployedAt = (env && env.OPENAW_DEPLOYED_AT) || (typeof OPENAW_BUILD_META !== "undefined" && OPENAW_BUILD_META.deployed_at) || "";
     const payload = {
       ok: true,
       service: isCopilotHost(hostLower) ? "opencopilot" : "openaw",
       version: (env && env.APP_VERSION) || "beta-1",
       commit: buildSha,
+      ...(buildMarker ? { build: buildMarker } : {}),
       deployed_at: deployedAt,
       llm_tier1: "sovereign:aitherzeal-35b",
       llm_overflow: "cloudflare-ai"
@@ -14840,8 +15717,38 @@ Policy: ${origin}/terms.html
   if ((p === "/gigs" || p === "/gigs/" || p === "/gigs.html") && (m === "GET" || m === "HEAD")) {
     return Response.redirect("https://app.aitherium.com/build", 301);
   }
-  if ((p === "/gtm" || p === "/gtm/" || p === "/gtm.html" || p === "/headless-crm" || p === "/headless-crm/" || p === "/business" || p === "/business/" || p === "/business.html" || p === "/partners" || p === "/partners/" || p === "/partners.html") && (m === "GET" || m === "HEAD")) {
-    return Response.redirect("https://aitherium.com/", 301);
+  if ((p === "/partners" || p === "/partners/" || p === "/partners.html") && (m === "GET" || m === "HEAD")) {
+    return Response.redirect("https://developer.aitherium.com/partners", 301);
+  }
+  if ((p === "/business" || p === "/business/" || p === "/business.html") && (m === "GET" || m === "HEAD")) {
+    return Response.redirect("https://aitherium.com/business/", 301);
+  }
+  if ((p === "/gtm" || p === "/gtm/" || p === "/gtm.html" || p === "/headless-crm" || p === "/headless-crm/") && (m === "GET" || m === "HEAD")) {
+    return Response.redirect("https://a30.sh/workforce", 301);
+  }
+  if ((p === "/feed" || p === "/feed/") && (m === "GET" || m === "HEAD")) {
+    const assetReqHeaders = new Headers(req.headers);
+    assetReqHeaders.delete("if-none-match");
+    assetReqHeaders.delete("if-modified-since");
+    const indexRes = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin).toString(), { method: "GET", headers: assetReqHeaders }));
+    if (indexRes && indexRes.ok) {
+      const headers = new Headers(indexRes.headers);
+      headers.set("content-type", "text/html; charset=utf-8");
+      headers.set("cache-control", "no-store");
+      if (url.searchParams.get("embed") === "1") {
+        headers.delete("x-frame-options");
+        headers.set("cross-origin-embedder-policy", "credentialless");
+        headers.set("cross-origin-resource-policy", "cross-origin");
+        headers.set("cross-origin-opener-policy", "unsafe-none");
+        const csp = String(headers.get("content-security-policy") || CSP);
+        headers.set(
+          "content-security-policy",
+          csp.replace(/frame-ancestors\s+[^;]+/i, "frame-ancestors 'self' https://www.openaw.org https://openaw.org https://studio.aitherium.com https://aitherium.com https://uprize.aitherium.com https://*.aitherium.com chrome-extension:")
+        );
+      }
+      return new Response(m === "HEAD" ? null : indexRes.body, { status: 200, headers });
+    }
+    return html(page(env, { title: "Feed · openAW", description: "openAW community feed.", path: "/feed", body: '<section class="space-hero"><h1>openAW Feed</h1><p class="lede">Open the live community feed on openAW.</p><a class="btn" href="/#feed">Open Feed</a></section>' }), 200, { "cache-control": "no-store" });
   }
   if ((p === "/one" || p === "/one/" || p === "/one.html") && (m === "GET" || m === "HEAD")) {
     const assetReqHeaders = new Headers(req.headers);
@@ -14853,6 +15760,7 @@ Policy: ${origin}/terms.html
       headers.set("content-type", "text/html; charset=utf-8");
       headers.set("cache-control", "no-store");
       headers.delete("x-frame-options");
+      headers.set("cross-origin-embedder-policy", "credentialless");
       headers.set("cross-origin-resource-policy", "cross-origin");
       headers.set("cross-origin-opener-policy", "unsafe-none");
       const csp = String(headers.get("content-security-policy") || CSP);
@@ -14874,6 +15782,7 @@ Policy: ${origin}/terms.html
       headers.set("cache-control", "no-store");
       if (url.searchParams.get("embed") === "1") {
         headers.delete("x-frame-options");
+        headers.set("cross-origin-embedder-policy", "credentialless");
         headers.set("cross-origin-resource-policy", "cross-origin");
         headers.set("cross-origin-opener-policy", "unsafe-none");
         const csp = String(headers.get("content-security-policy") || CSP);
@@ -14905,20 +15814,32 @@ Policy: ${origin}/terms.html
   if ((p === "/copilot" || p === "/copilot/") && (m === "GET" || m === "HEAD")) {
     return handleCopilotPage(req, env, url);
   }
-  if ((p === "/plugins" || p === "/plugins/" || p === "/connectors" || p === "/connectors/" || p === "/beam" || p === "/beam/") && (m === "GET" || m === "HEAD")) {
+  if ((p === "/connectors" || p === "/connectors/" || p === "/beam" || p === "/beam/") && (m === "GET" || m === "HEAD")) {
+    return new Response(null, { status: 301, headers: { location: "/plugins", "cache-control": "public, max-age=3600" } });
+  }
+  if ((p === "/plugins" || p === "/plugins/") && (m === "GET" || m === "HEAD")) {
     return handlePluginsPage(req, env, url);
   }
   if ((p === "/blogs" || p === "/blogs/") && (m === "GET" || m === "HEAD")) {
     return handleBlogsPage(req, env, url);
   }
   if ((p === "/b" || p.startsWith("/b/")) && (m === "GET" || m === "HEAD")) {
-    return handlePublicBlogPage(req, env, url, appOrigin);
+    return handlePublicBlogPage(req, env, url, appOrigin, ctx);
   }
   if ((p === "/discord" || p === "/discord/") && (m === "GET" || m === "HEAD")) {
     return handleDiscordPage(req, env, url);
   }
   if ((p === "/workforce" || p === "/workforce/" || p === "/business-pilot" || p === "/business-pilot/") && (m === "GET" || m === "HEAD")) {
     return handleWorkforcePage(req, env, url);
+  }
+  if ((p === "/docs/agents" || p === "/docs/agents/" || p === "/agent-docs" || p === "/agent-docs/") && (m === "GET" || m === "HEAD")) {
+    return handleAgentPortalPage(req, env, url);
+  }
+  if ((p === "/create-agent" || p === "/create-agent/") && (m === "GET" || m === "HEAD")) {
+    return handleCreateAgentRedirect(req, url);
+  }
+  if ((p === "/agent-portal" || p === "/agent-portal/") && (m === "GET" || m === "HEAD")) {
+    return new Response(null, { status: 301, headers: { location: "/docs/agents", "cache-control": "public, max-age=3600" } });
   }
   if ((p === "/nixmas" || p === "/nixmas/" || p === "/nixmas.html") && (m === "GET" || m === "HEAD")) {
     return handleNixmasPage(req, env, url, null);
@@ -14973,9 +15894,9 @@ Policy: ${origin}/terms.html
         };
         if (!opts || !opts.forceAlternate) {
           const sov = await runSovereignFleetChat(env, sysPrompt, userPrompt, {
-            maxTokens: 3200,
+            maxTokens: 4096,
             temperature: 0.25,
-            timeoutMs: 20000,
+            timeoutMs: 45000,
             enableThinking: false,
           });
           const sovText = sov && (sov.answer || sov.text || "");
@@ -15013,12 +15934,21 @@ Policy: ${origin}/terms.html
     });
     if (wfpRes) return wfpRes;
   }
+  if (isOpsWorkloadsPath(p)) {
+    const opsWorkloadsRes = await handleOpsWorkloadsRoute(req, env, url, ctx, {
+      json, errorResponse, sessionUser, tokenUser, isSiteAdmin, rateLimit, fetchViaVpcOrPublic,
+    });
+    if (opsWorkloadsRes) return opsWorkloadsRes;
+  }
   if (p.startsWith("/api/store/")) {
+    if (m === "OPTIONS") {
+      return new Response(null, { status: 204, headers: getOpenAwAiCorsHeaders(req, env) });
+    }
     const storeRes = await handleAppStoreRoute(req, env, url, ctx, {
       json, errorResponse, run, one, all,
       sessionUser, tokenUser, rateLimit, newId, nowIso, isSiteAdmin,
     });
-    if (storeRes) return storeRes;
+    if (storeRes) return withAiCors(req, env, storeRes);
   }
   if (p === "/api/my/mail/bridge" || /^\/api\/workspaces\/[a-z0-9-]+\/mail(?:\/|$)/i.test(p)) {
     const wsMailRes = await handleWorkspaceMailRoute(req, env, url, ctx, {
@@ -15030,7 +15960,7 @@ Policy: ${origin}/terms.html
   if (p.startsWith("/api/workspaces/") || p === "/api/nodes/pair/claim" || p === "/api/rooms/passes/redeem" || p === "/api/my/fleet" || p === "/api/my/fleet/checkin") {
     const wsSwarmRes = await handleWorkspaceSwarmsRoute(req, env, url, ctx, {
       json, errorResponse, run, one, all,
-      sessionUser, tokenUser, rateLimit, newId, nowIso, isSiteAdmin,
+      sessionUser, tokenUser, rateLimit, newId, nowIso, isSiteAdmin, projectBySlug,
       runPublicSearch: async (query, opts = {}) => {
         const subReq = new Request(`${url.origin}/api/search`, {
           method: "POST",
@@ -15090,10 +16020,36 @@ Policy: ${origin}/terms.html
     });
     if (wsSwarmRes) return wsSwarmRes;
   }
+  if (p === "/api/connectors/presets" || p.startsWith("/api/workspaces/")) {
+    const wsConnectRes = await handleWorkspaceConnectRoute(req, env, url, ctx, {
+      json, errorResponse, run, one, all,
+      sessionUser, tokenUser, newId, nowIso, isSiteAdmin, fetchImpl: fetch,
+    });
+    if (wsConnectRes) return wsConnectRes;
+    const wsConnRes = await handleWorkspaceConnectorsRoute(req, env, url, ctx, {
+      json, errorResponse, run, one, all,
+      sessionUser, tokenUser, newId, nowIso, isSiteAdmin, fetchImpl: fetch,
+    });
+    if (wsConnRes) return wsConnRes;
+  }
+  if (p.startsWith("/api/workspaces/") || p.startsWith("/api/projects/")) {
+    const wsFilesRes = await handleWorkspaceFilesRoute(req, env, url, ctx, {
+      json, errorResponse, run, one, all,
+      sessionUser, tokenUser, newId, nowIso, isSiteAdmin,
+    });
+    if (wsFilesRes) return wsFilesRes;
+  }
+  if (p.startsWith("/api/workspaces/")) {
+    const wsDecRes = await handleWorkspaceDecisionsRoute(req, env, url, ctx, {
+      json, errorResponse, run, one, all,
+      sessionUser, tokenUser, newId, nowIso, isSiteAdmin,
+    });
+    if (wsDecRes) return wsDecRes;
+  }
   if (p.startsWith("/api/workspaces/")) {
     const wsCtrlRes = await handleWorkspaceControlRoute(req, env, url, ctx, {
       json, errorResponse, run, one, all,
-      sessionUser, tokenUser, rateLimit, newId, nowIso, isSiteAdmin,
+      sessionUser, tokenUser, rateLimit, newId, nowIso, isSiteAdmin, projectBySlug,
       fetchViaVpcOrPublic,
       getAitheriumBearer: async (reqObj, userObj) => {
         const direct = extractAitheriumBearer(reqObj);
@@ -15138,6 +16094,18 @@ Policy: ${origin}/terms.html
     return seoRoute(req, env, url);
   }
   if ((p.startsWith("/u/") || p.startsWith("/s/") || p.startsWith("/w/") || p.startsWith("/h/") || p.startsWith("/t/")) && (m === "GET" || m === "HEAD")) {
+    if (url.searchParams.get("embed") === "1" && (p.startsWith("/s/") || p.startsWith("/w/") || p.startsWith("/h/"))) {
+      const assetReqHeaders = new Headers(req.headers);
+      assetReqHeaders.delete("if-none-match");
+      assetReqHeaders.delete("if-modified-since");
+      const indexRes = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin).toString(), { method: "GET", headers: assetReqHeaders }));
+      if (indexRes && indexRes.ok) {
+        const headers = new Headers(indexRes.headers);
+        headers.set("content-type", "text/html; charset=utf-8");
+        headers.set("cache-control", "no-store");
+        return new Response(m === "HEAD" ? null : indexRes.body, { status: 200, headers });
+      }
+    }
     const og = await renderOgPermalink(env, url, socialDeps);
     if (og) return og;
   }
@@ -15162,15 +16130,115 @@ Policy: ${origin}/terms.html
     return json(buildGenesisManifest(appOrigin(env) || url.origin));
   }
   if (p.startsWith("/ws/channels/")) return wsUpgrade(req, env, url);
+  if (p === "/api/loras" && (m === "GET" || m === "HEAD")) {
+    return json({
+      ok: true,
+      spine_default: String((env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b"),
+      supports_aithercore_swap: true,
+      hotload_endpoint: "awzeal-d :8126 POST /lora-adapters (awseal-verified, up to 16 dynamic LoRAs)",
+      loras: DYNAMIC_LORAS,
+    });
+  }
+  if (p === "/api/templates" && (m === "GET" || m === "HEAD")) {
+    try {
+      if (env && env.DB) {
+        await env.DB.prepare(
+          "CREATE TABLE IF NOT EXISTS chat_templates (" +
+          "id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'custom', " +
+          "icon TEXT NOT NULL DEFAULT '🧩', lora TEXT NOT NULL DEFAULT 'decision', " +
+          "base_model TEXT NOT NULL DEFAULT 'aitherzeal-35b', temperature REAL NOT NULL DEFAULT 0.25, " +
+          "max_tokens INTEGER NOT NULL DEFAULT 1400, description TEXT NOT NULL DEFAULT '', " +
+          "output_sections_json TEXT NOT NULL DEFAULT '[]', system_template TEXT NOT NULL, " +
+          "updated_by TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL)"
+        ).run();
+      }
+    } catch {}
+    const templates = await loadDynamicTemplates(env && env.DB);
+    return json({
+      ok: true,
+      dynamic_storage: Boolean(env && env.DB),
+      count: templates.length,
+      templates,
+      loras: DYNAMIC_LORAS,
+    });
+  }
+  if (p === "/api/templates" && m === "POST") {
+    const authErr = await requireComputeAuth(req, env, "Dynamic Chat Templates");
+    if (authErr) return authErr;
+    const raw = await req.text();
+    if (raw.length > 32768) return errorResponse(413, "too_large", "Template too large");
+    let tb = null;
+    try { tb = JSON.parse(raw); } catch { return errorResponse(400, "invalid_json", "Expected JSON object"); }
+    const id = String((tb && tb.id) || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_").slice(0, 64);
+    const name = String((tb && tb.name) || "").trim().slice(0, 96);
+    const systemTemplate = String((tb && tb.system_template) || "").trim().slice(0, 4000);
+    if (!id || !name || !systemTemplate) return errorResponse(400, "invalid_template", "Required: id, name, system_template");
+    const category = String((tb && tb.category) || "custom").trim().slice(0, 32);
+    const icon = String((tb && tb.icon) || "🧩").trim().slice(0, 8);
+    const lora = String((tb && tb.lora) || "decision").trim().toLowerCase().slice(0, 48);
+    const baseModel = String((tb && tb.base_model) || "aitherzeal-35b").trim().slice(0, 64);
+    const temperature = Math.max(0, Math.min(1.2, Number((tb && tb.temperature) ?? 0.25) || 0.25));
+    const maxTokens = Math.max(128, Math.min(4096, Number((tb && tb.max_tokens) ?? 1400) || 1400));
+    const description = String((tb && tb.description) || "").trim().slice(0, 240);
+    const sections = Array.isArray(tb && tb.output_sections) ? tb.output_sections.map((s) => String(s).trim().slice(0, 160)).filter(Boolean).slice(0, 12) : [];
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (env && env.DB) {
+      await env.DB.prepare(
+        "CREATE TABLE IF NOT EXISTS chat_templates (" +
+        "id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'custom', " +
+        "icon TEXT NOT NULL DEFAULT '🧩', lora TEXT NOT NULL DEFAULT 'decision', " +
+        "base_model TEXT NOT NULL DEFAULT 'aitherzeal-35b', temperature REAL NOT NULL DEFAULT 0.25, " +
+        "max_tokens INTEGER NOT NULL DEFAULT 1400, description TEXT NOT NULL DEFAULT '', " +
+        "output_sections_json TEXT NOT NULL DEFAULT '[]', system_template TEXT NOT NULL, " +
+        "updated_by TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL)"
+      ).run();
+      await env.DB.prepare(
+        "INSERT OR REPLACE INTO chat_templates " +
+        "(id, name, category, icon, lora, base_model, temperature, max_tokens, description, output_sections_json, system_template, updated_by, updated_at) " +
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).bind(id, name, category, icon, lora, baseModel, temperature, maxTokens, description, JSON.stringify(sections), systemTemplate, "openaw", nowSec).run();
+    }
+    return json({ ok: true, stored: Boolean(env && env.DB), template: { id, name, category, icon, lora, base_model: baseModel, temperature, max_tokens: maxTokens, description, output_sections: sections, system_template: systemTemplate, source: "d1-dynamic", updated_at: nowSec } }, 201);
+  }
+  if (p.startsWith("/api/wm/")) {
+    const wmRes = await handleWorldModelRoute(req, env, ctx, url, {
+      json,
+      errorResponse,
+      clientIp,
+      sessionUser,
+      tokenUser,
+      isSiteAdmin,
+      rateLimit,
+      appOrigin,
+    });
+    if (wmRes) return wmRes;
+  }
   if (p === "/api/intel/swarm" && m === "POST") {
-    return handleIntelSwarmRoute(req, env, ctx, url, {
+    const t0 = Date.now();
+    const swRes = await handleIntelSwarmRoute(req, env, ctx, url, {
       json,
       errorResponse,
       requireComputeAuth,
       runSovereignFleetChat,
+      resolveDynamicTemplate,
+      resolveSovereignModelWithLora,
+      renderTemplateSystemPrompt,
     });
+    const swOk = swRes && swRes.status < 400;
+    const swOut = swRes && swRes.status === 401 ? "quota_hit" : (swOk ? "ok" : "error");
+    recordServerSearchTransition(env, ctx, req, {
+      mode: "swarm",
+      outcome: swOut,
+      latency_ms: Date.now() - t0,
+      ip: clientIp(req),
+    });
+    return swRes;
+  }
+  if ((p === "/api/search" || p === "/api/ask" || p === "/api/research") && m === "OPTIONS") {
+    return new Response(null, { status: 204, headers: getOpenAwAiCorsHeaders(req, env) });
   }
   if (p === "/api/search" && m === "POST") {
+    const t0 = Date.now();
     const authErr = await requireComputeAuth(req, env, "AitherSearch");
     if (authErr) {
       // Allow up to 5 free guest asks per IP per day before requiring sign-up
@@ -15182,7 +16250,15 @@ Policy: ${origin}/terms.html
         const row = await one(env, "SELECT count FROM guest_ask_quota WHERE ip_day = ?", key);
         const used = Number((row && row.count) || 0);
         if (used >= 5) {
-          return errorResponse(401, "guest_trial_exhausted", "Create a free account to keep going — we saved your question.");
+          recordServerSearchTransition(env, ctx, req, {
+            mode: "ask",
+            authenticated: false,
+            outcome: "quota_hit",
+            depth: 3,
+            latency_ms: Date.now() - t0,
+            ip,
+          });
+          return withAiCors(req, env, errorResponse(401, "guest_trial_exhausted", "Create a free account to keep going — we saved your question."));
         }
         await run(
           env,
@@ -15194,9 +16270,237 @@ Policy: ${origin}/terms.html
         // If D1 quota table unavailable in minimal test fixture, fall back cleanly to allowing the guest search
       }
     }
-    return handlePublicSearch(req, env, url, fetch, ctx);
+    const searchRes = await handlePublicSearch(req, env, url, fetch, ctx);
+    recordServerSearchTransition(env, ctx, req, {
+      mode: "ask",
+      authenticated: !authErr,
+      outcome: searchRes && searchRes.status < 400 ? "ok" : "error",
+      latency_ms: Date.now() - t0,
+      ip: clientIp(req),
+    });
+    return withAiCors(req, env, searchRes);
+  }
+  if (p === "/api/ask" && m === "POST") {
+    const askT0 = Date.now();
+    const origin = req.headers.get("origin");
+    const expected = appOrigin(env);
+    const site = req.headers.get("sec-fetch-site");
+    if (origin) {
+      if (origin !== url.origin && (!expected || origin !== expected) && !isAllowedAiOrigin(origin, env)) {
+        return withAiCors(req, env, errorResponse(403, "bad_origin", "Cross-site ask requests are refused"));
+      }
+    } else if (site && site !== "same-origin") {
+      return withAiCors(req, env, errorResponse(403, "bad_origin", "Cross-site ask requests are refused"));
+    } else if (!site) {
+      return withAiCors(req, env, errorResponse(403, "bad_origin", "Missing Origin header"));
+    }
+    const ct = (req.headers.get("content-type") || "").toLowerCase();
+    if (!ct.startsWith("application/json")) {
+      return withAiCors(req, env, errorResponse(415, "bad_content_type", "Send Content-Type: application/json"));
+    }
+    const bodyText = await req.text();
+    if (new TextEncoder().encode(bodyText).length > MAX_SEARCH_BODY) {
+      return withAiCors(req, env, errorResponse(413, "too_large", `Request body too large (max ${MAX_SEARCH_BODY} bytes)`));
+    }
+    let askBody = null;
+    try { askBody = JSON.parse(bodyText); } catch {}
+    const prompt = String((askBody && (askBody.prompt || askBody.query || askBody.question)) || "").trim();
+    if (!prompt) {
+      return withAiCors(req, env, errorResponse(400, "missing_prompt", "Required: prompt or query"));
+    }
+    const authErr = await requireComputeAuth(req, env, "openAW Ask");
+    if (authErr) {
+      try {
+        await run(env, "CREATE TABLE IF NOT EXISTS guest_ask_quota (ip_day TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0, updated_at TEXT)");
+        const ip = String(clientIp(req) || "unknown").slice(0, 64);
+        const day = nowIso().slice(0, 10);
+        const key = `${ip}:${day}`;
+        const row = await one(env, "SELECT count FROM guest_ask_quota WHERE ip_day = ?", key);
+        const used = Number((row && row.count) || 0);
+        if (used >= 5) {
+          recordServerSearchTransition(env, ctx, req, {
+            prompt,
+            mode: "ask",
+            authenticated: false,
+            outcome: "quota_hit",
+            depth: 3,
+            latency_ms: Date.now() - askT0,
+            ip,
+          });
+          return withAiCors(req, env, errorResponse(401, "guest_trial_exhausted", "Create a free account to keep going — we saved your question."));
+        }
+        await run(
+          env,
+          "INSERT INTO guest_ask_quota (ip_day, count, updated_at) VALUES (?, 1, ?) ON CONFLICT(ip_day) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at",
+          key,
+          nowIso()
+        );
+      } catch (_) {}
+    }
+    const needWebSearch = Boolean(askBody && askBody.needWebSearch) || /\b(latest|today|this week|current|news|breakthrough|update|recent|price|compare|weather|stock|version|release|2025|2026|2027|search|lookup|digest|brief|headline|trending)\b/i.test(prompt);
+    const currentSpec = askBody && askBody.currentSpec !== undefined ? askBody.currentSpec : null;
+    const rawSearchQuery = String((askBody && (askBody.search_query || askBody.searchQuery)) || "").trim();
+    const cleanedSearchTopic = (rawSearchQuery || prompt)
+      .replace(/^(?:summarize|compare|provide|give|recommend|answer|create|find|search|check)\b[^:]{0,90}:\s*/i, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 220) || prompt.slice(0, 220);
+    let sources = [];
+    let searchAnswer = "";
+    if (needWebSearch) {
+      const fwdIp = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for") || "";
+      const runInternalWebSearch = async (qStr, synthFlag) => {
+        const subHdrs = {
+          "content-type": "application/json",
+          accept: "application/json",
+          origin: url.origin,
+          "x-openaw-csrf": "1"
+        };
+        if (fwdIp) subHdrs["cf-connecting-ip"] = fwdIp;
+        const subReq = new Request(`${url.origin}/api/search`, {
+          method: "POST",
+          headers: subHdrs,
+          body: JSON.stringify({ query: qStr, max_results: 6, synthesize: synthFlag })
+        });
+        const subRes = await handlePublicSearch(subReq, env, new URL(`${url.origin}/api/search`), fetch, ctx);
+        if (subRes && subRes.ok) return subRes.json().catch(() => null);
+        return null;
+      };
+      try {
+        let sd = await runInternalWebSearch(cleanedSearchTopic, true);
+        if (!sd || (!(Array.isArray(sd.results) && sd.results.length) && !(Array.isArray(sd.sources) && sd.sources.length))) {
+          const shortQ = cleanedSearchTopic.split(/\s+/).slice(0, 8).join(" ");
+          if (shortQ && shortQ !== cleanedSearchTopic) {
+            sd = await runInternalWebSearch(shortQ, true) || sd;
+          }
+        }
+        if (sd) {
+          sources = Array.isArray(sd.results) ? sd.results : (Array.isArray(sd.sources) ? sd.sources : []);
+          searchAnswer = String(sd.answer || sd.synthesis || "").trim();
+        }
+      } catch {}
+    }
+    let answerText = searchAnswer;
+    let engineUsed = searchAnswer ? "aithersearch" : "openaw-edge";
+    let parsedSpec = null;
+    let byoLanes = [];
+    let byoContextBlock = "";
+    let byoLlmTarget = null;
+    let byoEphemeralMap = {};
+    if (!authErr && askBody && askBody.use_byo_connectors !== false && askBody.workspace_slug) {
+      try {
+        const askUser = (await sessionUser(req, env)) || (await tokenUser(req, env));
+        const wsSlugClean = String(askBody.workspace_slug || "").trim().toLowerCase();
+        if (askUser && askUser.id && wsSlugClean) {
+          const proj = await one(env, "SELECT id FROM projects WHERE LOWER(slug) = ?", wsSlugClean).catch(() => null);
+          if (proj && proj.id) {
+            const mem = await one(env, "SELECT role FROM memberships WHERE project_id = ? AND user_id = ? AND banned_at IS NULL", proj.id, askUser.id).catch(() => null);
+            if (mem || isSiteAdmin(askUser, env)) {
+              byoEphemeralMap = (askBody.ephemeral_secrets && typeof askBody.ephemeral_secrets === "object") ? askBody.ephemeral_secrets : {};
+              const byoCtx = await gatherWorkspaceConnectorContext(env, `ws_proj_${proj.id}`, prompt, {
+                fetchImpl: fetch,
+                connectorIds: Array.isArray(askBody.connector_ids) ? askBody.connector_ids : null,
+                ephemeralSecrets: byoEphemeralMap,
+              });
+              byoLanes = byoCtx.lanes || [];
+              byoContextBlock = byoCtx.context_block || "";
+              byoLlmTarget = byoCtx.byo_llm || null;
+              if (askBody.byo_llm_id && byoLlmTarget && byoLlmTarget.id !== askBody.byo_llm_id) {
+                const picked = await one(env, "SELECT * FROM workspace_byo_connectors WHERE id = ? AND workspace_id = ? AND kind = 'llm' AND enabled = 1", String(askBody.byo_llm_id), `ws_proj_${proj.id}`).catch(() => null);
+                if (picked) byoLlmTarget = picked;
+              }
+              if (Array.isArray(byoCtx.citations) && byoCtx.citations.length) {
+                sources = [...byoCtx.citations, ...sources];
+                // Force re-synthesis grounded in user's private KB / MCP / DB tools
+                answerText = "";
+              }
+              if (byoLlmTarget && askBody.byo_llm_id) {
+                answerText = "";
+              }
+            }
+          }
+        }
+      } catch {}
+    }
+    const contextNote = (sources.length
+      ? ("\n\nLive sources:\n" + sources.slice(0, 6).map((r, i) => `[${r.tag || (i + 1)}] ${cleanSnippetText(r.title || r.url || "", 120)} (${r.url || r.provider || ""})\n${cleanSnippetText(r.snippet || "", 260)}`).join("\n\n"))
+      : "") + byoContextBlock;
+    if (!answerText || currentSpec) {
+      const sysAsk = currentSpec
+        ? "You are openAW's AI synthesizer inside UprizeOS. Update or generate a concise summary and, when structured UI is helpful, include clean concise text alongside updated items or JSON."
+        : "You are openAW's AI super agent harness. Reply clearly and concisely using any connected user tools, knowledge bases, databases, and web sources, citing tags like [KB-1], [MCP-1], [DB-1], [1].";
+      const userAsk = prompt + (currentSpec ? `\n\nCurrent UI spec:\n${JSON.stringify(currentSpec).slice(0, 3000)}` : "") + contextNote;
+      if (byoLlmTarget) {
+        try {
+          const byoAns = await runByoLlmChat(env, byoLlmTarget, sysAsk, userAsk, {
+            maxTokens: 900,
+            temperature: 0.3,
+            fetchImpl: fetch,
+            ephemeralSecret: String(byoEphemeralMap[byoLlmTarget.id] || ""),
+          });
+          if (byoAns && byoAns.answer) {
+            answerText = byoAns.answer;
+            engineUsed = byoAns.engine;
+            byoLanes.push({
+              lane: `byo_llm_${byoLlmTarget.id.slice(-6)}`,
+              connector_id: byoLlmTarget.id,
+              kind: "llm",
+              label: `LLM · ${byoLlmTarget.name}`,
+              status: "done",
+              summary: byoAns.engine,
+            });
+          }
+        } catch {}
+      }
+      if (!answerText) {
+        const sov = await runSovereignFleetChat(env, sysAsk, userAsk, { maxTokens: 700, temperature: 0.3, timeoutMs: 12e3, fetchImpl: fetch });
+        if (sov && sov.answer) {
+          answerText = sov.answer;
+          engineUsed = sov.engine || "sovereign:aitherzeal-35b";
+        } else {
+          const cfAi = await runWorkersAiChat(env, sysAsk, userAsk, { maxTokens: 600, temperature: 0.3 });
+          if (cfAi && cfAi.answer) {
+            answerText = cfAi.answer;
+            engineUsed = cfAi.engine;
+          } else if (!answerText) {
+            const conv = await edgeConversationalAnswer(prompt, env, fetch);
+            answerText = (conv && conv.answer) || "";
+            engineUsed = (conv && conv.engine) || engineUsed;
+          }
+        }
+      }
+    }
+    const items = sources.slice(0, 6).map((r) => ({
+      title: cleanSnippetText(r.title || r.url || "Source", 160),
+      url: r.url || "",
+      summary: cleanSnippetText(r.snippet || "", 280)
+    }));
+    const citations = sources.map((r) => r.url).filter(Boolean);
+    const askOutcome = String(answerText || "").trim().length >= 24 ? "ok" : "thin";
+    const askMode = (askBody && typeof askBody.mode === "string") ? askBody.mode : "ask";
+    recordServerSearchTransition(env, ctx, req, {
+      prompt,
+      mode: askMode,
+      authenticated: !authErr,
+      outcome: askOutcome,
+      depth: Number((askBody && askBody.depth) || 1),
+      latency_ms: Date.now() - askT0,
+      ip: clientIp(req),
+    });
+    return withAiCors(req, env, json({
+      ok: true,
+      text: answerText,
+      answer: answerText,
+      sources,
+      citations,
+      items,
+      spec: parsedSpec,
+      engine: engineUsed,
+      byo_lanes: byoLanes
+    }, 200));
   }
   if (p === "/api/research" && m === "POST") {
+    const resT0 = Date.now();
     const authErr = await requireComputeAuth(req, env, "Deep Research");
     if (authErr) {
       try {
@@ -15207,7 +16511,15 @@ Policy: ${origin}/terms.html
         const row = await one(env, "SELECT count FROM guest_ask_quota WHERE ip_day = ?", key);
         const used = Number((row && row.count) || 0);
         if (used >= 5) {
-          return errorResponse(401, "guest_trial_exhausted", "Create a free account to keep going — we saved your question.");
+          recordServerSearchTransition(env, ctx, req, {
+            mode: "research",
+            authenticated: false,
+            outcome: "quota_hit",
+            depth: 3,
+            latency_ms: Date.now() - resT0,
+            ip,
+          });
+          return withAiCors(req, env, errorResponse(401, "guest_trial_exhausted", "Create a free account to keep going — we saved your question."));
         }
         await run(
           env,
@@ -15217,7 +16529,15 @@ Policy: ${origin}/terms.html
         );
       } catch (_) {}
     }
-    return handlePublicResearch(req, env, url, fetch, ctx);
+    const resOut = await handlePublicResearch(req, env, url, fetch, ctx);
+    recordServerSearchTransition(env, ctx, req, {
+      mode: "research",
+      authenticated: !authErr,
+      outcome: resOut && resOut.status < 400 ? "ok" : "error",
+      latency_ms: Date.now() - resT0,
+      ip: clientIp(req),
+    });
+    return withAiCors(req, env, resOut);
   }
   if (p === "/api/exa" || p.startsWith("/api/exa/")) {
     const exaRes = await handleExaRoute(req, env, ctx, url, {
@@ -15489,6 +16809,39 @@ async function handleUniverseHealth(env) {
     });
     if (nexusRes) return nexusRes;
   }
+  if (isSensePath(p)) {
+    const senseRes = await handleSenseRoute(req, env, ctx, url, {
+      json,
+      errorResponse,
+      readJson,
+      sessionUser,
+      tokenUser,
+      appOrigin
+    });
+    if (senseRes) return senseRes;
+  }
+  if (isChatServicePath(p)) {
+    const chatSvcRes = await handleChatServiceRoute(req, env, ctx, url, {
+      json,
+      errorResponse,
+      readJson,
+      sessionUser,
+      tokenUser,
+      appOrigin
+    });
+    if (chatSvcRes) return chatSvcRes;
+  }
+  if (isAeonPath(p)) {
+    const aeonRes = await handleAeonRoute(req, env, ctx, url, {
+      json,
+      errorResponse,
+      readJson,
+      sessionUser,
+      tokenUser,
+      appOrigin
+    });
+    if (aeonRes) return aeonRes;
+  }
   if (p === "/api/wallet" || p.startsWith("/api/wallet/")) {
     return movedToAitherium("https://aionyn.com/", "Wallet & Credits");
   }
@@ -15507,10 +16860,26 @@ async function handleUniverseHealth(env) {
   if (p === "/api/taxdesk" || p.startsWith("/api/taxdesk/")) {
     return movedToAitherium("https://shop.aitherium.com/store", "TaxDesk");
   }
-  if (p === "/integrations/gidora/webhook") return handleApi(req, env, ctx, url);
+  if (p === "/integrations/gidora/webhook" || p === "/integrations/servidora/webhook" || p === "/integrations/sophidora/webhook") return handleApi(req, env, ctx, url);
   if (p.startsWith("/api/")) return handleApi(req, env, ctx, url);
   if (p.startsWith("/auth/") || p.startsWith("/webhooks/")) return errorResponse(404, "not_found", "Not found");
-  return env.ASSETS.fetch(req);
+  const assetRes = await env.ASSETS.fetch(req);
+  if (assetRes && assetRes.status === 404 && (m === "GET" || m === "HEAD")) {
+    const hasStaticExt = /\.(?:js|mjs|css|png|jpg|jpeg|webp|gif|svg|ico|woff2?|ttf|wasm|erofs|json|xml|txt|map|webmanifest)$/i.test(p);
+    const accept = String(req.headers.get("accept") || "").toLowerCase();
+    if (!hasStaticExt && (!accept || accept.includes("text/html") || accept.includes("*/*"))) {
+      return notFound(env);
+    }
+  }
+  if (assetRes && assetRes.ok && (m === "GET" || m === "HEAD")) {
+    const ver = String(url.searchParams.get("v") || "").trim();
+    if (/^[a-f0-9]{6,16}$/i.test(ver) && /\.(?:js|mjs|css|svg|png|webp|jpg|jpeg|woff2?|ttf)$/i.test(p)) {
+      const ch = new Headers(assetRes.headers);
+      ch.set("cache-control", "public, max-age=31536000, immutable");
+      return new Response(m === "HEAD" ? null : assetRes.body, { status: assetRes.status, statusText: assetRes.statusText, headers: ch });
+    }
+  }
+  return assetRes;
 }
 __name(route, "route");
 var worker_default = {
@@ -15521,16 +16890,27 @@ var worker_default = {
       if (/^plutus-[a-z0-9-]+\./i.test(String(reqUrl.hostname || ""))) {
         return withSecurity(Response.redirect("https://plutus.aitherium.com/", 301), env);
       }
+      // Cross-origin isolated Linux 7 WASM runtime (/linux), /unkernel/* (incl. R2 awnix-browser.erofs),
+      // and /workers/* awzeal WebGPU/WASM worker proxy.
+      // Returned before route()/withSecurity() so COOP/COEP/CORP & zero X-Frame-Options stay intact.
+      const unkernelRes = await handleUnkernelEdgeRoute(req, env, reqUrl);
+      if (unkernelRes) return unkernelRes;
+      if (isWorkersEdgePath(reqUrl.pathname)) {
+        return handleWorkersProxy(req, env, reqUrl);
+      }
       let rawRes = await route(req, env, ctx);
       if (reqUrl.searchParams.get("embed") === "1" && rawRes && (rawRes.headers.get("content-type") || "").toLowerCase().includes("text/html")) {
         const eh = new Headers(rawRes.headers);
         eh.delete("x-frame-options");
+        if (!eh.has("cross-origin-embedder-policy")) {
+          eh.set("cross-origin-embedder-policy", "credentialless");
+        }
         eh.set("cross-origin-resource-policy", "cross-origin");
         eh.set("cross-origin-opener-policy", "unsafe-none");
         const baseCsp = String(eh.get("content-security-policy") || CSP);
         eh.set(
           "content-security-policy",
-          baseCsp.replace(/frame-ancestors\s+[^;]+/i, "frame-ancestors 'self' https://www.openaw.org https://openaw.org https://studio.aitherium.com https://aitherium.com https://*.aitherium.com chrome-extension:")
+          baseCsp.replace(/frame-ancestors\s+[^;]+/i, "frame-ancestors 'self' https://www.openaw.org https://openaw.org https://studio.aitherium.com https://aitherium.com https://uprize.aitherium.com https://*.aitherium.com chrome-extension:")
         );
         rawRes = new Response(rawRes.body, { status: rawRes.status, statusText: rawRes.statusText, headers: eh });
       }

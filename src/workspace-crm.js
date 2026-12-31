@@ -396,24 +396,24 @@ function buildDealEmbed(deal, binding) {
   };
 }
 
-function canLead({ user, membership, project, can, isSiteAdmin }) {
+function canLead({ user, membership, project, can, isSiteAdmin, env }) {
   if (!user || user.banned_at) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
-  if (typeof can === "function" && can("lead", { user, membership, project })) return true;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
+  if (typeof can === "function" && can("lead", { user, membership, project, env })) return true;
   return Boolean(membership && !membership.banned_at && ["owner", "lead"].includes(membership.role));
 }
 
-function canContributeDeal({ user, membership, project, can, isSiteAdmin }) {
+function canContributeDeal({ user, membership, project, can, isSiteAdmin, env }) {
   if (!user || user.banned_at) return false;
-  if (canLead({ user, membership, project, can, isSiteAdmin })) return true;
+  if (canLead({ user, membership, project, can, isSiteAdmin, env })) return true;
   return Boolean(membership && !membership.banned_at && ["contributor", "lead", "owner"].includes(membership.role));
 }
 
-function canMemberReadDeal({ user, membership, project, can, isSiteAdmin }) {
+function canMemberReadDeal({ user, membership, project, can, isSiteAdmin, env }) {
   if (!user || user.banned_at) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
   if (membership && !membership.banned_at) return true;
-  return Boolean(typeof can === "function" && can("lead", { user, membership, project }));
+  return Boolean(typeof can === "function" && can("lead", { user, membership, project, env }));
 }
 
 // ── Shared Channel, Broadcast & Private Client Space Helpers ──────────────
@@ -784,7 +784,7 @@ export function createCrmRoutes(deps) {
     ["GET", /^\/api\/projects\/([\w-]+)\/integrations\/salescompel$/, async ({ env, user }, slug) => {
       if (!user) fail(401, "sign_in_required", "Sign in to view SalesCompel integration settings");
       const { project, membership } = await requireProjectRead(env, user, slug);
-      if (!canLead({ user, membership, project, can, isSiteAdmin })) {
+      if (!canLead({ user, membership, project, can, isSiteAdmin, env })) {
         denyFn("Only Space leads or owners can manage SalesCompel CRM integration");
       }
       await ensureCrmTables(env);
@@ -803,7 +803,7 @@ export function createCrmRoutes(deps) {
     ["PUT", /^\/api\/projects\/([\w-]+)\/integrations\/salescompel$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "sign_in_required", "Sign in to configure SalesCompel integration");
       const { project, membership } = await requireProjectRead(env, user, slug);
-      if (!canLead({ user, membership, project, can, isSiteAdmin })) {
+      if (!canLead({ user, membership, project, can, isSiteAdmin, env })) {
         denyFn("Only Space leads or owners can configure SalesCompel CRM integration");
       }
       await ensureCrmTables(env);
@@ -1098,7 +1098,7 @@ export function createCrmRoutes(deps) {
     ["GET", /^\/api\/projects\/([\w-]+)\/crm\/deals$/, async ({ env, user, url }, slug) => {
       const { project, membership } = await requireProjectRead(env, user, slug);
       if (!user) fail(401, "sign_in_required", "Sign in to view Space CRM deals");
-      if (!canMemberReadDeal({ user, membership, project, can, isSiteAdmin })) {
+      if (!canMemberReadDeal({ user, membership, project, can, isSiteAdmin, env })) {
         denyFn("Join this Space to view CRM deals");
       }
       await ensureCrmTables(env);
@@ -1159,7 +1159,7 @@ export function createCrmRoutes(deps) {
     ["POST", /^\/api\/projects\/([\w-]+)\/crm\/deals$/, async ({ req, env, ctx, user }, slug) => {
       if (!user) fail(401, "sign_in_required", "Sign in to create or update CRM deals");
       const { project, membership } = await requireProjectRead(env, user, slug);
-      if (!canContributeDeal({ user, membership, project, can, isSiteAdmin })) {
+      if (!canContributeDeal({ user, membership, project, can, isSiteAdmin, env })) {
         denyFn("Only Space contributors, leads, or owners can create CRM deals");
       }
       await ensureCrmTables(env);
@@ -1306,7 +1306,7 @@ export function createCrmRoutes(deps) {
     ["PATCH", /^\/api\/projects\/([\w-]+)\/crm\/deals\/([\w.:-]+)$/, async ({ req, env, ctx, user }, slug, dealIdParam) => {
       if (!user) fail(401, "sign_in_required", "Sign in to update CRM deals");
       const { project, membership } = await requireProjectRead(env, user, slug);
-      if (!canLead({ user, membership, project, can, isSiteAdmin })) {
+      if (!canLead({ user, membership, project, can, isSiteAdmin, env })) {
         denyFn("Only Space leads or owners can advance CRM deal stages");
       }
       await ensureCrmTables(env);

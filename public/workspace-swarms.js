@@ -144,7 +144,7 @@
       ".wss-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}",
       ".wss-between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}",
       ".wss-badge{font:600 11px var(--mono);padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--sheet);color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:5px}",
-      ".wss-badge-ok{color:#34D399;border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.10)}",
+      ".wss-badge-ok{color:var(--accent,#38BDF8);border-color:var(--accent-line,rgba(56,189,248,.42));background:var(--accent-soft,rgba(56,189,248,.14))}",
       ".wss-badge-warn{color:#FBBF24;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.10)}",
       ".wss-badge-err{color:#FCA5A5;border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.12)}",
       ".wss-badge-obs{color:var(--accent);border-color:var(--line);background:var(--accent-soft,color-mix(in srgb,var(--accent) 12%,transparent))}",
@@ -921,6 +921,78 @@
         }
       }
 
+      function stopLocalRoomMedia() {
+        try {
+          if (st.rtc && st.rtc.pollTimer) { clearInterval(st.rtc.pollTimer); st.rtc.pollTimer = null; }
+          if (st.rtc && st.rtc.pc) { try { st.rtc.pc.close(); } catch (_) {} st.rtc.pc = null; }
+          if (st.rtc) { st.rtc.active = false; st.rtc.connecting = false; st.rtc.remotePeers = {}; }
+        } catch (_) {}
+        if (st.localCamStream) {
+          try { st.localCamStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+          st.localCamStream = null;
+        }
+        if (st.localScreenStream) {
+          try { st.localScreenStream.getTracks().forEach(function (t) { t.stop(); }); } catch (_) {}
+          st.localScreenStream = null;
+        }
+      }
+
+      async function leaveRoomNow(roomObj) {
+        if (!roomObj || !roomObj.id || st.busy) return;
+        st.busy = true;
+        render();
+        try {
+          stopLocalRoomMedia();
+          await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/rooms/" + encodeURIComponent(roomObj.id) + "/leave", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          notify("Left '" + roomObj.title + "'.", false);
+          try { window.dispatchEvent(new CustomEvent("openaw:rooms-changed", { detail: { slug: slug, roomId: roomObj.id, action: "leave" } })); } catch (_) {}
+          if (opts && typeof opts.onLeaveRoom === "function") {
+            opts.onLeaveRoom(roomObj, "leave");
+            return;
+          }
+          await load();
+        } catch (err) {
+          notify(err.message || "Could not leave room.", true);
+        } finally {
+          st.busy = false;
+          render();
+        }
+      }
+
+      async function closeRoomNow(roomObj) {
+        if (!roomObj || !roomObj.id || st.busy) return;
+        if (typeof window !== "undefined" && !window.confirm("End '" + roomObj.title + "' for everyone? This closes the room and disconnects active participants.")) {
+          return;
+        }
+        st.busy = true;
+        render();
+        try {
+          stopLocalRoomMedia();
+          await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/rooms/" + encodeURIComponent(roomObj.id) + "/close", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          if (st.selectedRoomId === roomObj.id) st.selectedRoomId = "";
+          notify("Ended room '" + roomObj.title + "'.", false);
+          try { window.dispatchEvent(new CustomEvent("openaw:rooms-changed", { detail: { slug: slug, roomId: roomObj.id, action: "close" } })); } catch (_) {}
+          if (opts && typeof opts.onLeaveRoom === "function") {
+            opts.onLeaveRoom(roomObj, "close");
+            return;
+          }
+          await load();
+        } catch (err) {
+          notify(err.message || "Could not end room.", true);
+        } finally {
+          st.busy = false;
+          render();
+        }
+      }
+
       // Top Room Switcher Bar
       var topLeft = el("div", { className: "wss-row" }, [
         el("h3", { className: "wss-title", text: cur ? cur.title : (projectName + " Company Room") }),
@@ -965,6 +1037,22 @@
             render();
           },
         }, [svgIcon("calendar", 14), "Calendar" + (st.roomEvents.length ? " (" + st.roomEvents.length + ")" : "")]));
+      }
+      if (canWrite && cur) {
+        topRight.appendChild(el("button", {
+          type: "button",
+          className: "wss-btn-sec",
+          disabled: st.busy,
+          title: "Leave this room without closing it for others",
+          onClick: function () { leaveRoomNow(cur); },
+        }, ["Leave Room"]));
+        topRight.appendChild(el("button", {
+          type: "button",
+          className: "wss-btn-danger",
+          disabled: st.busy,
+          title: "End and close this room for all participants",
+          onClick: function () { closeRoomNow(cur); },
+        }, ["End Room"]));
       }
       if (canWrite) {
         topRight.appendChild(el("button", {
@@ -1313,7 +1401,7 @@
             }, [
               el("div", { className: "wss-between" }, [
                 el("strong", { text: p.title }),
-                active ? el("span", { className: "wss-badge wss-badge-ok", text: "Selected" }) : null,
+                active ? el("span", { className: "wss-badge wss-badge-obs", text: "Selected" }) : null,
               ]),
               el("span", { text: p.desc }),
             ]);
@@ -1748,9 +1836,27 @@
         onClick: function () { st.roomSecOpen = !st.roomSecOpen; render(); },
       }, [svgIcon("shield", 14), "Security & Audit", svgIcon("chevron", 13)]);
 
+      var leaveDockBtn = canWrite
+        ? el("button", {
+            type: "button",
+            className: "wss-btn-sec",
+            disabled: st.busy,
+            onClick: function () { leaveRoomNow(cur); },
+          }, ["Leave Room"])
+        : null;
+
+      var endDockBtn = canWrite
+        ? el("button", {
+            type: "button",
+            className: "wss-btn-danger",
+            disabled: st.busy,
+            onClick: function () { closeRoomNow(cur); },
+          }, ["End Room"])
+        : null;
+
       wrap.appendChild(el("div", { className: "wss-call-dock wss-sec" }, [
         el("div", { className: "wss-row" }, [callBtn, micBtn, camBtn, screenBtn]),
-        el("div", { className: "wss-row" }, [sealBtn, secToggle]),
+        el("div", { className: "wss-row" }, [sealBtn, secToggle, leaveDockBtn, endDockBtn]),
       ]));
 
       // Collapsible Security, Audit & Desktop Stream Drawer (keeps all governance power out of the main stage!)
@@ -3049,8 +3155,8 @@
 
       var hwProfiles = [
         { id: "aithercore-8b", badge: "8 GB RAM · CPU", title: "AitherCore 8B", desc: "Runs cleanly on any laptop CPU with no GPU required." },
-        { id: "bonsai-27b", badge: "16 GB RAM · 8 GB GPU", title: "Bonsai 2.5 27B", desc: "Strong local coding & tool calling on mid-range hardware." },
-        { id: "aitherzeal-35b", badge: "16 GB+ GPU · Recommended", title: "AitherZeal 35B v2", desc: "Flagship local speed and accuracy at $0 per task." },
+        { id: "bonsai2.5-27b", badge: "16 GB RAM · 8 GB GPU", title: "Bonsai 2.5 27B", desc: "Strong local coding & tool calling on mid-range hardware." },
+        { id: "aitherzeal-35b", badge: "16 GB+ GPU · Recommended", title: "AitherZeal 35B v3", desc: "Flagship local speed and accuracy at $0 per task." },
       ];
 
       var wiz = el("div", { className: "wss-wizard" }, [
@@ -3232,6 +3338,7 @@
         el("button", { type: "button", className: "wss-pill" + (st.subtab === "twins" ? " on" : ""), onClick: function () { st.subtab = "twins"; render(); } }, [svgIcon("bot", 14), "Twins & A2A (" + (data.twins || []).length + ")"]),
         el("button", { type: "button", className: "wss-pill" + (st.subtab === "rooms" ? " on" : ""), onClick: function () { st.subtab = "rooms"; render(); } }, [svgIcon("video", 14), "Company Room (" + (data.rooms || []).length + ")"]),
         el("button", { type: "button", className: "wss-pill" + (st.subtab === "nodes" ? " on" : ""), onClick: function () { st.subtab = "nodes"; render(); } }, [svgIcon("screen", 14), "My PCs (" + (data.nodes || []).length + ")"]),
+        el("button", { type: "button", className: "wss-pill" + (st.subtab === "workloads" ? " on" : ""), onClick: function () { st.subtab = "workloads"; render(); } }, [svgIcon("spark", 14), "Workloads & Routines"]),
         el("button", { type: "button", className: "wss-pill" + (st.subtab === "policy" ? " on" : ""), onClick: function () { st.subtab = "policy"; render(); } }, [svgIcon("lock", 14), "Privacy"]),
       ]));
 
@@ -3240,6 +3347,18 @@
       else if (st.subtab === "twins") root.appendChild(renderTwinsA2ATab(data));
       else if (st.subtab === "rooms") root.appendChild(renderMeetingRoomsTab(data));
       else if (st.subtab === "nodes") root.appendChild(renderNodesTab(data));
+      else if (st.subtab === "workloads") {
+        var wlHost = el("div", { className: "wss-workloads-host" });
+        if (window.OpenAWWorkloadsPanel && typeof window.OpenAWWorkloadsPanel.mount === "function") {
+          window.OpenAWWorkloadsPanel.mount(wlHost, {
+            signedIn: Boolean(opts && opts.signedIn),
+            onSignIn: opts && opts.onSignIn,
+          });
+        } else {
+          wlHost.textContent = "Loading Workloads & Routines…";
+        }
+        root.appendChild(wlHost);
+      }
       else root.appendChild(renderPolicyTab(data));
 
       container.appendChild(root);

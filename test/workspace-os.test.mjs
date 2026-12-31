@@ -421,7 +421,7 @@ test('4. vault: links/snippets, secret rejection, isolation', async () => {
     { kind: 'snippet', title: 'pw', body: 'password=hunter2' },
     { kind: 'snippet', title: 'tok', body: 'token: abcdef' },
     { kind: 'snippet', title: 'auth', body: 'Authorization: Bearer: xyz' },
-    { kind: 'snippet', title: 'key', body: '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----' },
+    { kind: 'snippet', title: 'key', body: '-----BEGIN OPENSSH PRIVATE KEY-----\nsynthetic-test-fixture\n-----END OPENSSH PRIVATE KEY-----' },
     { kind: 'snippet', title: 'gh', body: 'ghp_' + 'a'.repeat(36) },
     { kind: 'link', title: 'leak', url: 'https://x.example/?token=abc' }
   ]) {

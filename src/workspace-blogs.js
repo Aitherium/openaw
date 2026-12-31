@@ -1358,7 +1358,32 @@ function renderReaderNoticePage({ title, heading, message, backHref = "/b", back
   });
 }
 
-export async function handlePublicBlogPage(req, env, url, appOrigin) {
+export async function handlePublicBlogPage(req, env, url, appOrigin, ctx = null) {
+  const edgeCache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+  const cacheUrl = new URL(url.pathname.replace(/\/+$/, "") || "/b", url.origin);
+  const cacheReq = new Request(cacheUrl.toString(), { method: "GET" });
+  if (edgeCache && req.method === "GET") {
+    try {
+      const cached = await edgeCache.match(cacheReq);
+      if (cached) {
+        const hitHeaders = new Headers(cached.headers);
+        hitHeaders.set("x-openaw-blog-cache", "HIT");
+        return new Response(cached.body, { status: cached.status, headers: hitHeaders });
+      }
+    } catch {}
+  }
+  const res = await renderPublicBlogPageUncached(req, env, url, appOrigin);
+  if (edgeCache && req.method === "GET" && res && res.status === 200) {
+    try {
+      const toCache = res.clone();
+      const putPromise = edgeCache.put(cacheReq, toCache);
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putPromise);
+    } catch {}
+  }
+  return res;
+}
+
+async function renderPublicBlogPageUncached(req, env, url, appOrigin) {
   await ensureBlogsTables(env);
   const origin = typeof appOrigin === "function" ? appOrigin(env, url) : url.origin;
   const p = url.pathname.replace(/\/+$/, "") || "/b";

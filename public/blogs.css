@@ -6,8 +6,8 @@
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.16);
   --text: #EDEFF5;
-  --muted: rgba(237, 239, 245, 0.56);
-  --dim: rgba(237, 239, 245, 0.36);
+  --muted: rgba(237, 239, 245, 0.74);
+  --dim: rgba(237, 239, 245, 0.68);
   --cyan: #38BDF8;
   --emerald: #38D39F;
   --amber: #F5B041;
@@ -71,8 +71,8 @@ html, body {
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 999px;
-  border: 1px solid rgba(0, 229, 255, 0.35);
-  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.08);
   color: var(--cyan);
 }
 
@@ -115,11 +115,11 @@ html, body {
 .bl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .bl-btn-sm { padding: 5px 10px; font-size: 12px; }
 .bl-btn-primary {
-  background: rgba(0, 229, 255, 0.14);
-  border-color: rgba(0, 229, 255, 0.5);
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.5);
   color: #E8FDFF;
 }
-.bl-btn-primary:hover { background: rgba(0, 229, 255, 0.24); }
+.bl-btn-primary:hover { background: rgba(56, 189, 248, 0.24); }
 .bl-btn-danger {
   border-color: rgba(248, 113, 113, 0.45);
   color: var(--danger);
@@ -183,8 +183,8 @@ html, body {
 }
 .bl-tab span { margin-left: 5px; color: var(--dim); }
 .bl-tab.is-active {
-  background: rgba(0, 229, 255, 0.1);
-  border-color: rgba(0, 229, 255, 0.45);
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.45);
   color: var(--text);
 }
 .bl-tab.is-active span { color: var(--cyan); }
@@ -205,7 +205,7 @@ html, body {
   font-family: var(--mono);
   font-size: 12px;
 }
-.bl-search:focus { outline: none; border-color: rgba(0, 229, 255, 0.5); }
+.bl-search:focus { outline: none; border-color: rgba(56, 189, 248, 0.5); }
 
 .bl-banner {
   padding: 10px 14px;
@@ -254,7 +254,7 @@ html, body {
   gap: 6px;
 }
 .bl-row:hover { border-color: var(--border-strong); }
-.bl-row.is-selected { border-color: rgba(0, 229, 255, 0.55); background: #0B1218; }
+.bl-row.is-selected { border-color: rgba(56, 189, 248, 0.55); background: #0B1218; }
 
 .bl-row-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .bl-row-title { font-weight: 500; font-size: 13.5px; color: var(--text); }
@@ -277,7 +277,7 @@ html, body {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.bl-pill-eng { color: var(--cyan); border-color: rgba(0,229,255,0.35); background: rgba(0,229,255,0.08); }
+.bl-pill-eng { color: var(--cyan); border-color: rgba(56, 189, 248,0.35); background: rgba(56, 189, 248,0.08); }
 .bl-pill-jrn { color: var(--emerald); border-color: rgba(56,211,159,0.35); background: rgba(56,211,159,0.08); }
 .bl-pill-sub { color: var(--amber); border-color: rgba(245,176,65,0.35); background: rgba(245,176,65,0.08); }
 .bl-pill-st { color: var(--muted); }
@@ -360,7 +360,7 @@ html, body {
 .bl-field textarea.bl-mono, .bl-field input.bl-mono { font-family: var(--mono); font-size: 12px; }
 .bl-field input:focus, .bl-field select:focus, .bl-field textarea:focus {
   outline: none;
-  border-color: rgba(0, 229, 255, 0.55);
+  border-color: rgba(56, 189, 248, 0.55);
 }
 .bl-field-grow { flex: 1; }
 .bl-field-grow textarea { min-height: 220px; resize: vertical; }

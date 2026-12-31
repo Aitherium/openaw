@@ -2,9 +2,9 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const VALID_TABS = new Set(["notebooks", "sheets", "slides", "databases", "proposals", "graph"]);
+  const VALID_TABS = new Set(["notebooks", "sheets", "slides", "databases", "blogs", "proposals", "graph"]);
   const urlParams = new URLSearchParams(location.search || "");
-  const initialProject = (urlParams.get("project") || "aitherium").toLowerCase().replace(/[^a-z0-9-]/g, "") || "aitherium";
+  const initialProject = (urlParams.get("project") || urlParams.get("workspace") || "aitherium").toLowerCase().replace(/[^a-z0-9-]/g, "") || "aitherium";
 
   const STATE = {
     project: initialProject,
@@ -33,7 +33,15 @@
     activeDbId: null,
     activeDbCols: [],
     proposals: [],
-    propFilter: ""
+    propFilter: "",
+    blogSite: initialProject,
+    blogSites: [],
+    blogPosts: [],
+    activeBlogSlug: "",
+    blogFilter: "all",
+    blogQuery: "",
+    blogMode: "edit",
+    canManageBlog: false
   };
 
   function esc(str) {
@@ -891,6 +899,8 @@
 
     STATE.proposals = (props.ok && props.data && props.data.proposals) || [];
     renderProposals();
+
+    await loadBlogSites(STATE.project);
   }
 
   // ── Notebooks & Docs (Word Parity) ─────────────────────────────────────────
@@ -1162,8 +1172,12 @@
       return;
     }
     const b = res.data.blog;
-    showToast(`Sent "${b.title}" to Blog Studio (${b.track_label} track). Open /blogs to schedule.`);
+    showToast(`Sent "${b.title}" to Blog CMS (${b.track_label} track). Opened in Blog CMS tab.`);
     await loadWorkspace();
+    activateTab("blogs", true);
+    if (b && (b.post_slug || b.slug)) {
+      await openBlogPost(b.post_slug || b.slug);
+    }
   });
 
   // ── Sheets (Excel Parity: Multi-Tabs, Styles, Undo/Redo, TSV, SVG Charts, .xlsx) ──
@@ -2457,6 +2471,369 @@
     showToast("Row added.");
     await openDatabase(STATE.activeDbId);
   });
+
+  // ── Inline Blog CMS (Full Dual-Blog Management Inside AitherOne) ───────────
+  function updateBlogLinks() {
+    const s = encodeURIComponent(STATE.blogSite || "aitherium");
+    if ($("lnk-blog-reader")) $("lnk-blog-reader").href = `/b/${s}`;
+    if ($("lnk-blog-studio")) $("lnk-blog-studio").href = `/blogs?site=${s}`;
+  }
+
+  function setBlogMode(mode) {
+    STATE.blogMode = mode;
+    const stage = $("blog-editor-stage");
+    const prev = $("blog-preview-box");
+    const ta = $("inp-blog-md");
+    if (!stage || !prev || !ta) return;
+    stage.classList.remove("mode-edit", "mode-split", "mode-preview");
+    stage.classList.add(`mode-${mode}`);
+    document.querySelectorAll("[data-blog-mode]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.blogMode === mode);
+    });
+    if (mode === "edit") {
+      ta.hidden = false;
+      prev.hidden = true;
+    } else if (mode === "split") {
+      ta.hidden = false;
+      prev.hidden = false;
+      prev.innerHTML = renderMdPreview(ta.value);
+    } else {
+      ta.hidden = true;
+      prev.hidden = false;
+      prev.innerHTML = renderMdPreview(ta.value);
+    }
+  }
+
+  function updateBlogStats() {
+    const ta = $("inp-blog-md");
+    const el = $("blog-save-meta");
+    if (!ta || !el) return;
+    const txt = ta.value || "";
+    const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+    const mins = Math.max(1, Math.round(words / 220));
+    el.textContent = `${words} words · ~${mins} min read · site/${STATE.blogSite}`;
+  }
+
+  function resetBlogEditorForNew() {
+    STATE.activeBlogSlug = "";
+    renderBlogList();
+    if ($("blog-editor-heading")) $("blog-editor-heading").textContent = "New Blog Post";
+    if ($("blog-editor-meta")) $("blog-editor-meta").textContent = `Creating a new post in publication /b/${STATE.blogSite}`;
+    if ($("inp-blog-title")) $("inp-blog-title").value = "";
+    if ($("inp-blog-slug")) { $("inp-blog-slug").value = ""; $("inp-blog-slug").readOnly = false; }
+    if ($("sel-blog-track")) $("sel-blog-track").value = "engineering";
+    if ($("sel-blog-status")) $("sel-blog-status").value = "draft";
+    if ($("inp-blog-author")) $("inp-blog-author").value = "";
+    if ($("inp-blog-tags")) $("inp-blog-tags").value = "";
+    if ($("inp-blog-cover")) $("inp-blog-cover").value = "";
+    if ($("inp-blog-excerpt")) $("inp-blog-excerpt").value = "";
+    if ($("inp-blog-md")) $("inp-blog-md").value = "";
+    if ($("lnk-blog-post-live")) $("lnk-blog-post-live").hidden = true;
+    if ($("btn-blog-delete")) $("btn-blog-delete").hidden = true;
+    updateBlogStats();
+    if (STATE.blogMode !== "edit" && $("blog-preview-box")) $("blog-preview-box").innerHTML = "";
+    if ($("inp-blog-title")) $("inp-blog-title").focus();
+  }
+
+  async function loadBlogSites(preferredSite) {
+    const sel = $("sel-blog-site");
+    if (!sel) return;
+    const res = await apiJson("/api/blogs/sites");
+    const sites = (res.ok && res.data && Array.isArray(res.data.sites)) ? res.data.sites : [];
+    STATE.blogSites = sites;
+    if (sites.length) {
+      sel.innerHTML = sites
+        .map((s) => `<option value="${esc(s.slug)}">${esc(s.name || s.slug)} (/b/${esc(s.slug)})</option>`)
+        .join("");
+      const pref = (preferredSite || STATE.blogSite || STATE.project || "aitherium").toLowerCase();
+      if (sites.some((s) => s.slug === pref)) {
+        STATE.blogSite = pref;
+      } else if (sites.some((s) => s.slug === "aitherium")) {
+        STATE.blogSite = "aitherium";
+      } else {
+        STATE.blogSite = sites[0].slug;
+      }
+      sel.value = STATE.blogSite;
+    } else {
+      STATE.blogSite = "aitherium";
+    }
+    updateBlogLinks();
+    await loadBlogPosts();
+  }
+
+  async function loadBlogPosts() {
+    const listEl = $("out-blog-list");
+    if (!listEl) return;
+    const qs = new URLSearchParams({ site: STATE.blogSite || "aitherium", include_drafts: "1", limit: "150" });
+    const res = await apiJson(`/api/blogs?${qs.toString()}`);
+    if (!res.ok || !res.data) {
+      listEl.innerHTML = `<div class="one-item">Could not load blog posts for <code>${esc(STATE.blogSite)}</code>.</div>`;
+      if ($("blog-counts-badge")) $("blog-counts-badge").textContent = "Unavailable";
+      return;
+    }
+    STATE.canManageBlog = Boolean(res.data.can_manage);
+    STATE.blogPosts = Array.isArray(res.data.posts) ? res.data.posts : [];
+    const c = res.data.counts || {};
+    if ($("blog-counts-badge")) {
+      $("blog-counts-badge").textContent = `${c.total ?? STATE.blogPosts.length} posts · ${c.drafts ?? 0} drafts`;
+    }
+    renderBlogList();
+    if (STATE.activeBlogSlug && STATE.blogPosts.some((p) => (p.post_slug || p.slug) === STATE.activeBlogSlug)) {
+      await openBlogPost(STATE.activeBlogSlug);
+    } else if (STATE.blogPosts.length && !STATE.activeBlogSlug) {
+      await openBlogPost(STATE.blogPosts[0].post_slug || STATE.blogPosts[0].slug);
+    } else if (!STATE.blogPosts.length) {
+      resetBlogEditorForNew();
+    }
+  }
+
+  function renderBlogList() {
+    const el = $("out-blog-list");
+    if (!el) return;
+    const f = STATE.blogFilter || "all";
+    const q = (STATE.blogQuery || "").trim().toLowerCase();
+    const filtered = STATE.blogPosts.filter((p) => {
+      if (f === "engineering" && p.track !== "engineering") return false;
+      if (f === "journal" && p.track !== "journal") return false;
+      if (f === "draft" && p.status !== "draft") return false;
+      if (f === "published" && p.status !== "published") return false;
+      if (q) {
+        const hay = `${p.title || ""} ${p.post_slug || p.slug || ""} ${(p.tags || []).join(" ")} ${p.excerpt || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    if (!filtered.length) {
+      el.innerHTML = `<div class="one-item">No posts match this filter in <code>/b/${esc(STATE.blogSite)}</code>. Click <strong>+ New Post</strong> above.</div>`;
+      return;
+    }
+    el.innerHTML = filtered
+      .map((p) => {
+        const slug = p.post_slug || p.slug;
+        const stCls = p.status === "published" ? "one-pill-ok" : p.status === "scheduled" ? "one-pill-warn" : "";
+        const dt = (p.published_at || p.updated_at || "").slice(0, 10);
+        return `
+          <button type="button" class="one-item clickable${slug === STATE.activeBlogSlug ? " selected" : ""}" data-blog-slug="${esc(slug)}">
+            <div class="one-item-title">${esc(p.title || slug)}</div>
+            <div class="one-item-meta">
+              <span class="one-pill ${stCls}">${esc(p.status || "draft")}</span>
+              <span class="one-pill">${esc(p.track || "engineering")}</span>
+              ${dt ? `<span>${esc(dt)}</span>` : ""}
+            </div>
+          </button>`;
+      })
+      .join("");
+    el.querySelectorAll("[data-blog-slug]").forEach((btn) => {
+      btn.addEventListener("click", () => openBlogPost(btn.dataset.blogSlug));
+    });
+  }
+
+  async function openBlogPost(slug) {
+    if (!slug) return;
+    STATE.activeBlogSlug = slug;
+    renderBlogList();
+    const res = await apiJson(`/api/blogs/${encodeURIComponent(slug)}?site=${encodeURIComponent(STATE.blogSite || "aitherium")}`);
+    if (!res.ok || !res.data || !res.data.post) {
+      showToast((res.data && res.data.error && res.data.error.message) || "Could not load blog post.");
+      return;
+    }
+    const p = res.data.post;
+    const pSlug = p.post_slug || p.slug || slug;
+    $("blog-editor-heading").textContent = p.title || pSlug;
+    $("blog-editor-meta").textContent = `${p.status || "draft"} · ${p.track || "engineering"} track · updated ${(p.updated_at || "").slice(0, 16).replace("T", " ")} UTC${STATE.canManageBlog ? "" : " (sign in as publication owner to edit)"}`;
+    $("inp-blog-title").value = p.title || "";
+    $("inp-blog-slug").value = pSlug;
+    $("inp-blog-slug").readOnly = true;
+    $("sel-blog-track").value = p.track === "journal" ? "journal" : "engineering";
+    $("sel-blog-status").value = ["draft", "published", "scheduled"].includes(p.status) ? p.status : "draft";
+    $("inp-blog-author").value = p.author || "";
+    $("inp-blog-tags").value = Array.isArray(p.tags) ? p.tags.join(", ") : "";
+    $("inp-blog-cover").value = p.cover_image || "";
+    $("inp-blog-excerpt").value = p.excerpt || "";
+    $("inp-blog-md").value = p.content_md || "";
+    const liveUrl = p.hosted_url || `/b/${encodeURIComponent(STATE.blogSite)}/${encodeURIComponent(pSlug)}`;
+    if ($("lnk-blog-post-live")) {
+      $("lnk-blog-post-live").href = liveUrl;
+      $("lnk-blog-post-live").hidden = false;
+    }
+    if ($("btn-blog-delete")) $("btn-blog-delete").hidden = !STATE.canManageBlog;
+    updateBlogStats();
+    if (STATE.blogMode !== "edit" && $("blog-preview-box")) {
+      $("blog-preview-box").innerHTML = renderMdPreview($("inp-blog-md").value);
+    }
+  }
+
+  async function saveBlogPost(overrideStatus) {
+    const title = ($("inp-blog-title").value || "").trim();
+    if (!title) { showToast("Post title is required."); return; }
+    const slug = ($("inp-blog-slug").value || "").trim();
+    const status = overrideStatus || $("sel-blog-status").value || "draft";
+    const tags = ($("inp-blog-tags").value || "").split(",").map((s) => s.trim()).filter(Boolean);
+    const payload = {
+      site: STATE.blogSite || "aitherium",
+      title,
+      ...(slug ? { slug } : {}),
+      track: $("sel-blog-track").value || "engineering",
+      status,
+      author: ($("inp-blog-author").value || "").trim(),
+      tags,
+      cover_image: ($("inp-blog-cover").value || "").trim(),
+      excerpt: ($("inp-blog-excerpt").value || "").trim(),
+      content_md: $("inp-blog-md").value || ""
+    };
+    const res = await apiJson("/api/blogs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok || !res.data || !res.data.post) {
+      showToast((res.data && res.data.error && res.data.error.message) || "Sign in as publication owner to save blog posts.");
+      return;
+    }
+    const saved = res.data.post;
+    STATE.activeBlogSlug = saved.post_slug || saved.slug;
+    $("sel-blog-status").value = saved.status || status;
+    showToast(status === "published" ? `Published "${saved.title}" live at /b/${STATE.blogSite}/${STATE.activeBlogSlug}` : `Saved draft "${saved.title}".`);
+    await loadBlogPosts();
+  }
+
+  if ($("sel-blog-site")) {
+    $("sel-blog-site").addEventListener("change", async (e) => {
+      STATE.blogSite = e.target.value || "aitherium";
+      STATE.activeBlogSlug = "";
+      updateBlogLinks();
+      await loadBlogPosts();
+    });
+  }
+  if ($("btn-blog-new")) $("btn-blog-new").addEventListener("click", resetBlogEditorForNew);
+  if ($("btn-blog-new-site-toggle")) {
+    $("btn-blog-new-site-toggle").addEventListener("click", () => {
+      const f = $("form-blog-new-site");
+      if (f) f.hidden = !f.hidden;
+    });
+  }
+  if ($("btn-blog-new-site-cancel")) {
+    $("btn-blog-new-site-cancel").addEventListener("click", () => {
+      if ($("form-blog-new-site")) $("form-blog-new-site").hidden = true;
+    });
+  }
+  if ($("form-blog-new-site")) {
+    $("form-blog-new-site").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const slug = ($("inp-blog-site-slug").value || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+      const name = ($("inp-blog-site-name").value || "").trim();
+      const res = await apiJson("/api/blogs/sites", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, name })
+      });
+      if (!res.ok) {
+        showToast((res.data && res.data.error && res.data.error.message) || "Sign in to create a publication.");
+        return;
+      }
+      $("inp-blog-site-slug").value = "";
+      $("inp-blog-site-name").value = "";
+      $("form-blog-new-site").hidden = true;
+      showToast(`Created publication /b/${slug}.`);
+      await loadBlogSites(slug);
+    });
+  }
+  if ($("btn-blog-sync")) {
+    $("btn-blog-sync").addEventListener("click", async () => {
+      const res = await apiJson(`/api/blogs/sync?site=${encodeURIComponent(STATE.blogSite || "aitherium")}`, { method: "POST" });
+      if (!res.ok) {
+        showToast((res.data && res.data.error && res.data.error.message) || "Sign in as publication owner to sync RSS.");
+        return;
+      }
+      showToast(`Synced publication /b/${STATE.blogSite}.`);
+      await loadBlogPosts();
+    });
+  }
+  if ($("inp-blog-search")) {
+    $("inp-blog-search").addEventListener("input", (e) => {
+      STATE.blogQuery = e.target.value || "";
+      renderBlogList();
+    });
+  }
+  document.querySelectorAll("[data-blog-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      STATE.blogFilter = btn.dataset.blogFilter || "all";
+      document.querySelectorAll("[data-blog-filter]").forEach((b) => b.classList.toggle("active", b === btn));
+      renderBlogList();
+    });
+  });
+  document.querySelectorAll("[data-blog-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => setBlogMode(btn.dataset.blogMode || "edit"));
+  });
+  if ($("inp-blog-md")) {
+    $("inp-blog-md").addEventListener("input", () => {
+      updateBlogStats();
+      if (STATE.blogMode !== "edit" && $("blog-preview-box")) {
+        $("blog-preview-box").innerHTML = renderMdPreview($("inp-blog-md").value);
+      }
+    });
+  }
+  if ($("form-blog-save")) {
+    $("form-blog-save").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await saveBlogPost("published");
+    });
+  }
+  if ($("btn-blog-save-draft")) {
+    $("btn-blog-save-draft").addEventListener("click", async () => {
+      await saveBlogPost("draft");
+    });
+  }
+  if ($("btn-blog-delete")) {
+    $("btn-blog-delete").addEventListener("click", async () => {
+      if (!STATE.activeBlogSlug) return;
+      if (!confirm(`Delete post "${STATE.activeBlogSlug}" from /b/${STATE.blogSite}?`)) return;
+      const res = await apiJson(`/api/blogs/${encodeURIComponent(STATE.activeBlogSlug)}?site=${encodeURIComponent(STATE.blogSite || "aitherium")}`, { method: "DELETE" });
+      if (!res.ok) {
+        showToast((res.data && res.data.error && res.data.error.message) || "Could not delete post.");
+        return;
+      }
+      showToast(`Deleted "${STATE.activeBlogSlug}".`);
+      STATE.activeBlogSlug = "";
+      await loadBlogPosts();
+    });
+  }
+  if ($("inp-blog-media")) {
+    $("inp-blog-media").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      if (file.size > 750 * 1024) {
+        showToast("Image must be 750 KB or smaller.");
+        return;
+      }
+      const res = await apiJson(`/api/blogs/sites/${encodeURIComponent(STATE.blogSite || "aitherium")}/media?filename=${encodeURIComponent(file.name)}`, {
+        method: "POST",
+        headers: { "content-type": file.type || "image/png", "x-filename": file.name },
+        body: file
+      });
+      if (!res.ok || !res.data || !res.data.url) {
+        showToast((res.data && res.data.error && res.data.error.message) || "Sign in as publication owner to upload media.");
+        return;
+      }
+      const imgUrl = res.data.url;
+      const ta = $("inp-blog-md");
+      if (ta) {
+        const snippet = `\n![${file.name}](${imgUrl})\n`;
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? ta.value.length;
+        ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
+        updateBlogStats();
+        if (STATE.blogMode !== "edit" && $("blog-preview-box")) {
+          $("blog-preview-box").innerHTML = renderMdPreview(ta.value);
+        }
+      }
+      if ($("inp-blog-cover") && !$("inp-blog-cover").value.trim()) {
+        $("inp-blog-cover").value = imgUrl;
+      }
+      showToast(`Uploaded ${file.name} → ${imgUrl}`);
+    });
+  }
 
   function syncDesktopDetails(selector, query = "(min-width: 761px)") {
     const el = document.querySelector(selector);

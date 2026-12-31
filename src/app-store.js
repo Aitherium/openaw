@@ -54,7 +54,7 @@ const VALID_DATA_SCOPE_IDS = new Set(STORE_DATA_SCOPES.map((s) => s.id));
 const VALID_AGENT_IDS = new Set(STORE_AGENTS.map((a) => a.id));
 const VALID_GRANT_MODES = new Set(["read", "write"]);
 const VALID_AUTHZ_ACTIONS = new Set(["read", "write", "execute"]);
-const DEFAULT_STORE_ADMIN_LOGINS = new Set(["david", "wizzense"]);
+const DEFAULT_STORE_ADMIN_LOGINS = new Set(["david", "wizzense", "jason"]);
 const RESERVED_SELLER_SLUGS = new Set([
   "apps", "store", "mine", "sell", "sellers", "admin", "api", "auth",
   "checkout", "install", "installs", "orders", "webhooks", "workspaces",
@@ -190,6 +190,7 @@ async function resolveStoreApp(env, one, slug) {
 async function listAllStoreApps(env, all) {
   const apps = STORE_APPS.filter((a) => Number(a.price_cents || 0) === 0).map((a) => ({
     ...a,
+    tier: "completed_apps",
     price_cents: 0,
     price_usd: 0,
     price_label: "Free",
@@ -207,6 +208,7 @@ async function listAllStoreApps(env, all) {
     if (!STORE_APPS_BY_SLUG.has(r.slug) && Number(r.price_cents || 0) === 0) {
       apps.push({
         ...submissionRowToStoreApp(r),
+        tier: "completed_apps",
         price_cents: 0,
         price_usd: 0,
         price_label: "Free",
@@ -843,6 +845,190 @@ export const STORE_APPS = Object.freeze([
     recommended_agents: ["demiurge", "aither", "atlas"],
   }),
   Object.freeze({
+    slug: "servidora",
+    icon: "SV",
+    name: "Servidora ITSM (OccupySaaS)",
+    tagline: "Apache-2.0 clean-room ServiceNow-compatible ITSM, Help Desk, Service Catalog, SLAs, W1 Flows, Self-Service Portal & Aither AI triage.",
+    does: [
+      "Full ITIL incidents, problems, service catalog requests, SLAs, declarative flows & /api/now/table/* compatibility",
+      "Run sovereign D1 workspace mode out of the box or bridge cleanly to your live self-hosted Servidora instance",
+      "Cross-link SalesCompel CRM deals to onboarding incidents, escalate bugs to Gidora, and auto-match Sophidora KB articles",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_servidora",
+    shop_url: "/store?app=servidora",
+    launch_url: "/#c=__servidora__",
+    category: "OccupySaaS",
+    version: "0.1.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["atlas", "aither", "demiurge"],
+  }),
+  Object.freeze({
+    slug: "sophidora",
+    icon: "SP",
+    name: "Sophidora Knowledge (OccupySaaS)",
+    tagline: "Apache-2.0 clean-room Team Wiki & Knowledge Base with spaces, SHA-256 revision history, ranked full-text search, Servidora S6 linking & AI drafts.",
+    does: [
+      "Organize runbooks, SOPs, and known-error docs across KB spaces with immutable revision history and one-click restore",
+      "Bidirectional Servidora S6 incident-to-KB linking plus one-click AI runbook drafts directly from live incidents",
+      "Run sovereign D1 mode inside openAW or bridge directly to your live self-hosted Sophidora instance",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_sophidora",
+    shop_url: "/store?app=sophidora",
+    launch_url: "/#c=__sophidora__",
+    category: "OccupySaaS",
+    version: "0.1.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["lyra", "lyrawiki", "aither"],
+  }),
+  Object.freeze({
+    slug: "whisperwell",
+    icon: "WW",
+    name: "Whisperwell Chat (OccupySaaS)",
+    tagline: "Apache-2.0 clean-room Zulip-compatible topic-threaded team chat with Hydra cross-app linkifiers & AitherRelay federation.",
+    does: [
+      "Organize engineering, ops, and business conversations into topic-threaded channels with Zulip REST API compatibility",
+      "Auto-link Servidora incidents, Gidora issues, Sophidora articles, SalesCompel deals, and SereneHR tickets inline",
+      "Run sovereign D1 mode inside openAW or bridge directly to your self-hosted Whisperwell / AitherRelay instance",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_whisperwell",
+    shop_url: "/store?app=whisperwell",
+    launch_url: "/#c=__whisperwell__",
+    category: "OccupySaaS",
+    version: "0.1.0",
+    available_scopes: ["workspace_notes", "workspace_profile"],
+    recommended_agents: ["aither", "atlas", "hera"],
+  }),
+  Object.freeze({
+    slug: "serenehr",
+    icon: "SH",
+    name: "SereneHR People (OccupySaaS)",
+    tagline: "Apache-2.0 clean-room BambooHR-compatible employee directory, org chart, PTO approvals, Who's Out & onboarding checklists.",
+    does: [
+      "Manage your employee directory, org hierarchy, PTO balances, and lead-approved time-off requests in one sovereign desk",
+      "Run onboarding and offboarding checklists linked directly to SignXLine offer letters and Servidora IT provisioning tickets",
+      "Operate in sovereign D1 workspace mode or proxy securely to your self-hosted SereneHR instance",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_serenehr",
+    shop_url: "/store?app=serenehr",
+    launch_url: "/#c=__serenehr__",
+    category: "OccupySaaS",
+    version: "0.1.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["atlas", "aither", "plutus"],
+  }),
+  Object.freeze({
+    slug: "hydra-ops",
+    icon: "HA",
+    name: "Ops Autopilot & Morning Brief",
+    tagline: "One-inbox 60-second Morning Brief across every Occupy Hydra head with graduated T0/T1/T2 trust tiers and tamper-evident receipts.",
+    does: [
+      "Approve overnight T1 batches in one click while keeping high-risk T2 actions strictly fail-closed behind individual Decision Cards",
+      "Track Earned Autonomy acceptance rates per playbook with hard non-downgradeable T2 safety floors on terminations and CVE patches",
+      "Inspect SHA-256 tamper-evident receipts and trigger one-click rollback across CRM, HR, ITSM, Wiki, Chat, and Issues",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.hydra_ops_autopilot",
+    shop_url: "/store?app=hydra-ops",
+    launch_url: "/#c=__hydra_ops__",
+    category: "OccupySaaS",
+    version: "0.1.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["aither", "atlas", "lyra", "demiurge"],
+  }),
+  Object.freeze({
+    slug: "uprize-roles",
+    icon: "UR",
+    name: "UprizeOS Sovereign Roles",
+    tagline: "Four deployable sovereign enterprise roles: AI Governance, Secure Networking, Secure Storage & Secure Secrets (Plane 2).",
+    does: [
+      "Enable and audit AI Governance, Secure Networking, Secure Storage, and Plane 2 Secure Secrets per Workspace",
+      "Enforce strict Plane 2 secrets isolation and zero hardcoded credential validation before deployment",
+      "Export hardened loopback-bound Podman Quadlet and systemd bundles ready for bare-metal or sovereign VPC hosts",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.uprizeos_sovereign_roles",
+    shop_url: "/store?app=uprize-roles",
+    launch_url: "/#c=__uprize_roles__",
+    category: "OccupySaaS",
+    version: "0.1.0",
+    available_scopes: ["workspace_profile"],
+    recommended_agents: ["atlas", "aither", "demiurge"],
+  }),
+  Object.freeze({
+    slug: "greetwell",
+    icon: "GW",
+    name: "Greetwell Support (OccupySaaS)",
+    tagline: "Apache-2.0 clean-room Intercom-compatible customer support inbox, contacts, embeddable website widget & Help Center.",
+    does: [
+      "Manage live customer support conversations, internal agent notes, tags, and contact profiles in one sovereign inbox",
+      "Publish a searchable Help Center and embeddable support widget with strict HTTPS origin allowlists",
+      "Escalate customer conversations directly to Servidora incidents and Gidora engineering issues",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_greetwell",
+    shop_url: "/store?app=greetwell",
+    launch_url: "/#c=__greetwell__",
+    category: "OccupySaaS",
+    version: "0.1.0",
+    available_scopes: ["workspace_notes", "workspace_profile"],
+    recommended_agents: ["aither", "hera", "atlas"],
+  }),
+  Object.freeze({
+    slug: "datawell",
+    icon: "DW",
+    name: "Datawell Lakehouse (OccupySaaS)",
+    tagline: "Apache-2.0 clean-room Databricks-compatible Unity Catalog, strictly read-only SQL sandbox, notebooks & scheduled jobs.",
+    does: [
+      "Browse Unity Catalog catalogs, schemas, managed tables, and lineage metadata inside your openAW workspace",
+      "Run strictly read-only SELECT, SHOW, DESCRIBE, and EXPLAIN queries with full query history audit trails",
+      "Organize collaborative SQL/Python notebooks and trigger scheduled lakehouse jobs with live run telemetry",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_datawell",
+    shop_url: "/store?app=datawell",
+    launch_url: "/#c=__datawell__",
+    category: "OccupySaaS",
+    version: "0.1.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["lyra", "atlas", "demiurge"],
+  }),
+  Object.freeze({
     slug: "signxline",
     icon: "SX",
     name: "SignXLine eSign (OccupySaaS)",
@@ -864,6 +1050,52 @@ export const STORE_APPS = Object.freeze([
     version: "0.1.0-rc.2",
     available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
     recommended_agents: ["aither", "plutus", "atlas"],
+  }),
+  Object.freeze({
+    slug: "greetwell",
+    icon: "GW",
+    name: "Greetwell Scheduling (OccupySaaS)",
+    tagline: "Apache-2.0 Calendly-compatible scheduling, availability rules, booking links & CRM calendar sync.",
+    does: [
+      "Self-hosted booking links with timezone normalization and round-robin team availability",
+      "Triggers SalesCompel CRM deal creation and Whisperwell confirmation notices on booked calls",
+      "Zero external tracker scripts — installs cleanly inside any Workspace or OS dock",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_greetwell",
+    shop_url: "/store?app=greetwell",
+    launch_url: "/#c=__hydra_ops__",
+    category: "OccupySaaS",
+    version: "0.1.0",
+    available_scopes: ["workspace_notes", "workspace_profile"],
+    recommended_agents: ["aither", "atlas"],
+  }),
+  Object.freeze({
+    slug: "datawell",
+    icon: "DW",
+    name: "DataWell Forms & BI (OccupySaaS)",
+    tagline: "Apache-2.0 Typeform & Airtable-compatible structured tables, intake forms & live metric views.",
+    does: [
+      "Build structured databases, intake forms, and Kanban views backed by sovereign D1/SQLite",
+      "Feeds HydraOpsOrchestrator KPI playbooks and SalesCompel lead ingestion automatically",
+      "Fine-grained per-table and per-agent read/write capability grants",
+    ],
+    price_cents: 0,
+    price_usd: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    interval: "free",
+    sku_id: "app.occupysaas_datawell",
+    shop_url: "/store?app=datawell",
+    launch_url: "/#c=__hydra_ops__",
+    category: "OccupySaaS",
+    version: "0.1.0",
+    available_scopes: ["workspace_notes", "workspace_files", "workspace_profile"],
+    recommended_agents: ["aither", "plutus", "lyra"],
   }),
   Object.freeze({
     slug: "aitherium-workforce",
@@ -918,6 +1150,119 @@ export const STORE_APPS_BY_SLUG = new Map(STORE_APPS.map((a) => [a.slug, a]));
 export function getStoreApp(slug) {
   const s = String(slug || "").trim().toLowerCase();
   return STORE_APPS_BY_SLUG.get(s) || null;
+}
+
+export const STORE_COMPLETED_SOLUTIONS = Object.freeze([
+  Object.freeze({
+    slug: "occupysaas-sovereign-business-suite",
+    tier: "completed_solutions",
+    icon: "OB",
+    name: "OccupySaaS Sovereign Business Suite",
+    tagline: "Turnkey 10-app business operating stack with HydraOpsOrchestrator Morning Brief & UprizeOS Sovereign Roles.",
+    category: "Turnkey Solution",
+    version: "1.0.0",
+    price_cents: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    app_slugs: ["hydra-ops", "salescompel", "gidora", "servidora", "sophidora", "whisperwell", "serenehr", "signxline", "zeroauthy", "uprize-roles"],
+    orchestrator: "HydraOpsOrchestrator (T0/T1/T2 Morning Brief)",
+    sovereign_roles: ["ai-governance", "secure-networking", "secure-storage", "secure-secrets"],
+    launch_url: "/#c=__hydra_ops__",
+    does: [
+      "Installs SalesCompel CRM, Gidora Issues, Servidora ITSM, Sophidora Wiki, Whisperwell Chat, SereneHR, SignXLine, and ZeroAuthy together",
+      "Enables HydraOpsOrchestrator 60-second Morning Brief with T0/T1/T2 graduated trust & SHA-256 receipts",
+      "Applies all 4 UprizeOS Sovereign Roles (AI Governance, Secure Networking, Secure Storage, Secure Secrets)",
+    ],
+  }),
+  Object.freeze({
+    slug: "sovereign-dev-studio",
+    tier: "completed_solutions",
+    icon: "SD",
+    name: "Sovereign Dev Studio",
+    tagline: "Full-stack engineering, multi-agent coding, knowledge graph & isolated V8 deploy workstation.",
+    category: "Turnkey Solution",
+    version: "1.0.0",
+    price_cents: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    app_slugs: ["aither-studio", "gidora", "sophidora", "awsh", "aitherbrowser", "aither-strata", "hydra-ops", "uprize-roles"],
+    orchestrator: "HydraOpsOrchestrator + Agent Coding Swarm",
+    sovereign_roles: ["ai-governance", "secure-secrets"],
+    launch_url: "/#c=__projects__",
+    does: [
+      "Bundles Aither Studio IDE, Gidora issue tracking, Sophidora engineering wiki, awsh terminal harness, and AitherStrata",
+      "Activates Demiurge + Lyra code review & sandboxed browser verification workflows",
+      "Enforces Plane 2 Secure Secrets & AI Governance across local/cloud execution",
+    ],
+  }),
+  Object.freeze({
+    slug: "homeos-personal-suite",
+    tier: "completed_solutions",
+    icon: "HO",
+    name: "HomeOS Personal Suite",
+    tagline: "Private personal AI home base with Sovereign Mail, scheduling, structured notes & local daily ops.",
+    category: "Turnkey Solution",
+    version: "1.0.0",
+    price_cents: 0,
+    price_label: "Free",
+    billing_mode: "free",
+    app_slugs: ["aitherone", "aitherchat", "aither-mail", "business-pilot", "greetwell", "datawell", "uprize-roles"],
+    orchestrator: "HydraOpsOrchestrator + BusinessPilot Daily Loop",
+    sovereign_roles: ["secure-networking", "secure-storage", "secure-secrets"],
+    launch_url: "/#c=__apps__",
+    does: [
+      "Combines AitherOne, AitherChat, AitherMail, Greetwell scheduling, DataWell tables, and BusinessPilot",
+      "Runs daily local-first Research -> Drafts -> Decision Card workflows with zero external telemetry",
+      "Protects personal data via UprizeOS Secure Networking, Secure Storage, and Plane 2 Secure Secrets",
+    ],
+  }),
+]);
+
+export async function listWorkspaceProjectsTier(env, all, workspaceSlugs = []) {
+  if (!env || !env.DB || !all) return [];
+  try {
+    const cleanSlugs = Array.isArray(workspaceSlugs)
+      ? workspaceSlugs.map((s) => String(s || "").trim().toLowerCase()).filter(Boolean)
+      : [];
+    const rows = cleanSlugs.length
+      ? await all(
+          env,
+          `SELECT script_name, workspace_slug, name, title, description, kind, updated_at
+             FROM workspace_wfp_workers
+            WHERE LOWER(workspace_slug) IN (${cleanSlugs.map(() => "?").join(",")})
+            ORDER BY updated_at DESC LIMIT 60`,
+          ...cleanSlugs
+        )
+      : await all(
+          env,
+          `SELECT script_name, workspace_slug, name, title, description, kind, updated_at
+             FROM workspace_wfp_workers
+            ORDER BY updated_at DESC LIMIT 60`
+        );
+    return (rows || []).map((r) => ({
+      slug: r.script_name,
+      tier: "projects",
+      icon: String(r.title || r.name || r.script_name || "PJ").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "PJ",
+      name: r.title || r.name || r.script_name,
+      tagline: r.description || `Workspace ${r.kind || "app"} prototype in s/${r.workspace_slug}`,
+      category: "Workspace Project",
+      workspace_slug: r.workspace_slug,
+      kind: r.kind || "app",
+      price_cents: 0,
+      price_label: "Free",
+      billing_mode: "free",
+      launch_url: `/wfp/${r.script_name}/`,
+      deploy_to_os_supported: true,
+      updated_at: r.updated_at || null,
+      does: [
+        `In-progress Build App prototype deployed at /wfp/${r.script_name}/`,
+        "Iterates live via Ask / Build App with diff validation",
+        "1-click Deploy to OS / Desktop graduates directly into your Workspace OS dock",
+      ],
+    }));
+  } catch {
+    return [];
+  }
 }
 
 export async function ensureAppStoreTables(env) {
@@ -1659,6 +2004,22 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
       }
     }
 
+    const wsSlugs = workspaces.map((w) => w.slug).filter(Boolean);
+    const [completedApps, projectsTier] = await Promise.all([
+      Promise.resolve(catalogApps.map((a) => ({
+        ...a,
+        tier: "completed_apps",
+        install: installedBySlug[a.slug] || null,
+      }))),
+      listWorkspaceProjectsTier(env, all, wsSlugs),
+    ]);
+    const completedSolutions = STORE_COMPLETED_SOLUTIONS.map((sol) => ({
+      ...sol,
+      tier: "completed_solutions",
+      installed_count: (sol.app_slugs || []).filter((slug) => Boolean(installedBySlug[slug])).length,
+      total_apps: (sol.app_slugs || []).length,
+    }));
+
     return json({
       ok: true,
       signed_in: Boolean(user),
@@ -1667,10 +2028,15 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
       workspaces,
       data_scopes: STORE_DATA_SCOPES,
       agents: STORE_AGENTS,
-      apps: catalogApps.map((a) => ({
-        ...a,
-        install: installedBySlug[a.slug] || null,
-      })),
+      apps: completedApps,
+      projects: projectsTier,
+      completed_apps: completedApps,
+      completed_solutions: completedSolutions,
+      tiers: {
+        projects: projectsTier,
+        completed_apps: completedApps,
+        completed_solutions: completedSolutions,
+      },
     });
   }
 

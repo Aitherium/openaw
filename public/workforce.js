@@ -215,9 +215,12 @@
       const active = engines.find(function (e) { return e.id === state.activeEngineId; }) || engines[0];
       listHost.innerHTML = "";
       engines.forEach(function (eng) {
+        const isOn = Boolean(active && eng.id === active.id);
         const btn = el("button", {
           type: "button",
-          className: "wf-engine-btn" + (active && eng.id === active.id ? " active" : ""),
+          role: "tab",
+          "aria-selected": isOn ? "true" : "false",
+          className: "wf-engine-btn" + (isOn ? " active" : ""),
           onClick: function () {
             state.activeEngineId = eng.id;
             drawEngine();

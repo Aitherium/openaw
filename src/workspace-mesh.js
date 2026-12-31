@@ -1291,8 +1291,8 @@ async function handleMeshJoinPage(req, env, url, token, deps = {}) {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Connect to ${escHtml(grant.label)} — openAW Mesh</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/mesh.css?v=20261227a" />
-  <script type="module" src="/mesh.js?v=20261227a"></script>
+  <link rel="stylesheet" href="/mesh.css?v=74a3a4f5" />
+  <script type="module" src="/mesh.js?v=4fe10c14"></script>
 </head>
 <body class="join-body" data-mesh-join-token="${escHtml(token)}" data-signed-in="${user ? "1" : "0"}">
   <main class="join-shell">

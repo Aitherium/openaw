@@ -196,13 +196,13 @@ test("Workspace Control Plane (Real SQLite D1): install app -> activate agent ->
     return { status: res.status, data: await res.json() };
   };
 
-  // 1. Control plane resolves s/aitherium -> ws_proj_proj_aitherium with priced Store apps + 6 agents + 2 built-in secure MCP servers
+  // 1. Control plane resolves s/aitherium -> ws_proj_proj_aitherium with priced Store apps + 7 agents + 2 built-in secure MCP servers
   const cp0 = await callCtrl("GET", "/api/workspaces/aitherium/control-plane");
   assert.equal(cp0.status, 200);
   assert.equal(cp0.data.workspace.id, "ws_proj_proj_aitherium");
   assert.ok(cp0.data.store_apps.length >= 8);
   assert.ok(cp0.data.store_apps.every((a) => typeof a.price_label === "string" && a.price_label.length > 0));
-  assert.equal(cp0.data.agents.length, 6);
+  assert.equal(cp0.data.agents.length, 7);
   assert.equal(cp0.data.mcp_servers.length, 2);
 
   // 2. Install free app directly into THIS Workspace (ws_proj_proj_aitherium)

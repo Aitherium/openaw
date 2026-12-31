@@ -26,9 +26,9 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/start.css?v=20261227p">
-<link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
-<script defer src="/openaw-themes.js?v=20261227p"></script>
+<link rel="stylesheet" href="/start.css?v=dd18f33e">
+<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+<script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
 <script type="module" src="/start.js"></script>
 <script src="/webmcp.js" defer></script>
 </head>
@@ -40,12 +40,13 @@
     <a class="brand" href="/">open<span>AW</span><span class="badge">start</span></a>
     <nav class="topnav" aria-label="Primary">
       <a href="/">Home</a>
-      <a href="/store">App Store</a>
+      <a href="/?create-agent=1">Create Agent</a>
+      <a href="/docs/agents">Agent Docs</a>
       <a href="#task-engineering-stack">Task Engineering</a>
       <a href="/copilot">OpenCopilot</a>
       <a href="/discord">Discord Agents</a>
-      <a href="/core">Core vs. Pro</a>
-      <a href="/partners">Partners</a>
+      <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a>
+      <a href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Partners ↗</a>
       <a href="https://developer.aitherium.com" target="_blank" rel="noopener noreferrer">Aitherium Docs ↗</a>
       <a class="btn-primary" href="/#signin">Get Started Free</a>
     </nav>
@@ -57,6 +58,18 @@
     <p class="eyebrow">openAW Academy · Task Engineering (2027) &amp; 5-Track Hub</p>
     <h1 id="hero-title">Pick your track. Ship something real today.</h1>
     <p class="lede"><strong>Task Engineering = Agent Harness + Model</strong> (bring your frontier BYOK key or run sovereign local). Connect your 6-surface stack below or pick a role-based track with copyable commands and live checklists.</p>
+  </section>
+
+  <!-- INTERACTIVE IN-CHAT AGENT CREATOR BANNER -->
+  <section class="track-panel" id="casual-agent-portal-banner" aria-labelledby="casual-portal-title" style="margin-bottom:24px;border-color:rgba(56,189,248,0.42);background:linear-gradient(135deg,rgba(56,189,248,0.09),rgba(245,184,65,0.06))">
+    <div class="track-head" style="align-items:center">
+      <div>
+        <p class="track-kicker">✦ Zero-Code In-Chat Builder · For Everyday Users</p>
+        <h2 id="casual-portal-title" style="margin-bottom:4px">New to AI agents? Create, test &amp; download your personal agent right inside chat — zero code.</h2>
+        <p style="margin:0;color:var(--muted,#93A4B5)">Describe what you want off your plate in the openAW chat, test it live, save free, or read the <a href="/docs/agents">Agent Docs &amp; Portable Blueprint Guide</a>.</p>
+      </div>
+      <a class="btn-primary" href="/?create-agent=1" style="white-space:nowrap;text-decoration:none;padding:11px 16px;border-radius:10px;font-weight:800">✦ Create in Chat →</a>
+    </div>
   </section>
 
   <!-- TASK ENGINEERING 6-STEP STACK ONBOARDING CHECKLIST -->
@@ -151,7 +164,7 @@
           <span><strong>6. Enable Your Mode-of-Operation Pack</strong> — Load a turnkey operating mode: <strong><code>mode-business-desk</code></strong> (CRM, invoicing, AitherOne, mail/calendar), <strong><code>mode-iris-eusyra-studio</code></strong> (art, music, MV, DJ, 3D stage), or <strong><code>mode-engineering-team</code></strong> (Fusion coding, QA, App Factory, MicroSec).</span>
         </label>
         <div class="step-actions">
-          <a class="action-link" href="/business">Business Desk →</a>
+          <a class="action-link" href="https://aitherium.com/business/" target="_blank" rel="noopener noreferrer">Business Desk ↗</a>
           <a class="action-link" href="https://iris.a30.run/" target="_blank" rel="noopener noreferrer">Iris × Eusyra Studio ↗</a>
           <a class="action-link" href="/copilot">Engineering Team →</a>
           <div class="cmd-row">
@@ -261,15 +274,16 @@
           </ol>
         </section>
 
-        <aside class="video-col" aria-label="Video tutorial">
+        <aside class="video-col" aria-label="Interactive walkthrough">
           <div class="video-card" data-embed-slug="openaw-track-1-zero-code">
             <div class="video-stage">
-              <span class="video-badge">Track 1 Video · 5:00</span>
+              <span class="video-badge">Track 1 Guide · 5:00</span>
               <h4>Your First AI App in 5 Minutes (Zero Code)</h4>
               <p class="video-sub">Aionyn sign-in → cited Deep Research → installed standalone PWA → optional <code>awdesk</code> card.</p>
-              <div class="video-slot" data-video-url="">
-                <span class="play-mark" aria-hidden="true">▶</span>
-                <span>Walkthrough video recording in progress · <a href="/core">Explore Core vs. Pro →</a></span>
+              <img src="/media/ui/hearth-local-ai.png" alt="Hearth calm desktop shell with Local Only mode" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(255,255,255,.1);margin:8px 0" loading="lazy">
+              <div class="video-slot">
+                <span class="play-mark" aria-hidden="true">→</span>
+                <span><a href="/?create-agent=1">Create Your Agent in Chat →</a> · <a href="/docs/agents">Agent Docs →</a></span>
               </div>
             </div>
             <div class="chapters">
@@ -311,7 +325,7 @@
                 <span><strong>1. Open Aither Business Desk &amp; AitherOne</strong> — Zero terminal required. Pick where your <code>.WORKFORCE</code> AI staff runs (This PC <strong>$0</strong>, Office Box, Own Cloud, or Managed Twin) and launch your free <strong>AitherOne</strong> Docs/Sheets/Slides/Proposals workspace.</span>
               </label>
               <div class="step-actions">
-                <a class="action-link" href="/business">Launch Aither Business Desk →</a>
+                <a class="action-link" href="https://aitherium.com/business/" target="_blank" rel="noopener noreferrer">Launch Aither Business Desk ↗</a>
                 <a class="action-link" href="/one">Open AitherOne Office Suite →</a>
                 <a class="action-link" href="https://app.aitherium.com/?app=awcopilot&amp;flavor=business" target="_blank" rel="noopener noreferrer">Self-hosted AitherOS Veil ↗</a>
               </div>
@@ -325,7 +339,7 @@
                 <a class="action-link" href="https://github.com/Aitherium/awdesk/releases" target="_blank" rel="noopener noreferrer">Download AitherDesk Business (.exe / .dmg / .AppImage)</a>
                 <a class="action-link" href="https://a30.run/goodbye" target="_blank" rel="noopener noreferrer">Provision awnix OS / WSL2 (a30.run/goodbye) ↗</a>
                 <a class="action-link" href="https://aitherium.com/awnix.ps1" target="_blank" rel="noopener noreferrer">awnix.ps1 Bootstrap Script ↗</a>
-                <a class="action-link" href="/business#migrate">Switch from Claude in 5 Minutes →</a>
+                <a class="action-link" href="https://aitherium.com/business/" target="_blank" rel="noopener noreferrer">Switch from Claude in 5 Minutes ↗</a>
                 <details>
                   <summary>IT / Power-User CLI (optional)</summary>
                   <div class="cmd-row">
@@ -350,21 +364,22 @@
               </label>
               <div class="step-actions">
                 <a class="action-link" href="https://workforce.aitherium.com" target="_blank" rel="noopener noreferrer">Aitherium .WORKFORCE Twins ↗</a>
-                <a class="action-link" href="/partners#field-kit">Inspect All 5 SMB Field Kit Packs →</a>
+                <a class="action-link" href="/workforce">Inspect Workforce &amp; SMB Field Kit Packs →</a>
               </div>
             </li>
           </ol>
         </section>
 
-        <aside class="video-col" aria-label="Video tutorial">
+        <aside class="video-col" aria-label="Interactive walkthrough">
           <div class="video-card" data-embed-slug="openaw-track-2-smb-owner">
             <div class="video-stage">
-              <span class="video-badge">Track 2 Video · 7:00</span>
+              <span class="video-badge">Track 2 Guide · 7:00</span>
               <h4>Private AI Operations on Your Own PC in 7 Minutes</h4>
               <p class="video-sub">Aionyn Business Bundle → 1-line <code>awnix</code> install → live local invoice approval on <code>awdesk</code>.</p>
-              <div class="video-slot" data-video-url="">
-                <span class="play-mark" aria-hidden="true">▶</span>
-                <span>Walkthrough video recording in progress · <a href="/core">Explore Core vs. Pro →</a></span>
+              <img src="/media/ui/company-brain-decision-gate.png" alt="Decision Card approval gate for private SMB operations" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(255,255,255,.1);margin:8px 0" loading="lazy">
+              <div class="video-slot">
+                <span class="play-mark" aria-hidden="true">→</span>
+                <span><a href="/workforce">Explore BusinessPilot Loop →</a> · <a href="/one">Open AitherOne →</a></span>
               </div>
             </div>
             <div class="chapters">
@@ -406,7 +421,7 @@
                 <span><strong>1. Claim your Founding Field Partner slot</strong> — Apply on openAW Field Partners (Global Day 1, 100% retainers kept, 80–90% AitherShop pack royalties) and review multi-tenant templates in the Partner Portal.</span>
               </label>
               <div class="step-actions">
-                <a class="action-link" href="/partners">Open Aither Field Partners Hub →</a>
+                <a class="action-link" href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Open Aither Field Partners Hub ↗</a>
                 <a class="action-link" href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Aitherium Partner Docs ↗</a>
               </div>
             </li>
@@ -437,15 +452,16 @@
           </ol>
         </section>
 
-        <aside class="video-col" aria-label="Video tutorial">
+        <aside class="video-col" aria-label="Interactive walkthrough">
           <div class="video-card" data-embed-slug="openaw-track-3-partner-msp">
             <div class="video-stage">
-              <span class="video-badge">Track 3 Video · 10:00</span>
+              <span class="video-badge">Track 3 Guide · 10:00</span>
               <h4>Deploy Sovereign Client Stacks &amp; Keep 100% Retainers</h4>
               <p class="video-sub">Founding Partner Portal → <code>smb.*</code> + SalesCompel + SecOps Suite → White-Label Company Room.</p>
-              <div class="video-slot" data-video-url="">
-                <span class="play-mark" aria-hidden="true">▶</span>
-                <span>Walkthrough video recording in progress · <a href="/deck">Open Pitch Deck →</a></span>
+              <img src="/media/ui/salescompel-crm-aitherone.png" alt="SalesCompel CRM and AitherOne sovereign workspace stack" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(255,255,255,.1);margin:8px 0" loading="lazy">
+              <div class="video-slot">
+                <span class="play-mark" aria-hidden="true">→</span>
+                <span><a href="/deck">Open Pitch Deck →</a> · <a href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Partner Portal ↗</a></span>
               </div>
             </div>
             <div class="chapters">
@@ -522,15 +538,16 @@
           </ol>
         </section>
 
-        <aside class="video-col" aria-label="Video tutorial">
+        <aside class="video-col" aria-label="Interactive walkthrough">
           <div class="video-card" data-embed-slug="openaw-track-4-builder-publisher">
             <div class="video-stage">
-              <span class="video-badge">Track 4 Video · 12:00</span>
+              <span class="video-badge">Track 4 Guide · 12:00</span>
               <h4>Build, Validate &amp; Ship a Paid Tool Pack in 12 Minutes</h4>
               <p class="video-sub"><code>adk onboard --quick</code> → Antigravity / Claude Code / Codex → <code>new</code> / <code>validate</code> / <code>dev</code> / <code>build</code> → AitherShop.</p>
-              <div class="video-slot" data-video-url="">
-                <span class="play-mark" aria-hidden="true">▶</span>
-                <span>Walkthrough video recording in progress · <a href="/core">Interactive Stack Demo →</a></span>
+              <img src="/media/ui/workforce-mcp-ui.png" alt="Workforce and MCP tool pack builder interface" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(255,255,255,.1);margin:8px 0" loading="lazy">
+              <div class="video-slot">
+                <span class="play-mark" aria-hidden="true">→</span>
+                <span><a href="/copilot">OpenCopilot Configurator →</a> · <a href="/developers">Developer Docs →</a></span>
               </div>
             </div>
             <div class="chapters">
@@ -572,7 +589,7 @@
                 <span><strong>1. Review Fail-Closed Licensing &amp; RBAC Tool Tiers</strong> — Core installs start with <strong>40+ local hardware &amp; IDE tools</strong> (<code>public</code>). Commercial tool packs and Enterprise operator tools remain fail-closed behind Aionyn OIDC entitlements and per-node Ed25519 licenses.</span>
               </label>
               <div class="step-actions">
-                <a class="action-link" href="/core">Compare Core vs. Enterprise Licensing</a>
+                <a class="action-link" href="/enterprise">Compare Core vs. Enterprise Licensing →</a>
                 <a class="action-link" href="/deck">Launch Architecture Pitch Deck</a>
               </div>
             </li>
@@ -595,7 +612,7 @@
                 <span><strong>3. Scope Air-Gapped <code>awzeal</code> Plane 1 Appliances &amp; <code>.anb</code> Audit Trails</strong> — Run minimal-TCB GPU LLM inference + unified full-duplex audio (<code>0.011 ms</code> VAD, zero-copy GPU Phoneme Ear QA, Kokoro + Chatterbox-Turbo + Whisper) on licensed <code>aither-core</code> hardware with replayable <code>.anb</code> Agent Notebooks.</span>
               </label>
               <div class="step-actions">
-                <a class="action-link" href="/partners">Aither Field Partners Hub</a>
+                <a class="action-link" href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Aither Field Partners Hub ↗</a>
                 <a class="action-link" href="/enterprise#enterprise-scoping">Scope Enterprise Appliance →</a>
                 <a class="action-link" href="https://developer.aitherium.com" target="_blank" rel="noopener noreferrer">Aitherium Architecture Docs ↗</a>
                 <a class="action-link" href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Aitherium Partner Docs ↗</a>
@@ -604,15 +621,16 @@
           </ol>
         </section>
 
-        <aside class="video-col" aria-label="Video tutorial">
+        <aside class="video-col" aria-label="Interactive architecture guide">
           <div class="video-card" data-embed-slug="openaw-track-5-cto-security">
             <div class="video-stage">
               <span class="video-badge">Track 5 Architecture · 15:00</span>
               <h4>Zero-Trust Architecture Deep Dive</h4>
               <p class="video-sub">Fail-closed RBAC tiers · private WireGuard mTLS · <code>awwall</code> egress allowlists · SecOps Suite · licensed air-gapped GPUs · <code>.anb</code> notebooks.</p>
-              <div class="video-slot" data-video-url="">
-                <span class="play-mark" aria-hidden="true">▶</span>
-                <span>Architecture walkthrough recording in progress · <a href="/deck">Open Pitch Deck →</a></span>
+              <img src="/media/ui/company-brain-decision-gate.png" alt="Zero-trust Decision Card and fail-closed architecture review" style="width:100%;height:auto;border-radius:8px;border:1px solid rgba(255,255,255,.1);margin:8px 0" loading="lazy">
+              <div class="video-slot">
+                <span class="play-mark" aria-hidden="true">→</span>
+                <span><a href="/deck">Open Architecture Pitch Deck →</a> · <a href="/enterprise">Enterprise Self-Host →</a></span>
               </div>
             </div>
             <div class="chapters">
@@ -640,9 +658,9 @@
     </div>
     <nav class="community-links" aria-label="Ecosystem links">
       <a class="comm-btn primary" href="/#signin">Sign In to openAW</a>
-      <a class="comm-btn" href="/store">App Store</a>
+      <a class="comm-btn" href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
       <a class="comm-btn" href="/discord">Discord Agents</a>
-      <a class="comm-btn" href="/partners">Field Partners</a>
+      <a class="comm-btn" href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Field Partners ↗</a>
       <a class="comm-btn" href="https://a30.run/goodbye" target="_blank" rel="noopener noreferrer">Provision awnix (WSL2 / ISO) ↗</a>
       <a class="comm-btn" href="https://aitherium.com/discord" target="_blank" rel="noopener noreferrer">Aitherium Discord ↗</a>
       <a class="comm-btn" href="https://github.com/Aitherium" target="_blank" rel="noopener noreferrer">GitHub (Aitherium) ↗</a>
@@ -655,7 +673,7 @@
 <footer class="foot">
   <div class="wrap foot-inner">
     <span>openAW — Open Access World · Built on AitherOS &amp; Aitherium</span>
-    <span><a href="/">Home</a> · <a href="/discord">Discord Agents</a> · <a href="/partners">Partners</a> · <a href="/core">Core</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></span>
+    <span><a href="/">Home</a> · <a href="/discord">Discord Agents</a> · <a href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Partners ↗</a> · <a href="/enterprise">Enterprise</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></span>
   </div>
 </footer>
 

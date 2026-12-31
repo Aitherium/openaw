@@ -229,18 +229,18 @@ function sendReq(method, path, { env = BASE_ENV, cookie, bearer, origin, body, c
   }), env, CTX)
 }
 
-test('GET /partners, /partners/, /partners.html redirect 301 off openaw.org to https://aitherium.com/', async () => {
+test('GET /partners, /partners/, /partners.html redirect 301 off openaw.org to https://developer.aitherium.com/partners', async () => {
   await seedFixture()
 
   for (const p of ['/partners', '/partners/', '/partners.html']) {
     const res = await sendReq('GET', p)
     assert.equal(res.status, 301, `${p} must redirect 301`)
-    assert.equal(res.headers.get('location'), 'https://aitherium.com/')
+    assert.equal(res.headers.get('location'), 'https://developer.aitherium.com/partners')
   }
 
   const headRes = await sendReq('HEAD', '/partners')
   assert.equal(headRes.status, 301)
-  assert.equal(headRes.headers.get('location'), 'https://aitherium.com/')
+  assert.equal(headRes.headers.get('location'), 'https://developer.aitherium.com/partners')
 })
 
 test('/api/partners/* endpoints return 410 Gone with code moved_to_aitherium', async () => {

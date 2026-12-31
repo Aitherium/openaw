@@ -3604,7 +3604,7 @@
       "name": "Grace Blackwell Desk Appliance (DGX Spark 128GB) — Built & Shipped",
       "kind": "service",
       "category": "services",
-      "summary": "Turnkey NVIDIA DGX Spark (GB10 Grace Blackwell Superchip, 128GB LPDDR5X unified memory, 4TB NVMe, full CUDA/TRT stack for pooled deepseek-v4-flash / aitherzeal…",
+      "summary": "Turnkey NVIDIA DGX Spark (GB10 Grace Blackwell Superchip, 128GB LPDDR5X unified memory, 4TB NVMe, full CUDA/TRT stack for pooled aither-awzeal-pool / aitherzeal-35b-v3 / bonsai2.5-27b…",
       "sale": "quote",
       "in_core": false,
       "price_usd": 8500.0,

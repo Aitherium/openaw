@@ -367,7 +367,7 @@ test('setup sqlite database for SSR permalink tests', async () => {
 test('GET /p/aitherium-security renders Obsidian hero + .thread-card cards with severity pills, chips, clean titles, and snippets', async () => {
   const { status, html } = await getHtml('/p/aitherium-security')
   assert.equal(status, 200)
-  assert.ok(html.includes('/seo.css?v=20261202a'), 'expected cache-busted seo.css')
+  assert.match(html, /\/seo\.css\?v=[0-9a-f]{8}/, 'expected content-hashed seo.css')
   assert.ok(html.includes('content="#07080b"'), 'expected obsidian theme-color')
   assert.ok(html.includes('class="space-hero"'), 'expected .space-hero card')
   assert.ok(html.includes('class="thread-grid"'), 'expected .thread-grid container')
@@ -410,7 +410,7 @@ test('GET /p/aitherium-security/t/:id/:slug renders structured .advisory-meta KP
 
   const { status, html } = await getHtml(linkM[1])
   assert.equal(status, 200)
-  assert.ok(html.includes('/seo.css?v=20261202a'))
+  assert.match(html, /\/seo\.css\?v=[0-9a-f]{8}/)
   assert.ok(html.includes('<article class="article-card">'))
 
   // Structured Advisory Metadata KPI Grid Card

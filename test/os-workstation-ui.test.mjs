@@ -29,7 +29,7 @@ test('Personal Workstation exposes the daily windows + Company Space windows and
   for (const needle of ['function minimize(', 'function toggleMax(', 'function closeWindow(', 'function setLayout(', '"1up", "split", "grid"', 'oaw-os-wm-v1:', 'oaw-wm-dock']) {
     assert.ok(osJs.includes(needle), `missing WM piece ${needle}`)
   }
-  assert.match(osJs, /Personal Workstation · Private/)
+  assert.match(osJs, /https:\/\/uprize\.aitherium\.com\/\?/)
   assert.match(osJs, /COMPANY_ONLY_APPS = \{[^}]*room: 1[^}]*\}/)
   assert.match(osJs, /var scope = mode === "personal" \? "personal" : "space:" \+ slug/)
   assert.ok(osJs.includes('window.OpenAWWorkstation = {'))
@@ -62,8 +62,25 @@ test('Space __browser__, __nexus__, __sense__, __chat__, __aeon__ tabs are insta
   assert.match(appJs, /OpenAWSensePanel\.mount\(sMount, \{ scope: "space:" \+ sSlug/)
   assert.match(appJs, /OpenAWChatPanel\.mount\(cMount, \{ scope: "space:" \+ cSlug/)
   assert.match(appJs, /OpenAWAeonPanel\.mount\(aMount, \{ scope: "space:" \+ aSlug/)
-  assert.match(appJs, /__os__: "workstation"/)
+  assert.match(appJs, /__os__: "(?:workstation|aitheros)"/)
   assert.match(appJs, /reqC === "browser" \|\| reqC === "__browser__"/)
-  assert.match(appJs, /state\.channel === "__os__" \|\| state\.channel === "__browser__" \|\| state\.channel === "__nexus__" \|\| state\.channel === "__sense__" \|\| state\.channel === "__chat__" \|\| state\.channel === "__aeon__"/)
-  assert.match(indexHtml, /os-workstation\.js\?v=20261228am/)
+  for (const ch of ['__os__', '__browser__', '__nexus__', '__sense__', '__chat__', '__aeon__']) {
+    assert.ok(appJs.includes(`state.channel === "${ch}"`), `app.js missing loadProject keep-alive for ${ch}`)
+  }
+  assert.match(indexHtml, /os-workstation\.js\?v=[0-9a-zA-Z_-]+/)
+})
+
+test('Workstation OS progression parity: closed overlay rail, 4-tier switcher, all 10 Hydra apps, bidirectional bridge', () => {
+  assert.match(osJs, /railCollapsed:\s*true/)
+  assert.match(osJs, /if \(!state\.userToggledRail\) state\.railCollapsed = true;/)
+  assert.match(osJs, /function broadcastThemeToOsFrames\(\)/)
+  assert.match(osJs, /type:\s*"openaw:theme"/)
+  assert.match(osJs, /type:\s*"openaw:tier"/)
+  assert.match(osJs, /ev\.data\.type === "openaw:ai_generate"/)
+  assert.match(osJs, /ev\.data\.type === "uprize:theme"/)
+  assert.match(osJs, /ev\.data\.type === "uprize:tier_changed" \|\| ev\.data\.type === "uprize:tier"/)
+  for (const h of ['salescompel', 'signxline', 'greetwell', 'gidora', 'sophidora', 'servidora', 'datawell', 'serenehr', 'whisperwell', 'zeroauthy']) {
+    assert.ok(osJs.includes(`${h}: { title:`), `missing Hydra app ${h} in WS_WINDOW_DEFS`)
+  }
+  assert.ok(osJs.includes('text: "FAIRIES"'), 'missing FAIRIES tier tab in embedded switcher')
 })

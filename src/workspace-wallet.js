@@ -753,9 +753,9 @@ function renderWalletPageHtml(env, origin) {
   <meta property="og:description" content="ACTA credit balance, transparent ledger breakdown, openAW Store top-ups, and autonomous x402 USDC rails.">
   <meta property="og:image" content="${escapeHtml(openawOrigin)}/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/copilot.css?v=20261212a">
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
-  <script defer src="/openaw-themes.js?v=20261227p"></script>
+  <link rel="stylesheet" href="/copilot.css?v=734bb069">
+  <link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+  <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
   <script defer src="/api/wallet/client.js"></script>
   <style>
     .wl-banner{padding:16px 18px;border-radius:8px;border:1px solid var(--border,#202532);background:var(--surface,#0C0E13);margin-bottom:20px}

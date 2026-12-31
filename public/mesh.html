@@ -26,10 +26,10 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p" />
-  <link rel="stylesheet" href="/mesh.css?v=20261228b" />
-  <script defer src="/openaw-themes.js?v=20261227p"></script>
-  <script type="module" src="/mesh.js?v=20261228b"></script>
+  <link rel="stylesheet" href="/openaw-themes.css?v=832b2484" />
+  <link rel="stylesheet" href="/mesh.css?v=74a3a4f5" />
+  <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
+  <script type="module" src="/mesh.js?v=4fe10c14"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
@@ -43,8 +43,8 @@
       <nav class="topnav" aria-label="Primary">
         <a class="btn btn-sec" href="/#p=aitherium&amp;c=__mesh__">← Open Inside Workspace</a>
         <a href="/">Home</a>
-        <a href="/store">App Store</a>
-        <a href="/gigs">Member Gigs</a>
+        <a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
+        <a href="/workforce">Workforce</a>
         <a class="is-current" href="/mesh" aria-current="page">Mesh Sharing</a>
         <a class="btn btn-primary" href="/auth/aitherium/start?next=%2Fmesh" id="nav-auth-btn">Sign in</a>
       </nav>
@@ -107,11 +107,11 @@
         <form id="device-form" class="form-grid">
           <label>
             <span>Hostname *</span>
-            <input type="text" name="hostname" placeholder="garg-desktop" required maxlength="63" />
+            <input type="text" name="hostname" placeholder="studio-workstation" required maxlength="63" />
           </label>
           <label>
             <span>Display Name</span>
-            <input type="text" name="display_name" placeholder="Jason Framework Desktop" maxlength="80" />
+            <input type="text" name="display_name" placeholder="Primary Workstation" maxlength="80" />
           </label>
           <label>
             <span>AitherMesh IP (100.64.x.x)</span>
@@ -130,11 +130,11 @@
           </label>
           <label class="span-2">
             <span>Hardware Summary</span>
-            <input type="text" name="hardware_summary" placeholder="Ryzen AI Max+ PRO 495 · Radeon 8065S 96 GB · 184 GiB RAM" maxlength="200" />
+            <input type="text" name="hardware_summary" placeholder="8-core CPU · 24 GB GPU · 64 GiB RAM" maxlength="200" />
           </label>
           <label>
             <span>Headscale Node ID (optional)</span>
-            <input type="text" name="headscale_node_id" placeholder="18" maxlength="64" />
+            <input type="text" name="headscale_node_id" placeholder="node-01" maxlength="64" />
           </label>
           <label>
             <span>Control Plane</span>
@@ -163,15 +163,15 @@
         <form id="grant-form" class="form-grid">
           <label class="span-2">
             <span>Grant Label *</span>
-            <input type="text" name="label" placeholder="Jason Morse — Personal Desktop & Laptop" required maxlength="120" />
+            <input type="text" name="label" placeholder="Alex — Workstation & Laptop" required maxlength="120" />
           </label>
           <label>
             <span>Grantee openAW Username</span>
-            <input type="text" name="grantee_login" placeholder="jmorse" maxlength="64" />
+            <input type="text" name="grantee_login" placeholder="alex" maxlength="64" />
           </label>
           <label>
             <span>Headscale ACL Tag</span>
-            <input type="text" name="acl_tag" placeholder="tag:user-jmorse" maxlength="52" />
+            <input type="text" name="acl_tag" placeholder="tag:user-alex" maxlength="52" />
           </label>
           <label>
             <span>Role</span>

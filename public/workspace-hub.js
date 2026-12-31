@@ -59,7 +59,7 @@
       ".wsh-icon{width:32px;height:32px;border-radius:9px;background:var(--sheet);border:1px solid var(--line);display:grid;place-items:center;font:700 11.5px var(--mono);color:var(--accent);flex:none}",
       ".wsh-price{font:700 12px var(--mono);padding:3px 8px;border-radius:999px;background:var(--sheet);border:1px solid var(--line);color:var(--accent);white-space:nowrap}",
       ".wsh-badge{font:600 11px var(--mono);padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--sheet);color:var(--muted);white-space:nowrap}",
-      ".wsh-badge-ok{color:#34D399;border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.10)}",
+      ".wsh-badge-ok{color:var(--accent,#38BDF8);border-color:var(--accent-line,rgba(56,189,248,.42));background:var(--accent-soft,rgba(56,189,248,.14))}",
       ".wsh-badge-warn{color:#FBBF24;border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.10)}",
       ".wsh-badge-err{color:#FCA5A5;border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.12)}",
       ".wsh-list{margin:0;padding-left:16px;color:var(--muted);font-size:12.5px;line-height:1.45;display:grid;gap:3px}",
@@ -74,7 +74,8 @@
       ".wsh-btn-sec{background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:7px 11px;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}",
       ".wsh-btn-sec:hover{border-color:var(--accent)}",
       ".wsh-btn-danger{background:rgba(239,68,68,.12);color:#FCA5A5;border:1px solid rgba(239,68,68,.35);border-radius:9px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer}",
-      ".wsh-notice{padding:10px 13px;border-radius:10px;margin-bottom:14px;font-size:12.5px;background:var(--sheet);border:1px solid var(--accent);color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:10px}",
+      ".wsh-notice{padding:10px 13px;border-radius:10px;margin-bottom:14px;font-size:12.5px;background:var(--sheet);border:1px solid var(--accent);color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}",
+      ".wsh-notice button{flex:none;white-space:nowrap}",
       ".wsh-notice-err{border-color:rgba(239,68,68,.55);background:rgba(239,68,68,.10);color:#FECACA}",
       ".wsh-checks{display:flex;gap:8px;flex-wrap:wrap}",
       ".wsh-check{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:8px;border:1px solid var(--line);background:var(--sheet);font-size:12px;cursor:pointer}",
@@ -86,6 +87,7 @@
       ".wsh-empty{padding:16px;border-radius:12px;border:1px dashed var(--line);color:var(--muted);font-size:13px;text-align:center}",
       ".wsh-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}",
       "@media(max-width:860px){.wsh-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}",
+      "@media(max-width:720px){.wsh{padding:12px 12px 32px}.wsh-hero{padding:12px 14px}.wsh-pillbar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-width:100%}.wsh-pillbar::-webkit-scrollbar{display:none}.wsh-pill{flex:0 0 auto;min-height:40px}.wsh-grid{grid-template-columns:minmax(0,1fr)}.wsh-input,.wsh-select,.wsh-textarea{font-size:16px;min-height:42px;min-width:0}}",
       ".wsh-step{padding:10px 12px;border-radius:10px;background:var(--sheet);border:1px solid var(--line);font-size:12px;cursor:pointer;text-align:left}",
       ".wsh-step:hover{border-color:var(--accent)}",
       ".wsh-step b{display:block;color:var(--ink);font-size:12.5px;margin-bottom:2px}",
@@ -137,6 +139,7 @@
       notice: "",
       noticeErr: false,
       busySlug: "",
+      tier: opts.initialTier || "completed_apps", // projects | completed_apps | completed_solutions
       category: "All",
     };
 
@@ -201,6 +204,68 @@
         await load();
       } catch (err) {
         notify(err.message || "Could not remove app", true);
+      }
+    }
+
+    function deployProjectToOs(proj) {
+      var launchUrl = proj.launch_url || ("/wfp/" + encodeURIComponent(proj.slug) + "/");
+      var payload = {
+        type: "openaw:app_deployed",
+        tier: "projects",
+        workspace: slug,
+        slug: proj.slug,
+        name: proj.name || proj.slug,
+        url: launchUrl,
+      };
+      try {
+        window.postMessage(payload, window.location.origin);
+        document.querySelectorAll("iframe.oaw-os-frame, #oaw3GlobalDock iframe").forEach(function (ifr) {
+          try {
+            if (ifr.contentWindow) ifr.contentWindow.postMessage(payload, "*");
+          } catch {}
+        });
+      } catch {}
+      try { if (typeof opts.onDeployToOs === "function") opts.onDeployToOs(proj); } catch {}
+      notify("Deployed " + (proj.name || proj.slug) + " to Workspace OS & Desktop catalog.", false);
+    }
+
+    async function installSolution(sol) {
+      if (!st.data || !st.data.signed_in) {
+        if (typeof opts.onSignIn === "function") opts.onSignIn();
+        else window.location.href = "/auth/aitherium/start?next=" + encodeURIComponent(window.location.pathname + window.location.hash);
+        return;
+      }
+      var wsId = st.data.workspace.id;
+      st.busySlug = sol.slug;
+      render();
+      try {
+        var installedSet = {};
+        ((st.data && st.data.installed_apps) || []).forEach(function (ins) {
+          installedSet[ins.slug] = true;
+        });
+        var toInstall = (sol.app_slugs || []).filter(function (s) { return !installedSet[s]; });
+        for (var i = 0; i < toInstall.length; i++) {
+          await apiJson("/api/store/install", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              app_slug: toInstall[i],
+              workspace_id: wsId,
+              grants: {
+                data_scopes: ["web_public", "workspace_notes", "workspace_profile"],
+                agents: ["aither", "atlas", "demiurge"],
+              },
+            }),
+          });
+        }
+        notify("Installed " + sol.name + " (" + (sol.app_slugs || []).length + " apps + " + (sol.orchestrator || "HydraOpsOrchestrator") + ") into s/" + slug + ".", false);
+        if (typeof opts.onAppsChanged === "function") opts.onAppsChanged(slug);
+        await load();
+      } catch (err) {
+        notify(err.message || "Solution install failed", true);
+      } finally {
+        st.busySlug = "";
+        render();
       }
     }
 
@@ -566,6 +631,59 @@
       var n = renderNotice(st, function () { notify("", false); });
       if (n) root.appendChild(n);
 
+      // Sovereign Business Suite Quick-Launch Dock (SalesCompel CRM · Gidora Issues · Servidora ITSM · Sophidora Knowledge)
+      var bizDock = el("section", { className: "wsh-sec" });
+      bizDock.appendChild(
+        el("div", { className: "wsh-sec-head" }, [
+          el("h4", { className: "wsh-sec-title", text: "Business Suite · OccupySaaS Core Apps" }),
+          el("span", { className: "wsh-badge wsh-badge-ok", text: "Hydra 10-App Suite" }),
+        ])
+      );
+      var bizSuiteCards = [
+        { slug: "hydra-ops", icon: "HA", name: "Ops Autopilot · Morning Brief", tag: "T0 / T1 / T2 Decision Cards", desc: "60-second digest, 1-click T1 batch approval, Earned Autonomy & rollback receipts.", ch: "__hydra_ops__", bizTab: "autopilot" },
+        { slug: "salescompel", icon: "SC", name: "SalesCompel CRM", tag: "Deals & Pipelines", desc: "Accounts, deals & closed-won onboarding triggers.", ch: "__hydra_ops__", bizTab: "crm" },
+        { slug: "gidora", icon: "GD", name: "Gidora Issues", tag: "Engineering Bugs", desc: "Jira-compatible boards, sprints & incident escalations.", ch: "__tasks__", bizTab: "gidora" },
+        { slug: "servidora", icon: "SV", name: "Servidora ITSM", tag: "Help Desk & SLAs", desc: "Incidents, problems, service catalog, SLAs, W1 flows & AI triage.", ch: "__servidora__", bizTab: "servidora" },
+        { slug: "sophidora", icon: "SP", name: "Sophidora Knowledge", tag: "Team Wiki & KB", desc: "Spaces, SHA-256 revisions, ranked search, S6 linking & AI drafts.", ch: "__sophidora__", bizTab: "sophidora" },
+        { slug: "whisperwell", icon: "WW", name: "Whisperwell Chat", tag: "Topic-Threaded Chat", desc: "Zulip-compatible streams, Hydra linkifiers & AitherRelay federation.", ch: "__whisperwell__", bizTab: "whisperwell" },
+        { slug: "serenehr", icon: "SH", name: "SereneHR People", tag: "HR, PTO & Checklists", desc: "Directory, org chart, Who's Out, time-off approvals & onboarding.", ch: "__serenehr__", bizTab: "serenehr" },
+        { slug: "greetwell", icon: "GW", name: "Greetwell Support", tag: "Customer Inbox & Help Center", desc: "Intercom-compatible support inbox, contacts, widget & Help Center.", ch: "__greetwell__", bizTab: "overview" },
+        { slug: "datawell", icon: "DW", name: "Datawell Lakehouse", tag: "Unity Catalog & SQL", desc: "Databricks-compatible catalogs, read-only SQL sandbox, notebooks & jobs.", ch: "__datawell__", bizTab: "overview" },
+        { slug: "uprize-roles", icon: "UR", name: "UprizeOS Sovereign Roles", tag: "Governance & Plane 2 Secrets", desc: "AI Governance, Secure Networking, Secure Storage & Secure Secrets Quadlets.", ch: "__uprize_roles__", bizTab: "overview" },
+      ];
+      var bizGrid = el("div", { className: "wsh-grid" });
+      bizSuiteCards.forEach(function (item) {
+        bizGrid.appendChild(
+          el("div", { className: "wsh-card" }, [
+            el("div", { className: "wsh-card-head" }, [
+              el("div", { className: "wsh-row" }, [
+                el("span", { className: "wsh-icon", text: item.icon }),
+                el("div", null, [
+                  el("h4", { text: item.name }),
+                  el("div", { className: "fine", text: item.tag }),
+                ]),
+              ]),
+              el("span", { className: "wsh-price", text: "Free" }),
+            ]),
+            el("div", { className: "fine", text: item.desc }),
+            el("div", { className: "wsh-row", style: "margin-top:auto" }, [
+              el("button", {
+                type: "button",
+                className: "wsh-btn",
+                "data-act": "openbusinessstack",
+                "data-tab": item.bizTab,
+                text: "Launch in Workspace",
+                onClick: typeof opts.onOpenChannel === "function" && item.ch
+                  ? function (ev) { ev.preventDefault(); opts.onOpenChannel(item.ch); }
+                  : undefined,
+              }),
+            ]),
+          ])
+        );
+      });
+      bizDock.appendChild(bizGrid);
+      root.appendChild(bizDock);
+
       if (st.loading && !st.data) {
         root.appendChild(el("div", { className: "wsh-empty", text: "Loading Workspace Apps…" }));
         container.appendChild(root);
@@ -573,7 +691,34 @@
       }
 
       var installed = (st.data && st.data.installed_apps) || [];
-      var storeApps = ((st.data && st.data.store_apps) || []).filter(function (a) { return Number(a.price_cents || 0) === 0; });
+      var tiers = (st.data && st.data.tiers) || {};
+      var projectsTier = Array.isArray(tiers.projects) ? tiers.projects : [];
+      var storeApps = (Array.isArray(tiers.completed_apps) ? tiers.completed_apps : ((st.data && st.data.store_apps) || []))
+        .filter(function (a) { return Number(a.price_cents || 0) === 0; });
+      var solutionsTier = Array.isArray(tiers.completed_solutions) ? tiers.completed_solutions : [];
+
+      // 3-Tier App Catalog Switcher (Projects | Completed Apps | Completed Solutions)
+      var tierBar = el("div", { className: "wsh-row", style: "margin:4px 0 12px" }, [
+        el("button", {
+          type: "button",
+          className: "wsh-pill" + (st.tier === "projects" ? " on" : ""),
+          text: "Projects (" + projectsTier.length + ")",
+          onClick: function () { st.tier = "projects"; render(); },
+        }),
+        el("button", {
+          type: "button",
+          className: "wsh-pill" + (st.tier === "completed_apps" ? " on" : ""),
+          text: "Completed Apps (" + storeApps.length + ")",
+          onClick: function () { st.tier = "completed_apps"; render(); },
+        }),
+        el("button", {
+          type: "button",
+          className: "wsh-pill" + (st.tier === "completed_solutions" ? " on" : ""),
+          text: "Completed Solutions (" + solutionsTier.length + ")",
+          onClick: function () { st.tier = "completed_solutions"; render(); },
+        }),
+      ]);
+      root.appendChild(tierBar);
 
       // Installed in THIS Workspace
       var secInst = el("section", { className: "wsh-sec" });
@@ -652,71 +797,168 @@
       }
       root.appendChild(secInst);
 
-      // Curated Priced Store
-      var cats = ["All"];
-      storeApps.forEach(function (a) {
-        if (a.category && cats.indexOf(a.category) === -1) cats.push(a.category);
-      });
+      // 3-Tier Catalog View: Projects | Completed Apps | Completed Solutions
       var secStore = el("section", { className: "wsh-sec" });
-      secStore.appendChild(
-        el("div", { className: "wsh-sec-head" }, [
-          el("h4", { className: "wsh-sec-title", text: "Open-Source Workspace Apps (" + storeApps.length + ")" }),
-          el("div", { className: "wsh-row" }, cats.map(function (c) {
-            return el("button", {
-              type: "button",
-              className: "wsh-pill" + (st.category === c ? " on" : ""),
-              text: c,
-              onClick: function () { st.category = c; render(); },
-            });
-          })),
-        ])
-      );
-      var filtered = st.category === "All"
-        ? storeApps
-        : storeApps.filter(function (a) { return a.category === st.category; });
-
-      var storeGrid = el("div", { className: "wsh-grid" });
-      filtered.forEach(function (app) {
-        var bullets = (app.does || []).slice(0, 3).map(function (d) { return el("li", { text: d }); });
-        var ctaBtn = app.installed
-          ? el("a", { className: "wsh-btn-sec", href: app.launch_url || "/#c=__apps__", text: "Installed · Open →" })
-          : el("button", {
-              type: "button",
-              className: "wsh-btn",
-              disabled: st.busySlug === app.slug,
-              text: st.busySlug === app.slug ? "Installing…" : "Install Free App",
-              onClick: function () { getApp(app); },
-            });
-        storeGrid.appendChild(
-          el("div", { className: "wsh-card" }, [
-            el("div", { className: "wsh-card-head" }, [
-              el("div", { className: "wsh-row" }, [
-                el("span", { className: "wsh-icon", text: app.icon || "AP" }),
-                el("div", null, [
-                  el("h4", { text: app.name }),
-                  el("div", { className: "fine", text: app.category + (app.third_party ? " · Community App" : "") }),
-                ]),
-              ]),
-              el("span", { className: "wsh-price", text: "Free" }),
-            ]),
-            el("div", { className: "fine", text: app.tagline }),
-            bullets.length ? el("ul", { className: "wsh-list" }, bullets) : null,
-            el("div", { className: "wsh-row", style: "margin-top:auto" }, [ctaBtn]),
+      if (st.tier === "projects") {
+        secStore.appendChild(
+          el("div", { className: "wsh-sec-head" }, [
+            el("h4", { className: "wsh-sec-title", text: "Projects · Workspace & Build App Prototypes (" + projectsTier.length + ")" }),
+            el("span", { className: "wsh-badge wsh-badge-ok", text: "Deploy to OS Ready" }),
           ])
         );
-      });
-      secStore.appendChild(storeGrid);
-      root.appendChild(secStore);
+        if (!projectsTier.length) {
+          secStore.appendChild(
+            el("div", {
+              className: "wsh-empty",
+              text: "No Build App prototypes in s/" + slug + " yet — use Build App in Ask to create an app and graduate it directly into your Workspace OS.",
+            })
+          );
+        } else {
+          var projGrid = el("div", { className: "wsh-grid" });
+          projectsTier.forEach(function (proj) {
+            projGrid.appendChild(
+              el("div", { className: "wsh-card" }, [
+                el("div", { className: "wsh-card-head" }, [
+                  el("div", { className: "wsh-row" }, [
+                    el("span", { className: "wsh-icon", text: proj.icon || "PJ" }),
+                    el("div", null, [
+                      el("h4", { text: proj.name }),
+                      el("div", { className: "fine", text: (proj.kind || "app") + " · s/" + (proj.workspace_slug || slug) }),
+                    ]),
+                  ]),
+                  el("span", { className: "wsh-badge wsh-badge-ok", text: "Project" }),
+                ]),
+                el("div", { className: "fine", text: proj.tagline }),
+                el("div", { className: "wsh-row", style: "margin-top:auto" }, [
+                  el("button", {
+                    type: "button",
+                    className: "wsh-btn",
+                    text: "Deploy to OS / Desktop",
+                    onClick: function () { deployProjectToOs(proj); },
+                  }),
+                  el("a", {
+                    className: "wsh-btn-sec",
+                    href: proj.launch_url || ("/wfp/" + encodeURIComponent(proj.slug) + "/"),
+                    text: "Preview Build",
+                  }),
+                ]),
+              ])
+            );
+          });
+          secStore.appendChild(projGrid);
+        }
+      } else if (st.tier === "completed_solutions") {
+        secStore.appendChild(
+          el("div", { className: "wsh-sec-head" }, [
+            el("h4", { className: "wsh-sec-title", text: "Completed Solutions · Turnkey Multi-App + Autonomous Ops (" + solutionsTier.length + ")" }),
+            el("span", { className: "wsh-badge wsh-badge-ok", text: "UprizeOS Sovereign Roles" }),
+          ])
+        );
+        var solGrid = el("div", { className: "wsh-grid" });
+        solutionsTier.forEach(function (sol) {
+          var bullets = (sol.does || []).slice(0, 3).map(function (d) { return el("li", { text: d }); });
+          var allInstalled = (sol.total_apps || 0) > 0 && sol.installed_count >= sol.total_apps;
+          solGrid.appendChild(
+            el("div", { className: "wsh-card" }, [
+              el("div", { className: "wsh-card-head" }, [
+                el("div", { className: "wsh-row" }, [
+                  el("span", { className: "wsh-icon", text: sol.icon || "SL" }),
+                  el("div", null, [
+                    el("h4", { text: sol.name }),
+                    el("div", { className: "fine", text: (sol.installed_count || 0) + "/" + (sol.total_apps || 0) + " apps · " + (sol.orchestrator || "HydraOpsOrchestrator") }),
+                  ]),
+                ]),
+                el("span", { className: "wsh-price", text: "Free" }),
+              ]),
+              el("div", { className: "fine", text: sol.tagline }),
+              bullets.length ? el("ul", { className: "wsh-list" }, bullets) : null,
+              el("div", { className: "wsh-row", style: "margin-top:auto" }, [
+                allInstalled
+                  ? el("button", {
+                      type: "button",
+                      className: "wsh-btn-sec",
+                      text: "Installed · Launch Stack",
+                      onClick: function () {
+                        if (typeof opts.onOpenChannel === "function") opts.onOpenChannel("__hydra_ops__");
+                      },
+                    })
+                  : el("button", {
+                      type: "button",
+                      className: "wsh-btn",
+                      disabled: st.busySlug === sol.slug,
+                      text: st.busySlug === sol.slug ? "Installing Solution…" : "Install Solution",
+                      onClick: function () { installSolution(sol); },
+                    }),
+              ]),
+            ])
+          );
+        });
+        secStore.appendChild(solGrid);
+      } else {
+        var cats = ["All"];
+        storeApps.forEach(function (a) {
+          if (a.category && cats.indexOf(a.category) === -1) cats.push(a.category);
+        });
+        secStore.appendChild(
+          el("div", { className: "wsh-sec-head" }, [
+            el("h4", { className: "wsh-sec-title", text: "Completed Apps · Verified Open-Source Apps (" + storeApps.length + ")" }),
+            el("div", { className: "wsh-row" }, cats.map(function (c) {
+              return el("button", {
+                type: "button",
+                className: "wsh-pill" + (st.category === c ? " on" : ""),
+                text: c,
+                onClick: function () { st.category = c; render(); },
+              });
+            })),
+          ])
+        );
+        var filtered = st.category === "All"
+          ? storeApps
+          : storeApps.filter(function (a) { return a.category === st.category; });
 
-      // Optional legacy ecosystem downloads tucked cleanly below
-      if (opts.legacyHtml) {
-        var det = el("details", { className: "hub-details" });
-        det.appendChild(el("summary", { text: "Ecosystem Services, CLI Tools & Downloads (Legacy Directory) ▾" }));
-        var inner = el("div", { style: "margin-top:12px" });
-        inner.innerHTML = opts.legacyHtml;
-        det.appendChild(inner);
-        root.appendChild(det);
+        var storeGrid = el("div", { className: "wsh-grid" });
+        filtered.forEach(function (app) {
+          var bullets = (app.does || []).slice(0, 3).map(function (d) { return el("li", { text: d }); });
+          var ctaBtn = app.installed
+            ? el("button", {
+                type: "button",
+                className: "wsh-btn-sec",
+                text: "Installed · Launch",
+                onClick: function () {
+                  var rawHref = app.launch_url || "/#c=__apps__";
+                  var chMatch = /^\/#c=(__[a-z_]+__)$/.exec(rawHref);
+                  if (chMatch && typeof opts.onOpenChannel === "function") opts.onOpenChannel(chMatch[1]);
+                  else window.location.href = rawHref;
+                },
+              })
+            : el("button", {
+                type: "button",
+                className: "wsh-btn",
+                disabled: st.busySlug === app.slug,
+                text: st.busySlug === app.slug ? "Installing…" : "Install Free App",
+                onClick: function () { getApp(app); },
+              });
+          storeGrid.appendChild(
+            el("div", { className: "wsh-card" }, [
+              el("div", { className: "wsh-card-head" }, [
+                el("div", { className: "wsh-row" }, [
+                  el("span", { className: "wsh-icon", text: app.icon || "AP" }),
+                  el("div", null, [
+                    el("h4", { text: app.name }),
+                    el("div", { className: "fine", text: app.category + (app.third_party ? " · Community App" : "") }),
+                  ]),
+                ]),
+                el("span", { className: "wsh-price", text: "Free" }),
+              ]),
+              el("div", { className: "fine", text: app.tagline }),
+              bullets.length ? el("ul", { className: "wsh-list" }, bullets) : null,
+              el("div", { className: "wsh-row", style: "margin-top:auto" }, [ctaBtn]),
+            ])
+          );
+        });
+        secStore.appendChild(storeGrid);
       }
+      root.appendChild(secStore);
 
       container.appendChild(root);
     }

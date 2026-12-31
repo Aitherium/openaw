@@ -43,7 +43,7 @@
     --cyan: var(--accent, #38BDF8);
     --cta-bg: var(--accent, #38BDF8);
     --cta-bg-hover: #8FD4E8;
-    --gold: #A8FAFF;
+    --gold: #93C5FD;
     --green: #38BDF8;
     --red: #F26B78;
     --sans: 'Inter', system-ui, -apple-system, sans-serif;
@@ -72,7 +72,7 @@
   .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
   .brand-mark {
     width: 26px; height: 26px; border-radius: 6px;
-    border: 1px solid var(--border-strong); background: rgba(0, 229, 255, 0.08);
+    border: 1px solid var(--border-strong); background: rgba(56, 189, 248, 0.08);
     display: inline-flex; align-items: center; justify-content: center;
     font-family: var(--mono); font-size: 11px; color: var(--cyan); font-weight: 700;
   }
@@ -96,7 +96,7 @@
   .eyebrow {
     display: inline-flex; align-items: center; gap: 8px;
     font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
-    color: var(--cyan); border: 1px solid var(--border-strong); background: rgba(0, 229, 255, 0.06);
+    color: var(--cyan); border: 1px solid var(--border-strong); background: rgba(56, 189, 248, 0.06);
     padding: 5px 12px; border-radius: 999px;
   }
   h1 {
@@ -158,7 +158,7 @@
     padding: 6px 11px; border-radius: 7px; font-family: var(--mono); font-size: 12px; cursor: pointer;
   }
   .tab-btn.active {
-    color: var(--cyan); border-color: var(--border-strong); background: rgba(0, 229, 255, 0.08);
+    color: var(--cyan); border-color: var(--border-strong); background: rgba(56, 189, 248, 0.08);
   }
   .copy-btn {
     background: var(--bg); color: var(--text); border: 1px solid var(--border);
@@ -192,7 +192,7 @@
     font-family: var(--sans); transition: background 0.12s ease;
   }
   .demo-step-btn:last-child { border-right: none; }
-  .demo-step-btn.active { background: rgba(0, 229, 255, 0.08); color: var(--text); }
+  .demo-step-btn.active { background: rgba(56, 189, 248, 0.08); color: var(--text); }
   .demo-step-btn.done { color: var(--green); }
   .demo-step-num { display: block; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
   .demo-step-title { display: block; font-size: 13px; font-weight: 700; margin-top: 2px; }
@@ -206,7 +206,7 @@
   .demo-kv span:first-child { color: var(--dim); font-family: var(--mono); font-size: 11.5px; }
   .demo-badge {
     display: inline-block; font-family: var(--mono); font-size: 11px; padding: 2px 8px;
-    border-radius: 999px; border: 1px solid var(--border-strong); color: var(--cyan); background: rgba(0,229,255,0.08);
+    border-radius: 999px; border: 1px solid var(--border-strong); color: var(--cyan); background: rgba(56, 189, 248,0.08);
   }
   .demo-badge.won { border-color: rgba(52,211,153,0.45); color: var(--green); background: rgba(52,211,153,0.1); }
   .demo-badge.gate { border-color: rgba(56, 189, 248,0.45); color: var(--gold); background: rgba(56, 189, 248,0.12); }
@@ -240,7 +240,7 @@
   }
   .ent-check input { accent-color: var(--cyan); }
   .ent-status { margin-top: 14px; border-radius: 10px; padding: 14px 16px; border: 1px solid var(--border); }
-  .ent-status-ok { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.10); color: #D1FAE5; }
+  .ent-status-ok { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.10); color: #DBEAFE; }
   .ent-status-error { border-color: rgba(242, 107, 120, 0.5); background: rgba(242, 107, 120, 0.10); color: #FECDD3; }
   .ent-status-head { font-family: var(--mono); font-size: 13px; font-weight: 700; margin-bottom: 4px; }
   .ent-status-body { font-size: 13.5px; color: var(--text); opacity: 0.92; }
@@ -248,8 +248,8 @@
   footer { padding: 30px 0 46px; color: var(--dim); font-size: 13px; }
   .foot-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 </style>
-<link rel="stylesheet" href="/openaw-themes.css?v=ef718640">
-<script defer src="/openaw-themes.js?v=fea07afe"></script>
+<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+<script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
 </head>
 <body>
 <header class="topbar">
@@ -521,7 +521,7 @@
           </div>
         </article>
 
-        <article class="card" style="border-color: var(--border-strong); background: linear-gradient(135deg, rgba(0,229,255,0.08), var(--surface) 60%);">
+        <article class="card" style="border-color: var(--border-strong); background: linear-gradient(135deg, rgba(56, 189, 248,0.08), var(--surface) 60%);">
           <span class="card-tag" style="color:var(--cyan)">UpRizeOS Enterprise &amp; FAIRIES HPC · Contact Us</span>
           <h3>Custom Commercial License &amp; Dedicated Deployment</h3>
           <p>For RevOps organizations, multi-team enterprises, regulated VPC/on-prem appliances, dedicated SalesCompel + ZeroAuthy + SignXLine + Headless GTM stacks, 3D BeadSpace/UpRizeOS fleets ($3,500/mo+), and <strong>FAIRIES</strong> multi-node HPC GPU supercomputer clusters.</p>
@@ -542,7 +542,7 @@
 
   <section id="enterprise-scoping">
     <div class="wrap">
-      <div class="card" style="border-color: var(--border-strong); background: linear-gradient(135deg, rgba(0,229,255,0.08), var(--surface) 60%); padding: 28px;">
+      <div class="card" style="border-color: var(--border-strong); background: linear-gradient(135deg, rgba(56, 189, 248,0.08), var(--surface) 60%); padding: 28px;">
         <p class="sec-kicker">05 · Enterprise RevOps · UpRizeOS · FAIRIES HPC · Commercial Scoping</p>
         <h2 style="margin-bottom:10px">Deploying for a Team or Organization? Let's Scope It Properly.</h2>
         <p class="sec-sub" style="margin-bottom:16px">Enterprise RevOps stacks (SalesCompel + ZeroAuthy + SignXLine + Gidora + Headless GTM), private VPC/on-prem <code>openaw_enterprise_selfhost</code> hubs, UpRizeOS spatial fleets, and FAIRIES HPC clusters are scoped directly with Aitherium engineering — never squeezed onto a solo tier.</p>
@@ -621,7 +621,7 @@
   </div>
 </footer>
 
-<script src="/gtm-panel.js?v=9e44ee20" defer></script>
+<script src="/gtm-panel.js?v=4864d8d0" defer></script>
 <script src="/gtm.js?v=f577550e" defer></script>
 </body>
 </html>

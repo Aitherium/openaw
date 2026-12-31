@@ -307,15 +307,15 @@ function formatEnvelope(row) {
   };
 }
 
-function canLead({ user, membership, project, can, isSiteAdmin }) {
+function canLead({ user, membership, project, can, isSiteAdmin, env }) {
   if (!user || user.banned_at) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
-  if (typeof can === "function" && can("lead", { user, membership, project })) return true;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
+  if (typeof can === "function" && can("lead", { user, membership, project, env })) return true;
   return Boolean(membership && !membership.banned_at && ["owner", "lead"].includes(membership.role));
 }
 
-function canContribute({ user, membership, project, can, isSiteAdmin }) {
-  if (canLead({ user, membership, project, can, isSiteAdmin })) return true;
+function canContribute({ user, membership, project, can, isSiteAdmin, env }) {
+  if (canLead({ user, membership, project, can, isSiteAdmin, env })) return true;
   return Boolean(membership && !membership.banned_at && membership.role === "contributor");
 }
 
@@ -427,7 +427,7 @@ export function createSignxRoutes(deps) {
     ["GET", /^\/api\/projects\/([\w-]+)\/integrations\/signx$/, async ({ env, user }, slug) => {
       if (!user) fail(401, "sign_in_required", "Sign in to inspect SignXLine integration settings");
       const { project, membership } = await requireRead(env, user, slug);
-      if (!canLead({ user, membership, project, can, isSiteAdmin })) {
+      if (!canLead({ user, membership, project, can, isSiteAdmin, env })) {
         forbid("Only Space leads or owners can view SignXLine integration settings");
       }
       await ensureSignxTables(env);
@@ -443,7 +443,7 @@ export function createSignxRoutes(deps) {
     ["PUT", /^\/api\/projects\/([\w-]+)\/integrations\/signx$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "sign_in_required", "Sign in to configure SignXLine integration");
       const { project, membership } = await requireRead(env, user, slug);
-      if (!canLead({ user, membership, project, can, isSiteAdmin })) {
+      if (!canLead({ user, membership, project, can, isSiteAdmin, env })) {
         forbid("Only Space leads or owners can configure SignXLine integration");
       }
       await ensureSignxTables(env);
@@ -803,9 +803,14 @@ export function createSignxRoutes(deps) {
       });
     }],
 
-    // ----- GET /api/projects/:slug/signx/envelopes (member read with private-Space ACL) -----
+    // ----- GET /api/projects/:slug/signx/envelopes (authenticated member read with private-Space ACL) -----
     ["GET", /^\/api\/projects\/([\w-]+)\/signx\/envelopes$/, async ({ env, user, url }, slug) => {
-      const { project } = await requireRead(env, user, slug);
+      if (!user) fail(401, "sign_in_required", "Sign in to view SignXLine envelopes");
+      const { project, membership } = await requireRead(env, user, slug);
+      const siteAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
+      if (!siteAdmin && (!membership || membership.banned_at)) {
+        denyFn("Join this workspace to view SignXLine envelopes");
+      }
       await ensureSignxTables(env);
       const statusFilter = String(url.searchParams.get("status") || "").trim().toLowerCase();
       const dealFilter = String(url.searchParams.get("linked_deal_id") || "").trim();
@@ -841,7 +846,7 @@ export function createSignxRoutes(deps) {
     ["POST", /^\/api\/projects\/([\w-]+)\/signx\/envelopes$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "sign_in_required", "Sign in to register a SignXLine envelope");
       const { project, membership } = await requireRead(env, user, slug);
-      if (!canContribute({ user, membership, project, can, isSiteAdmin })) {
+      if (!canContribute({ user, membership, project, can, isSiteAdmin, env })) {
         forbid("Only Space contributors, leads, or owners can draft SignXLine envelopes");
       }
       await ensureSignxTables(env);

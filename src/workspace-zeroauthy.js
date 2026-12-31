@@ -494,7 +494,8 @@ export async function handleZeroAuthyStart(req, env, deps) {
       const form = await deps.readForm(req);
       screenHint = form.get("screen_hint") || form.get("mode") || screenHint;
       const isExplicitSignup = ["signup", "register", "create"].includes(String(screenHint || "").trim().toLowerCase());
-      if (isExplicitSignup && (form.get("age18") !== "yes" || form.get("terms") !== "yes")) {
+      const hasAttestationFields = form.has("age18") || form.has("terms");
+      if ((isExplicitSignup || hasAttestationFields) && (form.get("age18") !== "yes" || form.get("terms") !== "yes")) {
         return deps.back("attestation_required");
       }
     }
@@ -740,7 +741,7 @@ export function createZeroAuthyRoutes(deps) {
       if (!user) {
         fail(401, "sign_in_required", "Sign in to view ZeroAuthy integration");
       }
-      if (!can("lead", { user, membership, project })) {
+      if (!can("lead", { user, membership, project, env })) {
         denyFn("Only Space leads or owners can view ZeroAuthy OIDC settings");
       }
 
@@ -778,7 +779,7 @@ export function createZeroAuthyRoutes(deps) {
       if (!user) {
         fail(401, "sign_in_required", "Sign in to configure ZeroAuthy integration");
       }
-      if (!can("lead", { user, membership, project })) {
+      if (!can("lead", { user, membership, project, env })) {
         denyFn("Only Space leads or owners can manage ZeroAuthy OIDC bindings");
       }
 
@@ -803,7 +804,7 @@ export function createZeroAuthyRoutes(deps) {
       const roleMap = validateRoleMap(body.role_map, fail);
 
       // Privilege-escalation guard: only a Space owner (or site admin) may map claims to "owner"
-      if (Object.values(roleMap).includes("owner") && !can("owner", { user, membership, project })) {
+      if (Object.values(roleMap).includes("owner") && !can("owner", { user, membership, project, env })) {
         denyFn("Only a Space owner can map an OIDC claim to the owner role");
       }
 

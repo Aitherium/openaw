@@ -28,7 +28,7 @@ test('public/copilot.html surfaces Fireworks, Subconscious & Crusoe prefix-cache
   assert.match(html, /Subconscious/)
   assert.match(html, /Crusoe Cloud/)
   assert.match(html, /aitherium\.com\/router\//)
-  assert.match(html, /shop\.aitherium\.com\/shop\/aither-pass/)
+  assert.match(html, /shop\.aitherium\.com\/pass/)
   assert.doesNotMatch(html, /aitherium\.com\/compare\//)
   assert.match(html, /\$0\.0826/)
   assert.doesNotMatch(html, /\bAether/i)
@@ -228,7 +228,7 @@ test('/.well-known/mcp.json exposes get_opencopilot_router_config and /mcp accep
   assert.equal(res.status, 401)
 })
 
-test('wrangler.toml keeps all production custom domains (openaw.org, opencopilot.dev, a30.report)', async (t) => {
+test('wrangler.toml keeps all production custom domains (openaw.org, a30.report)', async (t) => {
   const wranglerUrl = new URL('../wrangler.toml', import.meta.url)
   if (!existsSync(wranglerUrl)) {
     t.skip('private wrangler.toml excluded from standalone public mirror')
@@ -238,8 +238,6 @@ test('wrangler.toml keeps all production custom domains (openaw.org, opencopilot
   for (const host of [
     'openaw.org',
     'www.openaw.org',
-    'opencopilot.dev',
-    'www.opencopilot.dev',
     'a30.report',
     'www.a30.report'
   ]) {

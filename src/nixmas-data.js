@@ -109,7 +109,7 @@ export const NIXMAS_DAYS = [
     media_url: "https://receipts.a30.run/media/nixmas-2026-day01-launch-trailer-16x9.mp4?v=20261207h",
     video_url: "https://receipts.a30.run/media/nixmas-2026-day01-launch-trailer-16x9.mp4?v=20261207h",
     video_vertical_url: "https://receipts.a30.run/media/nixmas-2026-day01-launch-trailer-9x16.mp4?v=20261207h",
-    poster_url: "/media/nixmas-day01-trailer-poster.jpg?v=20261207h",
+    poster_url: "/media/nixmas-day01-trailer-poster.jpg?v=980d482b",
     video_duration: "60s",
     location_url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE",
     cta_label: "Get AitherZeal 35B v2",
@@ -333,7 +333,7 @@ export const NIXMAS_DAYS = [
       "OpenCopilot v0.3.0 — pip install openaw-copilot + Aitherium/opencopilot@v0.3.0",
       "GitHub PR Review + @opencopilot fix — HMAC-SHA256 webhook in openAW Spaces",
       "80.4% HARD-51 ($0.37/task) — 100% vs 28.6% same-weight vs Hermes v1.0",
-      "Aither Pass ($20/mo) & Team ($29/seat) — Managed Router + Pick 3 apps/packs"
+      "Aither Pass ($20/mo — pick any 3 of 6 products in AitherShop) & OpenCopilot Team ($29/seat)"
     ],
     bonus_url: "https://opencopilot.dev/",
     bonus_cta: "Launch OpenCopilot v0.3.0",
@@ -349,7 +349,7 @@ export const NIXMAS_DAYS = [
       { label: "Launch OpenCopilot v0.3.0 (opencopilot.dev)", url: "https://opencopilot.dev/" },
       { label: "GitHub PR Review & @opencopilot fix Services", url: "https://opencopilot.dev/#github-services" },
       { label: "OpenCopilot v0.3.0 Release (GitHub / PyPI)", url: "https://github.com/Aitherium/opencopilot/releases/tag/v0.3.0" },
-      { label: "Aither Pass ($20/mo) — Managed Router + Pick 3", url: "https://shop.aitherium.com/shop/aither-pass" },
+      { label: "Aither Pass ($20/mo) — Pick any 3 of 6 products", url: "https://shop.aitherium.com/pass" },
       { label: "Open Weights on Hugging Face", url: "https://huggingface.co/Aitherium" },
       { label: "Open Eusyra Studio", url: "https://studio.aitherium.com/" },
       { label: "Browse Discord & Meme Packs", url: "https://shop.aitherium.com/packs" },

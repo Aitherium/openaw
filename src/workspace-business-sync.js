@@ -34,7 +34,7 @@ const TS_SIG_RE = /^t=(\d{1,16}),v1=([a-f0-9]{64})$/;
 
 const VALID_PRIVACY_MODES = new Set(["sovereign", "balanced", "managed"]);
 const VALID_SOURCE_PLANES = new Set(["local_desk", "genesis_strata", "openaw_d1", "aitherium_veil"]);
-const VALID_DOC_KINDS = new Set(["doc", "proposal", "sheet", "brain_summary", "note", "sop"]);
+const VALID_DOC_KINDS = new Set(["doc", "proposal", "sheet", "brain_summary", "note", "sop", "kb_article", "incident_runbook"]);
 
 const SYNC_PATH_RE = /^\/api\/business\/workspaces\/([^/]+)\/sync\/?$/;
 
@@ -331,7 +331,7 @@ export async function ensureBusinessSyncTables(env) {
     `CREATE TABLE IF NOT EXISTS business_sync_docs (
       tenant_slug TEXT NOT NULL,
       doc_id TEXT NOT NULL,
-      kind TEXT NOT NULL DEFAULT 'doc' CHECK (kind IN ('doc','proposal','sheet','brain_summary','note','sop')),
+      kind TEXT NOT NULL DEFAULT 'doc' CHECK (kind IN ('doc','proposal','sheet','brain_summary','note','sop','kb_article','incident_runbook')),
       collection TEXT NOT NULL DEFAULT 'company_brain',
       title TEXT NOT NULL DEFAULT '',
       content TEXT NOT NULL DEFAULT '',

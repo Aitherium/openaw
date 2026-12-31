@@ -1620,7 +1620,7 @@ const RUNTIME_OP_CONFIG = Object.freeze({
   }),
 });
 
-const SITE_OWNER_LOGINS = new Set(["david", "wizzense"]);
+const SITE_OWNER_LOGINS = new Set(["david", "wizzense", "jason"]);
 function isSiteOwnerUser(user, env) {
   if (!user || user.banned_at) return false;
   if (user.is_site_admin === true || user.is_owner === true) return true;

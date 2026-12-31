@@ -664,8 +664,12 @@
 
     document.querySelectorAll(".bl-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".bl-tab").forEach((b) => b.classList.remove("is-active"));
+        document.querySelectorAll(".bl-tab").forEach((b) => {
+          b.classList.remove("is-active");
+          b.setAttribute("aria-selected", "false");
+        });
         btn.classList.add("is-active");
+        btn.setAttribute("aria-selected", "true");
         state.track = btn.dataset.track || "";
         loadPosts();
       });
