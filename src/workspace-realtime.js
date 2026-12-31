@@ -336,7 +336,7 @@ export function createRealtimeRoutes(deps) {
   async function requireRead(env, user, slug) {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     return { project, membership };
   }
 
@@ -378,40 +378,51 @@ export function createRealtimeRoutes(deps) {
       cursor = initial.next_since;
       const presenceSnap = await getPresenceSnapshot(env, project, channel);
 
+      const safeSseField = (v, fallback = "message") => String(v || fallback).replace(/[\r\n]+/g, " ").trim() || fallback;
+      const safeSlugComment = safeSseField(project.slug, "workspace");
       const encoder = new TextEncoder();
       const stream = new ReadableStream({
         async start(controller) {
           const send = (chunk) => {
             try { controller.enqueue(encoder.encode(chunk)); } catch { /* closed */ }
           };
-          send(`retry: 3000\n`);
-          send(`: openaw aither.flux.v1 stream for ${project.slug}\n\n`);
+          try {
+            send(`retry: 3000\n`);
+            send(`: openaw aither.flux.v1 stream for ${safeSlugComment}\n\n`);
 
-          for (const ev of initial.events) {
-            send(`id: ${ev.id}\nevent: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`);
-          }
-          send(`event: presence\ndata: ${JSON.stringify(presenceSnap)}\n\n`);
+            for (const ev of initial.events) {
+              const evType = safeSseField(ev.type, "message");
+              const evId = safeSseField(ev.id, "0");
+              send(`id: ${evId}\nevent: ${evType}\ndata: ${JSON.stringify(ev)}\n\n`);
+            }
+            send(`event: presence\ndata: ${JSON.stringify(presenceSnap)}\n\n`);
 
-          // Bounded wait window so Cloudflare Workers never hang; client reconnects via Last-Event-ID or polls /events.
-          if (maxWaitMs > 0 && initial.events.length === 0) {
-            const deadline = Date.now() + maxWaitMs;
-            while (Date.now() < deadline) {
-              const sleepMs = Math.min(750, Math.max(50, deadline - Date.now()));
-              await new Promise((r) => setTimeout(r, sleepMs));
-              if (req.signal && req.signal.aborted) break;
-              const delta = await queryWorkspaceEvents(env, project, { since: cursor, channel, type, limit: 50 });
-              if (delta.events.length > 0) {
-                for (const ev of delta.events) {
-                  send(`id: ${ev.id}\nevent: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`);
+            // Bounded wait window so Cloudflare Workers never hang; client reconnects via Last-Event-ID or polls /events.
+            if (maxWaitMs > 0 && initial.events.length === 0) {
+              const deadline = Date.now() + maxWaitMs;
+              while (Date.now() < deadline) {
+                const sleepMs = Math.min(750, Math.max(50, deadline - Date.now()));
+                await new Promise((r) => setTimeout(r, sleepMs));
+                if (req.signal && req.signal.aborted) break;
+                const delta = await queryWorkspaceEvents(env, project, { since: cursor, channel, type, limit: 50 });
+                if (delta.events.length > 0) {
+                  for (const ev of delta.events) {
+                    const evType = safeSseField(ev.type, "message");
+                    const evId = safeSseField(ev.id, "0");
+                    send(`id: ${evId}\nevent: ${evType}\ndata: ${JSON.stringify(ev)}\n\n`);
+                  }
+                  cursor = delta.next_since;
+                  break;
                 }
-                cursor = delta.next_since;
-                break;
               }
             }
-          }
 
-          send(`event: cursor\ndata: ${JSON.stringify({ next_since: cursor, poll_url: `/api/projects/${project.slug}/events?since=${cursor}`, poll_interval_ms: 4000 })}\n\n`);
-          try { controller.close(); } catch { /* ignore */ }
+            send(`event: cursor\ndata: ${JSON.stringify({ next_since: cursor, poll_url: `/api/projects/${project.slug}/events?since=${cursor}`, poll_interval_ms: 4000 })}\n\n`);
+          } catch (err) {
+            send(`event: error\ndata: ${JSON.stringify({ code: "stream_error", message: String((err && err.message) || "Realtime stream error") })}\n\n`);
+          } finally {
+            try { controller.close(); } catch { /* ignore */ }
+          }
         }
       });
 
@@ -419,7 +430,7 @@ export function createRealtimeRoutes(deps) {
         status: 200,
         headers: {
           "content-type": "text/event-stream; charset=utf-8",
-          "cache-control": "no-cache, no-transform",
+          "cache-control": "no-cache, no-store, no-transform",
           "x-accel-buffering": "no",
           "x-openaw-next-since": String(cursor)
         }

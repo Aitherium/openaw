@@ -22,14 +22,16 @@ export async function ensureWfpTables(env, run) {
       namespace TEXT NOT NULL DEFAULT 'openaw-apps',
       prompt TEXT NOT NULL DEFAULT '',
       source_code TEXT NOT NULL DEFAULT '',
+      is_public INTEGER NOT NULL DEFAULT 0,
       created_by TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`
   );
-  // Safe additive migration for pre-existing tables created before prompt/source_code columns
+  // Safe additive migration for pre-existing tables created before prompt/source_code/is_public columns
   try { await run(env, `ALTER TABLE workspace_wfp_workers ADD COLUMN prompt TEXT NOT NULL DEFAULT ''`); } catch {}
   try { await run(env, `ALTER TABLE workspace_wfp_workers ADD COLUMN source_code TEXT NOT NULL DEFAULT ''`); } catch {}
+  try { await run(env, `ALTER TABLE workspace_wfp_workers ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0`); } catch {}
   await run(
     env,
     `CREATE INDEX IF NOT EXISTS idx_wfp_workers_ws ON workspace_wfp_workers(workspace_slug, updated_at DESC)`
@@ -320,6 +322,52 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
     const scriptName = mDispatch[1];
     const subPath = mDispatch[2] || "/";
 
+    // Fail-closed privacy gate: apps built inside private workspaces (e.g. Homes h/*) or
+    // not explicitly published require signed-in workspace membership BEFORE dispatch.
+    if (env && env.DB && one) {
+      try {
+        await ensureWfpTables(env, run);
+        const wRow = await one(
+          env,
+          `SELECT w.script_name, w.workspace_slug, w.created_by, COALESCE(w.is_public, 0) AS is_public,
+                  p.id AS project_id, COALESCE(p.visibility, 'public') AS project_visibility
+             FROM workspace_wfp_workers w
+             LEFT JOIN projects p ON LOWER(p.slug) = LOWER(w.workspace_slug)
+            WHERE w.script_name = ? LIMIT 1`,
+          scriptName
+        );
+        if (wRow) {
+          const wsVis = String(wRow.project_visibility || "public").toLowerCase();
+          const openlyPublic = wsVis === "public" && Number(wRow.is_public || 0) === 1;
+          if (!openlyPublic) {
+            const caller =
+              (sessionUser ? await sessionUser(req, env) : null) ||
+              (tokenUser ? await tokenUser(req, env) : null);
+            let allowed = Boolean(caller && isSiteAdmin(caller, env));
+            if (caller && !allowed) {
+              if (
+                String(wRow.created_by || "").toLowerCase() === String(caller.login || "").toLowerCase() ||
+                String(wRow.created_by || "") === String(caller.id || "")
+              ) {
+                allowed = true;
+              } else if (wRow.project_id) {
+                const mem = await one(
+                  env,
+                  `SELECT role FROM memberships WHERE project_id = ? AND user_id = ? AND banned_at IS NULL`,
+                  wRow.project_id,
+                  caller.id
+                ).catch(() => null);
+                if (mem) allowed = true;
+              }
+            }
+            if (!allowed) {
+              return errorResponse(404, "wfp_worker_not_found", "This app is private. Sign in as a workspace member to open it.");
+            }
+          }
+        }
+      } catch {}
+    }
+
     try {
       const userWorker = env.USER_WORKERS.get(scriptName, {}, { limits: { cpuMs: 50 } });
       const fwdUrl = new URL(subPath + url.search, url.origin);
@@ -349,12 +397,15 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
       outHeaders.delete("x-frame-options");
       outHeaders.set("cross-origin-embedder-policy", "credentialless");
       outHeaders.set("cross-origin-resource-policy", "cross-origin");
-      if (!outHeaders.has("content-security-policy")) {
-        outHeaders.set(
-          "content-security-policy",
-          "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; frame-ancestors 'self' https://www.openaw.org https://openaw.org"
-        );
-      }
+      outHeaders.set("cache-control", "no-store");
+      // HARD ISOLATION (always enforced — user worker cannot override):
+      // `sandbox allow-scripts allow-forms allow-downloads allow-popups` WITHOUT `allow-same-origin`
+      // forces an opaque `null` origin so built apps can NEVER use the visitor's openAW session,
+      // call /api/*, read/write openAW localStorage/IndexedDB, or exfiltrate to arbitrary https: hosts.
+      outHeaders.set(
+        "content-security-policy",
+        `sandbox allow-scripts allow-forms allow-downloads allow-popups; default-src 'none'; script-src 'unsafe-inline' blob: data:; style-src 'unsafe-inline' https:; img-src data: blob: https:; font-src data: https:; connect-src https://www.openaw.org/wfp/${scriptName}/ https://openaw.org/wfp/${scriptName}/; frame-ancestors 'self' https://www.openaw.org https://openaw.org`
+      );
       return new Response(res.body, {
         status: res.status,
         statusText: res.statusText,
@@ -535,17 +586,26 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
 
     const now = nowIso();
     const actor = String(buildUser.login || buildUser.id).slice(0, 64);
+    let isPublicApp = 0;
     if (env && env.DB) {
+      const wsProj = await one(
+        env,
+        "SELECT id, COALESCE(visibility, 'private') AS visibility, COALESCE(tenant_id, '') AS tenant_id FROM projects WHERE LOWER(slug) = LOWER(?) LIMIT 1",
+        wsSlug
+      ).catch(() => null);
+      const wsIsPublic = Boolean(wsProj && String(wsProj.visibility || "").toLowerCase() === "public");
+      isPublicApp = wsIsPublic && Boolean(body && (body.publish_public === true || body.is_public === true)) ? 1 : 0;
       await run(
         env,
         `INSERT INTO workspace_wfp_workers
-         (script_name, workspace_slug, name, title, description, kind, namespace, prompt, source_code, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'app', ?, ?, ?, ?, ?, ?)
+         (script_name, workspace_slug, name, title, description, kind, namespace, prompt, source_code, created_by, created_at, updated_at, is_public)
+         VALUES (?, ?, ?, ?, ?, 'app', ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(script_name) DO UPDATE SET
            title = excluded.title,
            description = excluded.description,
            prompt = excluded.prompt,
            source_code = excluded.source_code,
+           is_public = CASE WHEN excluded.is_public = 1 THEN 1 ELSE workspace_wfp_workers.is_public END,
            updated_at = excluded.updated_at`,
         scriptName,
         wsSlug,
@@ -557,11 +617,12 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
         generatedHtml,
         actor,
         now,
-        now
+        now,
+        isPublicApp
       );
       // Best-effort sync into Space App Registry (project_apps) when schema is present
       try {
-        const proj = await env.DB.prepare(
+        const proj = wsProj || await env.DB.prepare(
           "SELECT id, COALESCE(tenant_id, '') AS tenant_id FROM projects WHERE LOWER(slug) = LOWER(?) LIMIT 1"
         ).bind(wsSlug).first();
         if (proj && proj.id) {
@@ -651,12 +712,32 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
     return tu || null;
   };
 
-  // GET /api/workspaces/:slug/workers — List deployed workers for this workspace
+  // GET /api/workspaces/:slug/workers — List deployed workers for this workspace (gated on private workspaces)
   if (mWsList && (m === "GET" || m === "HEAD")) {
+    let caller = null;
+    if (env && env.DB && one) {
+      const proj = await one(env, `SELECT id, COALESCE(visibility, 'public') AS visibility FROM projects WHERE LOWER(slug) = LOWER(?)`, wsSlug).catch(() => null);
+      if (proj && String(proj.visibility || "").toLowerCase() !== "public") {
+        caller = await getUser();
+        let canRead = Boolean(caller && isSiteAdmin(caller, env));
+        if (caller && !canRead) {
+          const mem = await one(
+            env,
+            `SELECT role FROM memberships WHERE project_id = ? AND user_id = ? AND banned_at IS NULL`,
+            proj.id,
+            caller.id
+          ).catch(() => null);
+          if (mem) canRead = true;
+        }
+        if (!canRead) {
+          return errorResponse(404, "workspace_not_found", "Workspace not found");
+        }
+      }
+    }
     const rows = env && env.DB
       ? await all(
           env,
-          `SELECT script_name, workspace_slug, name, title, description, kind, namespace, created_by, created_at, updated_at
+          `SELECT script_name, workspace_slug, name, title, description, kind, namespace, COALESCE(is_public, 0) AS is_public, created_by, created_at, updated_at
            FROM workspace_wfp_workers
            WHERE workspace_slug = ?
            ORDER BY updated_at DESC
@@ -673,6 +754,7 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
       deploy_api_configured: Boolean(cfAccountId && cfApiToken),
       workers: (rows || []).map((r) => ({
         ...r,
+        is_public: Boolean(Number(r.is_public || 0)),
         url: `${baseOrigin}/wfp/${r.script_name}/`,
       })),
     });
@@ -716,8 +798,13 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
     }
 
     const rawName = String((body && body.name) || "").trim();
-    const script = String((body && body.script) || "");
+    const rawHtml = String((body && body.html) || "").trim();
     const title = String((body && body.title) || rawName).trim().slice(0, 80);
+    const script = String((body && body.script) || "").trim()
+      ? String(body.script)
+      : rawHtml
+        ? wrapHtmlAsWfpWorker(rawHtml, title || "openAW Sandbox App")
+        : "";
     const description = String((body && body.description) || "").trim().slice(0, 300);
     const rawKind = String((body && body.kind) || "app").trim().toLowerCase();
     const kind = VALID_KINDS.has(rawKind) ? rawKind : "app";
@@ -777,16 +864,21 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
 
     const now = nowIso();
     const actor = String(user.login || user.id).slice(0, 64);
+    let isPublicWorker = 0;
     if (env && env.DB) {
+      const wsProj = await one(env, `SELECT COALESCE(visibility, 'private') AS visibility FROM projects WHERE LOWER(slug) = LOWER(?)`, wsSlug).catch(() => null);
+      const wsIsPublic = Boolean(wsProj && String(wsProj.visibility || "").toLowerCase() === "public");
+      isPublicWorker = wsIsPublic && Boolean(body && (body.publish_public === true || body.is_public === true)) ? 1 : 0;
       await run(
         env,
         `INSERT INTO workspace_wfp_workers
-         (script_name, workspace_slug, name, title, description, kind, namespace, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (script_name, workspace_slug, name, title, description, kind, namespace, is_public, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(script_name) DO UPDATE SET
            title = excluded.title,
            description = excluded.description,
            kind = excluded.kind,
+           is_public = CASE WHEN excluded.is_public = 1 THEN 1 ELSE workspace_wfp_workers.is_public END,
            updated_at = excluded.updated_at`,
         scriptName,
         wsSlug,
@@ -795,6 +887,7 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
         description,
         kind,
         nsName,
+        isPublicWorker,
         actor,
         now,
         now
@@ -813,6 +906,7 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
           description,
           kind,
           namespace: nsName,
+          is_public: Boolean(isPublicWorker),
           created_by: actor,
           updated_at: now,
           url: `${baseOrigin}/wfp/${scriptName}/`,
@@ -820,6 +914,33 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
       },
       201
     );
+  }
+
+  // POST /api/workspaces/:slug/workers/:name/publish — Explicit opt-in to list a public-workspace app publicly
+  const mWsPublish = /^\/api\/workspaces\/([^/]+)\/workers\/([a-z0-9][a-z0-9-]{1,61})\/publish$/.exec(p);
+  if (mWsPublish && m === "POST") {
+    const rawTarget = mWsPublish[2];
+    const scriptName = rawTarget.startsWith(`oaw-${wsSlug}-`) ? rawTarget : buildWfpScriptName(wsSlug, rawTarget);
+    if (!scriptName) return errorResponse(400, "invalid_worker_name", "Invalid worker name");
+    const wsProj = env && env.DB
+      ? await one(env, `SELECT id, COALESCE(visibility, 'private') AS visibility FROM projects WHERE LOWER(slug) = LOWER(?)`, wsSlug).catch(() => null)
+      : null;
+    if (wsProj && String(wsProj.visibility || "").toLowerCase() !== "public") {
+      return errorResponse(403, "private_workspace", "Apps inside a private workspace or Home cannot be published publicly.");
+    }
+    const pubBody = await req.json().catch(() => ({}));
+    const nextPub = pubBody && pubBody.is_public === false ? 0 : 1;
+    if (env && env.DB) {
+      await run(
+        env,
+        `UPDATE workspace_wfp_workers SET is_public = ?, updated_at = ? WHERE script_name = ? AND workspace_slug = ?`,
+        nextPub,
+        nowIso(),
+        scriptName,
+        wsSlug
+      );
+    }
+    return json({ ok: true, script_name: scriptName, workspace_slug: wsSlug, is_public: Boolean(nextPub) });
   }
 
   // DELETE /api/workspaces/:slug/workers/:name — Delete deployed Worker from namespace & D1

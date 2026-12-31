@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="aither">
+<html lang="en" data-theme="aither" data-surface="obsidian" data-accent="aither" data-scheme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -187,11 +187,21 @@
   .ent-status-body { font-size: 13.5px; color: var(--text); opacity: 0.92; }
   footer { padding: 30px 0 46px; color: var(--dim); font-size: 13px; }
   .foot-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  html, body { overflow-x: clip; }
+  .card { box-shadow: inset 0 1px 0 var(--glass-rim, transparent); }
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, pre:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn { transition: none !important; transform: none !important; }
+  }
 </style>
-<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
-<script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
+<link rel="stylesheet" href="/openaw-themes.css?v=c888290d">
+<script defer src="/openaw-themes.js?v=f513595f"></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 <header class="topbar">
   <div class="wrap topbar-inner">
     <a class="brand" href="/">
@@ -199,7 +209,7 @@
       <span>openAW · Enterprise</span>
     </a>
     <nav class="topnav" aria-label="Primary">
-      <a href="/enterprise" class="active">Enterprise Self-Host</a>
+      <a href="/enterprise" class="active" aria-current="page">Enterprise Self-Host</a>
       <a href="#deploy">2-Command Install</a>
       <a href="/workforce">Workforce</a>
       <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ($20/mo) ↗</a>
@@ -208,7 +218,7 @@
   </div>
 </header>
 
-<main>
+<main id="main-content" tabindex="-1">
   <section class="hero">
     <div class="wrap hero-inner">
       <span class="eyebrow">Private On-Prem &amp; VPC · Zero Seat Tax · 0 Bytes Cloud Egress</span>
@@ -411,6 +421,9 @@ adk enterprise backup --out openaw-backup.sqlite</pre>
     <div style="display:flex;gap:16px;flex-wrap:wrap">
       <a href="/workforce">Workforce</a>
       <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a>
+      <a href="https://a30.sh/" target="_blank" rel="noopener noreferrer">a30.sh ↗</a>
+      <a href="https://eusyra.com/" target="_blank" rel="noopener noreferrer">Eusyra ↗</a>
+      <a href="https://aitherium.org/" target="_blank" rel="noopener noreferrer">Foundation ↗</a>
       <a href="/terms.html">Terms</a>
       <a href="https://aitherium.com/business/" target="_blank" rel="noopener noreferrer">Business Desk ↗</a>
       <a href="mailto:licensing@aitherium.com">licensing@aitherium.com</a>

@@ -77,6 +77,9 @@
       "href": "https://developer.aitherium.com/",
       "hosts": [
         "developer.aitherium.com"
+      ],
+      "excludePaths": [
+        "/partners"
       ]
     },
     {
@@ -99,7 +102,6 @@
       ],
       "excludePaths": [
         "/enterprise",
-        "/partners",
         "/discord",
         "/nixmas"
       ]
@@ -130,11 +132,9 @@
     {
       "id": "partners",
       "label": "Partners",
-      "href": "https://www.openaw.org/partners",
+      "href": "https://developer.aitherium.com/partners",
       "hosts": [
-        "openaw.org",
-        "www.openaw.org",
-        "openaw-preview.aitherium.com"
+        "developer.aitherium.com"
       ],
       "matchPaths": [
         "/partners"

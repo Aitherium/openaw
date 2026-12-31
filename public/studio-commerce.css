@@ -975,6 +975,50 @@
   color: var(--muted);
 }
 
+/* ===== Dark Glass Platinum Craft, Keyboard Focus & Reduced Motion ===== */
+.modal.sc-modal {
+  background: var(--glass-bg, var(--sheet));
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: var(--glass-shadow, var(--shadow)), inset 0 1px 0 var(--glass-rim, transparent);
+}
+.sc-card,
+.sc-tier-card,
+.sc-listing-card,
+.sc-status-bar {
+  box-shadow: inset 0 1px 0 var(--glass-rim, transparent);
+}
+.sc-tier-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+}
+.sc-mkt-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr));
+}
+.sc-plan-badge:focus-visible,
+.sc-credit-pill:focus-visible,
+.sc-mode-btn:focus-visible,
+.sc-tier-cta:focus-visible,
+.sc-input:focus-visible,
+.sc-select:focus-visible,
+.sc-textarea:focus-visible,
+.sc-mkt-search:focus-visible,
+.sc-selfhost-links a:focus-visible,
+.sc-form-note a:focus-visible,
+.sc-modal button:focus-visible,
+.sc-modal a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-plan-badge,
+  .sc-tier-card,
+  .sc-mode-btn,
+  .sc-listing-card {
+    transition: none !important;
+  }
+}
+
 /* ===== Responsive Breakpoints ===== */
 @media (max-width: 899px) {
   .modal.sc-modal {
@@ -992,6 +1036,10 @@
   .sc-tier-grid,
   .sc-mkt-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-quota-block {
+    min-width: 0;
+    width: 100%;
   }
   .sc-status-bar {
     align-items: stretch;

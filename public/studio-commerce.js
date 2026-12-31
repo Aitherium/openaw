@@ -21,9 +21,9 @@
       cadence: "/mo",
       interval: "month",
       shop_url: "https://shop.aitherium.com/shop/aither-pass",
-      summary: "Unlock DeepSeek-V4 builds, higher daily Studio quota, plus your pick of 3 Aitherium apps (Hearth, Deep Research, Saga). Cancel anytime.",
+      summary: "Unlock AitherZeal 35B v3 & Pro builds, higher daily Studio quota, plus your pick of 3 Aitherium apps (Hearth, Deep Research, Saga). Cancel anytime.",
       perks: [
-        "DeepSeek-V4 builds, Private Apps & 100 Cloud Projects",
+        "AitherZeal 35B v3 & Pro builds, Private Apps & 100 Cloud Projects",
         "Fair-use runtime AI/MCP + pick 3 Aitherium apps",
         "Priority edge inference & zero lock-in exports",
       ],
@@ -40,7 +40,7 @@
       shop_url: "https://shop.aitherium.com/shop/aither-fusion-pro",
       summary: "Everything in Aither Pass plus multi-tier Copilot Fusion builds, high-limit runtime AI/MCP calls, and MCTS checkpoint verification.",
       perks: [
-        "Multi-tier Fusion builds & DeepSeek-V4 priority",
+        "Multi-tier Fusion builds & AitherZeal 35B v3 priority",
         "Fair-use unlimited runtime AI & MCP tool calls",
         "Includes Aither Pass picks (Hearth, Research, Saga)",
       ],
@@ -990,14 +990,14 @@
         title = "Studio Cloud KV Storage Limit Reached";
       } else if (isAiQuota) {
         if (model === "fusion") title = "Unlock Copilot Fusion Pro Runtime AI";
-        else if (model === "deepseek-v4") title = "Unlock DeepSeek-V4 Runtime AI";
+        else if (model === "deepseek-v4") title = "Unlock AitherZeal 35B v3 & Pro Runtime AI";
         else title = "Daily Free Runtime AI Limit Reached (25/day)";
       } else if (isMcpQuota) {
         title = "Daily Free MCP Tool Call Limit Reached (50/day)";
       } else if (model === "fusion") {
         title = "Unlock Copilot Fusion Pro ($29/mo) & Multi-Tier Builds";
       } else if (model === "deepseek-v4") {
-        title = "Unlock DeepSeek-V4 & Fusion Builds";
+        title = "Unlock AitherZeal 35B v3 & Fusion Builds";
       } else if (connector) {
         title = "Unlock Media Forge & Pro Connectors";
       } else if (code === "upgrade_required" || reason === "quota" || reason.indexOf("quota") >= 0) {

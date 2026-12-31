@@ -473,6 +473,15 @@ code {
 }
 
 /* Mobile responsive header & layout */
+html, body { overflow-x: clip; }
+.card, .install-band { box-shadow: inset 0 1px 0 var(--glass-rim, transparent); }
+a:focus-visible, button:focus-visible, pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
 @media (max-width: 760px) {
   .wrap { padding: 0 14px; }
   .topbar-inner { flex-direction: column; align-items: stretch; gap: 10px; padding-top: 10px; padding-bottom: 10px; }

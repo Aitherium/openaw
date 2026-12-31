@@ -561,14 +561,174 @@
     }
 
     .sidebar {
-      width: 280px;
-      max-width: 42vw;
+      width: 360px;
+      max-width: 48vw;
       background: var(--surface);
       border-left: 1px solid var(--line);
       display: flex;
       flex-direction: column;
       min-height: 0;
       flex-shrink: 0;
+    }
+
+    .sidebar-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface-2);
+      flex-shrink: 0;
+    }
+
+    .sidebar-tab {
+      appearance: none;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sidebar-tab:hover {
+      color: var(--ink);
+      background: var(--surface-3);
+    }
+
+    .sidebar-tab.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .sidebar-panel {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .sidebar-panel[hidden] {
+      display: none !important;
+    }
+
+    .sandbox-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .sandbox-input {
+      flex: 1;
+      min-width: 100px;
+      background: #090C12;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      outline: none;
+    }
+
+    .sandbox-input:focus {
+      border-color: var(--accent);
+    }
+
+    .sandbox-status {
+      padding: 5px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--line);
+      background: #090B10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .sandbox-status a {
+      color: var(--accent);
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sandbox-frame-wrap {
+      flex: 1;
+      min-height: 180px;
+      background: #05070A;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    #appSandboxFrame {
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      border: 0;
+      background: #07080B;
+    }
+
+    .sandbox-console {
+      height: 92px;
+      min-height: 64px;
+      overflow-y: auto;
+      border-top: 1px solid var(--line);
+      background: #090B10;
+      padding: 6px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-dim);
+      flex-shrink: 0;
+    }
+
+    .sandbox-console-line {
+      margin: 0 0 3px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .sandbox-console-line.err {
+      color: var(--err);
+    }
+
+    .deploy-item {
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 8px;
+      background: var(--surface-2);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .deploy-item-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink);
+    }
+
+    .deploy-item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
     .sidebar.collapsed {
@@ -785,6 +945,8 @@
       </div>
       <div class="topbar-actions">
         <button id="btnSync" class="btn" type="button">Sync</button>
+        <button id="btnPreviewApp" class="btn primary" type="button" title="Build and preview /workspace in the in-unkernel App Sandbox">App Sandbox</button>
+        <a id="btnOpenCopilot" class="btn" href="https://opencopilot.dev/" target="_blank" rel="noopener noreferrer" title="Open workspace in opencopilot.dev Sovereign Web IDE">OpenCopilot IDE</a>
         <button id="btnClear" class="btn" type="button">Clear</button>
         <button id="btnResetDisk" class="btn" type="button" title="Reset persistent /data ext4 disk and reboot cleanly">Reset Disk</button>
         <button id="btnReboot" class="btn" type="button">Reboot</button>
@@ -848,6 +1010,8 @@
           <button class="chip" type="button" data-cmd="python3 --version">python3</button>
           <button class="chip" type="button" data-cmd="sqlite3 --version">sqlite3</button>
           <button class="chip" type="button" data-cmd="ls -la /workspace">ls /workspace</button>
+          <button class="chip" type="button" data-cmd="aither preview">aither preview</button>
+          <button class="chip" type="button" data-cmd="aither deploy sandbox-app">aither deploy</button>
           <button class="chip" type="button" data-cmd='aither ask "latest AI news"'>aither ask</button>
           <button class="chip" type="button" data-cmd="awkno">awkno</button>
         </div>
@@ -870,20 +1034,56 @@
         </form>
       </section>
 
-      <aside id="fileSidebar" class="sidebar" aria-label="Linux /workspace file browser">
-        <div class="sidebar-hd">
-          <span id="sidebarTitle">/workspace</span>
-          <button id="btnRefreshFiles" class="btn" type="button">Refresh</button>
+      <aside id="fileSidebar" class="sidebar" aria-label="Linux /workspace files, app sandbox, and deployments">
+        <div class="sidebar-tabs" role="tablist" aria-label="Unkernel workbench panels">
+          <button id="tabFiles" class="sidebar-tab active" type="button" role="tab" aria-selected="true" data-sidebar-tab="files">Files</button>
+          <button id="tabSandbox" class="sidebar-tab" type="button" role="tab" aria-selected="false" data-sidebar-tab="sandbox">App Sandbox</button>
+          <button id="tabDeploys" class="sidebar-tab" type="button" role="tab" aria-selected="false" data-sidebar-tab="deploys">Deploys</button>
         </div>
-        <div id="fileList" class="sidebar-list">
-          <div class="file-empty">Waiting for awnix Linux 7 kernel boot...</div>
-        </div>
-        <div id="filePreview" class="file-preview">
-          <div class="file-preview-hd">
-            <span id="previewPath">/workspace/README.md</span>
-            <button id="btnClosePreview" class="btn" type="button">Close</button>
+
+        <div id="panelFiles" class="sidebar-panel">
+          <div class="sidebar-hd">
+            <span id="sidebarTitle">/workspace</span>
+            <button id="btnRefreshFiles" class="btn" type="button">Refresh</button>
           </div>
-          <pre tabindex="0" id="previewBody" class="file-preview-body"></pre>
+          <div id="fileList" class="sidebar-list">
+            <div class="file-empty">Waiting for awnix Linux 7 kernel boot...</div>
+          </div>
+          <div id="filePreview" class="file-preview">
+            <div class="file-preview-hd">
+              <span id="previewPath">/workspace/README.md</span>
+              <button id="btnClosePreview" class="btn" type="button">Close</button>
+            </div>
+            <pre tabindex="0" id="previewBody" class="file-preview-body"></pre>
+          </div>
+        </div>
+
+        <div id="panelSandbox" class="sidebar-panel" hidden>
+          <div class="sandbox-toolbar">
+            <button id="btnSandboxRun" class="btn primary" type="button">Run /workspace</button>
+            <input id="sandboxAppName" class="sandbox-input" type="text" placeholder="app-name (e.g. demo-app)" value="sandbox-app" spellcheck="false" />
+            <button id="btnSandboxDeploy" class="btn" type="button" title="Deploy /workspace to openAW Workers for Platforms">Deploy WFP</button>
+          </div>
+          <div id="sandboxStatus" class="sandbox-status">
+            <span id="sandboxStatusText">Ready: build /workspace/index.html or mount from OpenCopilot IDE</span>
+            <a id="sandboxLiveLink" href="#" target="_blank" rel="noopener noreferrer" hidden>Open Live</a>
+          </div>
+          <div class="sandbox-frame-wrap">
+            <iframe id="appSandboxFrame" sandbox="allow-scripts allow-forms" credentialless title="awnix Unkernel App Preview Sandbox"></iframe>
+          </div>
+          <div id="sandboxConsole" class="sandbox-console" aria-label="App Sandbox console">
+            <div class="sandbox-console-line">[sandbox] Waiting for /workspace preview or live WFP deploy...</div>
+          </div>
+        </div>
+
+        <div id="panelDeploys" class="sidebar-panel" hidden>
+          <div class="sidebar-hd">
+            <span>openAW WFP Deploys</span>
+            <button id="btnRefreshDeploys" class="btn" type="button">Refresh</button>
+          </div>
+          <div id="deployList" class="sidebar-list">
+            <div class="file-empty">No live deployments loaded yet. Click Refresh or Deploy WFP.</div>
+          </div>
         </div>
       </aside>
     </div>

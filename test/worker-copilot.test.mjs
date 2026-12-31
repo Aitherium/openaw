@@ -228,7 +228,7 @@ test('/.well-known/mcp.json exposes get_opencopilot_router_config and /mcp accep
   assert.equal(res.status, 401)
 })
 
-test('wrangler.toml keeps all production custom domains (openaw.org, a30.report)', async (t) => {
+test('wrangler.toml keeps all production custom domains (openaw.org, a30.report; opencopilot.dev on standalone island)', async (t) => {
   const wranglerUrl = new URL('../wrangler.toml', import.meta.url)
   if (!existsSync(wranglerUrl)) {
     t.skip('private wrangler.toml excluded from standalone public mirror')
@@ -246,6 +246,17 @@ test('wrangler.toml keeps all production custom domains (openaw.org, a30.report)
       new RegExp(`pattern\\s*=\\s*"${host.replace(/\./g, '\\.')}"\\s*,\\s*custom_domain\\s*=\\s*true`),
       `wrangler.toml missing custom_domain route for ${host} — deploying openaw without it deletes DNS & TLS`
     )
+  }
+  const copilotWranglerUrl = new URL('../../opencopilot-dev/wrangler.toml', import.meta.url)
+  if (existsSync(copilotWranglerUrl)) {
+    const copilotToml = await readFile(copilotWranglerUrl, 'utf8')
+    for (const host of ['opencopilot.dev', 'www.opencopilot.dev']) {
+      assert.match(
+        copilotToml,
+        new RegExp(`pattern\\s*=\\s*"${host.replace(/\./g, '\\.')}"\\s*,\\s*custom_domain\\s*=\\s*true`),
+        `opencopilot-dev/wrangler.toml missing custom_domain route for ${host}`
+      )
+    }
   }
 })
 

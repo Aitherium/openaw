@@ -27,9 +27,9 @@
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/openaw-themes.css?v=832b2484" />
-  <link rel="stylesheet" href="/mesh.css?v=74a3a4f5" />
+  <link rel="stylesheet" href="/mesh.css?v=f995badd" />
   <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
-  <script type="module" src="/mesh.js?v=4fe10c14"></script>
+  <script type="module" src="/mesh.js?v=00f1b115"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
@@ -65,6 +65,14 @@
       </div>
       <aside class="hero-stats" aria-label="Mesh console status">
         <div class="stat-box">
+          <span class="stat-label">Control Planes</span>
+          <strong class="stat-val" id="st-planes">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Mesh Trusts</span>
+          <strong class="stat-val" id="st-trusts">0</strong>
+        </div>
+        <div class="stat-box">
           <span class="stat-label">Enrolled Devices</span>
           <strong class="stat-val" id="st-devices">0</strong>
         </div>
@@ -90,6 +98,100 @@
       </div>
       <div class="auth-actions">
         <a class="btn btn-primary" href="/auth/aitherium/start?next=%2Fmesh">Sign in with Aionyn</a>
+      </div>
+    </section>
+
+    <!-- 0. YOUR MESH CONTROL PLANES & SELF-HOSTED QUICKSTART -->
+    <section class="panel panel-wide" id="planes-section" aria-labelledby="planes-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="planes-heading">0. Your Mesh Control Planes</h2>
+          <p class="panel-sub">Register self-hosted Headscale control planes with auto-allocated non-overlapping <code>/16</code> CIDRs and MagicDNS domains.</p>
+        </div>
+        <div class="panel-head-actions">
+          <span class="cidr-pill">Next /16: <code id="plane-next-cidr">100.65.0.0/16</code></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-planes">Refresh</button>
+        </div>
+      </div>
+
+      <div class="planes-split">
+        <div>
+          <form id="plane-form" class="form-grid">
+            <label>
+              <span>Plane Name *</span>
+              <input type="text" name="name" id="plane-name" placeholder="home-mesh" required maxlength="80" />
+            </label>
+            <label>
+              <span>Role</span>
+              <select name="role" id="plane-role">
+                <option value="sovereign">Sovereign (Independent Mesh)</option>
+                <option value="operator">Operator (Hub / Primary Plane)</option>
+              </select>
+            </label>
+            <label>
+              <span>Headscale Server URL (https://) *</span>
+              <input type="url" name="server_url" id="plane-server-url" placeholder="https://mesh.example.com" pattern="https://.*" required maxlength="240" />
+            </label>
+            <label>
+              <span>MagicDNS Domain *</span>
+              <input type="text" name="dns_domain" id="plane-dns-domain" placeholder="home.mesh" required maxlength="120" />
+            </label>
+            <label class="span-2">
+              <span>IPv4 /16 CIDR (leave blank or &ldquo;auto&rdquo; to auto-allocate non-overlapping block)</span>
+              <div class="plane-cidr-row">
+                <input type="text" name="cidr" id="plane-cidr" placeholder="auto (next: 100.65.0.0/16)" maxlength="32" />
+                <button type="button" class="btn btn-sec btn-sm" id="btn-plane-use-suggested">Use Suggested /16</button>
+              </div>
+            </label>
+            <div class="span-2 form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-save-plane">Register Control Plane</button>
+              <span class="status-line" id="plane-status" role="status"></span>
+            </div>
+          </form>
+
+          <div class="list-wrap" id="planes-list">
+            <p class="muted">Sign in to view your registered mesh control planes.</p>
+          </div>
+        </div>
+
+        <aside class="quickstart-card" id="quickstart-selfhost-card" aria-labelledby="quickstart-heading">
+          <div class="quickstart-head">
+            <h3 id="quickstart-heading">Create Self-Hosted Headscale Mesh</h3>
+            <p>Spin up an independent WireGuard control plane in under two minutes, then register its <code>https://</code> URL on the left.</p>
+          </div>
+
+          <div class="qs-step">
+            <div class="qs-step-head">
+              <span class="qs-step-label">1. Bootstrap via awtunnel</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-qs-awtunnel" data-copy-cmd="pip install awtunnel &amp;&amp; awtunnel mesh init &amp;&amp; awtunnel mesh invite">Copy</button>
+            </div>
+            <pre class="qs-code">pip install awtunnel &amp;&amp; awtunnel mesh init &amp;&amp; awtunnel mesh invite</pre>
+          </div>
+
+          <div class="qs-step">
+            <div class="qs-step-head">
+              <span class="qs-step-label">2. Or initialize via adk CLI</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-qs-adk-init" data-copy-cmd="adk mesh init --server-url https://mesh.example.com --base-domain home.mesh">Copy</button>
+            </div>
+            <pre class="qs-code">adk mesh init --server-url https://mesh.example.com --base-domain home.mesh</pre>
+          </div>
+
+          <div class="qs-step">
+            <div class="qs-step-head">
+              <span class="qs-step-label">3. Join nodes to your plane</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-qs-adk-join" data-copy-cmd="adk mesh join --server-url https://mesh.example.com">Copy</button>
+            </div>
+            <pre class="qs-code">adk mesh join --server-url https://mesh.example.com</pre>
+          </div>
+
+          <div class="qs-step">
+            <div class="qs-step-head">
+              <span class="qs-step-label">4. Manage planes &amp; trusts from CLI</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-qs-adk-planes" data-copy-cmd="adk mesh planes list &amp;&amp; adk mesh trusts list">Copy</button>
+            </div>
+            <pre class="qs-code">adk mesh planes list &amp;&amp; adk mesh trusts list</pre>
+          </div>
+        </aside>
       </div>
     </section>
 
@@ -163,15 +265,15 @@
         <form id="grant-form" class="form-grid">
           <label class="span-2">
             <span>Grant Label *</span>
-            <input type="text" name="label" placeholder="Alex — Workstation & Laptop" required maxlength="120" />
+            <input type="text" name="label" placeholder="Team Member — Workstation &amp; Laptop" required maxlength="120" />
           </label>
           <label>
             <span>Grantee openAW Username</span>
-            <input type="text" name="grantee_login" placeholder="alex" maxlength="64" />
+            <input type="text" name="grantee_login" placeholder="teammate" maxlength="64" />
           </label>
           <label>
             <span>Headscale ACL Tag</span>
-            <input type="text" name="acl_tag" placeholder="tag:user-alex" maxlength="52" />
+            <input type="text" name="acl_tag" placeholder="tag:user-teammate" maxlength="52" />
           </label>
           <label>
             <span>Role</span>
@@ -240,6 +342,148 @@
           <h3 class="mini-head">Operator Apply &amp; Seamless Client Commands</h3>
           <pre class="code-box" id="acl-cmds-out"></pre>
         </div>
+      </div>
+    </section>
+
+    <!-- 3.5. SOVEREIGN MESH TRUSTS & KILL-SWITCH -->
+    <section class="panel panel-wide" id="trusts-section" aria-labelledby="trusts-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="trusts-heading">3.5. Sovereign Mesh Trusts &amp; Kill-Switch</h2>
+          <p class="panel-sub">Establish fail-closed one-way trusts between non-overlapping control planes, inspect compiled <code>nftables</code> + split-DNS bundles, and sever cross-plane traffic in 1 click.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-trusts">Refresh</button>
+      </div>
+
+      <div class="trust-form-wrap">
+        <form id="trust-form" class="form-grid">
+          <label>
+            <span>Source Control Plane *</span>
+            <select name="source_plane_id" id="trust-source-plane" required>
+              <option value="">Register at least two planes above…</option>
+            </select>
+          </label>
+          <label>
+            <span>Target Control Plane *</span>
+            <select name="target_plane_id" id="trust-target-plane" required>
+              <option value="">Register at least two planes above…</option>
+            </select>
+          </label>
+          <label>
+            <span>Trust Label</span>
+            <input type="text" name="label" id="trust-label" placeholder="Operator -> Home Mesh" maxlength="120" />
+          </label>
+          <label>
+            <span>Expiry (hours, blank = no expiry)</span>
+            <input type="number" name="expires_in_hours" id="trust-expires-hours" min="1" max="8760" placeholder="Optional (e.g. 48)" />
+          </label>
+          <label class="span-2">
+            <span>Allowed Ports (comma-separated ports or ranges, fail-closed default deny) *</span>
+            <input type="text" name="allowed_ports" id="trust-allowed-ports" value="22, 5900, 8199, 9443, 9449, 47984-48010" placeholder="22, 5900, 8199, 9443, 9449, 47984-48010" required maxlength="200" />
+            <div class="port-presets" aria-label="Port scope presets">
+              <button type="button" class="btn btn-ghost btn-sm" data-port-preset="22, 5900, 8199, 9443, 9449, 47984-48010">Default Full</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-port-preset="22">SSH Only (22)</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-port-preset="8199, 8126, 8124">Local LLM</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-port-preset="5900, 9449, 47984-48010">awbeam Desktop</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-port-preset="8790, 8182">A2A RPC</button>
+            </div>
+          </label>
+          <div class="span-2 form-actions">
+            <button type="submit" class="btn btn-primary" id="btn-create-trust">Create One-Way Trust &amp; Compile Bundle</button>
+            <span class="status-line" id="trust-status" role="status"></span>
+          </div>
+        </form>
+      </div>
+
+      <div id="trusts-list" class="grants-grid">
+        <p class="muted">Sign in to view and manage one-way mesh trusts.</p>
+      </div>
+    </section>
+
+    <section class="panel panel-wide" id="trust-bundle-drawer" hidden aria-labelledby="trust-bundle-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="trust-bundle-heading">Compiled Fail-Closed One-Way Trust Bundle</h2>
+          <p class="panel-sub" id="trust-bundle-sub">Stateful nftables forward-only firewall, split-horizon DNS, and instant kill-switch commands.</p>
+        </div>
+        <div class="drawer-actions">
+          <button type="button" class="btn btn-sec btn-sm" id="btn-copy-trust-nft">Copy nftables</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-copy-trust-dns">Copy Split-DNS</button>
+          <button type="button" class="btn btn-sec btn-sm" id="btn-copy-trust-json">Copy Bundle JSON</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-close-trust-bundle">Close</button>
+        </div>
+      </div>
+      <div class="acl-split">
+        <div>
+          <h3 class="mini-head">Stateful nftables Firewall Rules</h3>
+          <pre class="code-box" id="trust-nft-out"></pre>
+        </div>
+        <div>
+          <h3 class="mini-head">Split-Horizon DNS &amp; Kill-Switch CLI</h3>
+          <pre class="code-box" id="trust-dns-out"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. GOOGLE A2A AGENT CARDS & FEDERATED TRUST DIRECTORY -->
+    <section class="panel panel-wide" aria-labelledby="a2a-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="a2a-heading">4. Google A2A Agent Cards &amp; Mesh Federation</h2>
+          <p class="panel-sub">Advertise capabilities as standard <code>/.well-known/a2a/&lt;owner&gt;/&lt;slug&gt;/agent.json</code> cards gated by your Sovereign Mesh Trust &amp; kill-switch.</p>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="/.well-known/agent.json" target="_blank" rel="noopener">Root Agent Card JSON ↗</a>
+      </div>
+
+      <form id="a2a-form" class="form-grid">
+        <label>
+          <span>Agent Slug *</span>
+          <input type="text" name="slug" placeholder="aither-tendril" required maxlength="63" />
+        </label>
+        <label>
+          <span>Agent Display Name *</span>
+          <input type="text" name="name" placeholder="Aither Tendril Architect" required maxlength="120" />
+        </label>
+        <label class="span-2">
+          <span>Description</span>
+          <input type="text" name="description" placeholder="Cross-mesh research, bipolar LoRA architecture review, and experiment synthesis." maxlength="600" />
+        </label>
+        <label>
+          <span>Visibility</span>
+          <select name="visibility">
+            <option value="trust">Trust-Scoped (Recommended — Fail-Closed)</option>
+            <option value="private">Private (Owner Only)</option>
+            <option value="public">Public Discovery (Auth Required for RPC)</option>
+          </select>
+        </label>
+        <label>
+          <span>Allowed Peer Logins (comma-separated)</span>
+          <input type="text" name="allowed_logins" placeholder="peer-a, peer-b" maxlength="300" />
+        </label>
+        <label>
+          <span>Sovereign Trust (optional — binds kill-switch)</span>
+          <select name="trust_id" id="a2a-trust-select">
+            <option value="">None (No trust kill-switch binding)</option>
+            <option value="__manual__">Manual Trust ID override…</option>
+          </select>
+          <input type="text" name="trust_id_manual" id="a2a-trust-manual" class="trust-manual-input" placeholder="trs_..." maxlength="64" hidden />
+        </label>
+        <label>
+          <span>Direct Mesh Endpoint (optional, blank = openAW A2A RPC)</span>
+          <input type="text" name="endpoint_url" placeholder="http://100.64.0.2:8790/rpc" maxlength="200" />
+        </label>
+        <label class="span-2">
+          <span>Skills (comma-separated names)</span>
+          <input type="text" name="skills" placeholder="architecture-review, research-synthesis, bipolar-lora-audit" maxlength="400" />
+        </label>
+        <div class="span-2 form-actions">
+          <button type="submit" class="btn btn-primary">Save &amp; Advertise A2A Agent Card</button>
+          <span class="status-line" id="a2a-status" role="status"></span>
+        </div>
+      </form>
+
+      <div id="a2a-agents-list" class="grants-grid a2a-list-spacer">
+        <p class="muted">No A2A Agent Cards registered yet.</p>
       </div>
     </section>
   </main>

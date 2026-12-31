@@ -395,16 +395,38 @@ test('3. AI chat: real edge reply via llm ticket, isolation, edge failure stores
   const bSpace = await reqJson('/api/os/chat/threads?scope=space:acme', { token: B_TOK })
   assert.equal(bSpace.status, 403)
 
-  // Space thread: shared with members; ticket scope = thread scope
-  const st = await reqJson('/api/os/chat/threads', { method: 'POST', token: A_TOK, body: { scope: 'space:acme', title: 'Acme AI' } })
+  // Space thread: private to owner by default (P0 privacy fix #1); sharing requires explicit opt-in
+  const privSt = await reqJson('/api/os/chat/threads', { method: 'POST', token: A_TOK, body: { scope: 'space:acme', title: 'Alice Private Space Ask' } })
+  assert.equal(privSt.status, 201)
+  assert.equal(privSt.data.thread.shared, false)
+  const cListPriv = await reqJson('/api/os/chat/threads?scope=space:acme', { token: C_TOK })
+  assert.ok(!cListPriv.data.threads.some((x) => x.id === privSt.data.thread.id), 'other members must NOT see unshared threads')
+  const cReadPriv = await reqJson(`/api/os/chat/threads/${privSt.data.thread.id}`, { token: C_TOK })
+  assert.equal(cReadPriv.status, 404)
+  const cPatchPriv = await reqJson(`/api/os/chat/threads/${privSt.data.thread.id}`, { method: 'PATCH', token: C_TOK, body: { title: 'hijacked' } })
+  assert.equal(cPatchPriv.status, 404)
+  const cDelPriv = await reqJson(`/api/os/chat/threads/${privSt.data.thread.id}`, { method: 'DELETE', token: C_TOK })
+  assert.equal(cDelPriv.status, 404)
+
+  // Explicit opt-in shared space thread: members can read & reply, only owner can rename/delete
+  const st = await reqJson('/api/os/chat/threads', { method: 'POST', token: A_TOK, body: { scope: 'space:acme', title: 'Acme AI', shared: true } })
   assert.equal(st.status, 201)
-  const cSend = await reqJson(`/api/os/chat/threads/${st.data.thread.id}/messages`, { method: 'POST', token: C_TOK, body: { content: 'hello team' } })
+  assert.equal(st.data.thread.shared, true)
+  const cSend = await reqJson(`/api/os/chat/threads/${st.data.thread.id}/messages`, { method: 'POST', token: C_TOK, body: { content: 'hello team', scope: 'space:acme' } })
   assert.equal(cSend.status, 200)
   const sc = edgeCalls.filter((c) => c.path === '/api/llm/chat').pop()
   assert.equal(sc.verified.payload.scope, 'space:acme')
   assert.equal(sc.verified.payload.sub, 'u_carol')
   const cThreads = await reqJson('/api/os/chat/threads?scope=space:acme', { token: C_TOK })
   assert.ok(cThreads.data.threads.some((x) => x.id === st.data.thread.id))
+  const cPatchShared = await reqJson(`/api/os/chat/threads/${st.data.thread.id}`, { method: 'PATCH', token: C_TOK, body: { title: 'stolen' } })
+  assert.equal(cPatchShared.status, 403, 'non-owner cannot rename even a shared thread')
+  const cDelShared = await reqJson(`/api/os/chat/threads/${st.data.thread.id}`, { method: 'DELETE', token: C_TOK })
+  assert.equal(cDelShared.status, 403, 'non-owner cannot delete even a shared thread')
+  // Scope mismatch guard (#4): posting with a different workspace scope fails closed with 409
+  const crossScope = await reqJson(`/api/os/chat/threads/${st.data.thread.id}/messages`, { method: 'POST', token: A_TOK, body: { content: 'wrong ws', scope: 'personal' } })
+  assert.equal(crossScope.status, 409)
+  assert.equal(crossScope.data.error.code, 'scope_mismatch')
 })
 
 test('4. vault: links/snippets, secret rejection, isolation', async () => {

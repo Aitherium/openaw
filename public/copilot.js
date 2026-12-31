@@ -56,7 +56,7 @@
         ? "Routes through Aitherium Cloud Router (api.aitherium.com) with zero third-party BYOK keys required. Switch Router Target to Local :8150 for 100% local GPU execution."
         : p.description;
       return `
-      <button type="button" class="cp-preset-btn ${p.id === state.preset ? "active" : ""}" data-preset="${esc(p.id)}">
+      <button type="button" class="cp-preset-btn ${p.id === state.preset ? "active" : ""}" aria-pressed="${p.id === state.preset ? "true" : "false"}" data-preset="${esc(p.id)}">
         <div class="cp-preset-title">
           <span>${esc(p.label)}</span>
           <span class="cp-mono">${badge}</span>
@@ -69,7 +69,11 @@
     els.presetButtons.querySelectorAll(".cp-preset-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.preset = btn.dataset.preset || "sovereign";
-        els.presetButtons.querySelectorAll(".cp-preset-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        els.presetButtons.querySelectorAll(".cp-preset-btn").forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
         refreshConfig();
       });
     });
@@ -84,7 +88,7 @@
         ? "∞ ($0 local)"
         : `${Number(r.savings_vs_copilot_x).toFixed(1)}×`;
       const receipt = r.receipt_url
-        ? `<a href="${esc(r.receipt_url)}" target="_blank" rel="noopener">${esc(r.status)} ↗</a>`
+        ? `<a href="${esc(r.receipt_url)}" target="_blank" rel="noopener noreferrer">${esc(r.status)} ↗</a>`
         : esc(r.status);
       return `
       <tr class="${idx <= 1 ? "cp-row-hi" : ""}">
@@ -125,10 +129,16 @@
   }
 
   function bindControls() {
-    document.querySelectorAll(".cp-seg-btn").forEach((btn) => {
+    const segBtns = Array.from(document.querySelectorAll(".cp-seg-btn"));
+    segBtns.forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.classList.contains("active") ? "true" : "false");
       btn.addEventListener("click", () => {
         state.router = btn.dataset.router || "local";
-        document.querySelectorAll(".cp-seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        segBtns.forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
         if (state.manifest && Array.isArray(state.manifest.presets)) {
           renderPresets(state.manifest.presets);
         }
@@ -136,21 +146,47 @@
       });
     });
 
-    document.querySelectorAll(".cp-client-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.client = btn.dataset.client || "awdk";
-        document.querySelectorAll(".cp-client-btn").forEach((b) => {
-          b.classList.toggle("active", b === btn);
-          b.setAttribute("aria-selected", b === btn ? "true" : "false");
-        });
-        refreshConfig();
+    const clientBtns = Array.from(document.querySelectorAll(".cp-client-btn"));
+    const selectClient = (btn) => {
+      state.client = btn.dataset.client || "awdk";
+      clientBtns.forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      refreshConfig();
+    };
+    clientBtns.forEach((btn, i) => {
+      btn.addEventListener("click", () => selectClient(btn));
+      btn.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        const next = clientBtns[(i + (e.key === "ArrowRight" ? 1 : clientBtns.length - 1)) % clientBtns.length];
+        if (next) {
+          selectClient(next);
+          next.focus();
+        }
       });
     });
 
     if (els.btnCopy) {
       els.btnCopy.addEventListener("click", async () => {
+        const text = els.codeOutput ? els.codeOutput.textContent : "";
         try {
-          await navigator.clipboard.writeText(els.codeOutput ? els.codeOutput.textContent : "");
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand("copy");
+            document.body.removeChild(ta);
+            if (!ok) throw new Error("copy_failed");
+          }
           els.btnCopy.textContent = "Copied";
           setTimeout(() => { els.btnCopy.textContent = "Copy"; }, 1400);
         } catch {
@@ -210,18 +246,30 @@
     }
 
     seatsInput.addEventListener("input", update);
-    document.querySelectorAll(".cp-calc-tool-btn").forEach((btn) => {
+    const toolBtns = Array.from(document.querySelectorAll(".cp-calc-tool-btn"));
+    toolBtns.forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.classList.contains("active") ? "true" : "false");
       btn.addEventListener("click", () => {
         calc.toolCost = Number(btn.dataset.cost) || 200;
         calc.toolName = btn.dataset.name || "Frontier Tool";
-        document.querySelectorAll(".cp-calc-tool-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        toolBtns.forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
         update();
       });
     });
-    document.querySelectorAll(".cp-calc-mode-btn").forEach((btn) => {
+    const modeBtns = Array.from(document.querySelectorAll(".cp-calc-mode-btn"));
+    modeBtns.forEach((btn) => {
+      btn.setAttribute("aria-pressed", btn.classList.contains("active") ? "true" : "false");
       btn.addEventListener("click", () => {
         calc.mode = btn.dataset.mode || "team";
-        document.querySelectorAll(".cp-calc-mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        modeBtns.forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-pressed", on ? "true" : "false");
+        });
         update();
       });
     });

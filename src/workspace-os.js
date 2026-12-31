@@ -71,6 +71,7 @@ async function ensureOsTables(db) {
       user_id TEXT NOT NULL,
       scope TEXT NOT NULL DEFAULT 'personal',
       title TEXT NOT NULL DEFAULT '',
+      is_shared INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
       updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )`,
@@ -99,6 +100,10 @@ async function ensureOsTables(db) {
     `CREATE INDEX IF NOT EXISTS idx_workspace_os_vault_scope ON workspace_os_vault(scope, user_id, created_at DESC)`
   ];
   for (const sql of stmts) await db.prepare(sql).run();
+  // Safe additive migration for pre-existing D1 tables created before per-owner thread privacy
+  try {
+    await db.prepare("ALTER TABLE workspace_os_chat_threads ADD COLUMN is_shared INTEGER NOT NULL DEFAULT 0").run();
+  } catch {}
   osTablesReady.add(db);
 }
 
@@ -130,7 +135,15 @@ function formatNote(r) {
 }
 
 function formatThread(r) {
-  return { id: r.id, scope: r.scope, title: r.title || "", created_at: r.created_at, updated_at: r.updated_at };
+  return {
+    id: r.id,
+    scope: r.scope,
+    title: r.title || "",
+    shared: Boolean(Number(r.is_shared || 0)),
+    owner_user_id: r.user_id || "",
+    created_at: r.created_at,
+    updated_at: r.updated_at,
+  };
 }
 
 function formatMessage(r) {
@@ -144,9 +157,23 @@ function formatVault(r) {
 }
 
 function scopeWhere(sc, user) {
-  return sc.kind === "personal"
-    ? { sql: "scope = 'personal' AND user_id = ?", args: [String(user.id)] }
-    : { sql: "scope = ?", args: [sc.scope] };
+  // Public auto-joined hub space:openaw must never pool personal notes/vault across strangers.
+  if (sc.kind === "personal" || sc.scope === "space:openaw") {
+    return { sql: "scope = ? AND user_id = ?", args: [sc.scope, String(user.id)] };
+  }
+  return { sql: "scope = ?", args: [sc.scope] };
+}
+
+function chatThreadWhere(sc, user) {
+  // Ask / AI chat threads are strictly private to their owner by default.
+  // Sharing inside a non-personal Space requires explicit opt-in (is_shared = 1).
+  if (sc.kind === "personal" || sc.scope === "space:openaw") {
+    return { sql: "scope = ? AND user_id = ?", args: [sc.scope, String(user.id)] };
+  }
+  return {
+    sql: "scope = ? AND (user_id = ? OR COALESCE(is_shared, 0) = 1)",
+    args: [sc.scope, String(user.id)],
+  };
 }
 
 function escapeLike(s) {
@@ -157,6 +184,7 @@ async function loadScopedRow(env, user, table, id) {
   if (!ID_RE.test(id)) return null;
   const row = await env.DB.prepare(`SELECT * FROM ${table} WHERE id = ?`).bind(id).first();
   if (!row) return null;
+  if (row.scope === "space:openaw" && String(row.user_id) !== String(user.id)) return null;
   return (await canAccessScopedRow(env, user, row)) ? row : null;
 }
 
@@ -259,7 +287,7 @@ async function handleOsRoute(req, env, ctx, url, deps) {
     if (m === "GET" || m === "HEAD") {
       const sc = await resolveScope(env, user, url.searchParams.get("scope"));
       if (!sc.ok) return errorResponse(sc.status, sc.code, sc.message);
-      const w = scopeWhere(sc, user);
+      const w = chatThreadWhere(sc, user);
       const { results } = await env.DB.prepare(
         `SELECT * FROM workspace_os_chat_threads WHERE ${w.sql} ORDER BY updated_at DESC LIMIT 200`
       ).bind(...w.args).all();
@@ -270,10 +298,20 @@ async function handleOsRoute(req, env, ctx, url, deps) {
       const sc = await resolveScope(env, user, body.scope);
       if (!sc.ok) return errorResponse(sc.status, sc.code, sc.message);
       const ts = nowIso();
-      const row = { id: newId("thr"), user_id: uid, scope: sc.scope, title: String(body.title || "").trim().slice(0, MAX_TITLE) || "New chat", created_at: ts, updated_at: ts };
+      const canShare = sc.kind === "space" && sc.scope !== "space:openaw";
+      const isShared = canShare && body && body.shared === true ? 1 : 0;
+      const row = {
+        id: newId("thr"),
+        user_id: uid,
+        scope: sc.scope,
+        title: String(body.title || "").trim().slice(0, MAX_TITLE) || "New chat",
+        is_shared: isShared,
+        created_at: ts,
+        updated_at: ts,
+      };
       await env.DB.prepare(
-        "INSERT INTO workspace_os_chat_threads (id, user_id, scope, title, created_at, updated_at) VALUES (?,?,?,?,?,?)"
-      ).bind(row.id, row.user_id, row.scope, row.title, row.created_at, row.updated_at).run();
+        "INSERT INTO workspace_os_chat_threads (id, user_id, scope, title, is_shared, created_at, updated_at) VALUES (?,?,?,?,?,?,?)"
+      ).bind(row.id, row.user_id, row.scope, row.title, row.is_shared, row.created_at, row.updated_at).run();
       return json({ ok: true, thread: formatThread(row) }, 201);
     }
     return errorResponse(405, "method_not_allowed", "Use GET or POST");
@@ -284,6 +322,9 @@ async function handleOsRoute(req, env, ctx, url, deps) {
     const id = decodeURIComponent(threadMatch[1]);
     const thread = await loadScopedRow(env, user, "workspace_os_chat_threads", id);
     if (!thread) return errorResponse(404, "not_found", "Chat thread not found");
+    const isOwner = String(thread.user_id) === uid;
+    const isShared = Number(thread.is_shared || 0) === 1 && thread.scope !== "personal" && thread.scope !== "space:openaw";
+    if (!isOwner && !isShared) return errorResponse(404, "not_found", "Chat thread not found");
 
     if (!threadMatch[2]) {
       if (m === "GET" || m === "HEAD") {
@@ -293,14 +334,22 @@ async function handleOsRoute(req, env, ctx, url, deps) {
         return json({ ok: true, thread: formatThread(thread), messages: (results || []).map(formatMessage) });
       }
       if (m === "PATCH") {
+        if (!isOwner) return errorResponse(403, "owner_required", "Only the thread owner can modify this conversation");
         const body = await readJson(req);
-        const title = String(body.title || "").trim().slice(0, MAX_TITLE);
+        const title = body.title !== undefined ? String(body.title || "").trim().slice(0, MAX_TITLE) : thread.title;
         if (!title) return errorResponse(400, "invalid_title", "title required");
+        let nextShared = Number(thread.is_shared || 0);
+        if (body.shared !== undefined) {
+          const canShare = thread.scope !== "personal" && thread.scope !== "space:openaw";
+          nextShared = canShare && body.shared === true ? 1 : 0;
+        }
         const ts = nowIso();
-        await env.DB.prepare("UPDATE workspace_os_chat_threads SET title = ?, updated_at = ? WHERE id = ?").bind(title, ts, id).run();
-        return json({ ok: true, thread: formatThread({ ...thread, title, updated_at: ts }) });
+        await env.DB.prepare("UPDATE workspace_os_chat_threads SET title = ?, is_shared = ?, updated_at = ? WHERE id = ?")
+          .bind(title, nextShared, ts, id).run();
+        return json({ ok: true, thread: formatThread({ ...thread, title, is_shared: nextShared, updated_at: ts }) });
       }
       if (m === "DELETE") {
+        if (!isOwner) return errorResponse(403, "owner_required", "Only the thread owner can delete this conversation");
         await env.DB.prepare("DELETE FROM workspace_os_chat_messages WHERE thread_id = ?").bind(id).run();
         await env.DB.prepare("DELETE FROM workspace_os_chat_threads WHERE id = ?").bind(id).run();
         return json({ ok: true });
@@ -311,6 +360,13 @@ async function handleOsRoute(req, env, ctx, url, deps) {
     // POST /api/os/chat/threads/:id/messages
     if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
     const body = await readJson(req);
+    if (body && body.scope !== undefined && String(body.scope || "").trim()) {
+      const reqSc = await resolveScope(env, user, body.scope);
+      if (!reqSc.ok) return errorResponse(reqSc.status, reqSc.code, reqSc.message);
+      if (reqSc.scope !== thread.scope) {
+        return errorResponse(409, "scope_mismatch", "This conversation belongs to a different workspace. Start a new thread here.");
+      }
+    }
     const content = String(body.content || "").trim();
     if (!content) return errorResponse(400, "invalid_content", "content required");
     if (content.length > MAX_CHAT_CONTENT) return errorResponse(413, "too_large", `Message max ${MAX_CHAT_CONTENT} characters`);

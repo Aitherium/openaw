@@ -112,7 +112,7 @@ export const COPILOT_BENCHMARKS = {
   note: "Measured single-agent batch=1 decode on real local silicon (discrete workstation GPU awzeal-d v1.0.0 + unified-memory ARM64 workstation awzeal-qwen4-v2) plus live verifiable Harbor trajectories at live.agentvs.ai/bench/.",
   swe_atlas_qna: [
     {
-      system: "AitherZeal-35B v3 (1-bit PTQ1_0-MoTE · 8.81 GiB)",
+      system: "AitherZeal-35B v2 (1-bit PTQ1_0-MoTE · 8.81 GiB)",
       score_pct: 73.19,
       score_label: "73.19% (345/345)",
       avg_cost_usd: 0.0,
@@ -131,7 +131,7 @@ export const COPILOT_BENCHMARKS = {
       savings_vs_copilot_x: 5.5,
       status: "live_harbor",
       receipt_url: "https://live.agentvs.ai/bench/",
-      detail: "SWE-Atlas-QnA live trajectories: 66.7% full-pass, 89.4% rubrics — local AitherZeal-35B v3 + Ignis verifier"
+      detail: "SWE-Atlas-QnA live trajectories: 66.7% full-pass, 89.4% rubrics — local AitherZeal-35B v2 + Ignis verifier"
     },
     {
       system: "Qwen4-35B-A3B Q4_K_M (21.17 GiB baseline)",

@@ -64,10 +64,12 @@ const copyBtn = document.getElementById("copyCodeBtn");
 let activeTab = "claude";
 
 function renderTab(tab) {
-  activeTab = tab;
-  codeBody.textContent = SNIPPETS[tab] || SNIPPETS.claude;
+  activeTab = SNIPPETS[tab] ? tab : "claude";
+  if (codeBody) codeBody.textContent = SNIPPETS[activeTab];
   document.querySelectorAll(".tab-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.tab === tab);
+    const isActive = b.dataset.tab === activeTab;
+    b.classList.toggle("active", isActive);
+    b.setAttribute("aria-selected", isActive ? "true" : "false");
   });
 }
 
@@ -75,15 +77,17 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
   btn.addEventListener("click", () => renderTab(btn.dataset.tab));
 });
 
-copyBtn.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(SNIPPETS[activeTab] || "");
-    copyBtn.textContent = "Copied!";
-    setTimeout(() => { copyBtn.textContent = "Copy snippet"; }, 1600);
-  } catch {
-    copyBtn.textContent = "Select & copy";
-  }
-});
+if (copyBtn) {
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(SNIPPETS[activeTab] || "");
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => { copyBtn.textContent = "Copy snippet"; }, 1600);
+    } catch {
+      copyBtn.textContent = "Select & copy";
+    }
+  });
+}
 
 renderTab("claude");
 
@@ -183,23 +187,46 @@ function renderDemoStep(index) {
   demoIdx = Math.max(0, Math.min(DEMO_STEPS.length - 1, index));
   const cur = DEMO_STEPS[demoIdx];
   const badge = document.getElementById("demoStageBadge");
-  badge.textContent = cur.badge;
-  badge.className = "demo-badge" + (cur.badgeClass ? " " + cur.badgeClass : "");
-  document.getElementById("demoProtoTag").textContent = cur.proto;
-  document.getElementById("demoStatusNote").textContent = "Demo data · " + cur.note;
-  document.getElementById("demoLog").textContent = cur.log;
+  if (badge) {
+    badge.textContent = cur.badge;
+    badge.className = "demo-badge" + (cur.badgeClass ? " " + cur.badgeClass : "");
+  }
+  const protoTag = document.getElementById("demoProtoTag");
+  if (protoTag) protoTag.textContent = cur.proto;
+  const statusNote = document.getElementById("demoStatusNote");
+  if (statusNote) statusNote.textContent = "Demo data · " + cur.note;
+  const demoLog = document.getElementById("demoLog");
+  if (demoLog) demoLog.textContent = cur.log;
 
   const kvEl = document.getElementById("demoKvList");
-  kvEl.innerHTML = cur.kv
-    .map(([k, v]) => `<div class="demo-kv"><span>${k}</span><span style="text-align:right;font-weight:500">${v}</span></div>`)
-    .join("");
+  if (kvEl) {
+    while (kvEl.firstChild) kvEl.removeChild(kvEl.firstChild);
+    cur.kv.forEach(([k, v]) => {
+      const row = document.createElement("div");
+      row.className = "demo-kv";
+      const kSpan = document.createElement("span");
+      kSpan.textContent = k;
+      const vSpan = document.createElement("span");
+      vSpan.style.textAlign = "right";
+      vSpan.style.fontWeight = "500";
+      vSpan.textContent = v;
+      row.appendChild(kSpan);
+      row.appendChild(vSpan);
+      kvEl.appendChild(row);
+    });
+  }
 
   document.querySelectorAll(".demo-step-btn").forEach((btn, i) => {
-    btn.classList.toggle("active", i === demoIdx);
+    const isActive = i === demoIdx;
+    btn.classList.toggle("active", isActive);
     btn.classList.toggle("done", i < demoIdx);
+    btn.setAttribute("aria-selected", isActive ? "true" : "false");
   });
-  document.getElementById("demoNextBtn").textContent =
-    demoIdx < DEMO_STEPS.length - 1 ? `Next: Step 0${demoIdx + 2} →` : "Replay Step 01 ↺";
+  const nextBtn = document.getElementById("demoNextBtn");
+  if (nextBtn) {
+    nextBtn.textContent =
+      demoIdx < DEMO_STEPS.length - 1 ? `Next: Step 0${demoIdx + 2} →` : "Replay Step 01 ↺";
+  }
 }
 
 document.querySelectorAll(".demo-step-btn").forEach((btn) => {
@@ -209,27 +236,36 @@ document.querySelectorAll(".demo-step-btn").forEach((btn) => {
   });
 });
 
-document.getElementById("demoNextBtn").addEventListener("click", () => {
-  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
-  renderDemoStep((demoIdx + 1) % DEMO_STEPS.length);
-});
+const demoNextBtn = document.getElementById("demoNextBtn");
+if (demoNextBtn) {
+  demoNextBtn.addEventListener("click", () => {
+    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+    renderDemoStep((demoIdx + 1) % DEMO_STEPS.length);
+  });
+}
 
-document.getElementById("demoResetBtn").addEventListener("click", () => {
-  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
-  renderDemoStep(0);
-});
+const demoResetBtn = document.getElementById("demoResetBtn");
+if (demoResetBtn) {
+  demoResetBtn.addEventListener("click", () => {
+    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+    renderDemoStep(0);
+  });
+}
 
-document.getElementById("demoAutoBtn").addEventListener("click", () => {
-  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
-  renderDemoStep(0);
-  demoTimer = setInterval(() => {
-    if (demoIdx >= DEMO_STEPS.length - 1) {
-      clearInterval(demoTimer);
-      demoTimer = null;
-      return;
-    }
-    renderDemoStep(demoIdx + 1);
-  }, 1900);
-});
+const demoAutoBtn = document.getElementById("demoAutoBtn");
+if (demoAutoBtn) {
+  demoAutoBtn.addEventListener("click", () => {
+    if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+    renderDemoStep(0);
+    demoTimer = setInterval(() => {
+      if (demoIdx >= DEMO_STEPS.length - 1) {
+        clearInterval(demoTimer);
+        demoTimer = null;
+        return;
+      }
+      renderDemoStep(demoIdx + 1);
+    }, 1900);
+  });
+}
 
 renderDemoStep(0);

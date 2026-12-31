@@ -18,7 +18,7 @@
     },
     workstation: {
       badge: "Team Office Box Speed",
-      model: "AitherZeal 35B v3 (18.5 GB) / Bonsai 2.5 27B",
+      model: "AitherZeal 35B v3 (1M ctx) / Bonsai 2.5 27B",
       desc: "Serves 2–50 staff on your office LAN behind ZeroAuthy SSO with shared AitherOne Docs, SalesCompel CRM, and Company Brain — zero per-seat SaaS tax.",
       runtime: "awzeal-core / awnix",
       cost: "$0 inference",
@@ -145,16 +145,24 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll("#platform-cards .biz-card-select").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        document.querySelectorAll("#platform-cards .biz-card-select").forEach(function (other) {
-          other.classList.remove("active");
-          other.setAttribute("aria-checked", "false");
-        });
-        btn.classList.add("active");
-        btn.setAttribute("aria-checked", "true");
-        selectedPlatformPrice = Number(btn.getAttribute("data-price") || "0") || 0;
-        updateCalculatorAndLinks();
+    const platCards = Array.from(document.querySelectorAll("#platform-cards .biz-card-select"));
+    const activatePlatform = function (btn) {
+      platCards.forEach(function (other) {
+        other.classList.remove("active");
+        other.setAttribute("aria-checked", "false");
+      });
+      btn.classList.add("active");
+      btn.setAttribute("aria-checked", "true");
+      selectedPlatformPrice = Number(btn.getAttribute("data-price") || "0") || 0;
+      updateCalculatorAndLinks();
+    };
+    platCards.forEach(function (btn, idx) {
+      btn.addEventListener("click", function () { activatePlatform(btn); });
+      btn.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        const next = platCards[(idx + (e.key === "ArrowRight" ? 1 : platCards.length - 1)) % platCards.length];
+        if (next) { activatePlatform(next); next.focus(); }
       });
     });
 
@@ -166,25 +174,33 @@
       }
     });
 
-    document.querySelectorAll(".biz-hw-tab").forEach(function (tab) {
-      tab.addEventListener("click", function () {
-        const key = tab.getAttribute("data-hw") || "laptop";
-        const prof = HW_PROFILES[key] || HW_PROFILES.laptop;
-        document.querySelectorAll(".biz-hw-tab").forEach(function (t) {
-          t.classList.remove("active");
-          t.setAttribute("aria-selected", "false");
-        });
-        tab.classList.add("active");
-        tab.setAttribute("aria-selected", "true");
-        const setTxt = function (id, val) {
-          const el = document.getElementById(id);
-          if (el) el.textContent = val;
-        };
-        setTxt("hw-badge", prof.badge);
-        setTxt("hw-model", prof.model);
-        setTxt("hw-desc", prof.desc);
-        setTxt("hw-runtime", prof.runtime);
-        setTxt("hw-cost", prof.cost);
+    const hwTabs = Array.from(document.querySelectorAll(".biz-hw-tab"));
+    const activateHwTab = function (tab) {
+      const key = tab.getAttribute("data-hw") || "laptop";
+      const prof = HW_PROFILES[key] || HW_PROFILES.laptop;
+      hwTabs.forEach(function (t) {
+        t.classList.remove("active");
+        t.setAttribute("aria-selected", "false");
+      });
+      tab.classList.add("active");
+      tab.setAttribute("aria-selected", "true");
+      const setTxt = function (id, val) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+      setTxt("hw-badge", prof.badge);
+      setTxt("hw-model", prof.model);
+      setTxt("hw-desc", prof.desc);
+      setTxt("hw-runtime", prof.runtime);
+      setTxt("hw-cost", prof.cost);
+    };
+    hwTabs.forEach(function (tab, idx) {
+      tab.addEventListener("click", function () { activateHwTab(tab); });
+      tab.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        const next = hwTabs[(idx + (e.key === "ArrowRight" ? 1 : hwTabs.length - 1)) % hwTabs.length];
+        if (next) { activateHwTab(next); next.focus(); }
       });
     });
 

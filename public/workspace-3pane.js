@@ -391,7 +391,11 @@
       "@media(max-width:1080px){.oaw3-root{grid-template-columns:minmax(0,1fr)}.oaw3-right{position:fixed;inset:0 0 0 auto;width:min(var(--oaw3-rw,460px),100vw);z-index:60;box-shadow:-16px 0 48px rgba(0,0,0,.55)}body.oaw3-dock-wide .oaw3-right{width:100vw !important;left:0 !important}}",
       "@media(max-width:640px){.oaw3-right{width:100vw;bottom:56px}.oaw3-flow{padding:16px 12px}.oaw3-ask{padding:8px 12px 66px}.oaw3-hide-mob{display:none}}",
       "@media(max-width:640px){.oaw3-bar{padding:0 10px;gap:6px}.oaw3-ws-tag{display:none}.oaw3-ws-title{font-size:14px;min-width:66px;overflow:visible;text-overflow:clip}.oaw3-bar .oaw3-btn{padding:5px 9px;font-size:11.5px;white-space:nowrap}.oaw3-bar .oaw3-ib{padding:0 7px;font-size:11.5px}.oaw3-signup-long{display:none}.oaw3-signup-short{display:inline}.oaw3-show-lbl{display:none}.oaw3-opt-pop{left:0;right:auto}}",
-      "@media(max-width:440px){.oaw3-bar{padding:0 8px;gap:4px}#oaw3ConnectBtn,.oaw3-bar [data-act='theme'],.oaw3-devdocs-link{display:none !important}.oaw3-ws-title{font-size:13px;min-width:52px}.oaw3-bar .oaw3-btn{padding:4px 8px;font-size:11px}.oaw3-bar .oaw3-ib{padding:0 6px;font-size:11px}}"
+      "@media(max-width:440px){.oaw3-bar{padding:0 8px;gap:4px}#oaw3ConnectBtn,.oaw3-bar [data-act='theme'],.oaw3-devdocs-link{display:none !important}.oaw3-ws-title{font-size:13px;min-width:52px}.oaw3-bar .oaw3-btn{padding:4px 8px;font-size:11px}.oaw3-bar .oaw3-ib{padding:0 6px;font-size:11px}}",
+      ".oaw3-box,.oaw3-gask-in,.oaw3-ans,.oaw3-agb,.oaw3-card{box-shadow:inset 0 1px 0 var(--glass-rim,transparent)}",
+      ".oaw3-gask-in,.oaw3-reopen{box-shadow:0 12px 32px rgba(0,0,0,.42),inset 0 1px 0 var(--glass-rim,transparent)}",
+      ".oaw3-root button:focus-visible,.oaw3-root a:focus-visible,.oaw3-root summary:focus-visible,.oaw3-root pre:focus-visible,.oaw3-root select:focus-visible,.oaw3-gdock button:focus-visible,.oaw3-gdock a:focus-visible,.oaw3-reopen:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+      "@media(prefers-reduced-motion:reduce){.oaw3-stream-cur,.oaw3-hood-dot.live{animation:none !important}.oaw3-gdock,.oaw3-chip,.oaw3-starter-step,.oaw3-agb-tpl,.oaw3-agb-pill,.oaw3-resizer::after{transition:none !important}}"
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -463,7 +467,7 @@
         var runBtnHtml = isRunnableLinux
           ? '<button type="button" class="oaw3-code-cp oaw3-code-run" data-3runlinux="1" data-3lang="' + esc(langLower) + '">Run in awnix</button>'
           : "";
-        return '<pre class="oaw3-code"><div class="oaw3-code-hd"><span>' + esc(seg.lang) + '</span><span class="oaw3-code-acts">' + runBtnHtml + '<button type="button" class="oaw3-code-cp" data-3copycode="1">Copy</button></span></div><code>' + esc(seg.val) + '</code></pre>';
+        return '<pre tabindex="0" class="oaw3-code"><div class="oaw3-code-hd"><span>' + esc(seg.lang) + '</span><span class="oaw3-code-acts">' + runBtnHtml + '<button type="button" class="oaw3-code-cp" data-3copycode="1">Copy</button></span></div><code>' + esc(seg.val) + '</code></pre>';
       }
       var lines = seg.val.split("\n");
       var out = [];
@@ -1034,6 +1038,17 @@
     try { localStorage.setItem(GUEST_THREADS_KEY, JSON.stringify((arr || []).slice(0, 30))); } catch (_) {}
   }
 
+  function resetConversationForWorkspaceSwitch(prevSlug, nextSlug) {
+    if (!prevSlug || !nextSlug || prevSlug === nextSlug) return;
+    // Never carry an Ask thread or messages across workspaces (e.g. Private Home -> Work or openAW)
+    state.activeThreadId = "";
+    state.chat = [];
+    state.threads = [];
+    state.historyOpen = false;
+    state.activeWfpApp = null;
+    loadChatThreads().then(function () { if (state.container) draw(); });
+  }
+
   async function loadChatThreads() {
     var ctx = state.ctx || {};
     if (!ctx.signedIn) {
@@ -1111,6 +1126,7 @@
         await apiJson("/api/os/chat/threads/" + encodeURIComponent(state.activeThreadId) + "/messages", {
           method: "POST",
           body: JSON.stringify({
+            scope: scope,
             content: userText,
             store_only: true,
             assistant_content: asstText,
@@ -5035,7 +5051,7 @@
           '<span class="oaw3-linux-cmd">$ ' + esc(lr.command || "") + '</span>' +
           '<span class="oaw3-linux-badges">' + exitPill + msPill + distroPill + awzealPill + '<span class="oaw3-linux-pill priv">0 bytes sent to server</span></span>' +
         '</div>' +
-        '<pre class="oaw3-code"><div class="oaw3-code-hd"><span>' + esc(lr.uname || "Linux 7.3.4+ aarch64") + '</span><span class="oaw3-code-acts"><button type="button" class="oaw3-code-cp" data-3copycode="1">Copy</button></span></div><code>' + esc(lr.running ? "Waiting for awnix Linux 7 output..." : (lr.stdout || "(no output)")) + '</code></pre>' +
+        '<pre tabindex="0" class="oaw3-code"><div class="oaw3-code-hd"><span>' + esc(lr.uname || "Linux 7.3.4+ aarch64") + '</span><span class="oaw3-code-acts"><button type="button" class="oaw3-code-cp" data-3copycode="1">Copy</button></span></div><code>' + esc(lr.running ? "Waiting for awnix Linux 7 output..." : (lr.stdout || "(no output)")) + '</code></pre>' +
         (m.meta ? '<div class="oaw3-ans-meta">' + esc(m.meta) + '</div>' : '') +
         (!lr.running
           ? '<div class="oaw3-msg-acts">' +
@@ -5642,13 +5658,13 @@
       emptyBelow.innerHTML = isEmpty
         ? '<div class="oaw3-empty-chips">' +
             '<button type="button" class="oaw3-chip oaw3-chip-portal" data-3createagent="1">✦ Create Your Agent</button>' +
+            '<button type="button" class="oaw3-chip" data-3createhome="1">🏡 Create a Family Home</button>' +
             '<button type="button" class="oaw3-chip" data-3say="Research open-source local AI agents in 2026">Research a topic</button>' +
             '<button type="button" class="oaw3-chip" data-3build="">Build a live app</button>' +
             '<button type="button" class="oaw3-chip" data-3tab="Linux OS">Open awnix</button>' +
             '<button type="button" class="oaw3-chip" data-3tab="Apps">Find an app</button>' +
-            '<button type="button" class="oaw3-chip" data-3say="Draft a short launch announcement for my project">Draft a post</button>' +
           '</div>' +
-          '<p class="oaw3-empty-sub">Run on our cloud or your own PC.' + guestLineHtml + 'Free and open-source.</p>'
+          '<p class="oaw3-empty-sub">Run on our cloud or your own PC.' + guestLineHtml + 'openAW is open-source (AGPL-3.0) · HomeOS is free for personal use (BSL 1.1).</p>'
         : '';
     }
 
@@ -5796,8 +5812,9 @@
         : [
             { id: "aither-auto", label: "Aither Auto (Local)" },
             { id: "aitherzeal-35b", label: "AitherZeal 35B v3" },
-            { id: "superintelligence-1", label: "Superintelligence 1" },
-            { id: "bonsai2.5-27b", label: "Bonsai 2.5 27B" }
+            { id: "aitherzeal-35b-engineer-mixed", label: "AitherZeal 35B Engineer" },
+            { id: "bonsai2.5-27b", label: "Bonsai 2.5 27B" },
+            { id: "superintelligence-1", label: "Superintelligence 1" }
           ];
       var byoLlmOpts = allByoConnectors()
         .filter(function (c) { return c.kind === "llm" && c.enabled; })
@@ -6308,6 +6325,13 @@
     } else if (btn.hasAttribute("data-3sb")) {
       state.useShadowbroker = cycleAutoFlag(state.useShadowbroker);
       draw();
+    } else if (btn.hasAttribute("data-3createhome")) {
+      if (state.ctx && typeof state.ctx.onCreateHome === "function") {
+        state.ctx.onCreateHome();
+      } else {
+        var npBtn = document.querySelector('[data-act="newproject"]');
+        if (npBtn) npBtn.click();
+      }
     } else if (btn.hasAttribute("data-3newapp")) {
       state.activeWfpApp = null;
       draw();
@@ -6960,10 +6984,12 @@
   function syncGlobalDock(ctx) {
     if (ctx && typeof ctx === "object") {
       state.ctx = Object.assign({}, state.ctx || {}, ctx);
+      var prevSlug = state.slug;
       var nextSlug = String(ctx.slug || state.slug || "openaw").toLowerCase();
       state.slug = nextSlug;
       if (ctx.wsName) state.wsName = ctx.wsName;
       if (ctx.wsTag) state.wsTag = ctx.wsTag;
+      if (prevSlug && prevSlug !== nextSlug) resetConversationForWorkspaceSwitch(prevSlug, nextSlug);
       if (state.loadedAuthKey !== (nextSlug + ":" + (ctx.signedIn ? "in" : "out"))) loadWorkspaceLiveData(nextSlug);
     }
     drawDock();
@@ -6974,10 +7000,12 @@
     if (!container) return;
     state.container = container;
     state.ctx = ctx || {};
+    var prevSlug = state.slug;
     var nextSlug = String((ctx && ctx.slug) || "openaw").toLowerCase();
     state.slug = nextSlug;
     state.wsName = (ctx && ctx.wsName) || nextSlug;
     state.wsTag = (ctx && ctx.wsTag) || ("w/" + nextSlug);
+    if (prevSlug && prevSlug !== nextSlug) resetConversationForWorkspaceSwitch(prevSlug, nextSlug);
     bindContainer(container);
     draw();
     syncGlobalAskBar();
@@ -7156,7 +7184,7 @@
       homeos: {
         name: "HomeOS",
         badge: "Jan 1 Beta Release",
-        desc: "Personal & Family sovereign AI workspace — private by default, free & open-source.",
+        desc: "Personal & Family sovereign AI workspace — private by default, free for personal use (BSL 1.1).",
         deepLink: "/?os=homeos"
       },
       aitheros: {
@@ -7890,9 +7918,12 @@
       syncGlobalAskBar();
     },
     setWorkspace: function (slug, name, tag) {
-      state.slug = String(slug || "openaw").toLowerCase();
+      var prevSlug = state.slug;
+      var nextSlug = String(slug || "openaw").toLowerCase();
+      state.slug = nextSlug;
       if (name) state.wsName = name;
       if (tag) state.wsTag = tag;
+      if (prevSlug && prevSlug !== nextSlug) resetConversationForWorkspaceSwitch(prevSlug, nextSlug);
       loadWorkspaceLiveData(state.slug);
       drawDock();
     }

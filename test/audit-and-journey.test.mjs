@@ -68,7 +68,7 @@ test("Audit #1 & #2 & #4 & #5 & #6 + Guided Workspace Journey + Dev Docs source 
   assert.match(appJs, /type === "privatews"/);
 
   // Guided 4-Step Create World / Space / Project / Home -> Customize -> Invite Journey
-  assert.match(appJs, /Create a World, Space, or Project/);
+  assert.match(appJs, /Create a (Home, )?World, Space, or Project/);
   assert.match(appJs, /data-kind="world"/);
   assert.match(appJs, /data-kind="space"/);
   assert.match(appJs, /data-kind="project"/);

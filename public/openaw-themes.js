@@ -863,12 +863,19 @@
     renderDock();
   }
 
-  function closePicker() {
+  function closePicker(restoreFocus) {
     if (!popoverEl) return;
+    const opener = currentAnchorEl || triggerEl;
     popoverEl.hidden = true;
     popoverEl.classList.remove("is-anchored");
+    if (currentAnchorEl && typeof currentAnchorEl.setAttribute === "function") {
+      currentAnchorEl.setAttribute("aria-expanded", "false");
+    }
     currentAnchorEl = null;
     if (triggerEl) triggerEl.setAttribute("aria-expanded", "false");
+    if (restoreFocus && opener && typeof opener.focus === "function") {
+      try { opener.focus(); } catch (_) {}
+    }
   }
 
   function openPicker(anchorEl) {
@@ -876,8 +883,11 @@
     if (!popoverEl) return;
     const isSame = !popoverEl.hidden && anchorEl && currentAnchorEl === anchorEl;
     if (isSame) {
-      closePicker();
+      closePicker(false);
       return;
+    }
+    if (currentAnchorEl && currentAnchorEl !== anchorEl && typeof currentAnchorEl.setAttribute === "function") {
+      currentAnchorEl.setAttribute("aria-expanded", "false");
     }
     if (anchorEl && typeof anchorEl.getBoundingClientRect === "function") {
       const r = anchorEl.getBoundingClientRect();
@@ -887,13 +897,27 @@
       popoverEl.style.setProperty("--oaw-pop-right", `${right}px`);
       popoverEl.classList.add("is-anchored");
       currentAnchorEl = anchorEl;
+      if (typeof anchorEl.setAttribute === "function") {
+        anchorEl.setAttribute("aria-expanded", "true");
+        anchorEl.setAttribute("aria-controls", "oaw-theme-popover");
+      }
     } else {
       popoverEl.classList.remove("is-anchored");
       currentAnchorEl = null;
     }
     popoverEl.hidden = false;
     renderDock();
-    if (triggerEl && !anchorEl) triggerEl.setAttribute("aria-expanded", "true");
+    if (triggerEl && !anchorEl) {
+      triggerEl.setAttribute("aria-expanded", "true");
+      triggerEl.setAttribute("aria-controls", "oaw-theme-popover");
+    }
+    const activeBtn = popoverEl.querySelector && (
+      popoverEl.querySelector('[data-oaw-surface][aria-pressed="true"]') ||
+      popoverEl.querySelector("button")
+    );
+    if (activeBtn && typeof activeBtn.focus === "function") {
+      try { activeBtn.focus({ preventScroll: true }); } catch (_) {}
+    }
   }
 
   function mountUi() {
@@ -1071,7 +1095,7 @@
       closePicker();
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !pop.hidden) closePicker();
+      if (e.key === "Escape" && !pop.hidden) closePicker(true);
     });
 
     dockEl = dock;

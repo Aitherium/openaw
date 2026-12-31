@@ -1,7 +1,7 @@
 // Auto-stamped build metadata for GET /api/version & X-OpenAW-Build
 export const OPENAW_BUILD_META = Object.freeze({
-  commit: "d5967a3f1b",
+  commit: "e54858b67c",
   build: "openaw-workloads-routines-v1",
-  buildId: "20261231r2",
-  deployed_at: "2026-12-31T12:55:00Z"
+  buildId: "20261231r4",
+  deployed_at: "2026-12-31T14:25:00Z"
 });

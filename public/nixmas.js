@@ -1,37 +1,60 @@
 // 25 Days of Nixmas — Interactive Advent Calendar Hub (openAW)
 // Zero inline JS/CSS, strict CSP compliant.
 
+export const JAN1_UTC_MS = Date.parse("2027-01-01T00:00:00Z");
+export const DEFAULT_LAUNCH_ISO = "2027-01-01T16:00:00Z";
+
 const state = {
   data: null,
   clockOffsetMs: 0,
   filter: "all",
   activeDayNum: null,
   rsvping: new Set(),
+  countdownTimerId: null,
+  lastBoundaryRefreshIso: "",
+  refreshingBoundary: false,
 };
 
-const els = {
-  previewBadge: document.getElementById("preview-badge"),
-  progressLabel: document.getElementById("progress-label"),
-  progressBarWrap: document.getElementById("progress-bar-wrap"),
-  progressFill: document.getElementById("progress-fill"),
-  serverSyncLabel: document.getElementById("server-sync-label"),
-  nextUnlockDate: document.getElementById("next-unlock-date"),
-  nextUnlockTimer: document.getElementById("next-unlock-timer"),
-  nextUnlockSub: document.getElementById("next-unlock-sub"),
-  launchTimer: document.getElementById("launch-timer"),
-  grid: document.getElementById("advent-grid"),
-  status: document.getElementById("nixmas-status"),
-  filterButtons: Array.from(document.querySelectorAll(".filter-btn")),
-  modalBackdrop: document.getElementById("day-modal-backdrop"),
-  modalClose: document.getElementById("modal-close"),
-  modalDayBadge: document.getElementById("modal-day-badge"),
-  modalStatePill: document.getElementById("modal-state-pill"),
-  modalCategory: document.getElementById("modal-category"),
-  modalBody: document.getElementById("modal-body"),
-  toast: document.getElementById("nixmas-toast"),
-};
-
+let els = {};
 let toastTimer = null;
+
+function initEls() {
+  if (typeof document === "undefined") {
+    els = {};
+    return;
+  }
+  els = {
+    heroEyebrow: document.getElementById("hero-eyebrow"),
+    heroLede: document.getElementById("hero-lede"),
+    launchHeroCta: document.getElementById("launch-hero-cta"),
+    previewBadge: document.getElementById("preview-badge"),
+    progressLabel: document.getElementById("progress-label"),
+    progressBarWrap: document.getElementById("progress-bar-wrap"),
+    progressFill: document.getElementById("progress-fill"),
+    serverSyncLabel: document.getElementById("server-sync-label"),
+    nextUnlockKicker: document.getElementById("next-unlock-kicker"),
+    nextUnlockDate: document.getElementById("next-unlock-date"),
+    nextUnlockTimer: document.getElementById("next-unlock-timer"),
+    nextUnlockSub: document.getElementById("next-unlock-sub"),
+    launchCard: document.getElementById("launch-card"),
+    launchKicker: document.getElementById("launch-kicker"),
+    launchDate: document.getElementById("launch-date"),
+    launchTimer: document.getElementById("launch-timer"),
+    launchSub: document.getElementById("launch-sub"),
+    launchSectionEyebrow: document.getElementById("launch-section-eyebrow"),
+    launchSectionCta: document.getElementById("launch-section-cta"),
+    grid: document.getElementById("advent-grid"),
+    status: document.getElementById("nixmas-status"),
+    filterButtons: Array.from(document.querySelectorAll(".filter-btn")),
+    modalBackdrop: document.getElementById("day-modal-backdrop"),
+    modalClose: document.getElementById("modal-close"),
+    modalDayBadge: document.getElementById("modal-day-badge"),
+    modalStatePill: document.getElementById("modal-state-pill"),
+    modalCategory: document.getElementById("modal-category"),
+    modalBody: document.getElementById("modal-body"),
+    toast: document.getElementById("nixmas-toast"),
+  };
+}
 
 function esc(val) {
   return String(val == null ? "" : val)
@@ -69,11 +92,11 @@ function serverNowMs() {
   return Date.now() + state.clockOffsetMs;
 }
 
-function formatCountdown(targetIso) {
+export function formatCountdown(targetIso, nowMs = serverNowMs()) {
   const targetMs = Date.parse(targetIso || "");
-  if (!Number.isFinite(targetMs)) return "--d : --h : --m : --s";
-  const diff = targetMs - serverNowMs();
-  if (diff <= 0) return "00d : 00h : 00m : 00s";
+  if (!Number.isFinite(targetMs) || !Number.isFinite(nowMs)) return "--d : --h : --m : --s";
+  const diff = targetMs - nowMs;
+  if (!Number.isFinite(diff) || diff <= 0) return "00d : 00h : 00m : 00s";
   const totalSec = Math.floor(diff / 1000);
   const days = Math.floor(totalSec / 86400);
   const hours = Math.floor((totalSec % 86400) / 3600);
@@ -83,14 +106,241 @@ function formatCountdown(targetIso) {
   return `${pad(days)}d : ${pad(hours)}h : ${pad(mins)}m : ${pad(secs)}s`;
 }
 
-function formatUtcLabel(iso) {
+export function formatUtcLabel(iso) {
   const ms = Date.parse(iso || "");
   if (!Number.isFinite(ms)) return "";
   const d = new Date(ms);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) + " · 16:00 UTC";
+  const datePart = d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${datePart} · ${hh}:${mm} UTC`;
+}
+
+export function computeNixmasPhase(data, nowMs = serverNowMs()) {
+  const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const days = Array.isArray(data && data.days) ? data.days : [];
+  const totalDays = Number((data && data.total_days) || days.length || 25);
+
+  let timeUnlockedCount = Number((data && data.unlocked_count) || 0);
+  let lockedNext = null;
+  if (days.length > 0) {
+    let liveUnlocked = 0;
+    for (const d of days) {
+      const sMs = Date.parse((d && d.starts_at) || "");
+      const isTimeOpen = Number.isFinite(sMs) ? safeNow >= sMs : Boolean(d && d.time_unlocked);
+      if (isTimeOpen) {
+        liveUnlocked += 1;
+      } else if (!lockedNext) {
+        lockedNext = d;
+      }
+    }
+    timeUnlockedCount = liveUnlocked;
+  }
+
+  const allDoorsOpen = totalDays > 0 && timeUnlockedCount >= totalDays && !lockedNext;
+  const launchIso = (data && data.launch && data.launch.starts_at) || DEFAULT_LAUNCH_ISO;
+  const launchMs = Date.parse(launchIso);
+  const isLaunched = Boolean(
+    (Number.isFinite(launchMs) && safeNow >= launchMs) ||
+      (data && data.launch && data.launch.launched === true && (!Number.isFinite(launchMs) || safeNow >= launchMs))
+  );
+  const isJan1UtcOrLater = safeNow >= JAN1_UTC_MS;
+  const isLaunchDayCountdown = !isLaunched && isJan1UtcOrLater;
+
+  let phase = "advent";
+  if (isLaunched) {
+    phase = "launched";
+  } else if (isLaunchDayCountdown) {
+    phase = "launch-day-countdown";
+  } else if (allDoorsOpen) {
+    phase = "all-unlocked-pre-jan1";
+  }
+
+  const nextUnlockKicker = lockedNext ? "NEXT DOOR UNLOCKS" : "ADVENT CALENDAR";
+  const nextUnlockDate = lockedNext ? formatUtcLabel(lockedNext.starts_at) : `${timeUnlockedCount} / ${totalDays} Complete`;
+  const nextUnlockTimer = lockedNext ? formatCountdown(lockedNext.starts_at, safeNow) : "ALL 25 DOORS OPEN";
+  const nextUnlockSub = lockedNext
+    ? `Next: Day ${String(lockedNext.day).padStart(2, "0")} (${lockedNext.category}) — ${lockedNext.date_label}`
+    : isLaunched
+      ? "All 25 Nixmas drops are unlocked — explore every release below"
+      : isLaunchDayCountdown
+        ? "All 25 daily drops unlocked — HomeOS ($0 Free) launches today at 16:00 UTC"
+        : "All 25 daily drops unlocked — HomeOS ($0 Free) launches Jan 1, 16:00 UTC";
+
+  const launchKicker = isLaunched
+    ? "OFFICIAL LAUNCH · LIVE NOW"
+    : isLaunchDayCountdown
+      ? "LAUNCHING TODAY · JAN 1"
+      : "JAN 1 OFFICIAL LAUNCH";
+  const launchDateLabel = isLaunched
+    ? "Launched Jan 1, 2027"
+    : isLaunchDayCountdown
+      ? "Today · 16:00 UTC"
+      : "Jan 1, 2027 · 16:00 UTC";
+  const launchTimerText = isLaunched ? "LAUNCHED · LIVE NOW" : formatCountdown(launchIso, safeNow);
+  const launchSub = isLaunched
+    ? "HomeOS ($0 Free) is live — immutable awnix desktop, family apps & local agent"
+    : isLaunchDayCountdown
+      ? "HomeOS ($0 Free) launches today — Base Desktop, Family Apps & Local Agent"
+      : "HomeOS ($0 Free) · Base Desktop, Family Apps & Local Agent";
+
+  const heroEyebrow = isLaunched
+    ? "LIVE NOW · LAUNCHED JAN 1, 2027 · ALL 25 DROPS OPEN"
+    : isLaunchDayCountdown
+      ? "LAUNCH DAY · JAN 1, 2027 · ALL 25 DROPS OPEN"
+      : allDoorsOpen
+        ? "ALL 25 DROPS OPEN · LAUNCH JAN 1, 2027"
+        : "DEC 7 – DEC 31, 2026 · LAUNCH JAN 1, 2027";
+
+  const heroLedeText = isLaunched
+    ? "All 25 daily drops across AitherZeal 35B v2, awnix, and awzeal are unlocked — HomeOS ($0 Free) is now live."
+    : isLaunchDayCountdown
+      ? "All 25 daily drops across AitherZeal 35B v2, awnix, and awzeal are unlocked — HomeOS ($0 Free) launches today at 16:00 UTC."
+      : null;
+
+  const heroLaunchCtaLabel = isLaunched
+    ? "Get HomeOS ($0 Free) ↓"
+    : isLaunchDayCountdown
+      ? "Launch Day Details"
+      : "Jan 1 Launch";
+
+  const launchSectionEyebrow = isLaunched
+    ? "LIVE NOW · LAUNCHED JANUARY 1, 2027"
+    : isLaunchDayCountdown
+      ? "LAUNCHING TODAY · JANUARY 1, 2027 · 16:00 UTC"
+      : "JANUARY 1, 2027 · OFFICIAL LAUNCH";
+
+  const launchSectionCtaLabel = isLaunched
+    ? "Install HomeOS ($0 Free) →"
+    : isLaunchDayCountdown
+      ? "Get Started with HomeOS →"
+      : "Add Launch to Calendar (.ics)";
+  const launchSectionCtaHref = isLaunched || isLaunchDayCountdown ? "/start" : "/api/nixmas/calendar.ics";
+  const launchSectionCtaDownload = isLaunched || isLaunchDayCountdown ? null : "25-days-of-nixmas-2026.ics";
+
+  const needsBoundaryRefresh = Boolean(
+    days.some((d) => {
+      if (!d || d.time_unlocked) return false;
+      const sMs = Date.parse(d.starts_at || "");
+      return Number.isFinite(sMs) && safeNow >= sMs;
+    })
+  );
+
+  return {
+    phase,
+    nowMs: safeNow,
+    unlockedCount: timeUnlockedCount,
+    totalDays,
+    pct: totalDays > 0 ? Math.min(100, Math.round((timeUnlockedCount / totalDays) * 100)) : 0,
+    allDoorsOpen,
+    isJan1UtcOrLater,
+    isLaunchDayCountdown,
+    isLaunched,
+    lockedNext,
+    nextUnlockKicker,
+    nextUnlockDate,
+    nextUnlockTimer,
+    nextUnlockSub,
+    launchIso,
+    launchKicker,
+    launchDateLabel,
+    launchTimerText,
+    launchSub,
+    heroEyebrow,
+    heroLedeText,
+    heroLaunchCtaLabel,
+    launchSectionEyebrow,
+    launchSectionCtaLabel,
+    launchSectionCtaHref,
+    launchSectionCtaDownload,
+    needsBoundaryRefresh,
+  };
+}
+
+export function applyNixmasPhaseToDom(doc, data, nowMs = serverNowMs()) {
+  if (!doc || typeof doc.getElementById !== "function" || !data) return null;
+  const p = computeNixmasPhase(data, nowMs);
+  const byId = (id) => doc.getElementById(id);
+
+  const progressLabel = byId("progress-label");
+  if (progressLabel) progressLabel.textContent = `${p.unlockedCount} / ${p.totalDays} unlocked`;
+  const progressBarWrap = byId("progress-bar-wrap");
+  if (progressBarWrap && typeof progressBarWrap.setAttribute === "function") {
+    progressBarWrap.setAttribute("aria-valuenow", String(p.unlockedCount));
+  }
+  const progressFill = byId("progress-fill");
+  if (progressFill && progressFill.style) progressFill.style.width = `${p.pct}%`;
+
+  const previewBadge = byId("preview-badge");
+  if (previewBadge) {
+    const isPreview = Boolean(data.preview_mode);
+    previewBadge.textContent = isPreview ? "PREVIEW MODE" : "";
+    previewBadge.hidden = !isPreview;
+  }
+
+  const heroEyebrow = byId("hero-eyebrow");
+  if (heroEyebrow) heroEyebrow.textContent = p.heroEyebrow;
+
+  const heroLede = byId("hero-lede");
+  if (heroLede && p.heroLedeText) {
+    heroLede.textContent = p.heroLedeText;
+  }
+
+  const launchHeroCta = byId("launch-hero-cta");
+  if (launchHeroCta) {
+    launchHeroCta.textContent = p.heroLaunchCtaLabel;
+    if (launchHeroCta.classList && typeof launchHeroCta.classList.toggle === "function") {
+      launchHeroCta.classList.toggle("btn-emerald", p.isLaunched);
+    }
+  }
+
+  const nextUnlockKicker = byId("next-unlock-kicker");
+  if (nextUnlockKicker) nextUnlockKicker.textContent = p.nextUnlockKicker;
+  const nextUnlockDate = byId("next-unlock-date");
+  if (nextUnlockDate) nextUnlockDate.textContent = p.nextUnlockDate;
+  const nextUnlockTimer = byId("next-unlock-timer");
+  if (nextUnlockTimer) nextUnlockTimer.textContent = p.nextUnlockTimer;
+  const nextUnlockSub = byId("next-unlock-sub");
+  if (nextUnlockSub) nextUnlockSub.textContent = p.nextUnlockSub;
+
+  const launchCard = byId("launch-card");
+  if (launchCard && launchCard.classList && typeof launchCard.classList.toggle === "function") {
+    launchCard.classList.toggle("is-launch-day", p.isLaunchDayCountdown);
+    launchCard.classList.toggle("is-launched", p.isLaunched);
+  }
+  const launchKicker = byId("launch-kicker");
+  if (launchKicker) launchKicker.textContent = p.launchKicker;
+  const launchDate = byId("launch-date");
+  if (launchDate) launchDate.textContent = p.launchDateLabel;
+  const launchTimer = byId("launch-timer");
+  if (launchTimer) launchTimer.textContent = p.launchTimerText;
+  const launchSub = byId("launch-sub");
+  if (launchSub) launchSub.textContent = p.launchSub;
+
+  const launchSectionEyebrow = byId("launch-section-eyebrow");
+  if (launchSectionEyebrow) launchSectionEyebrow.textContent = p.launchSectionEyebrow;
+  const launchSectionCta = byId("launch-section-cta");
+  if (launchSectionCta) {
+    launchSectionCta.textContent = p.launchSectionCtaLabel;
+    if (typeof launchSectionCta.setAttribute === "function") {
+      launchSectionCta.setAttribute("href", p.launchSectionCtaHref);
+      if (p.launchSectionCtaDownload) {
+        launchSectionCta.setAttribute("download", p.launchSectionCtaDownload);
+      } else if (typeof launchSectionCta.removeAttribute === "function") {
+        launchSectionCta.removeAttribute("download");
+      }
+    }
+    if (launchSectionCta.classList && typeof launchSectionCta.classList.toggle === "function") {
+      launchSectionCta.classList.toggle("btn-emerald", p.isLaunched);
+      launchSectionCta.classList.toggle("btn-primary", p.isLaunchDayCountdown);
+    }
+  }
+
+  return p;
 }
 
 function getInitialDayFromLocation() {
+  if (typeof document === "undefined" || typeof window === "undefined") return null;
   const attr = document.documentElement.getAttribute("data-nixmas-day");
   if (attr && /^\d{1,2}$/.test(attr)) return Number(attr);
   const m = /^\/nixmas\/day\/(\d{1,2})\/?$/.exec(window.location.pathname || "");
@@ -99,34 +349,35 @@ function getInitialDayFromLocation() {
 }
 
 function updateCountdowns() {
-  if (!state.data) return;
-  const nextIso = state.data.next_unlock_at;
-  const launchIso = state.data.launch && state.data.launch.starts_at;
-
-  if (els.nextUnlockTimer) {
-    if (nextIso && Date.parse(nextIso) > serverNowMs()) {
-      els.nextUnlockTimer.textContent = formatCountdown(nextIso);
-      if (els.nextUnlockDate) els.nextUnlockDate.textContent = formatUtcLabel(nextIso);
-    } else {
-      els.nextUnlockTimer.textContent = "ALL 25 DOORS OPEN";
-      if (els.nextUnlockDate) els.nextUnlockDate.textContent = "Complete";
-    }
-  }
-
-  if (els.launchTimer && launchIso) {
-    if (Date.parse(launchIso) > serverNowMs()) {
-      els.launchTimer.textContent = formatCountdown(launchIso);
-    } else {
-      els.launchTimer.textContent = "LAUNCHED · LIVE NOW";
-    }
-  }
+  if (!state.data || typeof document === "undefined") return;
+  const now = serverNowMs();
+  const phase = applyNixmasPhaseToDom(document, state.data, now);
 
   const modalCountdown = document.getElementById("modal-live-countdown");
   if (modalCountdown && state.activeDayNum != null) {
     const day = findDay(state.activeDayNum);
     if (day && !day.unlocked) {
-      modalCountdown.textContent = formatCountdown(day.starts_at);
+      const sMs = Date.parse(day.starts_at || "");
+      modalCountdown.textContent = Number.isFinite(sMs) && now >= sMs
+        ? "UNLOCKED · REFRESHING"
+        : formatCountdown(day.starts_at, now);
     }
+  }
+
+  if (phase && phase.needsBoundaryRefresh && !state.refreshingBoundary) {
+    const marker = String(state.data.next_unlock_at || phase.unlockedCount);
+    if (state.lastBoundaryRefreshIso !== marker) {
+      state.lastBoundaryRefreshIso = marker;
+      state.refreshingBoundary = true;
+      loadNixmas().finally(() => {
+        state.refreshingBoundary = false;
+      });
+    }
+  }
+
+  if (phase && phase.isLaunched && phase.allDoorsOpen && !phase.needsBoundaryRefresh && state.countdownTimerId) {
+    clearInterval(state.countdownTimerId);
+    state.countdownTimerId = null;
   }
 }
 
@@ -136,26 +387,8 @@ function findDay(dayNum) {
 }
 
 function renderHeroProgress() {
-  if (!state.data) return;
-  const unlocked = Number(state.data.unlocked_count || 0);
-  const total = Number(state.data.total_days || 25);
-  const pct = total > 0 ? Math.min(100, Math.round((unlocked / total) * 100)) : 0;
-
-  if (els.progressLabel) els.progressLabel.textContent = `${unlocked} / ${total} unlocked`;
-  if (els.progressBarWrap) els.progressBarWrap.setAttribute("aria-valuenow", String(unlocked));
-  if (els.progressFill) els.progressFill.style.width = `${pct}%`;
-  if (els.previewBadge) {
-    const isPreview = Boolean(state.data.preview_mode);
-    els.previewBadge.textContent = isPreview ? "PREVIEW MODE" : "";
-    els.previewBadge.hidden = !isPreview;
-  }
-
-  const lockedNext = (state.data.days || []).find((d) => !d.time_unlocked);
-  if (els.nextUnlockSub) {
-    els.nextUnlockSub.textContent = lockedNext
-      ? `Next: Day ${String(lockedNext.day).padStart(2, "0")} (${lockedNext.category}) — ${lockedNext.date_label}`
-      : "All 25 daily drops unlocked — Jan 1 launch up next";
-  }
+  if (!state.data || typeof document === "undefined") return;
+  applyNixmasPhaseToDom(document, state.data, serverNowMs());
 }
 
 function renderGrid() {
@@ -168,7 +401,11 @@ function renderGrid() {
   });
 
   if (!filtered.length) {
-    els.grid.innerHTML = `<div class="grid-skeleton mono">No doors match "${esc(state.filter)}" yet.</div>`;
+    const emptyMsg =
+      state.filter === "locked" && days.length > 0 && days.every((d) => d.unlocked)
+        ? `All ${days.length} Nixmas doors are now unlocked!`
+        : `No doors match "${esc(state.filter)}" yet.`;
+    els.grid.innerHTML = `<div class="grid-skeleton mono">${emptyMsg}</div>`;
     return;
   }
 
@@ -592,79 +829,145 @@ async function loadNixmas() {
   }
 }
 
-// Event delegation
-if (els.grid) {
-  els.grid.addEventListener("click", (e) => {
-    const card = e.target.closest("[data-day]");
-    if (!card) return;
-    const dayNum = Number(card.getAttribute("data-day"));
+function bootNixmas() {
+  initEls();
+
+  // Event delegation
+  if (els.grid) {
+    els.grid.addEventListener("click", (e) => {
+      const card = e.target.closest("[data-day]");
+      if (!card) return;
+      const dayNum = Number(card.getAttribute("data-day"));
+      if (Number.isInteger(dayNum)) openDayModal(dayNum, true);
+    });
+  }
+
+  for (const btn of els.filterButtons || []) {
+    btn.addEventListener("click", () => {
+      const nextFilter = btn.getAttribute("data-filter") || "all";
+      state.filter = nextFilter;
+      for (const b of els.filterButtons) {
+        b.classList.toggle("is-active", b === btn);
+      }
+      renderGrid();
+    });
+  }
+
+  if (els.modalClose) {
+    els.modalClose.addEventListener("click", closeDayModal);
+  }
+
+  if (els.modalBackdrop) {
+    els.modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === els.modalBackdrop) closeDayModal();
+    });
+  }
+
+  if (els.modalBody) {
+    els.modalBody.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-mact]");
+      if (!btn) return;
+      const act = btn.getAttribute("data-mact");
+      if (act === "copy-share") {
+        const url = btn.getAttribute("data-url") || window.location.href;
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast("Share link copied");
+        } catch {
+          showToast(url);
+        }
+      } else if (act === "copy-cmd") {
+        const cmd = btn.getAttribute("data-cmd") || "";
+        if (!cmd) return;
+        try {
+          await navigator.clipboard.writeText(cmd);
+          showToast("Install command copied");
+        } catch {
+          showToast(cmd);
+        }
+      } else if (act === "rsvp") {
+        const evId = btn.getAttribute("data-event-id");
+        const status = btn.getAttribute("data-status") || "interested";
+        handleRsvp(evId, status);
+      }
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-open-day]");
+    if (!trigger) return;
+    const dayNum = Number(trigger.getAttribute("data-open-day"));
     if (Number.isInteger(dayNum)) openDayModal(dayNum, true);
   });
-}
 
-for (const btn of els.filterButtons) {
-  btn.addEventListener("click", () => {
-    const nextFilter = btn.getAttribute("data-filter") || "all";
-    state.filter = nextFilter;
-    for (const b of els.filterButtons) {
-      b.classList.toggle("is-active", b === btn);
-    }
-    renderGrid();
-  });
-}
-
-if (els.modalClose) {
-  els.modalClose.addEventListener("click", closeDayModal);
-}
-
-if (els.modalBackdrop) {
-  els.modalBackdrop.addEventListener("click", (e) => {
-    if (e.target === els.modalBackdrop) closeDayModal();
-  });
-}
-
-if (els.modalBody) {
-  els.modalBody.addEventListener("click", async (e) => {
-    const btn = e.target.closest("[data-mact]");
-    if (!btn) return;
-    const act = btn.getAttribute("data-mact");
-    if (act === "copy-share") {
-      const url = btn.getAttribute("data-url") || window.location.href;
-      try {
-        await navigator.clipboard.writeText(url);
-        showToast("Share link copied");
-      } catch {
-        showToast(url);
-      }
-    } else if (act === "copy-cmd") {
-      const cmd = btn.getAttribute("data-cmd") || "";
-      if (!cmd) return;
-      try {
-        await navigator.clipboard.writeText(cmd);
-        showToast("Install command copied");
-      } catch {
-        showToast(cmd);
-      }
-    } else if (act === "rsvp") {
-      const evId = btn.getAttribute("data-event-id");
-      const status = btn.getAttribute("data-status") || "interested";
-      handleRsvp(evId, status);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.activeDayNum != null) {
+      closeDayModal();
     }
   });
+
+  initBetaIssueForm();
+  state.countdownTimerId = setInterval(updateCountdowns, 1000);
+  loadNixmas();
 }
 
-document.addEventListener("click", (e) => {
-  const trigger = e.target.closest("[data-open-day]");
-  if (!trigger) return;
-  const dayNum = Number(trigger.getAttribute("data-open-day"));
-  if (Number.isInteger(dayNum)) openDayModal(dayNum, true);
-});
+function initBetaIssueForm() {
+  const form = document.getElementById("nixmas-beta-issue-form");
+  if (!form) return;
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("beta-issue-submit");
+    const st = document.getElementById("beta-issue-status");
+    const titleEl = document.getElementById("beta-issue-title");
+    const descEl = document.getElementById("beta-issue-desc");
+    const surfaceEl = document.getElementById("beta-issue-surface");
+    const emailEl = document.getElementById("beta-issue-email");
+    const title = titleEl ? titleEl.value.trim() : "";
+    const desc = descEl ? descEl.value.trim() : "";
+    const surface = (surfaceEl ? surfaceEl.value.trim() : "") || "HomeOS Beta";
+    const email = emailEl ? emailEl.value.trim() : "";
+    if (!title || !desc) return;
+    if (btn) btn.disabled = true;
+    if (st) {
+      st.style.color = "#70DDB1";
+      st.textContent = "Submitting...";
+    }
+    try {
+      const r = await fetch("https://support-edge.aitherium.com/v1/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "bug",
+          subject: `[Beta · ${surface}] ${title}`,
+          message: desc,
+          email,
+          page: window.location.href,
+          context: { surface, program: "homeos-beta-nixmas" },
+        }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ref) {
+        if (st) {
+          st.style.color = "#70DDB1";
+          st.textContent = `Received! Ref: ${j.ref}`;
+        }
+        form.reset();
+        showToast(`Beta issue submitted (${j.ref})`);
+      } else if (st) {
+        st.style.color = "#F59E0B";
+        st.textContent = `Could not reach edge (${r.status}) — use Open on GitHub.`;
+      }
+    } catch {
+      if (st) {
+        st.style.color = "#F59E0B";
+        st.textContent = "Offline — use Open on GitHub.";
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+}
 
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && state.activeDayNum != null) {
-    closeDayModal();
-  }
-});
-
-setInterval(updateCountdowns, 1000);
-loadNixmas();
+if (typeof document !== "undefined" && typeof window !== "undefined") {
+  bootNixmas();
+}

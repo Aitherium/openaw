@@ -202,6 +202,50 @@ async function collectSovereignStream(env, sysPrompt, userPrompt, onDelta, fetch
   let full = "";
   let usedModel = reqModel;
   let inThink = false;
+
+  const processLine = async (rawLine) => {
+    const ln = rawLine.trim();
+    if (!ln.startsWith("data:")) return;
+    const payload = ln.slice(5).trim();
+    if (!payload || payload === "[DONE]") return;
+    let ev;
+    try { ev = JSON.parse(payload); } catch { return; }
+    if (ev.model) usedModel = String(ev.model);
+    let delta =
+      (ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content) ||
+      (ev.choices && ev.choices[0] && ev.choices[0].message && ev.choices[0].message.content) ||
+      "";
+    if (!delta) return;
+    // Strip <think>...</think> safely across arbitrary chunk boundaries (including same-chunk open+close)
+    let visible = "";
+    let rem = delta;
+    while (rem.length > 0) {
+      if (inThink) {
+        const endIdx = rem.indexOf("</think>");
+        if (endIdx === -1) {
+          rem = "";
+        } else {
+          inThink = false;
+          rem = rem.slice(endIdx + 8);
+        }
+      } else {
+        const startIdx = rem.indexOf("<think>");
+        if (startIdx === -1) {
+          visible += rem;
+          rem = "";
+        } else {
+          visible += rem.slice(0, startIdx);
+          inThink = true;
+          rem = rem.slice(startIdx + 7);
+        }
+      }
+    }
+    if (visible) {
+      full += visible;
+      if (onDelta) await onDelta(visible);
+    }
+  };
+
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -210,33 +254,19 @@ async function collectSovereignStream(env, sysPrompt, userPrompt, onDelta, fetch
       const lines = buf.split("\n");
       buf = lines.pop() || "";
       for (const rawLine of lines) {
-        const ln = rawLine.trim();
-        if (!ln.startsWith("data:")) continue;
-        const payload = ln.slice(5).trim();
-        if (!payload || payload === "[DONE]") continue;
-        let ev;
-        try { ev = JSON.parse(payload); } catch { continue; }
-        if (ev.model) usedModel = String(ev.model);
-        let delta =
-          (ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content) ||
-          (ev.choices && ev.choices[0] && ev.choices[0].message && ev.choices[0].message.content) ||
-          "";
-        if (!delta) continue;
-        // Strip <think>...</think> if upstream emitted any
-        if (delta.includes("<think>")) { inThink = true; delta = delta.replace(/<think>[\s\S]*$/, ""); }
-        if (inThink) {
-          const endIdx = delta.indexOf("</think>");
-          if (endIdx !== -1) { inThink = false; delta = delta.slice(endIdx + 8); }
-          else continue;
-        }
-        if (delta) {
-          full += delta;
-          if (onDelta) await onDelta(delta);
-        }
+        await processLine(rawLine);
+      }
+    }
+    buf += dec.decode();
+    if (buf.trim()) {
+      for (const rawLine of buf.split("\n")) {
+        await processLine(rawLine);
       }
     }
   } catch {
     if (!full.trim()) return null;
+  } finally {
+    try { reader.releaseLock(); } catch {}
   }
   const clean = full.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   if (!clean) return null;

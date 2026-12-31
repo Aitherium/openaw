@@ -165,3 +165,13 @@ test('GET /nixmas and /nixmas/day/:n emit complete OG + Twitter cards (including
   assert.ok(day25Html.includes(`name="twitter:image" content="https://www.openaw.org/og/nixmas-day-25-${day25State}.png"`))
   assert.ok(day25Html.includes('name="twitter:card" content="summary_large_image"'))
 })
+
+test('tools/build-og-assets.py renders HomeOS ($0 Free) and supports post-Jan-1 launched hub OG card', () => {
+  const ogPy = readFileSync(join(HERE, '..', 'tools', 'build-og-assets.py'), 'utf8')
+  assert.equal(ogPy.includes('Hearth ($0 Free)'), false, 'build-og-assets.py must not contain stale Hearth ($0 Free)')
+  assert.equal(ogPy.includes('HEARTH · $0 FREE'), false, 'build-og-assets.py must not contain stale HEARTH badge')
+  assert.ok(ogPy.includes('HomeOS ($0 Free)'), 'build-og-assets.py must advertise HomeOS ($0 Free)')
+  assert.ok(ogPy.includes('HOMEOS · $0 FREE'), 'build-og-assets.py must render HOMEOS · $0 FREE badge')
+  assert.ok(ogPy.includes('ALL 25 DROPS LIVE · HOMEOS LAUNCHED'), 'build-og-assets.py must support launched Jan 1 hub OG state')
+  assert.ok(ogPy.includes('LAUNCH_UTC = datetime(2027, 1, 1, 16, 0, 0'), 'build-og-assets.py must align launch clock to Jan 1 16:00 UTC')
+})

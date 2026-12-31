@@ -154,7 +154,7 @@ function submissionRowToStoreApp(row) {
     billing_mode: billingMode,
     interval: billingMode === "monthly" ? "month" : billingMode,
     sku_id: `seller.${row.slug}`,
-    shop_url: `https://www.openaw.org/store?app=${encodeURIComponent(row.slug)}`,
+    shop_url: `https://shop.aitherium.com/store?app=${encodeURIComponent(row.slug)}`,
     launch_url: String(row.launch_url || `/store?view=use&app=${encodeURIComponent(row.slug)}`),
     category: String(row.category || "Community"),
     version: "1.0.0",
@@ -1224,21 +1224,31 @@ export async function listWorkspaceProjectsTier(env, all, workspaceSlugs = []) {
     const cleanSlugs = Array.isArray(workspaceSlugs)
       ? workspaceSlugs.map((s) => String(s || "").trim().toLowerCase()).filter(Boolean)
       : [];
-    const rows = cleanSlugs.length
-      ? await all(
-          env,
-          `SELECT script_name, workspace_slug, name, title, description, kind, updated_at
-             FROM workspace_wfp_workers
-            WHERE LOWER(workspace_slug) IN (${cleanSlugs.map(() => "?").join(",")})
-            ORDER BY updated_at DESC LIMIT 60`,
-          ...cleanSlugs
-        )
-      : await all(
-          env,
-          `SELECT script_name, workspace_slug, name, title, description, kind, updated_at
-             FROM workspace_wfp_workers
-            ORDER BY updated_at DESC LIMIT 60`
-        );
+    // Fail-closed privacy boundary:
+    // - Signed-out callers ONLY see apps explicitly published (is_public = 1) inside public workspaces.
+    //   Apps created inside private workspaces / Homes (h/*) are NEVER listed publicly.
+    // - Signed-in callers see apps inside their own member workspaces.
+    let rows = [];
+    if (cleanSlugs.length) {
+      rows = await all(
+        env,
+        `SELECT script_name, workspace_slug, name, title, description, kind, updated_at
+           FROM workspace_wfp_workers
+          WHERE LOWER(workspace_slug) IN (${cleanSlugs.map(() => "?").join(",")})
+          ORDER BY updated_at DESC LIMIT 60`,
+        ...cleanSlugs
+      );
+    } else {
+      rows = await all(
+        env,
+        `SELECT w.script_name, w.workspace_slug, w.name, w.title, w.description, w.kind, w.updated_at
+           FROM workspace_wfp_workers w
+           JOIN projects p ON LOWER(p.slug) = LOWER(w.workspace_slug)
+          WHERE COALESCE(p.visibility, 'public') = 'public'
+            AND COALESCE(w.is_public, 0) = 1
+          ORDER BY w.updated_at DESC LIMIT 60`
+      );
+    }
     return (rows || []).map((r) => ({
       slug: r.script_name,
       tier: "projects",
@@ -2267,7 +2277,8 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     let body;
     try { body = await req.json(); } catch { return errorResponse(400, "bad_json", "Invalid JSON body"); }
 
-    const app = await resolveStoreApp(env, one, body && body.app_slug);
+    const requestedSlug = body && (body.app_slug || body.slug || body.app_id);
+    const app = await resolveStoreApp(env, one, requestedSlug);
     if (!app) return errorResponse(404, "app_not_found", "App not found in openAW Store");
 
     await ensureAppStoreTables(env);
@@ -2434,7 +2445,8 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
       );
     }
 
-    const app = await resolveStoreApp(env, one, body && body.app_slug);
+    const requestedSlug = body && (body.app_slug || body.slug || body.app_id);
+    const app = await resolveStoreApp(env, one, requestedSlug);
     if (!app) return errorResponse(404, "app_not_found", "App not found in openAW Store");
     if (app.price_cents <= 0) {
       return errorResponse(400, "free_app", `${app.name} is free — use POST /api/store/install directly.`);
@@ -3139,7 +3151,8 @@ export async function handleAppStoreRoute(req, env, url, ctx, deps = {}) {
     let body;
     try { body = await req.json(); } catch { return errorResponse(400, "bad_json", "Invalid JSON body"); }
 
-    const app = await resolveStoreApp(env, one, body && body.app_slug);
+    const requestedSlug = body && (body.app_slug || body.slug || body.app_id);
+    const app = await resolveStoreApp(env, one, requestedSlug);
     if (!app) return errorResponse(404, "app_not_found", "App not found in openAW Store");
 
     await ensureAppStoreTables(env);

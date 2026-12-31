@@ -1070,3 +1070,79 @@ test('Surface bindings: create, link, sync, and enforce private-only Hearths for
     db.close()
   }
 })
+
+test('Surface bindings: supports surface_kind="aither_space" and migrates pre-existing 3-value CHECK tables without losing rows', async () => {
+  const { db, req, leadTok } = await setupEnv()
+  try {
+    // Simulate a legacy production D1 database whose surface_bindings table only allowed 3 surface_kind values
+    await db.prepare(`CREATE TABLE surface_bindings (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      project_slug TEXT NOT NULL,
+      surface_kind TEXT NOT NULL CHECK (surface_kind IN ('hearth','classroom','aither_workspace')),
+      surface_id TEXT NOT NULL,
+      surface_name TEXT NOT NULL DEFAULT '',
+      surface_url TEXT NOT NULL DEFAULT '',
+      visibility_policy TEXT NOT NULL DEFAULT 'private' CHECK (visibility_policy IN ('private','unlisted','public')),
+      sync_enabled INTEGER NOT NULL DEFAULT 1,
+      sync_direction TEXT NOT NULL DEFAULT 'bidirectional' CHECK (sync_direction IN ('outbound','inbound','bidirectional')),
+      target_channel_key TEXT NOT NULL DEFAULT 'general',
+      last_synced_at TEXT,
+      last_sync_summary TEXT NOT NULL DEFAULT '',
+      created_by TEXT NOT NULL,
+      created_by_login TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(project_id, surface_kind, surface_id)
+    )`).run()
+    await db.prepare(`INSERT INTO surface_bindings
+      (id, project_id, project_slug, surface_kind, surface_id, surface_name, surface_url, visibility_policy, sync_enabled, sync_direction, target_channel_key, created_by, created_by_login, created_at, updated_at)
+      VALUES ('sfb_legacy_1', 'p_sc', 'salescompel', 'aither_workspace', 'eusyra-ws', 'Legacy WS', 'https://app.aitherium.com/workspace', 'public', 1, 'bidirectional', 'general', 'u_lead', 'lead', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z')`).run()
+
+    // Bind an Aither Space surface_kind="aither_space" — triggers automatic non-destructive migration
+    const asLink = await req('PUT', '/api/surfaces/link', {
+      token: leadTok,
+      body: {
+        surface_kind: 'aither_space',
+        surface_id: 'eusyra',
+        surface_name: 'Eusyra AitherSpace',
+        space_slug: 'salescompel',
+        target_channel_key: 'general'
+      }
+    })
+    assert.equal(asLink.status, 201)
+    assert.equal(asLink.data.link.surface_kind, 'aither_space')
+    assert.equal(asLink.data.link.surface_id, 'eusyra')
+    assert.equal(asLink.data.link.surface_url, 'https://aitherium.com/spaces/view/?h=eusyra')
+    const asLinkId = asLink.data.link.id
+
+    // Verify legacy row survived migration intact alongside the new aither_space row
+    const allSurfaces = await req('GET', '/api/spaces/salescompel/surfaces', { token: leadTok })
+    assert.equal(allSurfaces.status, 200)
+    assert.equal(allSurfaces.data.surfaces.length, 2)
+    assert.ok(allSurfaces.data.surfaces.some((s) => s.id === 'sfb_legacy_1' && s.surface_kind === 'aither_workspace'))
+    assert.ok(allSurfaces.data.surfaces.some((s) => s.id === asLinkId && s.surface_kind === 'aither_space'))
+
+    // Filter by surface_kind=aither_space
+    const filtered = await req('GET', '/api/surfaces/links?surface_kind=aither_space&surface_id=eusyra', { token: leadTok })
+    assert.equal(filtered.status, 200)
+    assert.equal(filtered.data.links.length, 1)
+    assert.equal(filtered.data.links[0].surface_url, 'https://aitherium.com/spaces/view/?h=eusyra')
+
+    // Sync from aither_space posts cleanly with [Aither Space · ...] badge
+    const syncRes = await req('POST', `/api/surfaces/links/${asLinkId}/sync`, {
+      token: leadTok,
+      body: { title: 'Director v2 Mood Update', summary: 'New 6-phase expedition reel live on eusyra.com' }
+    })
+    assert.equal(syncRes.status, 201)
+    assert.equal(syncRes.data.ok, true)
+    const msgRow = await db.prepare('SELECT body FROM messages WHERE id = ?').bind(syncRes.data.message_id).first()
+    assert.ok(msgRow.body.includes('[Aither Space · Eusyra AitherSpace]'))
+
+    // Clean unlink
+    const delAs = await req('DELETE', `/api/surfaces/links/${asLinkId}`, { token: leadTok })
+    assert.equal(delAs.status, 200)
+  } finally {
+    db.close()
+  }
+})

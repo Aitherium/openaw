@@ -63,7 +63,34 @@ _DEAD_URL_SUBSTRINGS = (
     "aitherium.com/forum",
     "aitherium.com/ecosystem",
     "shop.aitherium.com/packs",
+    "wesyn.org",
     "PTnskaWc",
+)
+
+_RETIRED_MODEL_RE = (
+    (
+        re.compile(
+            r"pooled\s+deepseek-v4(?:\.1)?-flash(?:-pool)?\s*/\s*aitherzeal[^\s,.)]*",
+            re.IGNORECASE,
+        ),
+        "aitherzeal-35b-v3 & bonsai2.5-27b",
+    ),
+    (
+        re.compile(r"\bdeepseek-v4(?:\.1)?-flash(?:-pool)?\b", re.IGNORECASE),
+        "aither-awzeal-pool",
+    ),
+    (
+        re.compile(r"\bDeepSeek\s+V4-Flash(?:,\s*V4-Pro(?:,\s*etc\.)?)?", re.IGNORECASE),
+        "aither-awzeal-pool / cloud",
+    ),
+    (
+        re.compile(r"\bAitherZeal\s*35B\s*v2\.2\b", re.IGNORECASE),
+        "AitherZeal-35B-v3",
+    ),
+    (
+        re.compile(r"\baitherapex-284b\b", re.IGNORECASE),
+        "bonsai2.5-27b",
+    ),
 )
 
 _MCP_HELPER_NAMES = frozenset({
@@ -89,11 +116,18 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")  # noqa: UP017
 
 
+def _sanitize_retired_models(text: str) -> str:
+    out = str(text or "")
+    for pat, repl in _RETIRED_MODEL_RE:
+        out = pat.sub(repl, out)
+    return out
+
+
 def _clean_one_line(text: str, max_len: int = 100) -> str:
     if not text:
         return ""
     for line in str(text).splitlines():
-        s = " ".join(line.strip().split())
+        s = _sanitize_retired_models(" ".join(line.strip().split()))
         if s and not s.startswith(("Args:", "Returns:", "Raises:", "Example:", "---", "===")):
             if len(s) > max_len:
                 return s[: max_len - 1].rstrip() + "…"
@@ -342,8 +376,11 @@ def build_shop_catalog() -> dict[str, Any]:
             continue
 
         pid = str(prod["id"]).strip()
-        slug = str(prod.get("slug") or pid.replace(".", "-")).strip()
-        mkt_row = mkt_by_id.get(pid) or mkt_by_id.get(str(prod.get("marketplace_id") or "")) or {}
+        mkt_row = (
+            mkt_by_id.get(pid)
+            or mkt_by_id.get(str(prod.get("marketplace_id") or ""))
+            or {}
+        )
         sku_ref = str(((prod.get("fulfillment") or {}).get("sku_ref")) or pid)
         bill_row = billing_by_sku.get(sku_ref) or billing_by_sku.get(pid) or {}
 
@@ -430,7 +467,7 @@ def build_shop_catalog() -> dict[str, Any]:
             "interval": interval,
             "entitlements": entitlements,
             "owner_agent": owner_agent,
-            "shop_url": f"https://aitherium.com/shop/{slug}",
+            "shop_url": f"/store?app={pid}",
             "openaw_app": _infer_owner_app(f"{pid} {category} {' '.join(tags)}"),
             "tags": tags,
         })
@@ -654,7 +691,7 @@ def _parse_forge_agents(shop_catalog: dict[str, Any]) -> list[dict[str, Any]]:
             "shop_id": sku_id if shop_item else None,
             "shop_sale": (shop_item or {}).get("sale"),
             "price_usd": (shop_item or {}).get("price_usd"),
-            "shop_url": (shop_item or {}).get("shop_url") or "https://aitherium.com/shop",
+            "shop_url": (shop_item or {}).get("shop_url") or "/store",
         })
 
     if divisions:
@@ -849,9 +886,11 @@ def load_constellation_discord() -> list[dict[str, Any]]:
         {
             "id": "wesyn",
             "name": "Wesyn",
-            "tagline": "The open library — curated knowledge, guides, skills, blueprints, and community packs.",
+            "tagline": (
+                "The open library — curated knowledge, guides, skills, "
+                "blueprints, and community packs."
+            ),
             "url": "https://wesyn.aitherium.com/",
-            "secondaryUrl": "https://wesyn.org/",
             "repoUrl": "https://github.com/Aitherium/wesyn",
             "projectUrl": "https://www.openaw.org/p/wesyn",
             "spaceUrl": "https://www.openaw.org/s/wesyn",
@@ -864,7 +903,10 @@ def load_constellation_discord() -> list[dict[str, Any]]:
         {
             "id": "eusyra",
             "name": "Eusyra",
-            "tagline": "Creator studio & media platform — AI video, Media Forge, DarkMatter 3D films, and watch pages.",
+            "tagline": (
+                "Creator studio & media platform — AI video, Media Forge, "
+                "DarkMatter 3D films, and watch pages."
+            ),
             "url": "https://eusyra.com/",
             "projectUrl": "https://www.openaw.org/p/eusyra",
             "spaceUrl": "https://www.openaw.org/s/eusyra",
@@ -875,8 +917,16 @@ def load_constellation_discord() -> list[dict[str, Any]]:
             "discordInviteUrl": "https://discord.gg/GMbqjgtGh7",
         },
     ]
-    eco = yaml.safe_load(ECOSYSTEM_YAML.read_text(encoding="utf-8")) if ECOSYSTEM_YAML.is_file() else {}
-    constellation = eco.get("constellation") if isinstance(eco.get("constellation"), dict) else {}
+    eco = (
+        yaml.safe_load(ECOSYSTEM_YAML.read_text(encoding="utf-8"))
+        if ECOSYSTEM_YAML.is_file()
+        else {}
+    )
+    constellation = (
+        eco.get("constellation")
+        if isinstance(eco.get("constellation"), dict)
+        else {}
+    )
     out: list[dict[str, Any]] = []
     for base in defaults:
         item = dict(base)
@@ -897,20 +947,33 @@ def load_constellation_discord() -> list[dict[str, Any]]:
                 ("discord_invite_url", "discordInviteUrl"),
             ):
                 if override.get(src_k):
-                    item[dst_k] = str(override[src_k])
-        assert item["discordInviteUrl"].startswith("https://discord.gg/"), f"Invalid invite URL: {item['discordInviteUrl']}"
+                    val = str(override[src_k])
+                    if any(dead in val for dead in _DEAD_URL_SUBSTRINGS):
+                        continue
+                    item[dst_k] = val
+        assert item["discordInviteUrl"].startswith("https://discord.gg/"), (
+            f"Invalid invite URL: {item['discordInviteUrl']}"
+        )
         out.append(item)
     return out
 
 
 def build_constellation_bar_payload() -> dict[str, Any]:
     """Build the canonical cross-domain Constellation Bar config from ecosystem.yaml."""
-    eco = yaml.safe_load(ECOSYSTEM_YAML.read_text(encoding="utf-8")) if ECOSYSTEM_YAML.is_file() else {}
+    eco = (
+        yaml.safe_load(ECOSYSTEM_YAML.read_text(encoding="utf-8"))
+        if ECOSYSTEM_YAML.is_file()
+        else {}
+    )
     bricks = eco.get("bricks") or []
-    public_bricks = sorted(str(b["id"]) for b in bricks if isinstance(b, dict) and b.get("status") == "public" and b.get("id"))
+    public_bricks = sorted(
+        str(b["id"])
+        for b in bricks
+        if isinstance(b, dict) and b.get("status") == "public" and b.get("id")
+    )
     harness = eco.get("harness") if isinstance(eco.get("harness"), dict) else {}
 
-    # Canonical 13-pill order — MUST match the committed public/constellation-bar.js
+    # Canonical 14-pill order — MUST match the committed public/constellation-bar.js
     # (guarded by test/worker-constellation.test.mjs) so scheduled ecosystem-surfaces.yml
     # regenerations never drop AitherOS / Live OS / Docs / Nixmas / SecBench.
     pills = [
@@ -945,6 +1008,7 @@ def build_constellation_bar_payload() -> dict[str, Any]:
             "label": "Developers",
             "href": "https://developer.aitherium.com/",
             "hosts": ["developer.aitherium.com"],
+            "excludePaths": ["/partners"],
         },
         {
             "id": "workspaces",
@@ -957,7 +1021,7 @@ def build_constellation_bar_payload() -> dict[str, Any]:
             "label": "openAW",
             "href": "https://www.openaw.org/",
             "hosts": ["openaw.org", "www.openaw.org", "openaw-preview.aitherium.com"],
-            "excludePaths": ["/enterprise", "/partners", "/discord", "/nixmas"],
+            "excludePaths": ["/enterprise", "/discord", "/nixmas"],
         },
         {
             "id": "enterprise",
@@ -975,8 +1039,8 @@ def build_constellation_bar_payload() -> dict[str, Any]:
         {
             "id": "partners",
             "label": "Partners",
-            "href": "https://www.openaw.org/partners",
-            "hosts": ["openaw.org", "www.openaw.org", "openaw-preview.aitherium.com"],
+            "href": "https://developer.aitherium.com/partners",
+            "hosts": ["developer.aitherium.com"],
             "matchPaths": ["/partners"],
         },
         {
@@ -1580,7 +1644,10 @@ def ecosystem_surfaces(
             "category": "Agentic Coding IDE",
             "status": "Preview",
             "comingSoon": False,
-            "domainNote": "CodeGraph-backed multi-agent IDE with awgit leases & local Bonsai2 models",
+            "domainNote": (
+                "CodeGraph-backed multi-agent IDE with awgit leases "
+                "& local AitherZeal 35B v3 / Bonsai 2.5"
+            ),
             "summary": "Local-first agentic IDE combining CodeGraph symbol intelligence, awgit file leases, review gates, and multi-agent coding sessions.",
             "url": "/#app=forge-ide",
             "openawRoute": "/#app=forge-ide",
@@ -1845,7 +1912,11 @@ def ecosystem_surfaces(
             "status": "Live",
             "comingSoon": False,
             "domainNote": "Live at developer.aitherium.com · 173 topics · OpenAPI 3.1 · llms.txt · MCP & awdk v4",
-            "summary": "Official developer portal for awdk v4, Bonsai 2.5 inference, routed MCP gateway, 102 awkno bricks, OpenAPI 3.1 specs, and unified Aionyn + openAW Bearer auth.",
+            "summary": (
+                "Official developer portal for awdk v4, AitherZeal 35B v3 & "
+                "Bonsai 2.5 inference, routed MCP gateway, 102 awkno bricks, "
+                "OpenAPI 3.1 specs, and unified Aionyn + openAW Bearer auth."
+            ),
             "url": "https://developer.aitherium.com/",
             "secondaryUrl": "https://developer.aitherium.com/dev-console",
             "secondaryLabel": "Dev Console",
@@ -1890,11 +1961,15 @@ def ecosystem_surfaces(
             "category": "Open Network",
             "status": "Live (beta)",
             "comingSoon": False,
-            "domainNote": "Network live at wesyn.aitherium.com · open-source home at wesyn.org · Official Discord discord.gg/3SWYFzzBz4",
-            "summary": "The open library — curated knowledge, guides, skills, blueprints, research, and reusable community packs.",
+            "domainNote": (
+                "Network live at wesyn.aitherium.com · "
+                "Official Discord discord.gg/3SWYFzzBz4"
+            ),
+            "summary": (
+                "The open library — curated knowledge, guides, skills, "
+                "blueprints, research, and reusable community packs."
+            ),
             "url": "https://wesyn.aitherium.com/",
-            "secondaryUrl": "https://wesyn.org/",
-            "secondaryLabel": "wesyn.org",
             "discordInviteUrl": "https://discord.gg/3SWYFzzBz4",
             "discordGuildId": "1572094533145985105",
             "openawRoute": "/#app=wesyn",

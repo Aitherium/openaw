@@ -6,7 +6,7 @@
 // 4. PR Preview Containers (awrun/AitherComet/AitherFlow) + signed GitHub pull_request webhook auto-preview
 // 5. Private-Space ACL isolation (404 for non-members) + MCP & OpenAPI registration
 import assert from 'node:assert/strict'
-import { createHash, createHmac } from 'node:crypto'
+import { createHash, createHmac, generateKeyPairSync } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -233,9 +233,394 @@ test('Dogfooding flow: Aionyn ?next= invite landing, auto-accept, GitHub import/
     const oapi = await (await fetch(`${srv.baseUrl}/api/openapi.json`)).json()
     assert.ok(oapi.paths['/api/projects/{slug}/github/import'])
     assert.ok(oapi.paths['/api/projects/{slug}/github/create-repo'])
+    assert.ok(oapi.paths['/api/projects/{slug}/dev/repos'])
+    assert.ok(oapi.paths['/api/projects/{slug}/dev/issues'])
+    assert.ok(oapi.paths['/api/projects/{slug}/dev/issues/{number}/to-task'])
+    assert.ok(oapi.paths['/api/projects/{slug}/members/provision'])
     assert.ok(oapi.paths['/api/projects/{slug}/dev/workspaces'])
     assert.ok(oapi.paths['/api/projects/{slug}/dev/previews'])
   } finally {
+    if (srv) await srv.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('Round 3: GitHub App private repo browsing, primary-repo auto-hydration, Issues->Tasks dedup, and direct collaborator provisioning', async () => {
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'openaw-dev-r3-'))
+  const ownerPat = 'oaw_pat_r3_owner_token_111111111'
+  const contribPat = 'oaw_pat_r3_contrib_token_2222222'
+  const outsiderPat = 'oaw_pat_r3_outsider_tok_33333333'
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const privatePem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString()
+
+  const origFetch = globalThis.fetch
+  const ghCalls = []
+  let srv = null
+
+  try {
+    srv = await startSelfHostServer({
+      host: '127.0.0.1',
+      port: 0,
+      dataDir,
+      orgName: 'openAW R3 Test',
+      privateInstance: false,
+      extraEnv: {
+        GITHUB_APP_ID: '123456',
+        GITHUB_APP_PRIVATE_KEY: privatePem,
+      },
+    })
+
+    // Seed owner, contributor, outsider, and private Space with repo_full_name set (and empty project_repos!)
+    await srv.db.prepare(`INSERT INTO users (id, login, name) VALUES ('u_r3_owner', 'waizns', 'Waizns')`).run()
+    await srv.db.prepare(`INSERT INTO users (id, login, name) VALUES ('u_r3_contrib', 'devuser', 'Dev User')`).run()
+    await srv.db.prepare(`INSERT INTO users (id, login, name) VALUES ('u_r3_out', 'outsider', 'Outsider')`).run()
+    for (const [id, uid, tok] of [
+      ['t_r3_owner', 'u_r3_owner', ownerPat],
+      ['t_r3_contrib', 'u_r3_contrib', contribPat],
+      ['t_r3_out', 'u_r3_out', outsiderPat],
+    ]) {
+      await srv.db.prepare(
+        `INSERT INTO api_tokens (id, user_id, name, token_hash, scopes, expires_at) VALUES (?, ?, ?, ?, 'read write', '2030-01-01T00:00:00.000Z')`
+      ).bind(id, uid, id, sha256(tok)).run()
+    }
+    await srv.db.prepare(
+      `INSERT INTO projects (id, slug, name, visibility, join_policy, repo_full_name)
+       VALUES ('p_eusyra', 'eusyra-studio', 'Eusyra Studio', 'private', 'invite', 'aitherium/eusyra-backend')`
+    ).run()
+    await srv.db.prepare(`INSERT INTO memberships (project_id, user_id, role) VALUES ('p_eusyra', 'u_r3_owner', 'owner')`).run()
+    await srv.db.prepare(`INSERT INTO memberships (project_id, user_id, role) VALUES ('p_eusyra', 'u_r3_contrib', 'contributor')`).run()
+    await srv.db.prepare(
+      `INSERT INTO channels (id, project_id, key, name, type, topic) VALUES ('ch_eusyra_gen', 'p_eusyra', 'general', 'general', 'text', 'General')`
+    ).run()
+
+    // Bind GitHub App installation ID 152226155 to Space
+    const bindRes = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/github/token`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${ownerPat}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ github_installation_id: 152226155 }),
+    })
+    assert.equal(bindRes.status, 200)
+    const bindData = await bindRes.json()
+    assert.equal(bindData.integration.github_installation_id, '152226155')
+
+    // Stub GitHub API calls while passing local server calls through to origFetch
+    globalThis.fetch = async (input, init) => {
+      const u = typeof input === 'string' ? input : input.url
+      if (!u.startsWith('https://api.github.com/')) {
+        return origFetch(input, init)
+      }
+      const hdrs = init && init.headers ? new Headers(init.headers) : new Headers()
+      const auth = hdrs.get('authorization') || ''
+      ghCalls.push({ url: u, method: (init && init.method) || 'GET', auth })
+
+      if (u === 'https://api.github.com/app/installations/152226155/access_tokens') {
+        assert.match(auth, /^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/, 'must send RS256 GitHub App JWT')
+        return new Response(JSON.stringify({ token: 'ghs_test_installation_token_999' }), {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      if (u.startsWith('https://api.github.com/installation/repositories')) {
+        assert.equal(auth, 'Bearer ghs_test_installation_token_999')
+        return new Response(JSON.stringify({
+          total_count: 2,
+          repositories: [
+            {
+              full_name: 'Aitherium/eusyra-backend',
+              owner: { login: 'Aitherium' },
+              private: true,
+              default_branch: 'main',
+              language: 'Python',
+              description: 'Private Eusyra & Iris Studio backend',
+              html_url: 'https://github.com/Aitherium/eusyra-backend',
+              open_issues_count: 4,
+              updated_at: '2026-12-31T14:00:00Z',
+            },
+            {
+              full_name: 'Aitherium/openaw-public',
+              owner: { login: 'Aitherium' },
+              private: false,
+              default_branch: 'main',
+              language: 'JavaScript',
+              description: 'Public repo',
+              html_url: 'https://github.com/Aitherium/openaw-public',
+              open_issues_count: 1,
+              updated_at: '2026-12-30T14:00:00Z',
+            },
+          ],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.startsWith('https://api.github.com/orgs/Aitherium/repos')) {
+        // Non-owner public-only request must NOT carry installation token
+        assert.equal(auth, '')
+        return new Response(JSON.stringify([
+          {
+            full_name: 'Aitherium/openaw-public',
+            private: false,
+            default_branch: 'main',
+            language: 'JavaScript',
+            description: 'Public repo',
+            html_url: 'https://github.com/Aitherium/openaw-public',
+            open_issues_count: 1,
+            updated_at: '2026-12-30T14:00:00Z',
+          },
+          {
+            full_name: 'Aitherium/leaked-private',
+            private: true,
+            default_branch: 'main',
+            language: 'Python',
+            description: 'Should be filtered out',
+            html_url: 'https://github.com/Aitherium/leaked-private',
+            open_issues_count: 0,
+            updated_at: '2026-12-30T14:00:00Z',
+          },
+        ]), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.startsWith('https://api.github.com/repos/aitherium/eusyra-backend/issues?')) {
+        assert.equal(auth, 'Bearer ghs_test_installation_token_999')
+        return new Response(JSON.stringify([
+          {
+            number: 42,
+            title: 'Add FLUX.1-dev FP8 preset to Model Hub',
+            body: 'Allow VIP testers to select FLUX.1-dev on RTX 5090.',
+            state: 'open',
+            html_url: 'https://github.com/Aitherium/eusyra-backend/issues/42',
+            user: { login: 'aditazzz', id: 98121436, avatar_url: 'https://avatars.githubusercontent.com/u/98121436?v=4' },
+            labels: [{ name: 'p1' }, { name: 'models' }],
+            comments: 2,
+            created_at: '2026-12-31T12:00:00Z',
+            updated_at: '2026-12-31T13:30:00Z',
+          },
+          {
+            number: 43,
+            title: 'Wire studio_models.py',
+            body: 'PR body',
+            state: 'open',
+            html_url: 'https://github.com/Aitherium/eusyra-backend/pull/43',
+            pull_request: { url: 'https://api.github.com/repos/aitherium/eusyra-backend/pulls/43' },
+            user: { login: 'waizns', id: 1 },
+            labels: [{ name: 'pr' }],
+            comments: 1,
+            created_at: '2026-12-31T13:00:00Z',
+            updated_at: '2026-12-31T13:45:00Z',
+          },
+        ]), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u === 'https://api.github.com/repos/aitherium/eusyra-backend/issues/42') {
+        assert.equal(auth, 'Bearer ghs_test_installation_token_999')
+        return new Response(JSON.stringify({
+          number: 42,
+          title: 'Add FLUX.1-dev FP8 preset to Model Hub',
+          body: 'Allow VIP testers to select FLUX.1-dev on RTX 5090.',
+          state: 'open',
+          html_url: 'https://github.com/Aitherium/eusyra-backend/issues/42',
+          labels: [{ name: 'p1' }, { name: 'models' }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u === 'https://api.github.com/repos/aitherium/eusyra-backend/issues' && init && init.method === 'POST') {
+        assert.equal(auth, 'Bearer ghs_test_installation_token_999')
+        return new Response(JSON.stringify({
+          number: 44,
+          html_url: 'https://github.com/Aitherium/eusyra-backend/issues/44',
+        }), { status: 201, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.startsWith('https://api.github.com/repos/aitherium/eusyra-backend/releases')) {
+        return new Response(JSON.stringify([]), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ message: 'Not Found' }), { status: 404, headers: { 'content-type': 'application/json' } })
+    }
+
+    // 1. Primary repo auto-hydration: projects.repo_full_name -> Repos 1 (never Repos 0!)
+    const ovRes = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/dev/overview`, {
+      headers: { authorization: `Bearer ${ownerPat}` },
+    })
+    assert.equal(ovRes.status, 200)
+    const ov = await ovRes.json()
+    assert.equal(ov.repos.length, 1, 'auto-hydrates projects.repo_full_name into project_repos')
+    assert.equal(ov.repos[0].repo_full_name, 'aitherium/eusyra-backend')
+    assert.equal(ov.repos[0].is_primary, true)
+    assert.equal(ov.integrations.has_github_app, true)
+    assert.equal(ov.integrations.github_installation_id, '152226155')
+
+    const reposRes = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/dev/repos`, {
+      headers: { authorization: `Bearer ${ownerPat}` },
+    })
+    assert.equal(reposRes.status, 200)
+    const reposData = await reposRes.json()
+    assert.equal(reposData.primary_repo, 'aitherium/eusyra-backend')
+    assert.equal(reposData.repos.length, 1)
+
+    // 2. Browse GitHub Repos: Owner sees PRIVATE repo via GitHub App installation token
+    const ownerBrowse = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/github/available-repos?owner=Aitherium`, {
+      headers: { authorization: `Bearer ${ownerPat}` },
+    })
+    assert.equal(ownerBrowse.status, 200)
+    const ownerBrowseData = await ownerBrowse.json()
+    assert.equal(ownerBrowseData.source, 'github_app_installation')
+    assert.equal(ownerBrowseData.can_view_private, true)
+    assert.equal(ownerBrowseData.has_github_app, true)
+    const privRepo = ownerBrowseData.repos.find((r) => r.full_name === 'aitherium/eusyra-backend')
+    assert.ok(privRepo, 'owner sees private Aitherium/eusyra-backend repo')
+    assert.equal(privRepo.private, true)
+    assert.equal(privRepo.language, 'Python')
+    assert.equal(privRepo.open_issues_count, 4)
+
+    // Fail-closed: non-owner contributor CANNOT browse private repos via App token
+    const contribBrowse = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/github/available-repos?owner=Aitherium`, {
+      headers: { authorization: `Bearer ${contribPat}` },
+    })
+    assert.equal(contribBrowse.status, 200)
+    const contribBrowseData = await contribBrowse.json()
+    assert.equal(contribBrowseData.can_view_private, false)
+    assert.ok(contribBrowseData.repos.every((r) => r.private === false), 'non-owner only sees public repos')
+    assert.ok(!contribBrowseData.repos.some((r) => r.full_name.includes('private')))
+
+    // Outsider gets 404 on private Space
+    const outBrowse = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/github/available-repos?owner=Aitherium`, {
+      headers: { authorization: `Bearer ${outsiderPat}` },
+    })
+    assert.equal(outBrowse.status, 404)
+
+    // 3. GitHub App token wired into syncProjectGithubRepo, POST /github/issues, GET /dev/issues & deduplicated /to-task
+    const syncRes = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/github/sync`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${ownerPat}` },
+    })
+    assert.equal(syncRes.status, 200)
+    const syncData = await syncRes.json()
+    assert.equal(syncData.authenticated_sync, true)
+    assert.equal(syncData.auth_source, 'github_app_installation')
+    assert.equal(syncData.imported, 2)
+
+    const createGhIssue = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/github/issues`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${ownerPat}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Test App-authenticated issue', body: 'Works on private repo' }),
+    })
+    assert.equal(createGhIssue.status, 201)
+    const createdIssueData = await createGhIssue.json()
+    assert.equal(createdIssueData.pushed_to_github, true)
+
+    const listIssuesRes = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/dev/issues?state=open`, {
+      headers: { authorization: `Bearer ${contribPat}` },
+    })
+    assert.equal(listIssuesRes.status, 200)
+    const listIssuesData = await listIssuesRes.json()
+    assert.equal(listIssuesData.auth_source, 'github_app_installation')
+    assert.equal(listIssuesData.issues.length, 2)
+    assert.equal(listIssuesData.issues.find((i) => i.number === 42).linked_task_id, null)
+
+    // Convert Issue #42 -> Workspace Task (with share_to_chat)
+    const toTask1 = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/dev/issues/42/to-task`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${contribPat}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ share_to_chat: true }),
+    })
+    assert.equal(toTask1.status, 201)
+    const task1Data = await toTask1.json()
+    assert.equal(task1Data.created, true)
+    assert.equal(task1Data.deduplicated, false)
+    assert.equal(task1Data.shared_to_chat, true)
+    assert.equal(task1Data.task.priority, 'p1')
+    assert.equal(task1Data.task.github_issue_url, 'https://github.com/Aitherium/eusyra-backend/issues/42')
+
+    // Second click deduplicates cleanly (returns 200 with identical task ID)
+    const toTask2 = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/dev/issues/42/to-task`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${contribPat}`, 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    })
+    assert.equal(toTask2.status, 200)
+    const task2Data = await toTask2.json()
+    assert.equal(task2Data.created, false)
+    assert.equal(task2Data.deduplicated, true)
+    assert.equal(task2Data.task.id, task1Data.task.id)
+
+    // Issues list now reports linked_task_id for #42
+    const listIssuesAfter = await (await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/dev/issues?state=open`, {
+      headers: { authorization: `Bearer ${contribPat}` },
+    })).json()
+    assert.equal(listIssuesAfter.issues.find((i) => i.number === 42).linked_task_id, task1Data.task.id)
+
+    // 4. Direct Collaborator Provisioning & GitHub Account Unification
+    const deniedProv = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/members/provision`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${contribPat}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ login: 'aditazzz', github_id: 98121436, role: 'contributor' }),
+    })
+    assert.equal(deniedProv.status, 403, 'non-owner cannot provision collaborators')
+
+    const badSpaceProv = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/members/provision`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${ownerPat}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ login: 'aditazzz', github_id: 98121436, aither_space_handle: 'bad space!/' }),
+    })
+    assert.equal(badSpaceProv.status, 400, 'malformed aither_space_handle rejected with 400')
+
+    const prov1 = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/members/provision`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${ownerPat}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        login: 'aditazzz',
+        github_id: 98121436,
+        email: 'adita0123@gmail.com',
+        name: 'Adita Zeqollari',
+        role: 'contributor',
+        aither_space_handle: '@Aditazzz',
+      }),
+    })
+    assert.equal(prov1.status, 201)
+    const p1 = await prov1.json()
+    assert.equal(p1.created_user, true)
+    assert.equal(p1.member.login, 'aditazzz')
+    assert.equal(p1.member.github_login, 'aditazzz')
+    assert.equal(p1.member.github_id, 98121436)
+    assert.equal(p1.member.role, 'contributor')
+    assert.equal(p1.member.aither_space_handle, 'aditazzz')
+    assert.equal(p1.member.aither_space_url, 'https://aitherium.com/spaces/view/?h=aditazzz')
+
+    // Idempotent second call upgrades role maintainer -> lead without duplicate users or wiping aither_space_handle
+    const prov2 = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/members/provision`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${ownerPat}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        login: 'aditazzz',
+        github_id: 98121436,
+        role: 'maintainer',
+      }),
+    })
+    assert.equal(prov2.status, 201)
+    const p2 = await prov2.json()
+    assert.equal(p2.created_user, false)
+    assert.equal(p2.member.user_id, p1.member.user_id)
+    assert.equal(p2.member.role, 'lead')
+    assert.equal(p2.member.aither_space_handle, 'aditazzz')
+    assert.equal(p2.member.aither_space_url, 'https://aitherium.com/spaces/view/?h=aditazzz')
+
+    // Verify user_github_links maps github_id 98121436 -> exact provisioned user_id (zero duplicate on GitHub OAuth)
+    const ghLinkRow = await srv.db.prepare(`SELECT user_id, github_login FROM user_github_links WHERE github_id = 98121436`).first()
+    assert.equal(ghLinkRow.user_id, p1.member.user_id)
+    assert.equal(ghLinkRow.github_login, 'aditazzz')
+
+    // Verify member_profiles persisted aither_space_handle
+    const mpRow = await srv.db.prepare(`SELECT aither_space_handle FROM member_profiles WHERE user_id = ?`).bind(p1.member.user_id).first()
+    assert.equal(mpRow.aither_space_handle, 'aditazzz')
+
+    // Verify GET /members immediately exposes aditazzz with github_login, github_id, aither_space_handle & aither_space_url
+    const membersRes = await origFetch(`${srv.baseUrl}/api/projects/eusyra-studio/members`, {
+      headers: { authorization: `Bearer ${ownerPat}` },
+    })
+    assert.equal(membersRes.status, 200)
+    const membersData = await membersRes.json()
+    const adita = membersData.members.find((m) => m.login === 'aditazzz')
+    assert.ok(adita, 'aditazzz is immediately a member of eusyra-studio')
+    assert.equal(adita.github_login, 'aditazzz')
+    assert.equal(adita.github_id, 98121436)
+    assert.equal(adita.role, 'lead')
+    assert.equal(adita.aither_space_handle, 'aditazzz')
+    assert.equal(adita.aither_space_url, 'https://aitherium.com/spaces/view/?h=aditazzz')
+  } finally {
+    globalThis.fetch = origFetch
     if (srv) await srv.close()
     rmSync(dataDir, { recursive: true, force: true })
   }

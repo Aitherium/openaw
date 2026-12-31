@@ -14,7 +14,7 @@ function readLazyManifest() {
   } catch (_) {}
   return {
     gtm: "/gtm-panel.js?v=4864d8d0",
-    dev: "/dev-panel.js?v=f6c2ca0b",
+    dev: "/dev-panel.js?v=9e5d6f70",
     workloads: "/workloads-panel.js?v=0166e115",
     os: "/os-workstation.js?v=b74f6e37",
     hub: "/workspace-hub.js?v=4cd57b28",
@@ -923,6 +923,10 @@ function renderSpaceBanner(s){
   });
   const activeKey = state.channel === "roadmap" ? "welcome" : (state.channel === "rfcs" ? "dev" : state.channel);
   const dl = discordLinkFor(p);
+  const slNav = p && p.space_link && p.space_link.handle ? p.space_link : null;
+  const slNavHref = slNav
+    ? (/^https:\/\//i.test(String(slNav.space_url || "")) ? slNav.space_url : ("https://aitherium.com/spaces/view/?h=" + encodeURIComponent(slNav.handle)))
+    : "";
   const rt = typeof ensureRealtimeStore === "function" ? ensureRealtimeStore(s) : {};
   const ab = rt.active_binding;
   const rtCount = Number(rt.online_count || 0);
@@ -941,8 +945,9 @@ function renderSpaceBanner(s){
     relayMenuItem +
     '<button type="button" class="space-more-it" data-act="openarchive"><span>' + IC_SEARCH + ' Archive Search</span></button>' +
     (isLead() ? '<button type="button" class="space-more-it" data-act="openmodqueue"><span>⚖ Mod Queue</span></button>' : '') +
-    ((dl || (p && p.repo) || (p && p.wiki_link && p.wiki_link.base_url))
+    ((slNav || dl || (p && p.repo) || (p && p.wiki_link && p.wiki_link.base_url))
       ? '<div class="space-more-sec">Links</div>' +
+        (slNav ? '<a class="space-more-it" href="' + esc(slNavHref) + '" target="_blank" rel="noopener noreferrer"><span>✦ Aither Space @' + esc(slNav.handle) + '</span><span class="m-ext">↗</span></a>' : '') +
         (dl ? '<a class="space-more-it" href="' + esc(dl.invite) + '" target="_blank" rel="noopener noreferrer"><span>💬 Discord' + (dl.synced ? ' · Synced' : '') + '</span><span class="m-ext">↗</span></a>' : '') +
         (p && p.wiki_link && p.wiki_link.base_url ? '<button type="button" class="space-more-it" data-act="openwikitab"><span>📖 Wiki (' + Number(p.wiki_link.page_count || 0) + ')</span></button>' : '') +
         (p && p.repo ? '<a class="space-more-it" href="https://github.com/' + esc(p.repo) + '" target="_blank" rel="noopener noreferrer"><span>github/' + esc(p.repo) + '</span><span class="m-ext">↗</span></a>' : '')
@@ -1065,8 +1070,14 @@ function renderSpaceBanner(s){
   const myOverride = (myLoginKey && tabCfg && tabCfg.member_overrides && typeof tabCfg.member_overrides === "object")
     ? tabCfg.member_overrides[myLoginKey] || null
     : null;
-  const DEFAULT_FOLDED_TABS = ["ch_welcome", "__wiki__", "__onboarding__", "ch_rules", "ch_help", "ch_dev", "__chatter__", "__bricks__"];
+  const isHomeWs = Boolean(p && (p.group_kind === "family" || entityPrefixOf(p) === "h"));
+  const DEFAULT_FOLDED_TABS = isHomeWs
+    ? ["ch_welcome", "__wiki__", "__onboarding__", "ch_rules", "ch_help", "ch_dev", "__dev__", "__chatter__", "__bricks__", "__swarms__", "__gtm__", "__room__"]
+    : ["ch_welcome", "__wiki__", "__onboarding__", "ch_rules", "ch_help", "ch_dev", "__chatter__", "__bricks__"];
   const hiddenTabs = new Set(Array.isArray(tabCfg.hidden) ? tabCfg.hidden : DEFAULT_FOLDED_TABS);
+  if (isHomeWs) {
+    ["ch_dev", "__dev__", "__chatter__", "__swarms__", "__gtm__", "__room__"].forEach((tid) => hiddenTabs.add(tid));
+  }
   if (state.view !== "home") {
     const curTabId = state.channel && state.channel.startsWith("__") ? state.channel : ("ch_" + String(activeKey || ""));
     hiddenTabs.delete(curTabId);
@@ -1231,16 +1242,29 @@ function renderSpaceAside(s){
   const eco = homeEco();
   const commItems = (eco.ecosystem || []).filter((item) => (item.community || item.projectSlug) === slug).slice(0, 6);
   const btnLabel = isLead() ? ("Queue" + (s.queue && s.queue.length ? " (" + s.queue.length + ")" : "")) : (role() === "verified" ? "Verified ✔" : "Contribute");
+  const isHomeSpace = Boolean(p && (p.group_kind === "family" || entityPrefixOf(p) === "h"));
+  const hearthTargetUrl = "https://app.aitherium.com/hearth?home=" + encodeURIComponent(slug) + "&home_name=" + encodeURIComponent(p.n || slug);
+  const hearthSsoHref = (API.on && ME)
+    ? ("/auth/aitherium/sso?next=" + encodeURIComponent(hearthTargetUrl))
+    : hearthTargetUrl;
   let h = '<aside class="space-aside" aria-label="About this Space">';
-  h += '<section class="aside-card"><h4><span>In this Workspace</span><span class="chip i">Team</span></h4>' +
+  h += '<section class="aside-card"><h4><span>' + (isHomeSpace ? 'In this Home' : 'In this Workspace') + '</span>' +
+    (isHomeSpace ? '<span class="chip g">Home</span>' : '<span class="chip i">Team</span>') + '</h4>' +
     '<div style="display:grid;gap:6px">' +
-      '<a class="btn sm primary" style="width:100%;justify-content:space-between;display:flex;text-decoration:none" href="/?create-agent=1&from=' + encodeURIComponent(slug) + '" data-act="createagent" data-from="' + esc(slug) + '"><span>✨ Create Your Agent</span><span>In Chat →</span></a>' +
-      '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="openostab"><span>AitherOS Online</span><span style="opacity:.65">Desktop →</span></button>' +
-      '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="openroomtab"><span>Company Room</span><span style="opacity:.65">Join →</span></button>' +
-      '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="channel" data-c="__apps__"><span>Apps &amp; Store</span><span style="opacity:.65">Manage →</span></button>' +
-      '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="channel" data-c="__docs__"><span>Files &amp; Docs</span><span style="opacity:.65">Open →</span></button>' +
-      '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="channel" data-c="__swarms__"><span>Swarms &amp; Rooms</span><span style="opacity:.65">Open →</span></button>' +
-      (isLead() ? '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="opentabconfig"><span>Tabs &amp; AitherRBAC</span><span style="opacity:.65">Edit →</span></button>' : '') +
+      (isHomeSpace
+        ? '<button type="button" class="btn sm primary" style="width:100%;justify-content:space-between;display:flex" data-act="openostab"><span>✿ Open HomeOS</span><span style="opacity:.85">Desktop →</span></button>' +
+          '<a class="btn sm" style="width:100%;justify-content:space-between;display:flex;text-decoration:none" href="' + esc(hearthSsoHref) + '" target="_blank" rel="noopener noreferrer"><span>🔥 Open Hearth App</span><span style="opacity:.65">SSO ↗</span></a>' +
+          '<a class="btn sm" style="width:100%;justify-content:space-between;display:flex;text-decoration:none" href="/mesh?home=' + encodeURIComponent(slug) + '"><span>◈ Pair Devices &amp; Mesh</span><span style="opacity:.65">Headscale →</span></a>' +
+          '<a class="btn sm" style="width:100%;justify-content:space-between;display:flex;text-decoration:none" href="https://github.com/Aitherium/awdk/releases/latest" target="_blank" rel="noopener noreferrer"><span>📱 Aither Android v1.9.46</span><span style="opacity:.65">APK ↗</span></a>' +
+          '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="channel" data-c="__apps__"><span>Home Apps &amp; Store</span><span style="opacity:.65">Manage →</span></button>' +
+          '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="channel" data-c="__docs__"><span>Family Files &amp; Docs</span><span style="opacity:.65">Open →</span></button>'
+        : '<a class="btn sm primary" style="width:100%;justify-content:space-between;display:flex;text-decoration:none" href="/?create-agent=1&from=' + encodeURIComponent(slug) + '" data-act="createagent" data-from="' + esc(slug) + '"><span>✨ Create Your Agent</span><span>In Chat →</span></a>' +
+          '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="openostab"><span>AitherOS Online</span><span style="opacity:.65">Desktop →</span></button>' +
+          '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="openroomtab"><span>Company Room</span><span style="opacity:.65">Join →</span></button>' +
+          '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="channel" data-c="__apps__"><span>Apps &amp; Store</span><span style="opacity:.65">Manage →</span></button>' +
+          '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="channel" data-c="__docs__"><span>Files &amp; Docs</span><span style="opacity:.65">Open →</span></button>' +
+          '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="channel" data-c="__swarms__"><span>Swarms &amp; Rooms</span><span style="opacity:.65">Open →</span></button>' +
+          (isLead() ? '<button type="button" class="btn sm" style="width:100%;justify-content:space-between;display:flex" data-act="opentabconfig"><span>Tabs &amp; AitherRBAC</span><span style="opacity:.65">Edit →</span></button>' : '')) +
     '</div></section>';
   h += '<section class="aside-card"><h4><span>About s/' + esc(slug) + '</span></h4>' +
     '<p>' + esc(blurb) + '</p>' +
@@ -1269,6 +1293,9 @@ function renderSpaceAside(s){
     (p && p.space_link && p.space_link.handle ? '<span class="chip g">LIVE</span>' : '<span class="chip">Unlinked</span>') + '</h4>';
   if (p && p.space_link && p.space_link.handle) {
     const sl = p.space_link;
+    const spaceHref = /^https:\/\//i.test(String(sl.space_url || ""))
+      ? sl.space_url
+      : ("https://aitherium.com/spaces/view/?h=" + encodeURIComponent(sl.handle));
     const moodStr = [sl.mood && sl.mood.emoji, sl.mood && sl.mood.text].filter(Boolean).join(" ");
     h += '<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><b>@' + esc(sl.handle) + '</b>' +
       (sl.display_name && sl.display_name.toLowerCase() !== sl.handle.toLowerCase() ? '<span class="fine">(' + esc(sl.display_name) + ')</span>' : '') +
@@ -1279,11 +1306,11 @@ function renderSpaceAside(s){
       '<div class="aside-meta"><span>' + Number(sl.visitors || 0).toLocaleString() + ' visitors</span>' +
       (sl.synced_at ? '<span>· synced ' + esc(ago(sl.synced_at)) + '</span>' : '') + '</div>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap">' +
-      (canChat() ? '<button type="button" class="btn sm primary" data-act="spacesync">↻ Sync Now</button>' : '') +
+      '<a class="btn sm primary" href="' + esc(spaceHref) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none;border-radius:999px" title="Open live Aither Space @' + esc(sl.handle) + '">✦ Open Aither Space ↗</a>' +
+      (canChat() ? '<button type="button" class="btn sm" data-act="spacesync">↻ Sync Now</button>' : '') +
       (isLead() ? '<button type="button" class="btn sm" data-act="openspacelink">Change</button>' : '') +
       '</div>' +
       '<details style="margin-top:6px"><summary class="fine" style="cursor:pointer;user-select:none">Self-hosted AitherOS (External) ▾</summary><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">' +
-      '<a class="btn sm" href="' + esc(sl.space_url || ('https://aitherium.com/spaces/view/?h=' + encodeURIComponent(sl.handle))) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Space ↗</a>' +
       '<a class="btn sm" href="https://aitherium.com/spaces/edit/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Edit ↗</a>' +
       '</div></details>';
   } else {
@@ -3148,8 +3175,14 @@ function mountGlobalAitherOS(initialApp) {
     return;
   }
   if (oMount && window.OpenAWDesktopOS && typeof window.OpenAWDesktopOS.mount === "function") {
+    const pfxCur = typeof entityPrefixOf === "function" ? entityPrefixOf(curProj) : "w";
     window.OpenAWDesktopOS.mount(oMount, oSlug, Object.assign({
       projectName: (curProj && curProj.n) || oSlug,
+      entityPrefix: pfxCur,
+      wsTag: pfxCur + "/" + oSlug,
+      workspaceKind: (curProj && curProj.group_kind) || "",
+      workspaceVisibility: (curProj && curProj.visibility) || "",
+      initialTier: pfxCur === "h" ? "homeos" : undefined,
       initialApp: initialApp || state._homeOsApp || "aitheros",
       embedded: true,
       signedIn: !!(API.on && ME),
@@ -3465,8 +3498,15 @@ function renderMain(){
     if (oMount) oMount.appendChild(osHost);
     window._oawOsHost = osHost;
     if (oMount && window.OpenAWDesktopOS && typeof window.OpenAWDesktopOS.mount === "function") {
+      const pmPfx = typeof entityPrefixOf === "function" ? entityPrefixOf(pm) : "w";
       window.OpenAWDesktopOS.mount(osHost, oSlug, Object.assign({
         projectName: (pm && pm.n) || state.project || oSlug,
+        entityPrefix: pmPfx,
+        wsTag: pmPfx + "/" + oSlug,
+        workspaceKind: (pm && (pm.group_kind || (pm.world_link && pm.world_link.entity_kind))) || "",
+        workspaceVisibility: (pm && pm.visibility) || "",
+        initialMode: pmPfx === "h" ? "personal" : "company",
+        initialTier: pmPfx === "h" ? "homeos" : undefined,
         initialApp,
         embedded: true,
         signedIn: !!(API.on && ME),
@@ -3487,7 +3527,18 @@ function renderMain(){
   }
   if(state.channel==="__apps__"){
     const aSlug = String((pm && (pm.slug || pm.n)) || slugOf(state.project) || "openaw").toLowerCase();
-    $("#main").innerHTML = banner + '<div class="space-layout"><div class="space-col space-col-scroll"><div id="wsAppsMount"></div></div>' + renderSpaceAside(s) + '</div>';
+    $("#main").innerHTML = banner + '<div class="space-layout"><div class="space-col space-col-scroll"><div id="wsRbacMount"></div><div id="wsAppsMount"></div></div>' + renderSpaceAside(s) + '</div>';
+    const rbacMount = $("#wsRbacMount");
+    if (rbacMount && window.OpenAWWorkspaceRBAC && typeof window.OpenAWWorkspaceRBAC.mount === "function") {
+      window.OpenAWWorkspaceRBAC.mount(rbacMount, {
+        slug: aSlug,
+        projectName: (pm && pm.n) || state.project || aSlug,
+        signedIn: !!(API.on && ME),
+        isLead: isLead(),
+        initialTab: "apps",
+        onSignIn: () => { state.authMode = "signup"; state.signedIn = false; state.modal = null; state.drawer = false; if (typeof renderSignin === "function") renderSignin(); else renderAll(); },
+      });
+    }
     const aMount = $("#wsAppsMount");
     if (aMount && window.OpenAWWorkspaceHub && typeof window.OpenAWWorkspaceHub.mountAppsStore === "function") {
       window.OpenAWWorkspaceHub.mountAppsStore(aMount, {
@@ -3628,7 +3679,7 @@ function renderMain(){
     if (dMount && window.OpenAWDevPanel && typeof window.OpenAWDevPanel.mount === "function") {
       window.OpenAWDevPanel.mount(dMount, dSlug, { initialTab: initSub });
     } else if (dMount) {
-      dMount.innerHTML = '<div class="empty">Loading Mesh, awbeam, awtunnel &amp; Dev Console…</div>';
+      dMount.innerHTML = '<div class="empty">Loading Workspace Engineering &amp; Repos…</div>';
       ensureLazyBundle("dev", () => { if (state.channel === "__dev__" || state.channel === "__mesh__") renderAll(); });
     }
     return;
@@ -3929,6 +3980,25 @@ function build3PaneContext(){
     slug: activeSlug,
     wsName: (activeProj && activeProj.n) || activeSlug,
     wsTag: typeof entityTagOf === "function" ? entityTagOf(activeProj) : ("w/" + activeSlug),
+    entityPrefix: typeof entityPrefixOf === "function" ? entityPrefixOf(activeProj) : "w",
+    workspaceKind: (activeProj && activeProj.group_kind) || "",
+    workspaceVisibility: (activeProj && activeProj.visibility) || "",
+    onCreateHome: () => {
+      if (!ME) {
+        state.signinReasonTitle = "Create your Private Home";
+        state.signinReasonSub = "Sign in as an 18+ adult account holder to create a private HomeOS space for your household.";
+        state.authMode = "signup"; state.modal = null; state.signedIn = false; renderSignin();
+        return;
+      }
+      state.modal = {
+        type: "newproject", step: 2, entity_kind: "home", preset: "family", visibility: "private", group_kind: "family",
+        default_tier: "homeos", starter_apps: ["aitherone", "aither-mail", "aither-strata"],
+        starter_tabs: ["feed", "__docs__", "__tasks__", "ch_general", "__apps__"],
+        agent_goal: "", name: "", description: "", repo: "", workspace_slug: "", town_parcel: "", relay_channel: "", mint_invite: true
+      };
+      renderAll();
+      setTimeout(() => { const inp = $("#cpName"); if (inp) inp.focus(); }, 20);
+    },
     workspaces: (Array.isArray(PROJECTS) ? PROJECTS : []).slice(0, 40).map((p) => {
       const pSlug = String((p && (p.slug || slugOf(p.n))) || "").toLowerCase();
       return {
@@ -3990,17 +4060,30 @@ function build3PaneContext(){
         const targetProj = PROJECTS.find((p) => p && (String(p.slug || slugOf(p.n)).toLowerCase() === targetSlug || p.n === wsName)) || activeProj;
         const wsVis = (targetProj && targetProj.visibility) || "";
         const wsKind = (targetProj && (targetProj.group_kind || (targetProj.world_link && targetProj.world_link.entity_kind))) || "";
+        const targetPfx = typeof entityPrefixOf === "function" ? entityPrefixOf(targetProj) : "w";
         let deepOsTier = "";
         try {
           const uqs = new URLSearchParams(location.search || "");
           const rawOs = String(uqs.get("os") || uqs.get("tier") || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-          if (rawOs === "homeos" || rawOs === "home" || rawOs === "personal") deepOsTier = "homeos";
+          if (rawOs === "homeos" || rawOs === "home" || rawOs === "hearth" || rawOs === "personal") deepOsTier = "homeos";
           else if (rawOs === "aitheros" || rawOs === "dev") deepOsTier = "aitheros";
           else if (rawOs === "uprizeos" || rawOs === "uprize" || rawOs === "work" || rawOs === "enterprise") deepOsTier = "uprizeos";
           else if (rawOs === "fairies" || rawOs === "swarm" || rawOs === "spatial") deepOsTier = "fairies";
         } catch (_) {}
+        if (!deepOsTier) {
+          try {
+            const savedWsTier = String(localStorage.getItem("openaw.os_tier." + targetSlug) || "").trim().toLowerCase();
+            if (savedWsTier === "homeos" || savedWsTier === "hearth" || savedWsTier === "home") deepOsTier = "homeos";
+            else if (savedWsTier === "aitheros" || savedWsTier === "uprizeos" || savedWsTier === "fairies") deepOsTier = savedWsTier;
+          } catch (_) {}
+        }
+        if (!deepOsTier && (targetPfx === "h" || String(wsKind).toLowerCase() === "family" || String(wsKind).toLowerCase() === "home")) {
+          deepOsTier = "homeos";
+        }
         return window.OpenAWDesktopOS.mount(hostEl, targetSlug, Object.assign({
           projectName: wsName || (targetProj && targetProj.n) || targetSlug,
+          entityPrefix: targetPfx,
+          wsTag: targetPfx + "/" + targetSlug,
           initialApp: initialWindow || "aitheros",
           initialWindow: initialWindow || "aitheros",
           initialMode: deepOsTier === "homeos" ? "personal" : "company",
@@ -4123,14 +4206,32 @@ function build3PaneContext(){
         return true;
       }
       if (key === "Apps" || key === "__apps__") {
-        const mountAppStore = () => window.OpenAWWorkspaceHub.mountAppsStore(hostEl, {
-          slug: cleanSlug,
-          projectName: pName,
-          signedIn,
-          isLead: lead,
-          onSignIn: () => { state.authMode = "signup"; state.signedIn = false; state.modal = null; renderSignin(); },
-          onOpenAgents: () => { window.OpenAW3Pane && window.OpenAW3Pane.openTab("ws:__agents__"); },
-        });
+        const mountAppStore = () => {
+          const rbacEl = document.createElement("div");
+          rbacEl.className = "oaw-wsrbac-host";
+          const hubEl = document.createElement("div");
+          hostEl.textContent = "";
+          hostEl.appendChild(rbacEl);
+          hostEl.appendChild(hubEl);
+          if (window.OpenAWWorkspaceRBAC && typeof window.OpenAWWorkspaceRBAC.mount === "function") {
+            window.OpenAWWorkspaceRBAC.mount(rbacEl, {
+              slug: cleanSlug,
+              projectName: pName,
+              signedIn,
+              isLead: lead,
+              initialTab: "apps",
+              onSignIn: () => { state.authMode = "signup"; state.signedIn = false; state.modal = null; renderSignin(); },
+            });
+          }
+          window.OpenAWWorkspaceHub.mountAppsStore(hubEl, {
+            slug: cleanSlug,
+            projectName: pName,
+            signedIn,
+            isLead: lead,
+            onSignIn: () => { state.authMode = "signup"; state.signedIn = false; state.modal = null; renderSignin(); },
+            onOpenAgents: () => { window.OpenAW3Pane && window.OpenAW3Pane.openTab("ws:__agents__"); },
+          });
+        };
         if (window.OpenAWWorkspaceHub && typeof window.OpenAWWorkspaceHub.mountAppsStore === "function") {
           mountAppStore();
           return true;
@@ -4863,17 +4964,21 @@ renderModal = function () {
       '<span class="oaw-wiz-step' + (cur === 4 ? ' on' : '') + '">4. Invite</span>' +
     '</div>';
     if (step === 1) {
-      box.innerHTML = '<header><h3 id="mt">Create a World, Space, or Project</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
+      box.innerHTML = '<header><h3 id="mt">Create a Home, World, Space, or Project</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
         stepBar(1) +
         '<div class="oaw-wiz-agent">' +
           '<label for="cpAgentGoal">✦ Quick setup with Aither (optional)</label>' +
-          '<div class="row" style="gap:6px"><input type="text" id="cpAgentGoal" data-k="agent_goal" value="' + esc(m.agent_goal || "") + '" placeholder="e.g. Private team world for Acme product engineering">' +
+          '<div class="row" style="gap:6px"><input type="text" id="cpAgentGoal" data-k="agent_goal" value="' + esc(m.agent_goal || "") + '" placeholder="e.g. Private family home for calendar & chores, or Acme engineering world">' +
           '<button type="button" class="btn sm primary" data-act="wizautofill">Auto-fill →</button></div>' +
         '</div>' +
         '<div class="oaw-wiz-cards">' +
+          '<button type="button" class="oaw-wiz-card' + (isHome ? ' on' : '') + '" data-act="wizpick" data-kind="home" data-preset="family">' +
+            '<span class="oaw-wiz-ic" aria-hidden="true">🏡</span>' +
+            '<div><b>Home · <code class="ic">h/</code> <span class="chip g" style="font-size:10px;margin-left:4px">Personal / Family · HomeOS</span></b><span>Strictly private HomeOS + Hearth space (free for personal use, BSL 1.1; 18+ adult account holder) — paired with a30.sh search, Android &amp; Headscale mesh.</span></div>' +
+          '</button>' +
           '<button type="button" class="oaw-wiz-card' + (isWorld ? ' on' : '') + '" data-act="wizpick" data-kind="world" data-preset="team">' +
             '<span class="oaw-wiz-ic" aria-hidden="true">🌍</span>' +
-            '<div><b>World · <code class="ic">w/</code> <span class="chip g" style="font-size:10px;margin-left:4px">Company / Team HQ</span></b><span>Private or org-wide workspace for teams, clients &amp; departments. Includes UprizeOS Work apps, CRM, channels, and invite links.</span></div>' +
+            '<div><b>World · <code class="ic">w/</code> <span class="chip" style="font-size:10px;margin-left:4px">Company / Team HQ</span></b><span>Private or org-wide workspace for teams, clients &amp; departments. Includes UprizeOS Work apps, CRM, channels, and invite links.</span></div>' +
           '</button>' +
           '<button type="button" class="oaw-wiz-card' + (isSpace ? ' on' : '') + '" data-act="wizpick" data-kind="space" data-preset="space">' +
             '<span class="oaw-wiz-ic" aria-hidden="true">◈</span>' +
@@ -4882,10 +4987,6 @@ renderModal = function () {
           '<button type="button" class="oaw-wiz-card' + (isProject ? ' on' : '') + '" data-act="wizpick" data-kind="project" data-preset="public">' +
             '<span class="oaw-wiz-ic" aria-hidden="true">⌘</span>' +
             '<div><b>Project · <code class="ic">p/</code> <span class="chip" style="font-size:10px;margin-left:4px">Code / Product</span></b><span>Software repo, build sprint, or open-source project with Gidora Issues, GitHub PR sync, awsh terminals &amp; AitherOS Dev.</span></div>' +
-          '</button>' +
-          '<button type="button" class="oaw-wiz-card' + (isHome ? ' on' : '') + '" data-act="wizpick" data-kind="home" data-preset="family">' +
-            '<span class="oaw-wiz-ic" aria-hidden="true">🏡</span>' +
-            '<div><b>Home · <code class="ic">h/</code> <span class="chip" style="font-size:10px;margin-left:4px">Personal / Family</span></b><span>Strictly private personal or family HomeOS space — never listed publicly, paired with Mail, Notes &amp; Homestead Vault.</span></div>' +
           '</button>' +
         '</div>' +
         '</div><div class="mf"><button class="btn" data-act="closemodal">Cancel</button><button class="btn primary" data-act="wiznext">Continue: Name &amp; Privacy →</button></div>';
@@ -4911,9 +5012,9 @@ renderModal = function () {
         '</details>' +
         '</div><div class="mf"><button class="btn" data-act="wizback">← Back</button><button class="btn primary" data-act="wizstep3">Next: Customize Workspace →</button></div>';
     } else {
-      const osTier = m.default_tier || (isHome ? "hearth" : isWorld ? "uprizeos" : "aitheros");
+      const osTier = (m.default_tier === "hearth" ? "homeos" : m.default_tier) || (isHome ? "homeos" : isWorld ? "uprizeos" : "aitheros");
       const selApps = new Set(Array.isArray(m.starter_apps) ? m.starter_apps : []);
-      const selTabs = new Set(Array.isArray(m.starter_tabs) ? m.starter_tabs : ["feed", "__docs__", "__tasks__", "ch_general", "__apps__", "__agents__"]);
+      const selTabs = new Set(Array.isArray(m.starter_tabs) ? m.starter_tabs : (isHome ? ["feed", "__docs__", "__tasks__", "ch_general", "__apps__"] : ["feed", "__docs__", "__tasks__", "ch_general", "__apps__", "__agents__"]));
       const APP_CHOICES = [
         ["aitherone", "AitherOne Docs"],
         ["aither-mail", "AitherMail"],
@@ -4946,7 +5047,7 @@ renderModal = function () {
       box.innerHTML = '<header><h3 id="mt">⚙ Customize ' + esc(m.name || "Your Workspace") + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
         stepBar(3) +
         '<div class="fld"><label>Default OS Desktop Edition</label><div class="row" style="gap:6px;flex-wrap:wrap">' +
-          '<button type="button" class="btn sm' + (osTier === "hearth" ? " primary" : "") + '" data-act="wiztier" data-tier="hearth">✿ HomeOS</button>' +
+          '<button type="button" class="btn sm' + (osTier === "homeos" ? " primary" : "") + '" data-act="wiztier" data-tier="homeos">✿ HomeOS</button>' +
           '<button type="button" class="btn sm' + (osTier === "aitheros" ? " primary" : "") + '" data-act="wiztier" data-tier="aitheros">◈ AitherOS (Dev)</button>' +
           '<button type="button" class="btn sm' + (osTier === "uprizeos" ? " primary" : "") + '" data-act="wiztier" data-tier="uprizeos">▲ UprizeOS (Work)</button>' +
           '<button type="button" class="btn sm' + (osTier === "fairies" ? " primary" : "") + '" data-act="wiztier" data-tier="fairies">✦ FAIRIES (Cluster)</button>' +
@@ -4957,20 +5058,27 @@ renderModal = function () {
         '<div class="fld"><label>Primary Workspace Tabs (' + selTabs.size + ' visible)</label><div class="row" style="gap:6px;flex-wrap:wrap">' +
           TAB_CHOICES.map(([tid, lbl]) => '<button type="button" class="btn sm' + (selTabs.has(tid) ? " primary" : "") + '" data-act="wiztab" data-tid="' + esc(tid) + '">' + (selTabs.has(tid) ? "✓ " : "") + esc(lbl) + '</button>').join("") +
         '</div></div>' +
-        '<div class="gate"><div><b>Next step:</b> We will create <code class="ic">' + esc(kindPrefix + "/" + previewSlug) + '</code>, install your chosen apps, apply your tab layout, and generate a shareable invite link so you can invite teammates right away.</div></div>' +
-        '</div><div class="mf"><button class="btn" data-act="wizback">← Back</button><button class="btn primary" data-act="createproject"' + (m.creating ? " disabled" : "") + '>' + (m.creating ? "Creating Workspace…" : "Create & Invite Team →") + '</button></div>';
+        '<div class="gate"><div><b>Next step:</b> We will create <code class="ic">' + esc(kindPrefix + "/" + previewSlug) + '</code>, install your chosen apps, apply your layout, and ' + (isHome ? 'open HomeOS, Hearth &amp; device pairing (18+ adult account holder manages household invites).' : 'generate a shareable invite link so you can invite teammates right away.') + '</div></div>' +
+        '</div><div class="mf"><button class="btn" data-act="wizback">← Back</button><button class="btn primary" data-act="createproject"' + (m.creating ? " disabled" : "") + '>' + (m.creating ? (isHome ? "Creating Home…" : "Creating Workspace…") : (isHome ? "Create Private Home →" : "Create & Invite Team →")) + '</button></div>';
     }
   } else if (m && m.type === "newwsready") {
     const rStep = Number(m.step || 1);
     const pName = m.projectName || "Your workspace";
     const pSlug = m.projectSlug || slugOf(state.project) || "";
     const pPrefix = m.entityPrefix || "w";
+    const isHomeReady = pPrefix === "h";
     const instCount = Number(m.installedCount || 0);
+    const failedApps = Array.isArray(m.failedApps) ? m.failedApps : [];
+    const failedBanner = failedApps.length
+      ? '<div class="si-error" role="alert" style="margin:6px 0 0">Could not install starter app(s): <b>' + esc(failedApps.join(", ")) + '</b>. You can retry them in Apps &amp; Store.</div>'
+      : '';
+    const hearthReadyTarget = "https://app.aitherium.com/hearth?home=" + encodeURIComponent(pSlug) + "&home_name=" + encodeURIComponent(pName);
+    const hearthReadyHref = (API.on && ME) ? ("/auth/aitherium/sso?next=" + encodeURIComponent(hearthReadyTarget)) : hearthReadyTarget;
     if (rStep === 1) {
-      box.innerHTML = '<header><h3 id="mt">✓ Step 4 of 4 · Invite People to ' + esc(pName) + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
-        '<div class="oaw-wiz-steps"><span class="oaw-wiz-step">1. Kind</span><span class="oaw-wiz-step">2. Name</span><span class="oaw-wiz-step">3. Customize</span><span class="oaw-wiz-step on">4. Invite</span></div>' +
+      box.innerHTML = '<header><h3 id="mt">✓ Step 4 of 4 · ' + (isHomeReady ? ('Your Home Is Ready · ' + esc(pName)) : ('Invite People to ' + esc(pName))) + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
+        '<div class="oaw-wiz-steps"><span class="oaw-wiz-step">1. Kind</span><span class="oaw-wiz-step">2. Name</span><span class="oaw-wiz-step">3. Customize</span><span class="oaw-wiz-step on">4. ' + (isHomeReady ? 'HomeOS' : 'Invite') + '</span></div>' +
         '<div class="gate okbar" style="display:block"><b>' + esc(pName) + ' (<code class="ic">' + esc(pPrefix + "/" + pSlug) + '</code>) is live!</b>' +
-        '<p class="fine" style="margin:6px 0 0">' + (instCount ? (instCount + ' starter app(s) installed · ') : '') + 'Share the invite link below or add teammates directly by <code class="ic">@username</code>.</p></div>' +
+        '<p class="fine" style="margin:6px 0 0">' + (instCount ? (instCount + ' starter app(s) installed · ') : '') + (isHomeReady ? 'Invite adult (18+) family members below, or jump straight into HomeOS, Hearth &amp; Android pairing.' : 'Share the invite link below or add teammates directly by <code class="ic">@username</code>.') + '</p>' + failedBanner + '</div>' +
         '<div class="fld"><label>Invite Link Settings</label><div class="row" style="gap:6px;flex-wrap:wrap">' +
           '<select id="readyInvRole" data-k="invRole" style="max-width:140px"><option value="contributor"' + ((m.invRole || "contributor") === "contributor" ? " selected" : "") + '>Contributor</option><option value="member"' + (m.invRole === "member" ? " selected" : "") + '>Member</option><option value="lead"' + (m.invRole === "lead" ? " selected" : "") + '>Lead</option></select>' +
           '<select id="readyInvUses" data-k="invUses" style="max-width:130px"><option value="1"' + (String(m.invUses) === "1" ? " selected" : "") + '>1 use</option><option value="5"' + ((m.invUses || "5") === "5" ? " selected" : "") + '>5 uses</option><option value="25"' + (String(m.invUses) === "25" ? " selected" : "") + '>25 uses</option><option value="unlimited"' + (m.invUses === "unlimited" ? " selected" : "") + '>Unlimited</option></select>' +
@@ -4980,20 +5088,25 @@ renderModal = function () {
           ? '<div class="fld"><label>Shareable invite link (valid 7 days)</label><div class="code"><pre><code>' + esc(m.inviteUrl) + '</code></pre></div>' +
             '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn sm primary" data-act="copyreadyinv">📋 Copy Invite Link</button><button type="button" class="btn sm" data-act="copyreadymsg">✉ Copy Invite Message</button></div></div>'
           : '') +
-        '<div class="fld"><label for="readyAddLogin">Add an existing openAW teammate now</label><div class="row" style="gap:6px"><input type="text" id="readyAddLogin" data-k="addLogin" value="' + esc(m.addLogin || "") + '" placeholder="e.g. @teammate"><select id="readyAddRole" data-k="addRole" style="max-width:140px"><option value="contributor"' + ((m.addRole || "contributor") === "contributor" ? " selected" : "") + '>Contributor</option><option value="member"' + (m.addRole === "member" ? " selected" : "") + '>Member</option><option value="lead"' + (m.addRole === "lead" ? " selected" : "") + '>Lead</option></select><button type="button" class="btn sm" data-act="readyaddmem">Add</button></div></div>' +
+        '<div class="fld"><label for="readyAddLogin">' + (isHomeReady ? 'Add an existing adult (18+) family member now' : 'Add an existing openAW teammate now') + '</label><div class="row" style="gap:6px"><input type="text" id="readyAddLogin" data-k="addLogin" value="' + esc(m.addLogin || "") + '" placeholder="e.g. @member"><select id="readyAddRole" data-k="addRole" style="max-width:140px"><option value="contributor"' + ((m.addRole || "contributor") === "contributor" ? " selected" : "") + '>Contributor</option><option value="member"' + (m.addRole === "member" ? " selected" : "") + '>Member</option><option value="lead"' + (m.addRole === "lead" ? " selected" : "") + '>Lead</option></select><button type="button" class="btn sm" data-act="readyaddmem">Add</button></div></div>' +
         (Array.isArray(m.addedLogins) && m.addedLogins.length ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + m.addedLogins.map((l) => '<span class="chip g">✓ Added @' + esc(l) + '</span>').join("") + '</div>' : '') +
-        '</div><div class="mf"><button class="btn" data-act="opentabconfig">⚙ Customize RBAC</button><button class="btn" data-act="readynext">Next Actions →</button><button class="btn primary" data-act="closemodal">Open ' + esc(pName) + ' →</button></div>';
+        '</div><div class="mf">' + (isHomeReady ? '' : '<button class="btn" data-act="opentabconfig">⚙ Customize RBAC</button>') + '<button class="btn" data-act="readynext">' + (isHomeReady ? 'HomeOS, Hearth &amp; Phone →' : 'Next Actions →') + '</button><button class="btn primary" data-act="readygo" data-dest="' + (isHomeReady ? 'homeos' : '') + '">' + (isHomeReady ? ('Open HomeOS · ' + esc(pName) + ' →') : ('Open ' + esc(pName) + ' →')) + '</button></div>';
     } else {
-      box.innerHTML = '<header><h3 id="mt">✦ Ready to Roll · ' + esc(pName) + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
+      box.innerHTML = '<header><h3 id="mt">✦ ' + (isHomeReady ? ('Connect HomeOS, Hearth &amp; Phone · ' + esc(pName)) : ('Ready to Roll · ' + esc(pName))) + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
         '<div class="oaw-wiz-steps"><span class="oaw-wiz-step">1. Kind</span><span class="oaw-wiz-step">2. Name</span><span class="oaw-wiz-step">3. Customize</span><span class="oaw-wiz-step on">4. Launch</span></div>' +
-        '<p class="fine" style="margin:0">Jump straight into <b>' + esc(pName) + '</b> — everything is 1 click:</p>' +
+        '<p class="fine" style="margin:0">' + (isHomeReady ? ('Everything wired for <b>' + esc(pName) + '</b> (<code class="ic">h/' + esc(pSlug) + '</code>):') : ('Jump straight into <b>' + esc(pName) + '</b> — everything is 1 click:')) + '</p>' +
         '<div class="oaw-wiz-cards">' +
-          '<button type="button" class="oaw-wiz-card" data-act="readygo" data-dest="apps"><span class="oaw-wiz-ic" aria-hidden="true">◈</span><div><b>Browse All 30+ Apps &amp; Agents</b><span>Install OccupySaaS heads, AitherOne, GrantDesk, or activate Workspace Twins.</span></div></button>' +
-          '<button type="button" class="oaw-wiz-card" data-act="readygo" data-dest="dev"><span class="oaw-wiz-ic" aria-hidden="true">⌘</span><div><b>Connect GitHub Repo &amp; Developer Docs</b><span>Sync repos, wire MCP/API 3.1, and spin up Dev Workspaces.</span></div></button>' +
-          '<button type="button" class="oaw-wiz-card" data-act="opentabconfig"><span class="oaw-wiz-ic" aria-hidden="true">⚙</span><div><b>Fine-Tune Tabs &amp; Per-Role RBAC</b><span>Reorder tabs and set Read/Write permissions for every role.</span></div></button>' +
-          '<button type="button" class="oaw-wiz-card" data-act="readygo" data-dest="dock"><span class="oaw-wiz-ic" aria-hidden="true">✉</span><div><b>Message a Collaborator</b><span>Open the docked Messaging bar right beside your workspace.</span></div></button>' +
+          (isHomeReady
+            ? '<button type="button" class="oaw-wiz-card" data-act="readygo" data-dest="homeos"><span class="oaw-wiz-ic" aria-hidden="true">✿</span><div><b>Open HomeOS Desktop</b><span>Launch HomeOS right beside h/' + esc(pSlug) + ' with a30.sh web &amp; system search.</span></div></button>' +
+              '<a class="oaw-wiz-card" style="text-decoration:none;color:inherit" href="' + esc(hearthReadyHref) + '" target="_blank" rel="noopener noreferrer"><span class="oaw-wiz-ic" aria-hidden="true">🔥</span><div><b>Open Hearth App (Aionyn SSO) ↗</b><span>Sign in automatically with your openAW account and view h/' + esc(pSlug) + '.</span></div></a>' +
+              '<a class="oaw-wiz-card" style="text-decoration:none;color:inherit" href="https://github.com/Aitherium/awdk/releases/latest" target="_blank" rel="noopener noreferrer"><span class="oaw-wiz-ic" aria-hidden="true">📱</span><div><b>Install Aither Android v1.9.46 + Hearth Pack ↗</b><span>Signed APK with a30.sh search, Hearth &amp; Headscale mesh QR pairing.</span></div></a>' +
+              '<a class="oaw-wiz-card" style="text-decoration:none;color:inherit" href="/mesh?home=' + encodeURIComponent(pSlug) + '"><span class="oaw-wiz-ic" aria-hidden="true">◈</span><div><b>Pair Devices over Secure Mesh (hs.aitherium.com)</b><span>Connect your desktop, laptop &amp; phone over encrypted Headscale + Tailscale.</span></div></a>'
+            : '<button type="button" class="oaw-wiz-card" data-act="readygo" data-dest="apps"><span class="oaw-wiz-ic" aria-hidden="true">◈</span><div><b>Browse All 30+ Apps &amp; Agents</b><span>Install OccupySaaS heads, AitherOne, GrantDesk, or activate Workspace Twins.</span></div></button>' +
+              '<button type="button" class="oaw-wiz-card" data-act="readygo" data-dest="dev"><span class="oaw-wiz-ic" aria-hidden="true">⌘</span><div><b>Connect GitHub Repo &amp; Developer Docs</b><span>Sync repos, wire MCP/API 3.1, and spin up Dev Workspaces.</span></div></button>' +
+              '<button type="button" class="oaw-wiz-card" data-act="opentabconfig"><span class="oaw-wiz-ic" aria-hidden="true">⚙</span><div><b>Fine-Tune Tabs &amp; Per-Role RBAC</b><span>Reorder tabs and set Read/Write permissions for every role.</span></div></button>' +
+              '<button type="button" class="oaw-wiz-card" data-act="readygo" data-dest="dock"><span class="oaw-wiz-ic" aria-hidden="true">✉</span><div><b>Message a Collaborator</b><span>Open the docked Messaging bar right beside your workspace.</span></div></button>') +
         '</div>' +
-        '</div><div class="mf"><button class="btn" data-act="readyback">← Back to Invites</button><button class="btn primary" data-act="closemodal">Open ' + esc(pName) + ' →</button></div>';
+        '</div><div class="mf"><button class="btn" data-act="readyback">← Back to Invites</button><button class="btn primary" data-act="readygo" data-dest="' + (isHomeReady ? 'homeos' : '') + '">' + (isHomeReady ? ('Open HomeOS · ' + esc(pName) + ' →') : ('Open ' + esc(pName) + ' →')) + '</button></div>';
     }
   } else if (m && m.type === "tabconfig") {
     const pm = PROJECTS.find((x) => x.n === state.project) || { n: state.project };
@@ -5017,7 +5130,21 @@ renderModal = function () {
     box.innerHTML = '<header><h3 id="mt">⚙ Customize Tabs &amp; AitherRBAC · ' + esc(pm.n) + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
       '<p class="fine" style="margin:0">Reorder tabs, hide tabs into <b>More ▾</b>, and set per-tab <b>AitherRBAC / Aionyn</b> Read &amp; Write roles for this Workspace.</p>' +
       '<div style="display:grid;gap:6px">' + rowsHtml + '</div>' +
+      '<div id="tabConfigRbacMount" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"></div>' +
       '</div><div class="mf"><button type="button" class="btn" data-act="tabreset" style="margin-right:auto">Reset Defaults</button><button type="button" class="btn" data-act="projsettings">Members &amp; Roles →</button><button class="btn" data-act="closemodal">Cancel</button><button type="button" class="btn primary" data-act="tabsave"' + (m.saving ? " disabled" : "") + '>' + (m.saving ? "Saving…" : "Save Tabs &amp; RBAC") + '</button></div>';
+    const tabRbacMount = box.querySelector("#tabConfigRbacMount");
+    if (tabRbacMount && window.OpenAWWorkspaceRBAC && typeof window.OpenAWWorkspaceRBAC.mount === "function") {
+      const rSlug = String((pm && (pm.slug || pm.n)) || slugOf(state.project) || "openaw").toLowerCase();
+      window.OpenAWWorkspaceRBAC.mount(tabRbacMount, {
+        slug: rSlug,
+        projectName: (pm && pm.n) || state.project || rSlug,
+        signedIn: !!(API.on && ME),
+        isLead: isLead(),
+        initialTab: "roles",
+        compact: true,
+        onSignIn: () => { state.authMode = "signup"; state.signedIn = false; state.modal = null; state.drawer = false; if (typeof renderSignin === "function") renderSignin(); else renderAll(); },
+      });
+    }
   } else if (m && m.type === "account") {
     const gh = ME && ME.github ? ME.github : { linked: false };
     const canGh = !!(API.cfg && API.cfg.github);
@@ -6117,7 +6244,7 @@ document.addEventListener("click", function (e) {
         state.modal.preset = p;
         state.modal.visibility = (k === "project" || k === "space") ? "public" : "private";
         state.modal.group_kind = k === "home" ? "family" : (k === "space" ? "community" : "team");
-        state.modal.default_tier = k === "home" ? "hearth" : (k === "world" ? "uprizeos" : "aitheros");
+        state.modal.default_tier = k === "home" ? "homeos" : (k === "world" ? "uprizeos" : "aitheros");
         state.modal.starter_apps = k === "home"
           ? ["aitherone", "aither-mail", "aither-strata"]
           : k === "project"
@@ -6208,7 +6335,7 @@ document.addEventListener("click", function (e) {
         state.modal.preset = ek === "home" ? "family" : (ek === "project" ? "public" : "team");
         state.modal.visibility = (ek === "project" || ek === "space") && !/\bprivate\b/.test(low) ? "public" : "private";
         state.modal.group_kind = ek === "home" ? "family" : (ek === "space" ? "community" : "team");
-        state.modal.default_tier = ek === "home" ? "hearth" : (ek === "world" ? "uprizeos" : "aitheros");
+        state.modal.default_tier = ek === "home" ? "homeos" : (ek === "world" ? "uprizeos" : "aitheros");
         state.modal.mint_invite = true;
         const cleaned = raw.replace(/^(create|make|start|build|set\s*up)\s+(a|an|me\s+a)?\s*/i, "")
           .replace(/^(private|public|team|client|family|personal)\s+(workspace|space|project|group|world)\s+(for|about|to)?\s*/i, "")
@@ -6267,6 +6394,13 @@ document.addEventListener("click", function (e) {
       state.modal = null;
       if (dest === "dev") { state.view = "channel"; state.channel = "__dev__"; renderAll(); }
       else if (dest === "apps") { state.view = "channel"; state.channel = "__apps__"; renderAll(); }
+      else if (dest === "homeos") {
+        const curP = PROJECTS.find((x) => x.n === state.project) || PROJECTS[0];
+        const curSl = String((curP && (curP.slug || curP.n)) || "openaw").toLowerCase();
+        try { localStorage.setItem("openaw.os_tier." + curSl, "homeos"); } catch (_) {}
+        renderAll();
+        mountGlobalAitherOS("aitheros");
+      }
       else if (dest === "dock") {
         renderAll();
         if (window.OpenAWSocial && typeof window.OpenAWSocial.mountMessagingDock === "function") {
@@ -6306,7 +6440,7 @@ document.addEventListener("click", function (e) {
       if (String(m.town_parcel || "").trim()) wl.town_parcel = String(m.town_parcel).trim();
       if (String(m.relay_channel || "").trim()) wl.relay_channel = String(m.relay_channel).trim();
       const starterApps = Array.isArray(m.starter_apps) ? m.starter_apps.slice(0, 12) : [];
-      const chosenTier = m.default_tier || (entityKind === "home" ? "hearth" : (entityKind === "world" ? "uprizeos" : "aitheros"));
+      const chosenTier = (m.default_tier === "hearth" ? "homeos" : m.default_tier) || (entityKind === "home" ? "homeos" : (entityKind === "world" ? "uprizeos" : "aitheros"));
       const entityPrefix = entityKind === "world" ? "w" : entityKind === "home" ? "h" : entityKind === "project" ? "p" : "s";
       m.creating = true;
       renderModal();
@@ -6321,13 +6455,19 @@ document.addEventListener("click", function (e) {
         const newSlug = j.project.slug;
         try { localStorage.setItem("openaw.os_tier." + newSlug, chosenTier); } catch (_) {}
         let installedCount = 0;
+        const failedApps = [];
         if (starterApps.length) {
           const results = await Promise.all(
             starterApps.map((appSlug) =>
-              apiFetch("POST", "/api/store/install", { app_id: appSlug, slug: appSlug, workspace_id: newSlug }).then(() => 1).catch(() => 0)
+              apiFetch("POST", "/api/store/install", { app_slug: appSlug, workspace_id: newSlug })
+                .then(() => ({ slug: appSlug, ok: true }))
+                .catch((err) => ({ slug: appSlug, ok: false, error: String((err && err.message) || "install failed") }))
             )
           );
-          installedCount = results.reduce((a, b) => a + b, 0);
+          results.forEach((r) => {
+            if (r.ok) installedCount += 1;
+            else failedApps.push(r.slug);
+          });
         }
         state.modal = null;
         await loadProjects();
@@ -6344,12 +6484,15 @@ document.addEventListener("click", function (e) {
           projectSlug: newSlug,
           entityPrefix,
           installedCount,
+          failedApps,
           invRole: "contributor",
           invUses: "5",
           inviteUrl
         };
         renderModal();
-        toast("Created " + entityPrefix + "/" + newSlug + (installedCount ? (" · " + installedCount + " apps installed") : ""));
+        const appNote = installedCount ? (" · " + installedCount + " app(s) installed") : "";
+        const failNote = failedApps.length ? (" · failed: " + failedApps.join(", ")) : "";
+        toast("Created " + entityPrefix + "/" + newSlug + appNote + failNote);
       }).catch((err) => {
         if (state.modal && state.modal.type === "newproject") { state.modal.creating = false; renderModal(); }
         errToast(err);
@@ -7221,7 +7364,7 @@ const BUILTIN_APPS = {
     installCmd: "adk setup && adk pack install mode-business-desk && adk pack enable mode-business-desk",
     authNote: "Runs 100% locally on Windows/Mac/Linux with zero cloud egress via AitherCore + awzeal-core, or deploys onto your own server with 1-click sovereign export.",
     highlights: [
-      "Hardware-adaptive AitherCore local models (3B/4B Omni/8B/14B/35B/284B)",
+      "Hardware-adaptive AitherCore & AitherZeal local models (3B/4B Omni/8B/14B/27B/35B v3)",
       "Unified AitherOne Docs, Notebooks, Proposals, CRM Leads, and Research workflows",
       "100% local project importer with automatic secret redaction",
       "Decision Card approval gates & replayable .anb audit receipts"
@@ -8291,7 +8434,7 @@ function computeHomeNixmasSnapshot() {
     : (unlockedCount > 0 ? ("LIVE NOW · DAY " + String(unlockedCount).padStart(2, "0") + " · LAUNCH DROP") : "FEATURED LAUNCH DROP · DEC 7");
   const latestTitle = latestDay && latestDay.title
     ? latestDay.title
-    : "25 Days of Nixmas Begins — AitherZeal 35B v2 + Sovereign AI OS";
+    : "25 Days of Nixmas Begins — AitherZeal 35B v3 + Sovereign AI OS";
   const todayBtnLabel = latestDay
     ? ("Open Day " + latestDay.day + " Drop →")
     : (unlockedCount > 0 ? ("Open Day " + unlockedCount + " Drop →") : "Preview Schedule →");
@@ -12740,12 +12883,13 @@ async function boot() {
       }
     });
   }
+  const rawHashBoot = location.hash.slice(1).trim().toLowerCase();
   const h = new URLSearchParams(location.hash.slice(1));
   const spBoot = new URLSearchParams(location.search);
-  const wantSignup = h.get("signup") === "1" || spBoot.get("mode") === "signup" || spBoot.get("signup") === "1";
-  const wantSignin = location.search.includes("signin_error") || h.get("signin") === "1" || wantSignup;
+  const wantSignup = rawHashBoot === "signup" || (h.has("signup") && h.get("signup") !== "0") || spBoot.get("mode") === "signup" || spBoot.get("signup") === "1";
+  const wantSignin = location.search.includes("signin_error") || rawHashBoot === "signin" || (h.has("signin") && h.get("signin") !== "0") || spBoot.get("signin") === "1" || wantSignup;
   if (wantSignup) state.authMode = "signup";
-  else if (h.get("signin") === "1") state.authMode = "signin";
+  else if (wantSignin) state.authMode = "signin";
   state.signedIn = !!ME || !wantSignin;
   await deepLink(true);
   window.addEventListener("hashchange", () => deepLink(false));
@@ -12764,7 +12908,15 @@ async function boot() {
 }
 // Open the project / channel / thread / message named in the URL hash (#p=slug&c=key&t=thread&m=message).
 async function deepLink(first) {
+  const rawHash = location.hash.slice(1).trim().toLowerCase();
   const h = new URLSearchParams(location.hash.slice(1));
+  if (!ME && (rawHash === "signin" || rawHash === "signup" || (h.has("signin") && h.get("signin") !== "0") || (h.has("signup") && h.get("signup") !== "0"))) {
+    state.authMode = (rawHash === "signup" || (h.has("signup") && h.get("signup") !== "0")) ? "signup" : "signin";
+    state.signedIn = false;
+    state.modal = null;
+    renderSignin();
+    return;
+  }
   let invTok = h.get("invite");
   let autoAcceptInv = false;
   if (!invTok && first && ME) {

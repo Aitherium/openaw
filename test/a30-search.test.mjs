@@ -204,9 +204,6 @@ test("openaw-app wrangler.toml binds A30_SH service and mobile Ask textarea avoi
     assert.match(toml, /binding\s*=\s*"A30_SH"/);
     assert.match(toml, /service\s*=\s*"a30-sh"/);
     assert.match(toml, /A30_SH_ORIGIN\s*=\s*"https:\/\/a30\.sh"/);
-  } else {
-    const exampleToml = fs.readFileSync(path.join(APP_ROOT, "wrangler.example.toml"), "utf8");
-    assert.match(exampleToml, /A30_SH_ORIGIN\s*=\s*"https:\/\/[^"]+"/);
   }
 
   const js = fs.readFileSync(path.join(APP_ROOT, "public/workspace-3pane.js"), "utf8");

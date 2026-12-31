@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="aither">
+<html lang="en" data-theme="aither" data-surface="obsidian" data-accent="aither" data-scheme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -25,12 +25,13 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/copilot.css?v=f238f703">
-  <link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
-  <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
+  <link rel="stylesheet" href="/copilot.css?v=567c5cc1">
+  <link rel="stylesheet" href="/openaw-themes.css?v=c888290d">
+  <script defer src="/openaw-themes.js?v=f513595f"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="cp-topbar">
     <div class="cp-brand">
       <a href="https://www.openaw.org/" class="cp-home-link">← openAW</a>
@@ -42,7 +43,7 @@
         <a href="#pricing" class="cp-cross">Pricing</a>
         <a href="/guard" class="cp-cross">Guard &amp; Shield</a>
         <a href="https://www.openaw.org/enterprise" class="cp-cross">Enterprise Self-Host</a>
-        <a href="https://github.com/Aitherium/opencopilot" class="cp-cross" target="_blank" rel="noopener">GitHub ↗</a>
+        <a href="https://github.com/Aitherium/opencopilot" class="cp-cross" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       </div>
     </div>
     <nav class="cp-actions" aria-label="Quick actions">
@@ -50,7 +51,7 @@
     </nav>
   </header>
 
-  <main class="cp-shell">
+  <main id="main-content" tabindex="-1" class="cp-shell">
     <!-- Hero -->
     <section class="cp-hero">
       <div class="cp-hero-copy">
@@ -168,7 +169,7 @@ adk mcp deploy --dry-run --json</pre>
           <img src="/media/ui/hearth-local-ai.png" alt="Hearth calm desktop shell with 100% Local Only $0 mode and AitherCore hardware auto-sizing" style="display:block;width:100%;height:auto;border-bottom:1px solid rgba(255,255,255,.08)" loading="lazy">
           <figcaption style="padding:12px 14px">
             <strong>Hearth — Non-Technical Local AI Shell ($0)</strong>
-            <p class="cp-muted" style="margin:4px 0 0;font-size:12px">One-click <code>Local Only ($0)</code> privacy lock + automatic AitherCore / AitherZeal / Bonsai 2.5 hardware sizing.</p>
+            <p class="cp-muted" style="margin:4px 0 0;font-size:12px">One-click <code>Local Only ($0)</code> privacy lock + automatic AitherCore / AitherZeal v3 / Bonsai 2.5 hardware sizing.</p>
           </figcaption>
         </figure>
         <figure class="cp-code-card" style="margin:0;overflow:hidden">
@@ -784,10 +785,10 @@ gate    = guard_tool_call("bash", {"cmd": cmd})  # pre-exec policy gate
   </main>
 
   <footer class="cp-footer">
-    <span>OpenCopilot v0.4.2 · MITNC-1.0 · Part of the <a href="/">openAW</a>, <a href="https://aitherium.io/" target="_blank" rel="noopener noreferrer">AitherOS ↗</a> (<code>awnix × awsh × awdk</code>), <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer">FAIRIES HPC ↗</a>, <a href="https://aitherium.org/" target="_blank" rel="noopener noreferrer">Foundation ↗</a>, <a href="https://aitherium.com/router/" target="_blank" rel="noopener noreferrer">AitherRouter ↗</a> &amp; <a href="https://awzeal.a30.run/" target="_blank" rel="noopener noreferrer">awzeal ↗</a> ecosystem</span>
+    <span>OpenCopilot v0.4.2 · MITNC-1.0 · Part of the <a href="/">openAW</a>, <a href="https://a30.sh/" target="_blank" rel="noopener noreferrer">a30.sh ↗</a>, <a href="https://eusyra.com/" target="_blank" rel="noopener noreferrer">Eusyra ↗</a>, <a href="https://aitherium.io/" target="_blank" rel="noopener noreferrer">AitherOS ↗</a> (<code>awnix × awsh × awdk</code>), <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer">FAIRIES HPC ↗</a>, <a href="https://aitherium.org/" target="_blank" rel="noopener noreferrer">Foundation ↗</a>, <a href="https://aitherium.com/router/" target="_blank" rel="noopener noreferrer">AitherRouter ↗</a> &amp; <a href="https://awzeal.a30.run/" target="_blank" rel="noopener noreferrer">awzeal ↗</a> ecosystem</span>
     <span class="cp-mono"><a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop ↗</a> · <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a> · <a href="#compare-providers">Compare</a> · <a href="/guard">/guard</a> · <a href="/api/copilot/manifest">/api/copilot/manifest</a> · <a href="/mcp">/mcp</a> · <a href="https://aitherium.com/os/" target="_blank" rel="noopener noreferrer">Self-hosted AitherOS ↗</a> · <a href="https://aitherium.com/llms.txt" target="_blank" rel="noopener noreferrer">Aitherium llms.txt ↗</a> · <a href="https://docs.aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium Docs ↗</a> · <a href="https://developer.aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium Developers ↗</a> · <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face ↗</a></span>
   </footer>
 
-  <script defer src="/copilot.js?v=5f535f7a"></script>
+  <script defer src="/copilot.js?v=f2d4233b"></script>
 </body>
 </html>

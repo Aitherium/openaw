@@ -210,18 +210,31 @@ adk pack new acme-tools
 adk pack validate ./acme-tools
 adk pack build ./acme-tools
 
-# Browse available apps & install into a Workspace
+# Browse available free open-source apps & manage workspace installs
 curl -fsS "https://www.openaw.org/api/store/apps" -H "User-Agent: acme-cli/1.0"
 
 curl -fsS -X POST "https://www.openaw.org/api/store/install" \
   -H "Authorization: Bearer $OPENAW_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{ "workspace_id": "acme-sdk", "app_slug": "aither-nexus" }'
+
+curl -fsS "https://www.openaw.org/api/store/installed?workspace_id=acme-sdk" \
+  -H "Authorization: Bearer $OPENAW_TOKEN"
 ```
+
+> **Non-Commercial Boundary:** `openaw.org` serves strictly free open-source apps (`price_cents === 0`) and community infrastructure. Commercial plans, paid packs, and Aither Pass live separately on <https://shop.aitherium.com/>.
 
 ---
 
-## 5. Connect AI Agents via MCP (`/mcp`)
+## 5. Personal Agents (`/docs/agents`) & Headless GTM
+
+- **Personal Agents Guide & Portable Blueprints:** <https://www.openaw.org/docs/agents> (`aither.agent.portable/v1` schema, T0/T1/T2 autonomy tiers, Hard T2 safety floor, and `/api/agent-portal/{templates,mine,agents}`).
+- **Space Headless GTM API:** `GET /api/projects/<slug>/gtm/overview`, `POST /api/projects/<slug>/gtm/{companies,contacts,tickets,schemas,workflows}`, and `POST /api/projects/<slug>/gtm/objects/<schema>/records` (Private-Space ACLs, SSRF-hardened HMAC-SHA256 webhooks, and Decision Card gates).
+- **Machine-Readable Health & AI Discovery:** <https://www.openaw.org/api/health> and <https://www.openaw.org/llms.txt>.
+
+---
+
+## 6. Connect AI Agents via MCP (`/mcp`) & Local Inference
 
 Point Claude Code, Cursor, Codex, or `awdk` at `https://www.openaw.org/mcp`:
 
@@ -238,5 +251,7 @@ Point Claude Code, Cursor, Codex, or `awdk` at `https://www.openaw.org/mcp`:
   }
 }
 ```
+
+When running against a local AitherOS workstation, route all local LLM calls through MicroScheduler (`https://127.0.0.1:8150/v1/models`, trusting the internal CA — never `verify=False`). Current verified local fleet models include `aitherzeal-35b` / `aitherzeal-35b-v3`, `aitherzeal-35b-engineer-mixed`, `bonsai2.5-27b`, and the load-balanced `aither-awzeal-pool` alias.
 
 Inspect all live endpoints and MCP tools at any time via <https://www.openaw.org/developers> or `GET https://www.openaw.org/api/openapi.json`.

@@ -1,10 +1,10 @@
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-g0678YNcvzB1JV91X8xJ9KPB78vwp3+enKLkAw6KVpg=' 'sha256-yQZG7l3+sZfV2oI0JJgik47Ivl7HkRgMZGPMsXImWPA=' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://avatars.githubusercontent.com https://cdn.discordapp.com https://*.a30.link https://*.aitherium.com; media-src 'self' https://media.openaw.org https://receipts.aitherium.com https://receipts.a30.run; connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com https://index.aitherium.com https://*.a30.link wss://*.a30.link https://*.aitherium.com wss://*.aitherium.com https://api.github.com http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*; frame-src 'self' https://challenges.cloudflare.com https://arc.aitherium.com https://aitherium.com https://app.aitherium.com https://studio.aitherium.com https://index.aitherium.com https://uprize.aitherium.com; worker-src 'self' blob:; font-src 'self'; manifest-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self' https://github.com https://idp.aitherium.com https://zeroauthy.aitherium.com; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-g0678YNcvzB1JV91X8xJ9KPB78vwp3+enKLkAw6KVpg=' 'sha256-yQZG7l3+sZfV2oI0JJgik47Ivl7HkRgMZGPMsXImWPA=' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://aitherium.com; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://avatars.githubusercontent.com https://cdn.discordapp.com https://*.a30.link https://*.aitherium.com; media-src 'self' https://media.openaw.org https://receipts.aitherium.com https://receipts.a30.run; connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com https://index.aitherium.com https://*.a30.link wss://*.a30.link https://aitherium.com https://*.aitherium.com wss://*.aitherium.com https://ple.a30.services https://api.github.com http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*; frame-src 'self' https://challenges.cloudflare.com https://arc.aitherium.com https://aitherium.com https://app.aitherium.com https://studio.aitherium.com https://index.aitherium.com https://uprize.aitherium.com; worker-src 'self' blob:; font-src 'self'; manifest-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self' https://github.com https://idp.aitherium.com https://zeroauthy.aitherium.com; frame-ancestors 'none'; upgrade-insecure-requests
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(self), microphone=(self), display-capture=(self), local-network-access=(self "https://studio.aitherium.com" "https://aitherium.com"), geolocation=(), payment=(), usb=()
+  Permissions-Policy: camera=(self), microphone=(self), display-capture=(self), local-network-access=(self "https://studio.aitherium.com" "https://aitherium.com"), cross-origin-isolated=(self "https://aitherium.com" "https://app.aitherium.com"), geolocation=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
   Cross-Origin-Resource-Policy: same-origin
@@ -85,7 +85,7 @@
   ! Cross-Origin-Opener-Policy
   ! Cross-Origin-Embedder-Policy
   ! Cross-Origin-Resource-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-WJ5nu2ihX41J+gYpRDg7EwiwXxhk0l5CvpONkXO0QPs=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' blob: data: https://cloudflareinsights.com https://www.openaw.org https://openaw.org https://app.aitherium.com https://aitherium.com https://weights.aitherium.com https://huggingface.co https://*.hf.co https://ple.a30.services; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self' https://www.openaw.org https://openaw.org https://aitherium.com https://*.aitherium.com; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-WJ5nu2ihX41J+gYpRDg7EwiwXxhk0l5CvpONkXO0QPs=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' blob: data: https://cloudflareinsights.com https://www.openaw.org https://openaw.org https://app.aitherium.com https://aitherium.com https://weights.aitherium.com https://artifact.aitherium.com https://huggingface.co https://*.hf.co https://ple.a30.services; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self' https://www.openaw.org https://openaw.org https://aitherium.com https://*.aitherium.com; upgrade-insecure-requests
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Resource-Policy: same-origin
@@ -96,7 +96,7 @@
   ! Cross-Origin-Opener-Policy
   ! Cross-Origin-Embedder-Policy
   ! Cross-Origin-Resource-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-WJ5nu2ihX41J+gYpRDg7EwiwXxhk0l5CvpONkXO0QPs=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' blob: data: https://cloudflareinsights.com https://www.openaw.org https://openaw.org https://app.aitherium.com https://aitherium.com https://weights.aitherium.com https://huggingface.co https://*.hf.co https://ple.a30.services; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self' https://www.openaw.org https://openaw.org https://aitherium.com https://*.aitherium.com; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: 'sha256-WJ5nu2ihX41J+gYpRDg7EwiwXxhk0l5CvpONkXO0QPs=' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' blob: data: https://cloudflareinsights.com https://www.openaw.org https://openaw.org https://app.aitherium.com https://aitherium.com https://weights.aitherium.com https://artifact.aitherium.com https://huggingface.co https://*.hf.co https://ple.a30.services; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self' https://www.openaw.org https://openaw.org https://aitherium.com https://*.aitherium.com; upgrade-insecure-requests
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Resource-Policy: same-origin
@@ -246,6 +246,21 @@
   ! Cross-Origin-Resource-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-g0678YNcvzB1JV91X8xJ9KPB78vwp3+enKLkAw6KVpg=' 'sha256-yQZG7l3+sZfV2oI0JJgik47Ivl7HkRgMZGPMsXImWPA=' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://avatars.githubusercontent.com https://cdn.discordapp.com https://*.a30.link https://*.aitherium.com; media-src 'self' https://media.openaw.org https://receipts.aitherium.com https://receipts.a30.run; connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com https://index.aitherium.com https://*.a30.link wss://*.a30.link https://*.aitherium.com wss://*.aitherium.com https://api.github.com http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*; frame-src 'self' https://challenges.cloudflare.com https://arc.aitherium.com https://aitherium.com https://app.aitherium.com https://studio.aitherium.com https://index.aitherium.com https://uprize.aitherium.com; worker-src 'self' blob:; font-src 'self'; manifest-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self' https://github.com https://idp.aitherium.com https://zeroauthy.aitherium.com; frame-ancestors 'self' https://www.openaw.org https://openaw.org https://aitherium.com https://*.aitherium.com chrome-extension:; upgrade-insecure-requests
   Cross-Origin-Opener-Policy: unsafe-none
+  Cross-Origin-Embedder-Policy: credentialless
+  Cross-Origin-Resource-Policy: cross-origin
+
+/shared-engine.js
+  ! Cross-Origin-Embedder-Policy
+  ! Cross-Origin-Resource-Policy
+  Content-Type: application/javascript; charset=utf-8
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Access-Control-Allow-Origin: *
+  Cross-Origin-Resource-Policy: cross-origin
+
+/sw.js
+  ! Cross-Origin-Resource-Policy
+  Content-Type: application/javascript; charset=utf-8
+  Cache-Control: no-cache
   Cross-Origin-Embedder-Policy: credentialless
   Cross-Origin-Resource-Policy: cross-origin
 

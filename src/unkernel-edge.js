@@ -50,11 +50,12 @@ export const LINUX_OS_CSP = [
   "img-src 'self' data: blob:",
   "font-src 'self'",
   "worker-src 'self' blob:",
-  "connect-src 'self' blob: data: https://cloudflareinsights.com https://www.openaw.org https://openaw.org https://app.aitherium.com https://aitherium.com https://weights.aitherium.com https://huggingface.co https://*.hf.co https://ple.a30.services",
+  "frame-src 'self' blob: https://www.openaw.org https://openaw.org https://*.a30.run",
+  "connect-src 'self' blob: data: https://cloudflareinsights.com https://www.openaw.org https://openaw.org https://opencopilot.dev https://www.opencopilot.dev https://app.aitherium.com https://aitherium.com https://weights.aitherium.com https://artifact.aitherium.com https://huggingface.co https://*.hf.co https://ple.a30.services",
   "base-uri 'none'",
   "object-src 'none'",
   "form-action 'self'",
-  "frame-ancestors 'self' https://www.openaw.org https://openaw.org https://aitherium.com https://*.aitherium.com",
+  "frame-ancestors 'self' https://www.openaw.org https://openaw.org https://aitherium.com https://*.aitherium.com https://opencopilot.dev https://www.opencopilot.dev",
   "upgrade-insecure-requests",
 ].join("; ");
 

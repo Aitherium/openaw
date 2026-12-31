@@ -28,7 +28,7 @@ export const TASK_ENGINEERING_STACK_CHECKLIST = {
       name: "Business Desk",
       summary: "SalesCompel CRM, SMB ops & invoicing packs, AitherOne Office Suite, mail/calendar, local brain & Decision Card write gates.",
       command: "adk pack enable mode-business-desk && awsh mode use business-desk",
-      url: "https://www.openaw.org/business"
+      url: "https://aitherium.com/business/"
     },
     {
       id: "mode-iris-eusyra-studio",
@@ -201,7 +201,7 @@ function canManageOnboarding({ user, membership, project, can, isSiteAdmin, env 
   if (!user) return false;
   if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
   if (membership && ["owner", "lead"].includes(String(membership.role || "").toLowerCase())) return true;
-  if (typeof can === "function" && can("manage", { user, membership, project })) return true;
+  if (typeof can === "function" && can("lead", { user, membership, project, env })) return true;
   return false;
 }
 
@@ -214,7 +214,7 @@ export function createOnboardingRoutes(deps) {
   async function requireRead(env, user, slug) {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     return { project, membership };
   }
 
@@ -222,7 +222,7 @@ export function createOnboardingRoutes(deps) {
     if (!user) fail(401, "auth_required", "Sign in to update onboarding progress");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     const isAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
     if (!membership && !isAdmin) {
       fail(403, "forbidden", "Join this project to track onboarding progress");
@@ -234,7 +234,7 @@ export function createOnboardingRoutes(deps) {
     if (!user) fail(401, "auth_required", "Sign in to configure project onboarding");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     if (!canManageOnboarding({ user, membership, project, can, isSiteAdmin, env })) {
       fail(403, "forbidden", "Only project owners and leads can edit onboarding checklists");
     }

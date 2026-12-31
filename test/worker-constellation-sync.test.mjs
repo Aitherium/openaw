@@ -527,3 +527,136 @@ test('group_kind === family enforces fail-closed isolation across create, update
     db.close()
   }
 })
+
+test('Private AitherSpace 403 returns clean 200 stub (never 502) and OIDC auth auto-seeds member_profiles.aither_space_handle without overwriting custom handles', async () => {
+  const db = createSqliteD1()
+  const origFetch = globalThis.fetch
+  try {
+    await seedBase(db)
+    const env = makeEnv(db, async (url) => {
+      const u = String(url)
+      if (u.endsWith('/api/myspace/resolve/aditazzz')) {
+        return new Response(JSON.stringify({ handle: 'aditazzz', username: 'aditazzz' }), { status: 200 })
+      }
+      if (u.endsWith('/api/myspace/aditazzz')) {
+        return new Response(JSON.stringify({ detail: 'Access denied: space is not public or you are not authorized' }), { status: 403 })
+      }
+      if (u.endsWith('/api/myspace/resolve/adita_no_resolve')) {
+        return new Response(JSON.stringify({ detail: 'No space found for that handle' }), { status: 404 })
+      }
+      if (u.endsWith('/api/myspace/adita_no_resolve')) {
+        return new Response(JSON.stringify({ detail: 'Access denied: space is not public or you are not authorized' }), { status: 403 })
+      }
+      if (u.endsWith('/api/myspace/resolve/suppressed_space')) {
+        return new Response(JSON.stringify({ detail: 'Gone' }), { status: 410 })
+      }
+      if (u.endsWith('/api/myspace/suppressed_space')) {
+        return new Response(JSON.stringify({ detail: 'Gone' }), { status: 410 })
+      }
+      if (u.endsWith('/api/myspace/resolve/no_such_space')) {
+        return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 })
+      }
+      if (u.endsWith('/api/myspace/no_such_space')) {
+        return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 })
+      }
+      return new Response('{}', { status: 404 })
+    })
+
+    // 1. Private space with resolve=200 + page=403 -> clean 200 private stub (no-store, zero 502)
+    const priv1 = await makeReq(env, 'GET', '/api/spaces/aditazzz')
+    assert.equal(priv1.status, 200)
+    assert.equal(priv1.headers.get('cache-control'), 'no-store')
+    const p1 = await priv1.json()
+    assert.equal(p1.ok, true)
+    assert.equal(p1.handle, 'aditazzz')
+    assert.equal(p1.private, true)
+    assert.equal(p1.visibility, 'private')
+    assert.equal(p1.space_url, 'https://aitherium.com/spaces/view/?h=aditazzz')
+    assert.equal(p1.edit_url, 'https://aitherium.com/spaces/edit/')
+    assert.equal(p1.space.private, true)
+    assert.equal(p1.space.handle, 'aditazzz')
+
+    // 2. Private space with resolve=404 + page=403 (live api.aitherium.com fail-closed shape) -> clean 200 stub
+    const priv2 = await makeReq(env, 'GET', '/api/spaces/adita_no_resolve')
+    assert.equal(priv2.status, 200)
+    const p2 = await priv2.json()
+    assert.equal(p2.ok, true)
+    assert.equal(p2.handle, 'adita_no_resolve')
+    assert.equal(p2.private, true)
+    assert.equal(p2.space_url, 'https://aitherium.com/spaces/view/?h=adita_no_resolve')
+
+    // 3. Suppressed (410) & missing (404) spaces still return 410 / 404 cleanly
+    const gone = await makeReq(env, 'GET', '/api/spaces/suppressed_space')
+    assert.equal(gone.status, 410)
+    const missing = await makeReq(env, 'GET', '/api/spaces/no_such_space')
+    assert.equal(missing.status, 404)
+
+    // 4. Aitherium Bearer OIDC auth auto-seeds member_profiles.aither_space_handle when blank
+    let activeUserinfo = {
+      sub: 'aionyn-sub-adita-1',
+      preferred_username: 'aditazzz',
+      name: 'Adita Zeqollari',
+      email: 'adita0123@gmail.com',
+    }
+    globalThis.fetch = async (url, init) => {
+      const u = String(url)
+      if (u.endsWith('/oidc/userinfo') || u.endsWith('/auth/me')) {
+        return new Response(JSON.stringify(activeUserinfo), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      return origFetch(url, init)
+    }
+
+    const meRes = await worker.fetch(
+      new Request('https://www.openaw.org/api/me', {
+        headers: { authorization: 'Bearer aither_idp_tok_adita_1234567890abcdef' },
+      }),
+      env
+    )
+    assert.equal(meRes.status, 200)
+    const aditaUser = await db.prepare("SELECT id, login FROM users WHERE login = 'aditazzz'").first()
+    assert.ok(aditaUser, 'OIDC Bearer created aditazzz user')
+    const seededProfile = await db.prepare('SELECT aither_space_handle FROM member_profiles WHERE user_id = ?').bind(aditaUser.id).first()
+    assert.equal(seededProfile.aither_space_handle, 'aditazzz')
+
+    // 5. Existing custom aither_space_handle is NEVER overwritten by subsequent OIDC logins
+    await db.prepare("UPDATE member_profiles SET aither_space_handle = 'adita-custom' WHERE user_id = ?").bind(aditaUser.id).run()
+    activeUserinfo = {
+      ...activeUserinfo,
+      aither_space_handle: 'different-handle',
+    }
+    const meRes2 = await worker.fetch(
+      new Request('https://www.openaw.org/api/me', {
+        headers: { authorization: 'Bearer aither_idp_tok_adita_1234567890abcdef' },
+      }),
+      env
+    )
+    assert.equal(meRes2.status, 200)
+    const preservedProfile = await db.prepare('SELECT aither_space_handle FROM member_profiles WHERE user_id = ?').bind(aditaUser.id).first()
+    assert.equal(preservedProfile.aither_space_handle, 'adita-custom')
+
+    // 6. Explicit aither_space_handle claim takes precedence over preferred_username for brand-new users
+    activeUserinfo = {
+      sub: 'aionyn-sub-creator-2',
+      preferred_username: 'creator_login',
+      aither_space_handle: '@CreatorStudio',
+      name: 'Creator Studio',
+      email: 'creator@example.com',
+    }
+    const meRes3 = await worker.fetch(
+      new Request('https://www.openaw.org/api/me', {
+        headers: { authorization: 'Bearer aither_idp_tok_creator_9876543210fedcba' },
+      }),
+      env
+    )
+    assert.equal(meRes3.status, 200)
+    const creatorUser = await db.prepare("SELECT id FROM users WHERE login = 'creator_login'").first()
+    const creatorProfile = await db.prepare('SELECT aither_space_handle FROM member_profiles WHERE user_id = ?').bind(creatorUser.id).first()
+    assert.equal(creatorProfile.aither_space_handle, 'creatorstudio')
+  } finally {
+    globalThis.fetch = origFetch
+    db.close()
+  }
+})

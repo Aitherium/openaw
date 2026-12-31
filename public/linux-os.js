@@ -140,6 +140,8 @@ const els = {
   btnResetDisk: document.getElementById("btnResetDisk"),
   btnReboot: document.getElementById("btnReboot"),
   btnSidebar: document.getElementById("btnSidebar"),
+  btnPreviewApp: document.getElementById("btnPreviewApp"),
+  btnOpenCopilot: document.getElementById("btnOpenCopilot"),
   btnOpenTab: document.getElementById("btnOpenTab"),
   awzealDot: document.getElementById("awzealDot"),
   awzealStatusBadge: document.getElementById("awzealStatusBadge"),
@@ -166,8 +168,31 @@ const els = {
   previewPath: document.getElementById("previewPath"),
   previewBody: document.getElementById("previewBody"),
   btnClosePreview: document.getElementById("btnClosePreview"),
+  tabFiles: document.getElementById("tabFiles"),
+  tabSandbox: document.getElementById("tabSandbox"),
+  tabDeploys: document.getElementById("tabDeploys"),
+  panelFiles: document.getElementById("panelFiles"),
+  panelSandbox: document.getElementById("panelSandbox"),
+  panelDeploys: document.getElementById("panelDeploys"),
+  btnSandboxRun: document.getElementById("btnSandboxRun"),
+  sandboxAppName: document.getElementById("sandboxAppName"),
+  btnSandboxDeploy: document.getElementById("btnSandboxDeploy"),
+  sandboxStatusText: document.getElementById("sandboxStatusText"),
+  sandboxLiveLink: document.getElementById("sandboxLiveLink"),
+  appSandboxFrame: document.getElementById("appSandboxFrame"),
+  sandboxConsole: document.getElementById("sandboxConsole"),
+  btnRefreshDeploys: document.getElementById("btnRefreshDeploys"),
+  deployList: document.getElementById("deployList"),
   attributionText: document.getElementById("attributionText"),
 };
+
+const ALLOWED_BRIDGE_ORIGINS = new Set([
+  window.location.origin,
+  "https://opencopilot.dev",
+  "https://www.opencopilot.dev",
+  "https://www.openaw.org",
+  "https://openaw.org",
+]);
 
 // Kernel runtime state
 const urlParams = new URLSearchParams(window.location.search);
@@ -1332,6 +1357,18 @@ function buildFallbackUserlandScripts() {
     "    shift",
     '    exec /usr/local/bin/awzeal "$@"',
     "    ;;",
+    "  preview)",
+    "    shift",
+    '    ENTRY="${*:-index.html}"',
+    '    printf \'%s%s%s|%s%s%s\\n\' "__AITH_RPC_" "START__" "preview" "$ENTRY" "__AITH_RPC_" "END__"',
+    '    echo "[aither] opening /workspace App Sandbox preview..."',
+    "    ;;",
+    "  deploy)",
+    "    shift",
+    '    APPNAME="${*:-sandbox-app}"',
+    '    printf \'%s%s%s|%s%s%s\\n\' "__AITH_RPC_" "START__" "deploy" "$APPNAME" "__AITH_RPC_" "END__"',
+    '    echo "[aither] deploying /workspace to openAW WFP sandbox ($APPNAME)..."',
+    "    ;;",
     "  ask|swarm|build)",
     "    shift",
     '    QUERY="$*"',
@@ -1351,6 +1388,8 @@ function buildFallbackUserlandScripts() {
     '    echo "  aither ask \"<query>\"    Query live openAW AitherSearch -> /workspace/last-result.md"',
     '    echo "  aither swarm \"<query>\"  Run openAW Aither Swarm -> /workspace/last-result.md"',
     '    echo "  aither build \"<prompt>\" Build a live openAW WFP app -> /workspace/last-result.md"',
+    '    echo "  aither preview [file]   Render /workspace app in the in-unkernel App Sandbox"',
+    '    echo "  aither deploy [name]    Deploy /workspace app live to openAW WFP (/wfp/<name>/)"',
     "    ;;",
     "esac",
     "",
@@ -1724,6 +1763,16 @@ async function dispatchConsoleRpc(req) {
 
   if (op === "awzeal_infer" || op === "local") {
     await runAwzealInference(req.prompt);
+    return;
+  }
+
+  if (op === "preview") {
+    await previewWorkspaceApp();
+    return;
+  }
+
+  if (op === "deploy") {
+    await deployWorkspaceApp(req.prompt || "");
     return;
   }
 
@@ -2175,17 +2224,362 @@ async function runInteractiveCommand(rawCmd) {
   }
 }
 
-// Parent postMessage RPC bridge (strict same-origin verification)
+// ── In-Unkernel App Preview, Deployment & Sandbox ─────────────────────────
+function switchSidebarTab(tabName) {
+  const active = tabName === "sandbox" || tabName === "deploys" ? tabName : "files";
+  if (els.fileSidebar) els.fileSidebar.classList.remove("collapsed");
+  const pairs = [
+    ["files", els.tabFiles, els.panelFiles],
+    ["sandbox", els.tabSandbox, els.panelSandbox],
+    ["deploys", els.tabDeploys, els.panelDeploys],
+  ];
+  for (const [key, btn, panel] of pairs) {
+    const isAct = key === active;
+    if (btn) {
+      btn.classList.toggle("active", isAct);
+      btn.setAttribute("aria-selected", isAct ? "true" : "false");
+    }
+    if (panel) panel.hidden = !isAct;
+  }
+}
+
+function appendSandboxConsole(text, level = "info") {
+  if (!els.sandboxConsole) return;
+  const line = document.createElement("div");
+  line.className = level === "err" ? "sandbox-console-line err" : "sandbox-console-line";
+  line.textContent = String(text || "");
+  els.sandboxConsole.appendChild(line);
+  while (els.sandboxConsole.childNodes.length > 80) {
+    els.sandboxConsole.removeChild(els.sandboxConsole.firstChild);
+  }
+  els.sandboxConsole.scrollTop = els.sandboxConsole.scrollHeight;
+}
+
+function setSandboxStatus(text, liveUrl = "") {
+  if (els.sandboxStatusText) els.sandboxStatusText.textContent = String(text || "");
+  if (els.sandboxLiveLink) {
+    if (liveUrl) {
+      els.sandboxLiveLink.href = liveUrl;
+      els.sandboxLiveLink.hidden = false;
+    } else {
+      els.sandboxLiveLink.hidden = true;
+    }
+  }
+}
+
+function sanitizeGuestRelPath(raw) {
+  const clean = String(raw || "")
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "")
+    .replace(/^workspace\//, "")
+    .trim();
+  if (!clean || clean.includes("..") || clean.includes("\0") || clean.length > 160) return "";
+  if (!/^[A-Za-z0-9._/-]+$/.test(clean)) return "";
+  return clean;
+}
+
+async function mountWorkspaceFiles(files, { autoPreview = true } = {}) {
+  if (kernelState !== "running" && bootReadyPromise) {
+    await bootReadyPromise;
+  }
+  if (kernelState !== "running") {
+    throw new Error(`Linux kernel unavailable (state=${kernelState})`);
+  }
+  const list = Array.isArray(files) ? files.slice(0, 60) : [];
+  let mounted = 0;
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const rel = sanitizeGuestRelPath(item.path);
+    if (!rel) continue;
+    const full = `/workspace/${rel}`;
+    const content = String(item.content == null ? "" : item.content).slice(0, 262144);
+    await writeGuestFile(full, content, { executable: false });
+    mounted += 1;
+  }
+  await refreshFileSidebar();
+  appendLine(`[sandbox] mounted ${mounted} file(s) into /workspace`, "sys");
+  if (autoPreview && mounted > 0) {
+    await previewWorkspaceApp();
+  }
+  return { ok: true, count: mounted };
+}
+
+async function readWorkspaceBundleFiles() {
+  if (kernelState !== "running" && bootReadyPromise) {
+    await bootReadyPromise;
+  }
+  if (kernelState !== "running") return [];
+  const lsRes = await execSerialized(
+    "find /workspace -maxdepth 3 -type f 2>/dev/null | sort | head -n 40",
+    { timeoutMs: 10000, quiet: true }
+  );
+  const paths = String(lsRes.stdout || "")
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter((p) => p.startsWith("/workspace/") && /\.(?:html|htm|css|js|mjs|json|svg)$/i.test(p));
+  const files = [];
+  for (const full of paths.slice(0, 24)) {
+    const rel = full.slice("/workspace/".length);
+    const catRes = await execSerialized(`cat ${shellQuote(full)}`, { timeoutMs: 8000, quiet: true });
+    if (catRes.exitCode === 0) {
+      files.push({ path: rel, content: String(catRes.stdout || "") });
+    }
+  }
+  return files;
+}
+
+function buildSandboxedHtmlFromFiles(files, { includeConsoleBridge = true } = {}) {
+  const byPath = new Map();
+  for (const f of files || []) {
+    if (f && f.path) byPath.set(String(f.path), String(f.content || ""));
+  }
+  let html = byPath.get("index.html") || "";
+  if (!html) {
+    const firstHtml = (files || []).find((f) => /\.html?$/i.test(f.path));
+    html = firstHtml ? firstHtml.content : "";
+  }
+  if (!html) {
+    const jsEntry = byPath.get("app.js") || byPath.get("main.js") || byPath.get("index.js") || "";
+    const cssEntry = byPath.get("styles.css") || byPath.get("style.css") || "";
+    html = [
+      "<!doctype html><html><head><meta charset='utf-8'><title>awnix Sandbox App</title>",
+      cssEntry ? `<style>${cssEntry}</style>` : "",
+      "</head><body style='background:#07080B;color:#F1F5F9;font-family:Inter,system-ui,sans-serif;padding:20px'>",
+      "<h2>awnix Linux 7 App Sandbox</h2>",
+      jsEntry ? `<div id='app'></div><script>${jsEntry.replace(/<\/script>/gi, "<\\/script>")}</script>` : "<p>Create <code>/workspace/index.html</code> or sync from OpenCopilot IDE to preview live.</p>",
+      "</body></html>",
+    ].join("\n");
+  } else {
+    html = html.replace(/<link\b[^>]*href=["']\.?\/?([^"']+\.css)["'][^>]*>/gi, (m, href) => {
+      const css = byPath.get(href) || byPath.get(href.replace(/^\.\//, ""));
+      return css != null ? `<style data-inlined="${href}">\n${css}\n</style>` : m;
+    });
+    html = html.replace(/<script\b[^>]*src=["']\.?\/?([^"']+\.m?js)["'][^>]*>\s*<\/script>/gi, (m, src) => {
+      const js = byPath.get(src) || byPath.get(src.replace(/^\.\//, ""));
+      return js != null ? `<script data-inlined="${src}">\n${js.replace(/<\/script>/gi, "<\\/script>")}\n</script>` : m;
+    });
+  }
+  if (includeConsoleBridge) {
+    const bridge = [
+      "<script>",
+      "(function(){",
+      "  function post(lv,a){try{window.parent.postMessage({type:'awnix_sandbox_console',level:lv,text:Array.prototype.map.call(a,function(x){return typeof x==='string'?x:JSON.stringify(x);}).join(' ')},'*');}catch(_){}}",
+      "  var ol=console.log,oe=console.error,ow=console.warn;",
+      "  console.log=function(){post('info',arguments);if(ol)ol.apply(console,arguments);};",
+      "  console.warn=function(){post('info',arguments);if(ow)ow.apply(console,arguments);};",
+      "  console.error=function(){post('err',arguments);if(oe)oe.apply(console,arguments);};",
+      "  window.addEventListener('error',function(e){post('err',[e.message||'Runtime error']);});",
+      "})();",
+      "</script>",
+    ].join("");
+    if (/<head\b[^>]*>/i.test(html)) {
+      html = html.replace(/<head\b[^>]*>/i, (m) => `${m}\n${bridge}`);
+    } else {
+      html = `${bridge}\n${html}`;
+    }
+  }
+  return html;
+}
+
+async function previewWorkspaceApp() {
+  switchSidebarTab("sandbox");
+  setSandboxStatus("Bundling /workspace files...");
+  const files = await readWorkspaceBundleFiles();
+  const doc = buildSandboxedHtmlFromFiles(files, { includeConsoleBridge: true });
+  if (els.appSandboxFrame) {
+    els.appSandboxFrame.removeAttribute("src");
+    els.appSandboxFrame.srcdoc = doc;
+  }
+  setSandboxStatus(`Local Sandbox (${files.length} file${files.length === 1 ? "" : "s"} from /workspace)`);
+  appendSandboxConsole(`[sandbox] Rendered ${files.length} file(s) from /workspace`);
+  return { ok: true, fileCount: files.length };
+}
+
+async function deployWorkspaceApp(rawName = "") {
+  switchSidebarTab("sandbox");
+  const appName = sanitizeSlug(rawName || (els.sandboxAppName && els.sandboxAppName.value) || "sandbox-app") || "sandbox-app";
+  if (els.sandboxAppName) els.sandboxAppName.value = appName;
+  setSandboxStatus(`Deploying ${appName} to openAW WFP...`);
+  appendSandboxConsole(`[deploy] Bundling /workspace -> openAW WFP (${currentWorkspace}/${appName})...`);
+
+  const files = await readWorkspaceBundleFiles();
+  const html = buildSandboxedHtmlFromFiles(files, { includeConsoleBridge: false });
+  const res = await fetch(`/api/workspaces/${encodeURIComponent(currentWorkspace)}/workers`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({
+      name: appName,
+      title: `${appName} (awnix Sandbox)`,
+      description: `Deployed from openAW awnix Linux 7 unkernel (${currentWorkspace})`,
+      kind: "app",
+      html,
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const errMsg = (data && data.error && data.error.message) || data.message || `HTTP ${res.status}`;
+    setSandboxStatus(`Deploy failed: ${errMsg}`);
+    appendSandboxConsole(`[deploy] Error: ${errMsg}`, "err");
+    appendLine(`[aither:deploy] error: ${errMsg}`, "err");
+    return { ok: false, error: errMsg, status: res.status };
+  }
+  const workerRow = data.worker || data;
+  const scriptName = workerRow.script_name || data.script_name || "";
+  const liveUrl = workerRow.live_url || data.live_url || (scriptName ? `${window.location.origin}/wfp/${scriptName}/` : "");
+  if (els.appSandboxFrame && liveUrl) {
+    els.appSandboxFrame.removeAttribute("srcdoc");
+    els.appSandboxFrame.src = liveUrl;
+  }
+  setSandboxStatus(`Live WFP: ${scriptName || appName}`, liveUrl);
+  appendSandboxConsole(`[deploy] Live at ${liveUrl}`);
+  appendLine(`[aither:deploy] live: ${liveUrl}`, "rpc");
+  if (kernelState === "running") {
+    const report = `# aither deploy: ${appName}\n\n- Workspace: ${currentWorkspace}\n- Script: ${scriptName}\n- URL: ${liveUrl}\n`;
+    await writeGuestFile("/workspace/last-result.md", report, { executable: false }).catch(() => {});
+  }
+  void refreshDeployments();
+  return { ok: true, script_name: scriptName, url: liveUrl };
+}
+
+async function refreshDeployments() {
+  if (!els.deployList) return [];
+  try {
+    const res = await fetch(`/api/workspaces/${encodeURIComponent(currentWorkspace)}/workers`, {
+      credentials: "same-origin",
+      headers: { accept: "application/json" },
+    });
+    const data = await res.json().catch(() => ({}));
+    const list = Array.isArray(data.workers) ? data.workers : [];
+    els.deployList.innerHTML = "";
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "file-empty";
+      empty.textContent = res.ok
+        ? `No WFP apps deployed in "${currentWorkspace}" yet.`
+        : `Sign in to openAW to view/deploy WFP apps (HTTP ${res.status}).`;
+      els.deployList.appendChild(empty);
+      return [];
+    }
+    for (const w of list) {
+      const url = w.live_url || `${window.location.origin}/wfp/${w.script_name}/`;
+      const card = document.createElement("div");
+      card.className = "deploy-item";
+      const hd = document.createElement("div");
+      hd.className = "deploy-item-hd";
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = w.title || w.script_name;
+      const kindSpan = document.createElement("span");
+      kindSpan.className = "badge";
+      kindSpan.textContent = w.kind || "app";
+      hd.appendChild(nameSpan);
+      hd.appendChild(kindSpan);
+
+      const actions = document.createElement("div");
+      actions.className = "deploy-item-actions";
+      const btnLoad = document.createElement("button");
+      btnLoad.type = "button";
+      btnLoad.className = "btn primary";
+      btnLoad.textContent = "Preview in Sandbox";
+      btnLoad.addEventListener("click", () => {
+        switchSidebarTab("sandbox");
+        if (els.appSandboxFrame) {
+          els.appSandboxFrame.removeAttribute("srcdoc");
+          els.appSandboxFrame.src = url;
+        }
+        setSandboxStatus(`Live WFP: ${w.script_name}`, url);
+      });
+      const link = document.createElement("a");
+      link.className = "btn";
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Open";
+      actions.appendChild(btnLoad);
+      actions.appendChild(link);
+      card.appendChild(hd);
+      card.appendChild(actions);
+      els.deployList.appendChild(card);
+    }
+    return list;
+  } catch (err) {
+    els.deployList.innerHTML = "";
+    const empty = document.createElement("div");
+    empty.className = "file-empty";
+    empty.textContent = `Deploy list error: ${err && err.message ? err.message : String(err)}`;
+    els.deployList.appendChild(empty);
+    return [];
+  }
+}
+
+// Parent postMessage RPC bridge (strict origin allowlist: same-origin + opencopilot.dev)
 window.addEventListener("message", async (ev) => {
-  if (ev.origin !== window.location.origin) return;
   const msg = ev.data;
   if (!msg || typeof msg !== "object") return;
+  if (msg.type === "awnix_sandbox_console" && els.appSandboxFrame && ev.source === els.appSandboxFrame.contentWindow) {
+    appendSandboxConsole(`[app] ${String(msg.text || "")}`, msg.level === "err" ? "err" : "info");
+    return;
+  }
+  if (!ALLOWED_BRIDGE_ORIGINS.has(ev.origin)) return;
+  const replyOrigin = ev.origin;
   const replyTarget = ev.source && typeof ev.source.postMessage === "function" ? ev.source : window.parent;
 
   if (msg.type === "openaw:linux-ping") {
     if (replyTarget && replyTarget !== window) {
-      replyTarget.postMessage(buildLinuxReadyMessage(), window.location.origin);
-      replyTarget.postMessage(buildAwzealStatusMessage(), window.location.origin);
+      replyTarget.postMessage(buildLinuxReadyMessage(), replyOrigin);
+      replyTarget.postMessage(buildAwzealStatusMessage(), replyOrigin);
+    }
+    return;
+  }
+
+  if (msg.type === "openaw:linux-mount-files") {
+    try {
+      if (msg.workspace) {
+        currentWorkspace = sanitizeSlug(msg.workspace || currentWorkspace);
+        if (els.wsBadge) els.wsBadge.textContent = `ws: ${currentWorkspace}`;
+      }
+      const res = await mountWorkspaceFiles(msg.files, { autoPreview: msg.autoPreview !== false });
+      if (replyTarget && replyTarget !== window) {
+        replyTarget.postMessage(
+          { type: "openaw:linux-files-mounted", id: msg.id || "", ok: true, count: res.count, workspace: currentWorkspace },
+          replyOrigin
+        );
+      }
+    } catch (err) {
+      if (replyTarget && replyTarget !== window) {
+        replyTarget.postMessage(
+          { type: "openaw:linux-files-mounted", id: msg.id || "", ok: false, error: err && err.message ? err.message : String(err) },
+          replyOrigin
+        );
+      }
+    }
+    return;
+  }
+
+  if (msg.type === "openaw:linux-preview") {
+    try {
+      const res = await previewWorkspaceApp();
+      if (replyTarget && replyTarget !== window) {
+        replyTarget.postMessage({ type: "openaw:linux-preview-ready", id: msg.id || "", ...res }, replyOrigin);
+      }
+    } catch (err) {
+      if (replyTarget && replyTarget !== window) {
+        replyTarget.postMessage({ type: "openaw:linux-preview-ready", id: msg.id || "", ok: false, error: String(err) }, replyOrigin);
+      }
+    }
+    return;
+  }
+
+  if (msg.type === "openaw:linux-deploy") {
+    try {
+      const res = await deployWorkspaceApp(msg.name || "");
+      if (replyTarget && replyTarget !== window) {
+        replyTarget.postMessage({ type: "openaw:linux-deployed", id: msg.id || "", ...res }, replyOrigin);
+      }
+    } catch (err) {
+      if (replyTarget && replyTarget !== window) {
+        replyTarget.postMessage({ type: "openaw:linux-deployed", id: msg.id || "", ok: false, error: String(err) }, replyOrigin);
+      }
     }
     return;
   }
@@ -2202,7 +2596,7 @@ window.addEventListener("message", async (ev) => {
           ok: res.ok,
           syncedCount: res.syncedCount,
         },
-        window.location.origin
+        replyOrigin
       );
     }
     return;
@@ -2226,7 +2620,7 @@ window.addEventListener("message", async (ev) => {
             elapsedMs: 0,
             error: "Empty command",
           },
-          window.location.origin
+          replyOrigin
         );
       }
       return;
@@ -2259,7 +2653,7 @@ window.addEventListener("message", async (ev) => {
             awzealBackend: getEffectiveAwzealBackend(),
             awzealLoaded: isAwzealLoaded(),
           },
-          window.location.origin
+          replyOrigin
         );
       }
       if (/\b(?:touch|rm|mv|cp|mkdir|tee|>)\b/.test(command)) {
@@ -2277,7 +2671,7 @@ window.addEventListener("message", async (ev) => {
             elapsedMs: Math.round(performance.now() - t0),
             error: err && err.message ? err.message : String(err),
           },
-          window.location.origin
+          replyOrigin
         );
       }
     }
@@ -2463,6 +2857,46 @@ function bindUi() {
     });
   }
 
+  if (els.btnOpenCopilot) {
+    els.btnOpenCopilot.href = `https://opencopilot.dev/?openaw_space=${encodeURIComponent(currentWorkspace)}`;
+  }
+
+  if (els.btnPreviewApp) {
+    els.btnPreviewApp.addEventListener("click", () => {
+      void previewWorkspaceApp();
+    });
+  }
+
+  if (els.tabFiles) els.tabFiles.addEventListener("click", () => switchSidebarTab("files"));
+  if (els.tabSandbox) els.tabSandbox.addEventListener("click", () => switchSidebarTab("sandbox"));
+  if (els.tabDeploys) {
+    els.tabDeploys.addEventListener("click", () => {
+      switchSidebarTab("deploys");
+      void refreshDeployments();
+    });
+  }
+  if (els.btnSandboxRun) {
+    els.btnSandboxRun.addEventListener("click", () => {
+      void previewWorkspaceApp();
+    });
+  }
+  if (els.btnSandboxDeploy) {
+    els.btnSandboxDeploy.addEventListener("click", () => {
+      void deployWorkspaceApp(els.sandboxAppName ? els.sandboxAppName.value : "");
+    });
+  }
+  if (els.btnRefreshDeploys) {
+    els.btnRefreshDeploys.addEventListener("click", () => {
+      void refreshDeployments();
+    });
+  }
+
+  if (urlParams.get("tab") === "sandbox") {
+    switchSidebarTab("sandbox");
+  } else if (urlParams.get("tab") === "deploys") {
+    switchSidebarTab("deploys");
+  }
+
   if (els.termOutput && els.cmdInput) {
     els.termOutput.addEventListener("click", () => {
       const sel = window.getSelection();
@@ -2487,6 +2921,10 @@ window.__OPENAW_LINUX__ = {
   inferAwzeal: (prompt, opts) => runAwzealInference(prompt, opts),
   exec: (command, timeoutMs = 20000) => execSerialized(command, { timeoutMs }),
   syncWorkspace: (slug) => syncWorkspaceDocs(slug),
+  mountFiles: (files, opts) => mountWorkspaceFiles(files, opts),
+  previewWorkspaceApp: () => previewWorkspaceApp(),
+  deployWorkspaceApp: (name) => deployWorkspaceApp(name),
+  listDeployments: () => refreshDeployments(),
   reboot: () => startBoot(),
   resetDisk: () => resetDataDiskAndReboot("API resetDisk"),
   attribution: UNKERNEL_ATTRIBUTION,

@@ -274,6 +274,15 @@
       ".oaw-nx-cite:hover{border-color:var(--accent);text-decoration:none}",
       ".oaw-rag-toggle{appearance:none;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font:700 10.5px var(--mono,'JetBrains Mono',monospace);border:1px solid var(--line);background:var(--paper,var(--bg));color:var(--muted);cursor:pointer}",
       ".oaw-rag-toggle.is-on{background:var(--ok-soft,var(--accent-soft));color:var(--ok,var(--accent));border-color:var(--emerald-line,var(--ok))}",
+      ".oaw-chat-empty{margin:auto;max-width:460px;padding:24px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--muted)}",
+      ".oaw-chat-empty h4{margin:0;font-size:14px;font-weight:700;color:var(--ink)}",
+      ".oaw-chat-empty p{margin:0;font-size:12px;line-height:1.45;color:var(--muted)}",
+      ".oaw-chat-starters{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:4px}",
+      ".oaw-chat-starter{appearance:none;border:1px solid var(--line);background:var(--sheet,var(--surface));color:var(--ink);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer}",
+      ".oaw-chat-starter:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}",
+      ".oaw-win,.oaw-nx-card,.oaw-vault-sec,.oaw-term-shell{box-shadow:inset 0 1px 0 var(--glass-rim,transparent)}",
+      ".oaw-btn:focus-visible,.oaw-term-tab:focus-visible,.oaw-os-ch:focus-visible,.oaw-os-mode:focus-visible,.oaw-os-appbtn:focus-visible,.oaw-os-excard:focus-visible,.oaw-mb-seg button:focus-visible,.oaw-win-ctl button:focus-visible,.oaw-wm-dockbtn:focus-visible,.oaw-pane-item:focus-visible,.oaw-br-tab:focus-visible,.oaw-br-bm:focus-visible,.oaw-nx-tab:focus-visible,.oaw-nx-cite:focus-visible,.oaw-rag-toggle:focus-visible,.oaw-chat-starter:focus-visible,.oaw-in:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+      "@media(prefers-reduced-motion:reduce){.oaw-os-mode,.oaw-os-excard,.oaw-btn,.oaw-chat-starter{transition:none !important}}",
     ].join("\n");
     document.head.appendChild(el("style", { id: STYLE_ID, text: css }));
   }
@@ -1337,7 +1346,7 @@
 
   function normalizeUprizeTier(raw, fallbackMode) {
     var t = String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (t === "homeos" || t === "home" || t === "personal" || t === "private") return "homeos";
+    if (t === "homeos" || t === "home" || t === "hearth" || t === "family" || t === "personal" || t === "private") return "homeos";
     if (t === "uprizeos" || t === "uprize") return "uprizeos";
     if (t === "fairies" || t === "swarm" || t === "cluster") return "fairies";
     if (t === "aitheros" || t === "company" || t === "work") return "aitheros";
@@ -1683,6 +1692,8 @@
                   items: webSources.slice(0, 6).map(function (r) {
                     return { title: r.title || r.url || "Source", url: r.url || "", summary: r.snippet || "" };
                   }),
+                  provider: (webDoc && webDoc.provider) || "a30.sh",
+                  specialists_dispatched: (webDoc && webDoc.specialists_dispatched) || [],
                   agentSteps: steps,
                   hops: hops,
                   model: "Agent Mode · w/" + wsSlug + " (" + hops.join(" -> ") + ")",
@@ -1770,7 +1781,9 @@
                   items: fbSrcs.slice(0, 6).map(function (r) {
                     return { title: r.title || r.url || "Source", url: r.url || "", summary: r.snippet || "" };
                   }),
-                  model: fallbackSearch.engine || "aithersearch",
+                  provider: fallbackSearch.provider || "a30.sh",
+                  specialists_dispatched: fallbackSearch.specialists_dispatched || [],
+                  model: fallbackSearch.engine || "a30.sh",
                   spec: null,
                 }, replyOrigin);
                 return;
@@ -1895,9 +1908,17 @@
           : (o.initialMode === "company" || o.initialMode === "personal" ? o.initialMode : (savedMode === "personal" ? "personal" : "company")));
     var COMPANY_WORK_SLUGS = { occupysaas: 1, garg: 1, "garg-ops": 1, salescompel: 1, servidora: 1, sophidora: 1, whisperwell: 1, serenehr: 1, zeroauthy: 1 };
     function defaultTierForWorkspace(wsSlug, modeFallback) {
-      if (modeFallback === "personal") return "homeos";
       var slLow = String(wsSlug || "").toLowerCase();
       var kindLow = String(o.workspaceKind || "").toLowerCase();
+      var tagLow = String(o.wsTag || "").toLowerCase();
+      try {
+        var perWs = (window.localStorage && slLow) ? window.localStorage.getItem("openaw.os_tier." + slLow) : "";
+        if (perWs) return normalizeUprizeTier(perWs, modeFallback);
+      } catch (_) {}
+      if (kindLow === "family" || kindLow === "home" || o.entityPrefix === "h" || tagLow.indexOf("h/") === 0) {
+        return "homeos";
+      }
+      if (modeFallback === "personal") return "homeos";
       if (COMPANY_WORK_SLUGS[slLow] || kindLow === "company" || (o.workspaceVisibility === "private" && kindLow === "team")) {
         return "uprizeos";
       }
@@ -2025,6 +2046,11 @@
         qs.set("shell", "hearth");
         qs.set("embed", "1");
         if (o.embedded !== false) { qs.set("hide_prompt", "1"); qs.set("no_ask", "1"); }
+        if (state.activeSlug) {
+          qs.set("workspace", state.activeSlug);
+          qs.set("home", state.activeSlug);
+        }
+        if (state.projectName) qs.set("home_name", state.projectName);
         if (state.launchOsApp) qs.set("app", state.launchOsApp);
         return "https://uprize.aitherium.com/hearth/?" + qs.toString();
       }
@@ -2205,7 +2231,9 @@
             style: "flex:1;width:100%;height:100%;min-height:0;border:0;background:var(--paper,var(--bg))",
             title: "AitherOS Living Desktop",
             src: osUrl,
-            allow: "clipboard-read; clipboard-write; microphone; camera; display-capture; fullscreen",
+            allow: (window.OpenAWSharedEngine && typeof window.OpenAWSharedEngine.buildOsIframeAllow === "function")
+              ? window.OpenAWSharedEngine.buildOsIframeAllow()
+              : "clipboard-read; clipboard-write; microphone; camera; display-capture; fullscreen; cross-origin-isolated",
             referrerpolicy: "strict-origin-when-cross-origin",
             credentialless: "",
           };
@@ -2268,7 +2296,7 @@
               "aria-selected": curTier === "homeos" ? "true" : "false",
               className: "is-private" + (curTier === "homeos" ? " is-on" : ""),
               text: "Home",
-              title: "HomeOS · Warm Personal Space",
+              title: "HomeOS · Perplexity-Killer Web & System Search (a30.sh) · Hearth · Android · Headscale Mesh · AW Stack",
               style: "padding:3px 7px;flex:none",
               onClick: function () { selectOsTier("homeos"); },
             }),
@@ -2278,7 +2306,7 @@
               "aria-selected": curTier === "aitheros" ? "true" : "false",
               className: curTier === "aitheros" ? "is-on" : "",
               text: "Dev",
-              title: "AitherOS · Clean Developer & Platform OS (" + etag + ")",
+              title: "AitherOS · Built around OpenCopilot + openAW + a30.sh (" + etag + ")",
               style: "padding:3px 7px;flex:none",
               onClick: function () { selectOsTier("aitheros"); },
             }),
@@ -2288,7 +2316,7 @@
               "aria-selected": curTier === "uprizeos" ? "true" : "false",
               className: curTier === "uprizeos" ? "is-on" : "",
               text: "Work",
-              title: "UprizeOS · OccupySaaS 10-Headed Hydra (" + etag + ")",
+              title: "UprizeOS · A2A for 10-Headed Hydra Business Suite (OpenCopilot + a30.sh · " + etag + ")",
               style: "padding:3px 7px;flex:none",
               onClick: function () { selectOsTier("uprizeos"); },
             }),
@@ -2348,6 +2376,157 @@
       }
 
       renderEmbBar();
+      // Tier-gated Wave 3 Omni-Search & Stack Bar:
+      // Tier 1 HomeOS (Hearth + a30.sh/AitherSearch, zero Dev/Work/HPC clutter)
+      // Tier 2 AitherOS (+ OpenCopilot IDE + AW Stack, zero Hydra/HPC clutter)
+      // Tier 3 UprizeOS (+ Hydra Business Suite A2A + 5-Specialist Workforce, zero Fairies HPC clutter)
+      // Tier 4 Fairies (Everything unlocked: Cluster, Beadspace, NeuralNet Universe L0-L12, HPC)
+      var TIER_RANK = { homeos: 1, aitheros: 2, uprizeos: 3, fairies: 4 };
+      var omniWrap = el("div", {
+        id: "oawOsOmniWrap",
+        style: "display:flex;flex-direction:column;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--sheet);flex:none",
+      });
+      var omniForm = el("form", {
+        id: "oawOsOmniForm",
+        autocomplete: "off",
+        style: "display:flex;align-items:center;gap:6px;min-width:0",
+      });
+      var omniIn = el("input", {
+        id: "oawOsOmniIn",
+        type: "search",
+        "aria-label": "Search local OS system or live web via a30.sh",
+        placeholder: "Search HomeOS, Hearth, mesh devices, or the web via a30.sh…",
+        style: "flex:1;min-width:0;height:30px;padding:4px 9px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:12px",
+      });
+      var omniBtn = el("button", {
+        type: "submit",
+        className: "oaw-btn oaw-btn-sm",
+        text: "a30.sh",
+        title: "Search local OS system + live cited a30.sh web answers",
+        style: "flex:none;height:30px;padding:0 10px;font-weight:700",
+      });
+      omniForm.appendChild(omniIn);
+      omniForm.appendChild(omniBtn);
+      var omniChips = el("div", {
+        id: "oawOsOmniChips",
+        style: "display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px",
+      });
+      function syncOmniForTier() {
+        var curT = normalizeUprizeTier(state.osTier, state.mode);
+        var rank = TIER_RANK[curT] || 1;
+        omniIn.placeholder = curT === "homeos"
+          ? "Search HomeOS, Hearth, mesh devices, or the web via a30.sh…"
+          : curT === "aitheros"
+            ? "Search AitherOS, OpenCopilot, AW stack, or live web via a30.sh…"
+            : curT === "uprizeos"
+              ? "Search UprizeOS, Hydra A2A suite, OpenCopilot, or a30.sh Workforce…"
+              : "Search Fairies Cluster, Beadspace, Hydra, OpenCopilot, or a30.sh…";
+        omniChips.innerHTML = "";
+        var hearthTarget = "https://app.aitherium.com/hearth?home=" + encodeURIComponent(state.activeSlug || "home") +
+          (state.projectName ? ("&home_name=" + encodeURIComponent(state.projectName)) : "");
+        var hearthHref = state.signedIn
+          ? ("/auth/aitherium/sso?next=" + encodeURIComponent(hearthTarget))
+          : hearthTarget;
+        var links = [
+          { min: 1, text: "a30.sh Search", href: "https://a30.sh/", ext: true },
+          { min: 1, text: "HomeOS Hub", href: "https://home.aitherium.com/", ext: true },
+          { min: 1, text: "Hearth", href: hearthHref, ext: true },
+          { min: 1, text: "Headscale Mesh", href: "/mesh?home=" + encodeURIComponent(state.activeSlug || ""), ext: false },
+          { min: 1, text: "Android v1.9.47", href: "https://github.com/Aitherium/awdk/releases/latest", ext: true },
+          { min: 2, text: "AitherOS Hub", href: "https://aither.aitherium.com/", ext: true },
+          { min: 2, text: "OpenCopilot IDE", href: "https://copilot.aitherium.com/", ext: true },
+          { min: 2, text: "AW Stack", href: "/developers", ext: false },
+          { min: 3, text: "UprizeOS · Hydra A2A", href: "https://uprize.aitherium.com/", ext: true },
+          { min: 4, text: "Fairies Cluster", href: "https://fairies.space/", ext: true },
+        ];
+        links.forEach(function (lk) {
+          if (rank < lk.min) return;
+          var props = { className: "oaw-btn oaw-btn-sm", href: lk.href, text: lk.text, style: "padding:2px 7px;font-size:10.5px" };
+          if (lk.ext) { props.target = "_blank"; props.rel = "noopener noreferrer"; }
+          omniChips.appendChild(el("a", props));
+        });
+      }
+      var _origRenderEmbBar = renderEmbBar;
+      renderEmbBar = function () {
+        _origRenderEmbBar();
+        syncOmniForTier();
+      };
+      syncOmniForTier();
+      var omniOut = el("div", {
+        id: "oawOsOmniOut",
+        hidden: true,
+        style: "max-height:220px;overflow:auto;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper);font-size:12px;line-height:1.45;color:var(--ink)",
+      });
+      omniForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var q = String(omniIn.value || "").trim();
+        if (!q) { omniOut.hidden = true; return; }
+        var curT = normalizeUprizeTier(state.osTier, state.mode);
+        var rank = TIER_RANK[curT] || 1;
+        var qLow = q.toLowerCase();
+        var sysCatalog = [
+          { min: 1, tier: "homeos", title: "HomeOS · Hearth Personal & Family Hub", desc: "Local-first memory, calendar, todos, Family Shield · home.aitherium.com · adk home", href: "https://home.aitherium.com/" },
+          { min: 1, tier: "homeos", title: "Aither Android v1.9.47 + Hearth & a30.sh Plugins", desc: "Pair over Headscale (hs.aitherium.com) + Tailscale secure mesh", href: "https://github.com/Aitherium/awdk/releases/latest" },
+          { min: 1, tier: "homeos", title: "Secure Mesh (Headscale hs.aitherium.com + Tailscale)", desc: "Enroll PC, DGX Spark & Android devices via /mesh", href: "/mesh" },
+          { min: 2, tier: "aitheros", title: "AitherOS · OpenCopilot Web & Local IDE", desc: "aither.aitherium.com + copilot.aitherium.com · Fusion/BYOK coding & PR verification + a30.sh search", href: "https://copilot.aitherium.com/" },
+          { min: 2, tier: "aitheros", title: "AW Stack CLI (awdk · awsh · awnode · awtunnel)", desc: "Run: pip install awdk && adk login && adk connect --stack", href: "/developers" },
+          { min: 3, tier: "uprizeos", title: "UprizeOS · A2A 10-Headed Hydra Business Suite", desc: "uprize.aitherium.com · SalesCompel, Servidora, Sophidora, Gidora, SignXLine, SereneHR, WhisperWell, GreetWell, DataWell, ZeroAuthy", href: "https://uprize.aitherium.com/" },
+          { min: 4, tier: "fairies", title: "Fairies · Cluster, Beadspace & NeuralNet Universe L0-L12", desc: "fairies.space · fairies.aitherium.com · sovereign HPC cluster, 1M-particle WebGL2 & distributed awzeal-core", href: "https://fairies.space/" },
+        ];
+        var sysHits = sysCatalog.filter(function (it) {
+          return rank >= it.min && (it.title + " " + it.desc + " " + it.tier).toLowerCase().indexOf(qLow) !== -1;
+        });
+        omniOut.hidden = false;
+        omniOut.innerHTML = "";
+        omniOut.appendChild(el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px" }, [
+          el("strong", { text: "Searching " + labelForUprizeTier(curT) + " system + a30.sh specialists…" }),
+          el("button", { type: "button", className: "oaw-btn oaw-btn-sm", text: "✕", onClick: function () { omniOut.hidden = true; } }),
+        ]));
+        fetch("/api/search", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json", "x-openaw-csrf": "1" },
+          body: JSON.stringify({ query: q, mode: curT === "uprizeos" ? "deep" : "quick", synthesize: true, max_results: 6 }),
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            omniOut.innerHTML = "";
+            var specs = (d && Array.isArray(d.specialists_dispatched) && d.specialists_dispatched.length)
+              ? (" · " + d.specialists_dispatched.slice(0, 4).join(", "))
+              : "";
+            omniOut.appendChild(el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px" }, [
+              el("strong", { text: ((d && d.provider) || "a30.sh") + specs }),
+              el("button", { type: "button", className: "oaw-btn oaw-btn-sm", text: "✕", onClick: function () { omniOut.hidden = true; } }),
+            ]));
+            if (sysHits.length) {
+              var sBox = el("div", { style: "margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--line)" });
+              sysHits.slice(0, 3).forEach(function (h) {
+                sBox.appendChild(el("div", { style: "margin-bottom:4px" }, [
+                  el("a", { href: h.href, target: h.href.startsWith("http") ? "_blank" : "_self", rel: "noopener noreferrer", text: "◈ " + h.title, style: "font-weight:700;color:var(--accent)" }),
+                  el("div", { text: h.desc, style: "font-size:11px;color:var(--muted)" }),
+                ]));
+              });
+              omniOut.appendChild(sBox);
+            }
+            if (d && d.answer) {
+              omniOut.appendChild(el("div", { text: String(d.answer).slice(0, 520), style: "margin-bottom:6px;white-space:pre-wrap" }));
+            }
+            var resList = (d && Array.isArray(d.results)) ? d.results : [];
+            resList.slice(0, 4).forEach(function (r, idx) {
+              if (!r || !r.url) return;
+              omniOut.appendChild(el("div", { style: "margin-top:3px;font-size:11px" }, [
+                el("a", { href: r.url, target: "_blank", rel: "noopener noreferrer", text: "[" + (idx + 1) + "] " + (r.title || r.url), style: "color:var(--accent)" }),
+              ]));
+            });
+          })
+          .catch(function () {
+            omniOut.textContent = "Search unavailable right now — local system matches above still work.";
+          });
+      });
+      omniWrap.appendChild(omniForm);
+      omniWrap.appendChild(omniChips);
+      omniWrap.appendChild(omniOut);
+      if (embBar.parentNode) embBar.parentNode.insertBefore(omniWrap, embBar.nextSibling);
       ensureEmbFrames();
       return {
         openWindow: function (kind) {
@@ -2683,7 +2862,9 @@
             title: "AitherOS Online Living Desktop",
             src: buildOsUrl(),
             credentialless: "",
-            allow: "clipboard-read; clipboard-write; microphone; camera; display-capture; fullscreen",
+            allow: (window.OpenAWSharedEngine && typeof window.OpenAWSharedEngine.buildOsIframeAllow === "function")
+              ? window.OpenAWSharedEngine.buildOsIframeAllow()
+              : "clipboard-read; clipboard-write; microphone; camera; display-capture; fullscreen; cross-origin-isolated",
             referrerpolicy: "strict-origin-when-cross-origin",
           }),
         ]);
@@ -4287,7 +4468,9 @@
       useSense: false,
       models: [
         { id: "aither-auto", label: "Aither Auto (Fastest Sovereign · Free)" },
-        { id: "aitherzeal-35b", label: "AitherZeal 35B (Flagship Coding & Reasoning)" },
+        { id: "aitherzeal-35b", label: "AitherZeal 35B v3 (Flagship Coding & 1M Context)" },
+        { id: "aitherzeal-35b-engineer-mixed", label: "AitherZeal 35B Engineer (Coding & Tools)" },
+        { id: "bonsai2.5-27b", label: "Bonsai 2.5 27B (Ternary Local)" },
         { id: "superintelligence-1", label: "Superintelligence 1 (Fast Local)" },
       ],
       model: "aither-auto",
@@ -4317,28 +4500,32 @@
     var ragBtn = el("button", {
       type: "button",
       className: "oaw-rag-toggle is-on",
+      "aria-pressed": "true",
       title: "Ground replies with cited context from your scoped AitherNexus knowledge base",
       text: "◈ Nexus RAG: ON",
     });
     ragBtn.addEventListener("click", function () {
       state.useRag = !state.useRag;
       ragBtn.classList.toggle("is-on", state.useRag);
+      ragBtn.setAttribute("aria-pressed", state.useRag ? "true" : "false");
       ragBtn.textContent = state.useRag ? "◈ Nexus RAG: ON" : "◈ Nexus RAG: OFF";
     });
 
     var senseBtn = el("button", {
       type: "button",
       className: "oaw-rag-toggle",
+      "aria-pressed": "false",
       title: "Inject live tenant AitherSense affect, pain, and circuit context into replies",
       text: "◉ Sense: OFF",
     });
     senseBtn.addEventListener("click", function () {
       state.useSense = !state.useSense;
       senseBtn.classList.toggle("is-on", state.useSense);
+      senseBtn.setAttribute("aria-pressed", state.useSense ? "true" : "false");
       senseBtn.textContent = state.useSense ? "◉ Sense: ON" : "◉ Sense: OFF";
     });
 
-    var apiBtn = el("button", { type: "button", className: "oaw-btn oaw-btn-sm", text: "OpenAI API & MCP" });
+    var apiBtn = el("button", { type: "button", className: "oaw-btn oaw-btn-sm", "aria-expanded": "false", text: "OpenAI API & MCP" });
     var apiDrawer = el("div", { className: "oaw-vault-sec", hidden: true, style: "margin:0 8px 8px" });
     var list = el("div", { className: "oaw-pane-list" });
     var side = el("div", { className: "oaw-pane-side" }, [el("div", { className: "oaw-pane-head" }, [el("span", { style: "flex:1;font-weight:700;font-size:12.5px", text: "AitherChat · " + scopeLabel(scope) }), newBtn]), list]);
@@ -4415,6 +4602,7 @@
 
     apiBtn.addEventListener("click", async function () {
       state.showApi = !state.showApi;
+      apiBtn.setAttribute("aria-expanded", state.showApi ? "true" : "false");
       if (state.showApi) {
         var kr = await apiRaw("/api/chat/keys?" + scopeQs(scope));
         if (alive && kr.ok && Array.isArray(kr.data.keys)) state.keys = kr.data.keys;
@@ -4424,7 +4612,7 @@
 
     function renderThreads() {
       list.innerHTML = "";
-      if (!state.threads.length) list.appendChild(el("div", { className: "oaw-meta", style: "padding:8px", text: "No threads yet." }));
+      if (!state.threads.length) list.appendChild(el("div", { className: "oaw-meta", style: "padding:8px", text: "No threads yet. Pick a starter or type below." }));
       state.threads.forEach(function (t) {
         list.appendChild(el("button", {
           type: "button",
@@ -4434,9 +4622,31 @@
       });
     }
 
+    var CHAT_STARTERS = [
+      "Summarize my recent notes and open tasks",
+      "Draft a concise architecture brief with risks",
+      "Help me write a clean test plan for my current feature",
+    ];
+
     function renderLog() {
       log.innerHTML = "";
-      if (!state.messages.length) log.appendChild(el("div", { className: "oaw-meta", style: "text-align:center;padding:20px", text: "Start a conversation." }));
+      if (!state.messages.length) {
+        log.appendChild(el("div", { className: "oaw-chat-empty" }, [
+          el("h4", { text: "Sovereign AitherChat ready" }),
+          el("p", { text: "Ask anything using AitherZeal 35B v3 or Bonsai 2.5 27B. Toggle Nexus RAG above to cite your workspace docs." }),
+          el("div", { className: "oaw-chat-starters" }, CHAT_STARTERS.map(function (prompt) {
+            return el("button", {
+              type: "button",
+              className: "oaw-chat-starter",
+              text: prompt,
+              onClick: function () {
+                input.value = prompt;
+                input.focus();
+              },
+            });
+          })),
+        ]));
+      }
       state.messages.forEach(function (m) {
         var cls = m.role === "user" ? "is-user" : m.role === "assistant" ? "is-assistant" : "is-sys";
         var node = el("div", { className: "oaw-chat-msg " + cls, text: m.content || "" });

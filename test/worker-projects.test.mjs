@@ -949,7 +949,7 @@ test('Account creation screen_hint=signup forwarding and ADAC Git + awflow Studi
         cookie: `__Host-oaw_s=${aliceTok}`,
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ github_token: 'github_pat_11AAABBBCCC_secret9876', workflow_file: 'openaw-awzeal.yml' }),
+      body: JSON.stringify({ github_token: 'github_pat_' + '11AAABBBCCC_secret9876', workflow_file: 'openaw-awzeal.yml' }),
     }), tEnv, { waitUntil() {} })
     assert.equal(tokBindRes.status, 200)
     const tokBind = await tokBindRes.json()

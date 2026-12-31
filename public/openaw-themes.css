@@ -1190,10 +1190,54 @@ body.oaw3-dock-on .oaw-theme-dock {
   color: var(--ink);
 }
 
+.oaw-surface-btn:focus-visible,
+.oaw-theme-opt:focus-visible,
+.oaw-snow-btn:focus-visible,
+.oaw-set-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Universal accessible skip link for all standalone openAW surfaces */
+.skip-link {
+  position: fixed;
+  left: 12px;
+  top: -64px;
+  z-index: 9999;
+  padding: 9px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent, var(--accent-ink, #03101E));
+  font: 700 13px/1.2 var(--sans, var(--font, system-ui, -apple-system, sans-serif));
+  text-decoration: none;
+  box-shadow: var(--glass-shadow);
+  transition: top 120ms ease;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  text-decoration: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oaw-bulb {
     animation: none;
     opacity: 0.9;
+  }
+  .oaw-theme-trigger,
+  .oaw-surface-btn,
+  .oaw-theme-opt,
+  .oaw-snow-btn,
+  .skip-link,
+  .nixmas-home-pfill,
+  .nixmas-home-drop,
+  .nixmas-home-cta-primary,
+  .nixmas-home-cta-emerald {
+    transition: none !important;
+    transform: none !important;
   }
 }
 

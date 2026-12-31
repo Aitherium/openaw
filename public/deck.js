@@ -23,7 +23,14 @@ const dots = slides.map((_, i) => {
 function go(nextIdx) {
   idx = Math.max(0, Math.min(slides.length - 1, nextIdx));
   slides.forEach((s, i) => s.classList.toggle("is-active", i === idx));
-  dots.forEach((d, i) => d.classList.toggle("is-active", i === idx));
+  dots.forEach((d, i) => {
+    const active = i === idx;
+    d.classList.toggle("is-active", active);
+    if (active) d.setAttribute("aria-current", "step");
+    else d.removeAttribute("aria-current");
+  });
+  if (prevBtn) prevBtn.disabled = idx === 0;
+  if (nextBtn) nextBtn.disabled = idx === slides.length - 1;
   if (counter) counter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
   if (progress) progress.style.width = `${((idx + 1) / slides.length) * 100}%`;
   const stage = document.querySelector(".deck-stage");
@@ -40,18 +47,51 @@ if (nextBtn) nextBtn.addEventListener("click", () => go(idx + 1));
 if (printBtn) printBtn.addEventListener("click", () => window.print());
 
 window.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+  const target = e.target;
+  const isInteractive = target && typeof target.closest === "function" &&
+    target.closest("button, a, input, textarea, select, [contenteditable='true']");
+  if (e.key === " ") {
+    if (isInteractive) return;
+    e.preventDefault();
+    go(idx + 1);
+  } else if (e.key === "ArrowRight" || e.key === "PageDown") {
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
     e.preventDefault();
     go(idx + 1);
   } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
     e.preventDefault();
     go(idx - 1);
   } else if (e.key === "Home") {
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
     go(0);
   } else if (e.key === "End") {
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
     go(slides.length - 1);
   }
 });
+
+// Mobile touch swipe navigation on slide stage
+const stageEl = document.querySelector(".deck-stage");
+if (stageEl) {
+  let touchStartX = 0;
+  let touchStartY = 0;
+  stageEl.addEventListener("touchstart", (e) => {
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    touchStartX = t.clientX;
+    touchStartY = t.clientY;
+  }, { passive: true });
+  stageEl.addEventListener("touchend", (e) => {
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      go(dx < 0 ? idx + 1 : idx - 1);
+    }
+  }, { passive: true });
+}
 
 // Interactive Decision Card demo on Living Desktop slide
 const cardStatus = document.getElementById("mock-card-status");

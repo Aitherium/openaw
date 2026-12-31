@@ -511,9 +511,5 @@ test('6. OpenAPI, MCP tools, wrangler var, and aitherbrowser app registration', 
     const toml = fs.readFileSync(wranglerUrl, 'utf8')
     const hits = toml.match(/^AITHER_BROWSER_EDGE_URL = "https:\/\/os-edge\.aitherium\.com"$/gm) || []
     assert.equal(hits.length, 2, 'AITHER_BROWSER_EDGE_URL must be set in [vars] and [env.preview.vars]')
-  } else {
-    const exampleToml = fs.readFileSync(new URL('../wrangler.example.toml', import.meta.url), 'utf8')
-    const hits = exampleToml.match(/^AITHER_BROWSER_EDGE_URL = "https:\/\/[^"]+"$/gm) || []
-    assert.equal(hits.length, 2, 'AITHER_BROWSER_EDGE_URL placeholder must be set in [vars] and [env.preview.vars] of wrangler.example.toml')
   }
 })

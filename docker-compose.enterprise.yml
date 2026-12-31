@@ -355,11 +355,11 @@ services:
       GIDORA_URL: ${GIDORA_PUBLIC_URL:-https://gidora.enterprise.localhost}
       SIGNX_WEBHOOK_SECRET: ${SIGNX_WEBHOOK_SECRET:-}
       GIDORA_WEBHOOK_SECRET: ${GIDORA_WEBHOOK_SECRET:-}
-      SITE_ADMIN_LOGINS: ${SITE_ADMIN_LOGINS:-}
-      EXA_API_KEY: ${EXA_API_KEY:-}
       AITHER_MODEL_LANE: ${AITHER_MODEL_LANE:-aitherzeal-35b}
       AITHER_NEXUS_URL: ${AITHER_NEXUS_URL:-http://aitheros-nexus:8014}
       AITHER_AUTO_ONTOLOGY_URL: ${AITHER_AUTO_ONTOLOGY_URL:-http://auto-ontology:3400}
+      SITE_ADMIN_LOGINS: ${SITE_ADMIN_LOGINS:-}
+      EXA_API_KEY: ${EXA_API_KEY:-}
     volumes:
       - openaw_enterprise_data:/data
     networks:

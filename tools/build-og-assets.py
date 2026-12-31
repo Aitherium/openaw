@@ -14,13 +14,17 @@ through headless Chromium (Playwright) to produce:
 
 from __future__ import annotations
 
+import argparse
 import html
 import json
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
+
+LAUNCH_UTC = datetime(2027, 1, 1, 16, 0, 0, tzinfo=timezone.utc)  # noqa: UP017
 
 APP_DIR = Path(__file__).resolve().parent.parent
 PUBLIC_DIR = APP_DIR / "public"
@@ -344,12 +348,19 @@ h1 .accent {{ color: #E8B24A; }}
 </body></html>"""
 
 
-def render_advent_grid(active_day: int | None, unlocked: bool) -> str:
+def render_advent_grid(
+    active_day: int | None,
+    unlocked: bool,
+    all_live: bool = False,
+) -> str:
     cells = []
     for n in range(1, 26):
         num = f"{n:02d}"
         if active_day is None:
-            if n == 1:
+            if all_live:
+                cls = "cell cell-ada" if n == 4 else "cell cell-live"
+                label = "ADA ★" if n == 4 else "LIVE"
+            elif n == 1:
                 cls = "cell cell-live"
                 label = "LIVE"
             elif n == 4:
@@ -463,8 +474,37 @@ NIXMAS_GRID_CSS = """
 """
 
 
-def render_nixmas_hub_html(logo_svg: str) -> str:
-    grid_html = render_advent_grid(None, False)
+def render_nixmas_hub_html(logo_svg: str, launched: bool = False) -> str:
+    grid_html = render_advent_grid(None, False, all_live=launched)
+    top_badge = (
+        '<div class="badge badge-emerald mono">ALL 25 DROPS LIVE · HOMEOS LAUNCHED</div>'
+        if launched
+        else '<div class="badge badge-gold mono">DEC 7 – DEC 31, 2026 · LAUNCH JAN 1</div>'
+    )
+    eyebrow = (
+        "OFFICIAL LAUNCH · ALL 25 DOORS OPEN"
+        if launched
+        else "DAILY OPEN DROPS · 16:00 UTC"
+    )
+    lede = (
+        "All twenty-five daily drops across AitherZeal 35B v2, awnix, and awzeal "
+        "are unlocked — and HomeOS ($0 Free) is live: your local-first family "
+        "desktop &amp; Aither agent."
+        if launched
+        else "Twenty-five daily drops across AitherZeal 35B v2, awnix, and awzeal — "
+        "leading into the Jan 1 launch of HomeOS ($0 Free), "
+        "your local-first family desktop &amp; Aither agent."
+    )
+    cal_right = (
+        '<span style="color:#34D399">25 / 25 UNLOCKED · LIVE</span>'
+        if launched
+        else '<span style="color:#E8B24A">25 DOORS · JAN 1 FINALE</span>'
+    )
+    third_pill = (
+        '<span class="badge badge-cyan mono">LAUNCHED JAN 1, 2027</span>'
+        if launched
+        else '<span class="badge badge-cyan mono">16:00 UTC DAILY</span>'
+    )
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><style>{BASE_CSS}{NIXMAS_GRID_CSS}
 .eyebrow {{
@@ -506,29 +546,25 @@ h1 .emerald {{ color: #34D399; }}
         <div class="brand-sub mono">AITHERIUM · 25 DAYS OF NIXMAS</div>
       </div>
     </div>
-    <div class="badge badge-gold mono">DEC 7 – DEC 31, 2026 · LAUNCH JAN 1</div>
+    {top_badge}
   </div>
 
   <div class="body-nixmas z">
     <div>
-      <div class="eyebrow mono">DAILY OPEN DROPS · 16:00 UTC</div>
+      <div class="eyebrow mono">{eyebrow}</div>
       <h1>25 Days of <span class="gold">Nixmas</span> <span class="emerald">2026.</span></h1>
-      <p class="lede">
-        Twenty-five daily drops across AitherZeal 35B v2, awnix, and awzeal —
-        counting down to the Jan 1 launch of Hearth ($0 Free),
-        your local-first family desktop &amp; Aither agent.
-      </p>
+      <p class="lede">{lede}</p>
       <div class="pill-row">
-        <span class="badge badge-gold mono">HEARTH · $0 FREE</span>
+        <span class="badge badge-gold mono">HOMEOS · $0 FREE</span>
         <span class="badge badge-emerald mono">APACHE-2.0 WEIGHTS</span>
-        <span class="badge badge-cyan mono">16:00 UTC DAILY</span>
+        {third_pill}
       </div>
     </div>
 
     <div class="calendar-panel">
       <div class="cal-head mono">
         <span>ADVENT SCHEDULE</span>
-        <span style="color:#E8B24A">25 DOORS · JAN 1 FINALE</span>
+        {cal_right}
       </div>
       <div class="cal-grid">{grid_html}</div>
     </div>
@@ -667,7 +703,27 @@ def optimize_png(path: Path, opaque_rgb: bool = True) -> int:
     return path.stat().st_size
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="Build openAW OG cards and icons.")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--launched",
+        action="store_true",
+        help="Force post-Jan-1 launched Nixmas hub OG card.",
+    )
+    group.add_argument(
+        "--pre-launch",
+        action="store_true",
+        help="Force pre-Jan-1 countdown Nixmas hub OG card.",
+    )
+    args = parser.parse_args(argv)
+    if args.launched:
+        is_launched = True
+    elif args.pre_launch:
+        is_launched = False
+    else:
+        is_launched = datetime.now(timezone.utc) >= LAUNCH_UTC  # noqa: UP017
+
     OG_DIR.mkdir(parents=True, exist_ok=True)
     logo_svg = LOGO_SVG_PATH.read_text(encoding="utf-8").strip()
     days = load_nixmas_days()
@@ -719,7 +775,10 @@ def main() -> None:
             return optimize_png(out_path, opaque_rgb=True)
 
         total_bytes += snap(render_openaw_home_html(logo_svg), PUBLIC_DIR / "og.png")
-        total_bytes += snap(render_nixmas_hub_html(logo_svg), OG_DIR / "nixmas.png")
+        total_bytes += snap(
+            render_nixmas_hub_html(logo_svg, launched=is_launched),
+            OG_DIR / "nixmas.png",
+        )
 
         for day in days:
             n = int(day["day"])

@@ -354,6 +354,21 @@ code {
   border-color: var(--gold-line);
 }
 
+.countdown-card-launch.is-launch-day {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.12) 0%, var(--surface) 60%);
+}
+
+.countdown-card-launch.is-launched {
+  border-color: var(--emerald-line);
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.12) 0%, var(--surface) 60%);
+}
+
+.countdown-card-launch.is-launched .countdown-kicker,
+.countdown-card-launch.is-launched .timer-readout {
+  color: var(--emerald);
+}
+
 .countdown-head {
   display: flex;
   align-items: center;

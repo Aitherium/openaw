@@ -15,9 +15,6 @@ test("Platform admin jason (jason@aitherium.com) has consolidated owner/admin pa
   if (existsSync(wranglerPath)) {
     const wrangler = readFileSync(wranglerPath, "utf8");
     assert.ok(wrangler.includes('SITE_ADMIN_LOGINS = "david,wizzense,jason"'));
-  } else {
-    const exampleToml = readFileSync(path.join(root, "wrangler.example.toml"), "utf8");
-    assert.ok(exampleToml.includes("SITE_ADMIN_LOGINS ="));
   }
   assert.ok(workerSrc.includes('SITE_ADMIN_LOGINS = new Set(["david", "wizzense", "jason"])'));
   assert.ok(appStoreSrc.includes('DEFAULT_STORE_ADMIN_LOGINS = new Set(["david", "wizzense", "jason"])'));

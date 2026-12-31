@@ -1373,7 +1373,8 @@ export async function handlePublicBlogPage(req, env, url, appOrigin, ctx = null)
     } catch {}
   }
   const res = await renderPublicBlogPageUncached(req, env, url, appOrigin);
-  if (edgeCache && req.method === "GET" && res && res.status === 200) {
+  const resCc = res ? String(res.headers.get("cache-control") || "").toLowerCase() : "";
+  if (edgeCache && req.method === "GET" && res && res.status === 200 && !resCc.includes("no-store") && !resCc.includes("private")) {
     try {
       const toCache = res.clone();
       const putPromise = edgeCache.put(cacheReq, toCache);
@@ -1381,6 +1382,14 @@ export async function handlePublicBlogPage(req, env, url, appOrigin, ctx = null)
     } catch {}
   }
   return res;
+}
+
+function safeBlogDecode(raw) {
+  try {
+    return decodeURIComponent(raw || "");
+  } catch {
+    return null;
+  }
 }
 
 async function renderPublicBlogPageUncached(req, env, url, appOrigin) {
@@ -1430,7 +1439,15 @@ async function renderPublicBlogPageUncached(req, env, url, appOrigin) {
 
   // Parse /b/:site[/engineering|/journal|/:postSlug]
   const parts = p.slice(3).split("/").filter(Boolean);
-  const siteSlug = normalizeSiteSlug(decodeURIComponent(parts[0] || ""));
+  const rawSitePart = safeBlogDecode(parts[0] || "");
+  const rawSecondPart = safeBlogDecode(parts[1] || "");
+  if (rawSitePart === null || rawSecondPart === null) {
+    return new Response(
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Invalid URL</title><style>${READER_CSS}</style></head><body><main class="wrap"><h1>Invalid publication URL</h1><p><a href="/b">← Browse openAW Publications</a></p></main></body></html>`,
+      { status: 400, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }
+    );
+  }
+  const siteSlug = normalizeSiteSlug(rawSitePart);
   const siteRow = await getBlogSite(env, siteSlug);
   if (!siteRow) {
     return new Response(
@@ -1439,7 +1456,7 @@ async function renderPublicBlogPageUncached(req, env, url, appOrigin) {
     );
   }
   const site = formatSiteRow(siteRow, origin, false);
-  const second = decodeURIComponent(parts[1] || "").trim().toLowerCase();
+  const second = rawSecondPart.trim().toLowerCase();
 
   // Publication index: /b/:site, /b/:site/engineering, /b/:site/journal
   if (!second || second === "engineering" || second === "journal") {

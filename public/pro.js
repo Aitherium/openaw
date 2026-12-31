@@ -27,6 +27,8 @@
       heroBtn.textContent = "Start openAW Pro — $" + total + suffix + " →";
     }
     if (billMonth && billYear) {
+      billMonth.setAttribute("aria-pressed", billingInterval === "month" ? "true" : "false");
+      billYear.setAttribute("aria-pressed", billingInterval === "year" ? "true" : "false");
       billMonth.style.borderColor = billingInterval === "month" ? "var(--cyan)" : "transparent";
       billMonth.style.color = billingInterval === "month" ? "var(--cyan)" : "var(--muted)";
       billYear.style.borderColor = billingInterval === "year" ? "var(--cyan)" : "transparent";

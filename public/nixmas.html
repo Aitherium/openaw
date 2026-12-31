@@ -26,10 +26,11 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/nixmas.css?v=012a8562">
+<link rel="stylesheet" href="/nixmas.css?v=fa5b9abc">
 <link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
 <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
-<script type="module" src="/nixmas.js?v=c554df75"></script>
+<script type="module" src="/nixmas.js?v=20261231b"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"EventSeries","name":"25 Days of Nixmas · openAW","description":"25 daily open-source drops from Dec 7 to Dec 31, 2026 culminating in Public Beta Access to HomeOS ($0 Free) and the completed 10-Headed Hydra preview for upcoming UprizeOS.","url":"https://www.openaw.org/nixmas","image":"https://www.openaw.org/og/nixmas.png","startDate":"2026-12-07T16:00:00Z","endDate":"2027-01-01T18:00:00Z","eventAttendanceMode":"https://schema.org/OnlineEventAttendanceMode","isAccessibleForFree":true,"organizer":{"@type":"Organization","name":"openAW","url":"https://www.openaw.org/"}}</script>
 <script src="/webmcp.js" defer></script>
 </head>
 <body>
@@ -56,12 +57,12 @@
   <section class="hero" aria-labelledby="nixmas-title">
     <div class="hero-main">
       <div class="eyebrow-row">
-        <span class="eyebrow">DEC 7 – DEC 31, 2026 · LAUNCH JAN 1, 2027</span>
+        <span id="hero-eyebrow" class="eyebrow">DEC 7 – DEC 31, 2026 · NIXMAS FINALE · HOMEOS BETA ACCESS</span>
         <span id="preview-badge" class="pill pill-warn" hidden></span>
       </div>
       <h1 id="nixmas-title">25 Days of Nixmas</h1>
-      <p class="hero-lede">
-        25 daily drops across <strong>AitherZeal 35B v2</strong>, <code>awnix</code>, and <code>awzeal</code> — counting down to the Jan 1 launch of <strong>HomeOS ($0 Free)</strong>.
+      <p id="hero-lede" class="hero-lede">
+        25 daily drops closing with <strong>HomeOS ($0 Free) — Public Beta Access</strong> + the completed <strong>10-Headed Hydra</strong> business stack preview for upcoming <strong>UprizeOS</strong> (not yet released).
       </p>
 
       <div class="progress-block" aria-label="Advent unlock progress">
@@ -75,30 +76,30 @@
       </div>
 
       <div class="hero-actions">
-        <a class="btn btn-primary" href="#launch-trailer">▶ Watch 60s Trailer</a>
-        <a class="btn btn-emerald" href="#aitherzeal-drop">AitherZeal 35B v2</a>
-        <a class="btn" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Subscribe (.ics)</a>
-        <a class="btn" href="#jan1-launch">Jan 1 Launch</a>
+        <a id="launch-hero-cta" class="btn btn-primary" href="https://home.aitherium.com">Enter HomeOS Beta Access →</a>
+        <a class="btn btn-emerald" href="#hydra-finale">10-Headed Hydra (UprizeOS Preview)</a>
+        <a class="btn" href="#beta-feedback">Report Beta Issue</a>
+        <a class="btn" href="#launch-trailer">▶ Watch 60s Trailer</a>
       </div>
     </div>
 
     <aside class="countdown-stack" aria-label="Live Countdowns">
       <div class="countdown-card">
         <div class="countdown-head">
-          <span class="countdown-kicker">NEXT DOOR UNLOCKS</span>
-          <span id="next-unlock-date" class="mono muted">Dec 7 · 16:00 UTC</span>
+          <span id="next-unlock-kicker" class="countdown-kicker">NEXT DOOR UNLOCKS</span>
+          <span id="next-unlock-date" class="mono muted">16:00 UTC daily</span>
         </div>
         <div id="next-unlock-timer" class="timer-readout mono" aria-live="off">--d : --h : --m : --s</div>
         <div id="next-unlock-sub" class="countdown-sub">Server-gated at 16:00 UTC daily</div>
       </div>
 
-      <div class="countdown-card countdown-card-launch">
+      <div id="launch-card" class="countdown-card countdown-card-launch">
         <div class="countdown-head">
-          <span class="countdown-kicker">JAN 1 OFFICIAL LAUNCH</span>
-          <span class="mono muted">Jan 1, 2027 · 16:00 UTC</span>
+          <span id="launch-kicker" class="countdown-kicker">JAN 1 BETA RELEASE</span>
+          <span id="launch-date" class="mono muted">Jan 1, 2027 · 16:00 UTC</span>
         </div>
         <div id="launch-timer" class="timer-readout mono" aria-live="off">--d : --h : --m : --s</div>
-        <div class="countdown-sub">HomeOS ($0 Free) · Base Desktop, Family Apps &amp; Local Agent</div>
+        <div id="launch-sub" class="countdown-sub">HomeOS ($0 Free) Beta Access · + 10-Headed Hydra Preview (UprizeOS coming soon)</div>
       </div>
     </aside>
   </section>
@@ -321,73 +322,102 @@
   <section id="jan1-launch" class="launch-section" aria-labelledby="launch-heading">
     <div class="section-head">
       <div>
-        <p class="eyebrow">JANUARY 1, 2027 · OFFICIAL LAUNCH</p>
-        <h2 id="launch-heading">HomeOS ($0 Free Base Desktop) — Local-First Family Apps &amp; Agent</h2>
-        <p class="lede" style="margin-top:6px;font-size:14px">Open-source base desktop is $0 Free forever via <code>awnix</code>. Optional <strong>HomeOS Personal Living OS / Aither Hearth</strong> pack ($19 one-time in <a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop</a>, or included in <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass $20/mo</a>) adds multi-agent learning, managed connectors &amp; lifetime updates.</p>
-        <p class="section-sub">One focused release: a safe, local-first base desktop built for families, with household apps, everyday tools, and your own private Aither agent.</p>
+        <p id="launch-section-eyebrow" class="eyebrow">JANUARY 1, 2027 · NIXMAS FINALE · PUBLIC BETA ACCESS</p>
+        <h2 id="launch-heading">HomeOS ($0 Free) Beta Access — Free Base Desktop, Family Apps &amp; Local Agent</h2>
+        <p class="lede" style="margin-top:6px;font-size:14px">Public Beta Access to HomeOS Base Desktop is $0 Free forever via <code>awnix</code>. Optional managed packs and cloud passes are offered separately by Aitherium via <a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop ↗</a> and <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a>.</p>
+        <p class="section-sub">Closing 25 Days of Nixmas with Public Beta Access to HomeOS ($0 Free) — local-first desktop, openAW + a30.sh unified search, Aither Android v1.9.48, Headscale mesh, and built-in beta issue reporting.</p>
       </div>
-      <a class="btn" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Add Launch to Calendar (.ics)</a>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a id="launch-section-cta" class="btn btn-primary" href="https://home.aitherium.com">Enter HomeOS Beta →</a>
+        <a class="btn" href="/api/nixmas/calendar.ics" download="25-days-of-nixmas-2026.ics">Add Launch to Calendar (.ics)</a>
+      </div>
     </div>
 
     <div class="launch-grid">
       <article class="launch-card launch-card-free">
         <div class="launch-card-head">
-          <span class="pill pill-emerald">FREE · BASE DESKTOP</span>
+          <span class="pill pill-emerald">FREE · BETA ACCESS</span>
           <span class="launch-price mono">$0</span>
         </div>
-        <h3>HomeOS Base Desktop</h3>
+        <h3>HomeOS Base Desktop (Beta Access)</h3>
         <p class="launch-desc">
           Built on immutable <code>awnix</code> Linux and our local <code>awzeal</code> engine so your family computer stays fast, private, and self-healing — zero telemetry tax, zero cloud lock-in.
         </p>
         <ul class="launch-list">
           <li>Immutable <code>awnix</code> desktop ISO &amp; 1-line Windows WSL2 install</li>
-          <li>Cosign-verified updates with automatic <code>greenboot</code> rollback</li>
+          <li>Unified <code>openAW</code> + <code>a30.sh</code> web &amp; system search (the open Perplexity killer)</li>
+          <li><strong>Aither Android v1.9.48</strong> + modular packs &amp; encrypted Headscale/Tailscale mesh</li>
           <li><strong>AitherZeal 35B v2</strong> &amp; <strong>AitherBits 4B v2</strong> open weights (Apache-2.0)</li>
-          <li><code>awzeal</code> local C/CUDA, WebGPU &amp; 31 KB WASM runtime</li>
           <li><strong>Aionyn</strong> passkey accounts, household boundaries &amp; encrypted local vault</li>
         </ul>
       </article>
 
-      <article class="launch-card launch-card-paid">
+      <article id="hydra-finale" class="launch-card launch-card-paid">
         <div class="launch-card-head">
-          <span class="pill pill-gold">INCLUDED · BUILT FOR HOME</span>
-          <span class="launch-price mono">Family Ready</span>
+          <span class="pill pill-gold">10-HEADED HYDRA · UPRIZEOS NOT YET RELEASED</span>
+          <span class="launch-price mono">Preview</span>
         </div>
-        <h3>Family Apps, Tools &amp; Local Agent</h3>
+        <h3>The Well Series Completes the 10-Headed Hydra (UprizeOS Preview)</h3>
         <p class="launch-desc">
-          Everything a household actually uses every day — private by default, local on your machine, and backed by parent-controlled approvals.
+          Our final Nixmas business-stack gift completes all 10 heads of the OccupySaaS Hydra ahead of upcoming <strong>UprizeOS</strong> (not yet released — preview containers are not for production).
         </p>
         <div class="sku-list" id="launch-sku-list">
           <div class="sku-row">
             <div>
-              <strong>HomeOS Family Hub</strong>
-              <span>Shared family calendar, household inbox, reminders, tasks &amp; home devices</span>
+              <strong><a href="https://github.com/occupysaas/datawell/releases" target="_blank" rel="noopener noreferrer" style="color:inherit;">1) Datawell ↗</a></strong>
+              <span>Databricks 1:1 — <code>ghcr.io/occupysaas/datawell:sha256-83853b7e...</code></span>
             </div>
-            <span class="mono sku-price">Included</span>
+            <span class="mono sku-price">Preview</span>
           </div>
           <div class="sku-row">
             <div>
-              <strong>Classroom &amp; Safe Learning</strong>
-              <span>Built-in AI tutor with child-safe lockdown boundaries</span>
+              <strong><a href="https://github.com/occupysaas/whisperwell/releases" target="_blank" rel="noopener noreferrer" style="color:inherit;">2) Whisperwell ↗</a></strong>
+              <span>Slack / Zulip fork — <code>ghcr.io/occupysaas/whisperwell:sha256-d2778b9c...</code></span>
             </div>
-            <span class="mono sku-price">Included</span>
+            <span class="mono sku-price">Preview</span>
           </div>
           <div class="sku-row">
             <div>
-              <strong>Local Aither Agent</strong>
-              <span>Your household AI companion that remembers, reminds &amp; helps locally</span>
+              <strong><a href="https://github.com/occupysaas/greetwell/releases" target="_blank" rel="noopener noreferrer" style="color:inherit;">3) Greetwell ↗</a></strong>
+              <span>Intercom replacement — <code>ghcr.io/occupysaas/greetwell:sha256-af0ddf0f...</code></span>
             </div>
-            <span class="mono sku-price">Included</span>
+            <span class="mono sku-price">Preview</span>
           </div>
           <div class="sku-row">
             <div>
-              <strong>Approvals &amp; Signed Receipts</strong>
-              <span>Asks before sending mail or editing calendars, with verifiable local logs</span>
+              <strong><a href="https://github.com/occupysaas/signxline/releases" target="_blank" rel="noopener noreferrer" style="color:inherit;">Bonus: SignXLine (2nd Preview) ↗</a></strong>
+              <span>DocuSign replacement — <code>ghcr.io/occupysaas/signxline:sha256-9d7d027a...</code></span>
             </div>
-            <span class="mono sku-price">Included</span>
+            <span class="mono sku-price">2nd Preview</span>
           </div>
         </div>
       </article>
+    </div>
+
+    <div id="beta-feedback" class="special-day-banner" style="margin-top:20px;align-items:flex-start;" role="region" aria-label="HomeOS Beta Issue Reporter">
+      <div class="special-day-main" style="flex:1;min-width:260px;">
+        <div class="eyebrow-row">
+          <span class="pill pill-emerald">PUBLIC BETA ACCESS · BUILT-IN ISSUE REPORTER</span>
+          <span class="mono muted special-day-subtag">Direct sovereign triage + GitHub fallback</span>
+        </div>
+        <h3 class="special-day-title">Submit a HomeOS Beta Issue</h3>
+        <p class="special-day-desc">
+          Found a bug, missing driver, mesh pairing hitch, or UI rough edge? Submit it straight from here — you get a live tracking reference immediately.
+        </p>
+        <form id="nixmas-beta-issue-form" style="margin-top:12px;display:grid;gap:8px;max-width:560px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input id="beta-issue-surface" type="text" value="HomeOS Beta" placeholder="Surface (HomeOS, Android, a30.sh)" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:#07080B;color:#EDEFF5;font-size:13px;">
+            <input id="beta-issue-email" type="email" placeholder="Reply email (optional)" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:#07080B;color:#EDEFF5;font-size:13px;">
+          </div>
+          <input id="beta-issue-title" type="text" required maxlength="140" placeholder="Short issue summary *" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:#07080B;color:#EDEFF5;font-size:13px;">
+          <textarea id="beta-issue-desc" rows="2" required placeholder="What happened vs. what you expected *" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:#07080B;color:#EDEFF5;font-size:13px;"></textarea>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary" id="beta-issue-submit">Submit Beta Issue</button>
+            <a class="btn" href="https://github.com/Aitherium/AitherOS/issues/new" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a>
+            <span id="beta-issue-status" class="mono" style="font-size:12px;color:#70DDB1;"></span>
+          </div>
+        </form>
+      </div>
     </div>
   </section>
 </main>
@@ -395,12 +425,14 @@
 <footer style="max-width:1120px;margin:0 auto 28px;padding:16px 20px;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-wrap:wrap;gap:10px 18px;font-size:12px;color:rgba(255,255,255,.55);">
   <span>openAW · 25 Days of Nixmas</span>
   <a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">AitherShop ↗</a>
-  <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">Aither Pass ($20/mo) ↗</a>
+  <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">Aither Pass ↗</a>
   <a href="https://aitherium.com/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">Aitherium ↗</a>
   <a href="https://aitherium.com/os/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">Self-hosted AitherOS ↗</a>
   <a href="https://aitherium.io/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">AitherOS (aitherium.io) ↗</a>
   <a href="https://aitherium.org/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">Foundation (aitherium.org) ↗</a>
   <a href="https://oss.aitherium.org/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">OSS Bricks ↗</a>
+  <a href="https://a30.sh/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">a30.sh ↗</a>
+  <a href="https://eusyra.com/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">Eusyra ↗</a>
   <a href="https://docs.aitherium.com/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">Aitherium Docs ↗</a>
   <a href="https://developer.aitherium.com/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">Aitherium Developers ↗</a>
 </footer>

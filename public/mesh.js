@@ -3,10 +3,43 @@
     String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   let capabilities = [];
+  let planes = [];
+  let nextSuggestedCidr = "100.65.0.0/16";
+  let trusts = [];
+  let defaultTrustPorts = ["22", "5900", "8199", "9443", "9449", "47984-48010"];
   let devices = [];
   let grants = [];
   let lastAclText = "";
+  let activeBundleTrustId = "";
+  let lastTrustBundle = null;
   let toastTimer = null;
+
+  function makeEl(tag, opts = {}, children = []) {
+    const node = document.createElement(tag);
+    if (opts.className) node.className = opts.className;
+    if (opts.text !== undefined) node.textContent = String(opts.text);
+    if (opts.type) node.type = opts.type;
+    if (opts.value !== undefined) node.value = String(opts.value);
+    if (opts.attrs) {
+      for (const [k, v] of Object.entries(opts.attrs)) {
+        if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+      }
+    }
+    for (const child of children) {
+      if (child === null || child === undefined) continue;
+      node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+    }
+    return node;
+  }
+
+  function isValidHttpsUrl(raw) {
+    try {
+      const u = new URL(String(raw || "").trim());
+      return u.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }
 
   function showToast(msg) {
     const el = document.getElementById("toast");
@@ -77,6 +110,341 @@
   }
 
   // ── Mode A: Owner Mesh RBAC Console (/mesh) ──
+  function renderPlanes() {
+    const listEl = document.getElementById("planes-list");
+    const nextEl = document.getElementById("plane-next-cidr");
+    const cidrInput = document.getElementById("plane-cidr");
+    if (nextEl) nextEl.textContent = nextSuggestedCidr || "none";
+    if (cidrInput) {
+      cidrInput.placeholder = nextSuggestedCidr ? `auto (next: ${nextSuggestedCidr})` : "auto";
+    }
+    renderTrustPlaneSelects();
+    if (!listEl) return;
+
+    if (!planes.length) {
+      listEl.replaceChildren(
+        makeEl("p", {
+          className: "muted",
+          text: "No mesh control planes registered yet. Register your first plane above or bootstrap Headscale on the right."
+        })
+      );
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const p of planes) {
+      const editBtn = makeEl("button", {
+        type: "button",
+        className: "btn btn-sec btn-sm",
+        text: "Edit",
+        attrs: { "data-edit-plane": p.id }
+      });
+      editBtn.addEventListener("click", () => {
+        const form = document.getElementById("plane-form");
+        if (!form) return;
+        form.elements.name.value = p.name || "";
+        form.elements.role.value = p.role || "sovereign";
+        form.elements.server_url.value = p.server_url || "";
+        form.elements.dns_domain.value = p.dns_domain || "";
+        form.elements.cidr.value = p.cidr || "";
+        setStatus("plane-status", `Editing ${p.name} — submit to save updates`);
+        form.elements.server_url.focus();
+      });
+
+      const delBtn = makeEl("button", {
+        type: "button",
+        className: "btn btn-danger btn-sm",
+        text: "Archive",
+        attrs: { "data-delete-plane": p.id }
+      });
+      delBtn.addEventListener("click", async () => {
+        delBtn.disabled = true;
+        const { ok, data } = await apiJson(`/api/mesh/planes/${encodeURIComponent(p.id)}`, { method: "DELETE" });
+        if (!ok) {
+          delBtn.disabled = false;
+          showToast(data?.error?.message || "Failed to archive control plane");
+          return;
+        }
+        showToast("Control plane archived (linked trusts fail-closed kill-switched)");
+        await refreshAll();
+      });
+
+      const row = makeEl("div", { className: "plane-row", attrs: { "data-plane-row": p.id } }, [
+        makeEl("div", { className: "plane-row-main" }, [
+          makeEl("div", { className: "plane-title-line" }, [
+            makeEl("span", { className: "device-name", text: p.name }),
+            makeEl("span", { className: "badge is-role", text: p.role || "sovereign" }),
+            makeEl("span", { className: "badge", text: p.status || "active" })
+          ]),
+          makeEl("div", {
+            className: "device-meta",
+            text: `${p.id} · ${p.cidr} · ${p.dns_domain}`
+          }),
+          makeEl("div", { className: "device-hw", text: p.server_url })
+        ]),
+        makeEl("div", { className: "plane-actions" }, [editBtn, delBtn])
+      ]);
+      frag.appendChild(row);
+    }
+    listEl.replaceChildren(frag);
+  }
+
+  function renderTrustPlaneSelects() {
+    const srcSel = document.getElementById("trust-source-plane");
+    const dstSel = document.getElementById("trust-target-plane");
+    if (!srcSel || !dstSel) return;
+
+    const prevSrc = srcSel.value;
+    const prevDst = dstSel.value;
+
+    const fillSelect = (sel, emptyText) => {
+      const frag = document.createDocumentFragment();
+      if (!planes.length) {
+        frag.appendChild(makeEl("option", { value: "", text: emptyText }));
+      } else {
+        frag.appendChild(makeEl("option", { value: "", text: "Select a control plane…" }));
+        for (const p of planes) {
+          frag.appendChild(
+            makeEl("option", {
+              value: p.id,
+              text: `${p.name} (${p.cidr} · ${p.dns_domain})`
+            })
+          );
+        }
+      }
+      sel.replaceChildren(frag);
+    };
+
+    fillSelect(srcSel, "Register at least two planes above…");
+    fillSelect(dstSel, "Register at least two planes above…");
+
+    const ids = new Set(planes.map((p) => p.id));
+    if (prevSrc && ids.has(prevSrc)) {
+      srcSel.value = prevSrc;
+    } else if (planes.length >= 1) {
+      srcSel.value = planes[0].id;
+    }
+    if (prevDst && ids.has(prevDst)) {
+      dstSel.value = prevDst;
+    } else if (planes.length >= 2) {
+      dstSel.value = planes[1].id;
+    }
+  }
+
+  function openTrustBundleDrawer(trust, bundle, scroll = true) {
+    const drawer = document.getElementById("trust-bundle-drawer");
+    const sub = document.getElementById("trust-bundle-sub");
+    const nftOut = document.getElementById("trust-nft-out");
+    const dnsOut = document.getElementById("trust-dns-out");
+    if (!drawer || !nftOut || !dnsOut || !bundle) return;
+
+    activeBundleTrustId = trust?.id || bundle.trust_id || "";
+    lastTrustBundle = bundle;
+
+    const isKilled = Boolean(bundle.killswitch_active || trust?.killswitch_active);
+    const srcCidr = bundle.source_plane?.cidr || bundle.cidr_check?.source_cidr || "";
+    const dstCidr = bundle.target_plane?.cidr || bundle.cidr_check?.target_cidr || "";
+    const stateLabel = isKilled ? "KILLED (ALL CROSS-PLANE TRAFFIC DROPPED)" : "ACTIVE (ONE-WAY FORWARD ONLY)";
+    if (sub) {
+      sub.textContent = `${trust?.label || bundle.label || activeBundleTrustId} (${activeBundleTrustId}) · ${srcCidr} → ${dstCidr} · ${stateLabel}`;
+    }
+
+    nftOut.textContent = String(bundle.nftables || "");
+    const dnsLines = [
+      String(bundle.split_dns?.snippet || ""),
+      "",
+      "# Customer / Operator Kill-Switch Commands",
+      `# Engage kill-switch (drop all cross-plane traffic):`,
+      bundle.killswitch?.scoped_command_off || bundle.killswitch?.command_off || "awnix-mesh-trust off",
+      `# Restore one-way trust:`,
+      bundle.killswitch?.command_on || "awnix-mesh-trust on",
+      `# Check live status:`,
+      bundle.killswitch?.command_status || "awnix-mesh-trust status"
+    ];
+    dnsOut.textContent = dnsLines.join("\n");
+    drawer.hidden = false;
+    if (scroll) drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function renderA2aTrustSelect() {
+    const sel = document.getElementById("a2a-trust-select");
+    const manual = document.getElementById("a2a-trust-manual");
+    if (!sel) return;
+
+    const prevVal = sel.value;
+    const frag = document.createDocumentFragment();
+    frag.appendChild(makeEl("option", { value: "", text: "None (No trust kill-switch binding)" }));
+
+    const activeTrusts = trusts.filter((t) => !t.killswitch_active && t.status === "active");
+    const inactiveTrusts = trusts.filter((t) => t.killswitch_active || t.status !== "active");
+
+    for (const t of activeTrusts) {
+      frag.appendChild(
+        makeEl("option", {
+          value: t.id,
+          text: `${t.label} (${t.id} · ACTIVE)`
+        })
+      );
+    }
+
+    if (inactiveTrusts.length) {
+      const grp = makeEl("optgroup", { attrs: { label: "Inactive / Killed Trusts" } });
+      for (const t of inactiveTrusts) {
+        const tag = t.killswitch_active ? "KILLED" : String(t.status || "inactive").toUpperCase();
+        grp.appendChild(
+          makeEl("option", {
+            value: t.id,
+            text: `${t.label} (${t.id} · ${tag})`
+          })
+        );
+      }
+      frag.appendChild(grp);
+    }
+
+    frag.appendChild(makeEl("option", { value: "__manual__", text: "Manual Trust ID override…" }));
+    sel.replaceChildren(frag);
+
+    const validValues = new Set(["", "__manual__", ...trusts.map((t) => t.id)]);
+    sel.value = validValues.has(prevVal) ? prevVal : "";
+    if (manual) {
+      manual.hidden = sel.value !== "__manual__";
+      if (manual.hidden) manual.value = "";
+    }
+  }
+
+  function renderTrusts() {
+    const el = document.getElementById("trusts-list");
+    renderA2aTrustSelect();
+    if (!el) return;
+
+    if (!trusts.length) {
+      el.replaceChildren(
+        makeEl("p", {
+          className: "muted",
+          text: "No one-way trusts configured yet. Register two non-overlapping planes above and create a trust."
+        })
+      );
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const t of trusts) {
+      const isKilled = Boolean(t.killswitch_active);
+      const isExpired = !isKilled && t.status === "expired";
+      const stateKey = isKilled ? "killed" : isExpired ? "expired" : "active";
+      const stateText = isKilled ? "KILLED" : isExpired ? "EXPIRED" : "ACTIVE";
+      const badgeClass = isKilled ? "badge is-killed" : isExpired ? "badge is-revoked" : "badge is-active";
+
+      const srcLabel = t.source_plane ? `${t.source_plane.name} (${t.source_plane.cidr})` : t.source_plane_id;
+      const dstLabel = t.target_plane ? `${t.target_plane.name} (${t.target_plane.cidr})` : t.target_plane_id;
+
+      const pillsWrap = makeEl("div", { className: "grant-pills" }, [
+        makeEl("span", { className: "meta-pill", text: "one-way fail-closed" }),
+        makeEl("span", { className: "meta-pill", text: `ports: ${(t.allowed_ports || []).join(", ") || "none"}` })
+      ]);
+      if (t.expires_at) {
+        pillsWrap.appendChild(makeEl("span", { className: "meta-pill", text: `expires: ${t.expires_at}` }));
+      }
+
+      const ksBtn = makeEl("button", {
+        type: "button",
+        className: isKilled ? "btn btn-sm btn-killswitch-release" : "btn btn-sm btn-killswitch-engage",
+        text: isKilled ? "Release Kill-Switch (Restore)" : "Engage Kill-Switch",
+        attrs: {
+          "data-killswitch-trust": t.id,
+          "data-killswitch-active": isKilled ? "1" : "0"
+        }
+      });
+      ksBtn.addEventListener("click", async () => {
+        ksBtn.disabled = true;
+        const { ok, data } = await apiJson(`/api/mesh/trusts/${encodeURIComponent(t.id)}/killswitch`, {
+          method: "POST",
+          body: JSON.stringify({ active: !isKilled })
+        });
+        if (!ok) {
+          ksBtn.disabled = false;
+          showToast(data?.error?.message || "Failed to toggle kill-switch");
+          return;
+        }
+        const nowKilled = Boolean(data.killswitch_active);
+        showToast(
+          nowKilled
+            ? "Kill-switch ENGAGED — cross-plane traffic blocked"
+            : "Kill-switch RELEASED — one-way trust restored"
+        );
+        const drawer = document.getElementById("trust-bundle-drawer");
+        if (drawer && !drawer.hidden && activeBundleTrustId === t.id && data.bundle) {
+          openTrustBundleDrawer(data.trust || t, data.bundle, false);
+        }
+        await refreshAll();
+      });
+
+      const bundleBtn = makeEl("button", {
+        type: "button",
+        className: "btn btn-sec btn-sm",
+        text: "View Bundle",
+        attrs: { "data-bundle-trust": t.id }
+      });
+      bundleBtn.addEventListener("click", async () => {
+        const { ok, data } = await apiJson(`/api/mesh/trusts/${encodeURIComponent(t.id)}/bundle`);
+        if (!ok) {
+          showToast(data?.error?.message || "Failed to compile trust bundle");
+          return;
+        }
+        openTrustBundleDrawer(data.trust, data.bundle, true);
+      });
+
+      const delBtn = makeEl("button", {
+        type: "button",
+        className: "btn btn-ghost btn-sm",
+        text: "Delete",
+        attrs: { "data-delete-trust": t.id }
+      });
+      delBtn.addEventListener("click", async () => {
+        delBtn.disabled = true;
+        const { ok, data } = await apiJson(`/api/mesh/trusts/${encodeURIComponent(t.id)}`, { method: "DELETE" });
+        if (!ok) {
+          delBtn.disabled = false;
+          showToast(data?.error?.message || "Failed to delete trust");
+          return;
+        }
+        if (activeBundleTrustId === t.id) {
+          const drawer = document.getElementById("trust-bundle-drawer");
+          if (drawer) drawer.hidden = true;
+          activeBundleTrustId = "";
+          lastTrustBundle = null;
+        }
+        showToast("Trust deleted");
+        await refreshAll();
+      });
+
+      const card = makeEl(
+        "article",
+        {
+          className: isKilled ? "trust-card is-killed" : "trust-card",
+          attrs: {
+            "data-trust-card": t.id,
+            "data-trust-state": stateKey
+          }
+        },
+        [
+          makeEl("div", { className: "grant-head" }, [
+            makeEl("div", {}, [
+              makeEl("div", { className: "grant-title", text: t.label }),
+              makeEl("div", { className: "device-meta", text: t.id })
+            ]),
+            makeEl("span", { className: badgeClass, text: stateText, attrs: { "data-trust-badge": stateKey } })
+          ]),
+          makeEl("div", { className: "trust-route", text: `${srcLabel} → ${dstLabel}` }),
+          pillsWrap,
+          makeEl("div", { className: "grant-actions" }, [ksBtn, bundleBtn, delBtn])
+        ]
+      );
+      frag.appendChild(card);
+    }
+    el.replaceChildren(frag);
+  }
+
   function renderCapChecks() {
     const el = document.getElementById("grant-cap-checks");
     if (!el) return;
@@ -238,7 +606,9 @@
           showToast(data?.error?.message || "Failed to mint share link");
           return;
         }
-        const out = el.querySelector(`[data-share-out="${id}"]`);
+        const out = Array.from(el.querySelectorAll("[data-share-out]")).find(
+          (node) => node.getAttribute("data-share-out") === id
+        );
         if (out) {
           out.innerHTML = `<strong>Share link (shown once):</strong> <a href="${esc(data.share_url)}" target="_blank" rel="noopener noreferrer">${esc(data.share_url)}</a>`;
           out.hidden = false;
@@ -271,6 +641,9 @@
     const { ok, data } = await apiJson("/api/mesh/config");
     if (!ok) return false;
     capabilities = data.capabilities || [];
+    if (Array.isArray(data.default_trust_ports) && data.default_trust_ports.length) {
+      defaultTrustPorts = data.default_trust_ports;
+    }
     renderCapChecks();
     document.getElementById("st-bridge").textContent = data.headscale_bridge_mode || "policy_compiler";
     const banner = document.getElementById("auth-banner");
@@ -281,6 +654,10 @@
         authBtn.textContent = `@${data.summary.login}`;
         authBtn.href = "/";
       }
+      const stPlanes = document.getElementById("st-planes");
+      const stTrusts = document.getElementById("st-trusts");
+      if (stPlanes) stPlanes.textContent = String(data.summary.planes || 0);
+      if (stTrusts) stTrusts.textContent = String(data.summary.trusts || 0);
       document.getElementById("st-devices").textContent = String(data.summary.devices || 0);
       document.getElementById("st-grants").textContent = String(data.summary.active_grants || 0);
       document.getElementById("st-shares").textContent = String(data.summary.active_shares || 0);
@@ -290,15 +667,260 @@
     return false;
   }
 
+  let a2aAgents = [];
+
+  function renderA2aAgents() {
+    const el = document.getElementById("a2a-agents-list");
+    if (!el) return;
+    if (!a2aAgents.length) {
+      el.innerHTML = `<p class="muted">No A2A Agent Cards registered yet.</p>`;
+      return;
+    }
+    el.innerHTML = a2aAgents
+      .map((a) => {
+        const skills = (a.skills || []).map((s) => `<span class="cap-chip">${esc(s.name || s.id)}</span>`).join("");
+        const peers = (a.allowed_logins || []).length ? ` · peers: ${esc(a.allowed_logins.join(", "))}` : "";
+        return `<article class="grant-card">
+          <div class="grant-head">
+            <div>
+              <strong>${esc(a.name)}</strong>
+              <div class="mono-muted">@${esc(a.owner_login)}/${esc(a.slug)} · ${esc(a.visibility)}${a.trust_id ? ` · ${esc(a.trust_id)}` : ""}${peers}</div>
+            </div>
+            <span class="badge">${esc(a.status)}</span>
+          </div>
+          ${a.description ? `<p class="panel-sub" style="margin:6px 0">${esc(a.description)}</p>` : ""}
+          <div class="cap-list" style="margin:8px 0">${skills || `<span class="cap-chip">general</span>`}</div>
+          <div class="grant-actions">
+            <a class="btn btn-sec btn-sm" href="${esc(a.card_url)}" target="_blank" rel="noopener">Agent Card JSON</a>
+            <button type="button" class="btn btn-ghost btn-sm" data-copy-card="${esc(a.card_url)}">Copy Card URL</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-archive-a2a="${esc(a.id)}">Archive</button>
+          </div>
+        </article>`;
+      })
+      .join("");
+    el.querySelectorAll("[data-copy-card]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        navigator.clipboard?.writeText(btn.getAttribute("data-copy-card") || "").then(() => showToast("Agent Card URL copied"));
+      });
+    });
+    el.querySelectorAll("[data-archive-a2a]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-archive-a2a");
+        const { ok } = await apiJson(`/api/mesh/a2a/agents/${encodeURIComponent(id)}`, { method: "DELETE" });
+        if (ok) {
+          showToast("A2A Agent Card archived");
+          await refreshAll();
+        }
+      });
+    });
+  }
+
   async function refreshAll() {
     const signedIn = await loadConfig();
     if (!signedIn) return;
-    const [devRes, grtRes] = await Promise.all([apiJson("/api/mesh/devices"), apiJson("/api/mesh/grants")]);
+    const [planesRes, trustsRes, devRes, grtRes, a2aRes] = await Promise.all([
+      apiJson("/api/mesh/planes"),
+      apiJson("/api/mesh/trusts"),
+      apiJson("/api/mesh/devices"),
+      apiJson("/api/mesh/grants"),
+      apiJson("/api/mesh/a2a/agents")
+    ]);
+    if (planesRes.ok) {
+      planes = planesRes.data.planes || [];
+      if (planesRes.data.next_suggested_cidr) {
+        nextSuggestedCidr = planesRes.data.next_suggested_cidr;
+      }
+    }
+    if (trustsRes.ok) trusts = trustsRes.data.trusts || [];
     if (devRes.ok) devices = devRes.data.devices || [];
     if (grtRes.ok) grants = grtRes.data.grants || [];
+    if (a2aRes.ok) a2aAgents = a2aRes.data.agents || [];
+    renderPlanes();
+    renderTrusts();
     renderDevices();
     renderGrants();
+    renderA2aAgents();
   }
+
+  document.querySelectorAll("[data-copy-cmd]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cmd = btn.getAttribute("data-copy-cmd") || "";
+      if (!cmd) return;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(cmd).then(
+          () => showToast("Command copied to clipboard"),
+          () => showToast("Clipboard unavailable — copy from code block")
+        );
+      } else {
+        showToast("Clipboard unavailable — copy from code block");
+      }
+    });
+  });
+
+  document.getElementById("btn-plane-use-suggested")?.addEventListener("click", () => {
+    const cidrInput = document.getElementById("plane-cidr");
+    if (!cidrInput || !nextSuggestedCidr) return;
+    cidrInput.value = nextSuggestedCidr;
+    showToast(`Filled suggested CIDR ${nextSuggestedCidr}`);
+  });
+
+  document.getElementById("plane-form")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    const fd = new FormData(form);
+    const serverUrl = String(fd.get("server_url") || "").trim();
+    if (!isValidHttpsUrl(serverUrl)) {
+      setStatus("plane-status", "Server URL must be a valid https:// URL", true);
+      return;
+    }
+    const payload = {
+      name: String(fd.get("name") || "").trim(),
+      role: String(fd.get("role") || "sovereign").trim(),
+      server_url: serverUrl,
+      dns_domain: String(fd.get("dns_domain") || "").trim(),
+      cidr: String(fd.get("cidr") || "").trim() || "auto"
+    };
+    setStatus("plane-status", "Registering control plane…");
+    const { ok, data } = await apiJson("/api/mesh/planes", { method: "POST", body: JSON.stringify(payload) });
+    if (!ok) {
+      setStatus("plane-status", data?.error?.message || "Failed to register control plane", true);
+      return;
+    }
+    const verb = data.updated ? "Updated" : "Registered";
+    setStatus("plane-status", `${verb} ${data.plane.name} (${data.plane.cidr})`);
+    showToast(`${verb} plane ${data.plane.name}`);
+    form.reset();
+    await refreshAll();
+  });
+
+  document.querySelectorAll("[data-port-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const portsInput = document.getElementById("trust-allowed-ports");
+      const preset = btn.getAttribute("data-port-preset") || "";
+      if (!portsInput || !preset) return;
+      portsInput.value = preset;
+      showToast(`Applied port scope: ${preset}`);
+    });
+  });
+
+  document.getElementById("trust-form")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    const fd = new FormData(form);
+    const sourcePlaneId = String(fd.get("source_plane_id") || "").trim();
+    const targetPlaneId = String(fd.get("target_plane_id") || "").trim();
+    if (!sourcePlaneId || !targetPlaneId) {
+      setStatus("trust-status", "Select both source and target control planes", true);
+      return;
+    }
+    if (sourcePlaneId === targetPlaneId) {
+      setStatus("trust-status", "Source and target planes must be distinct", true);
+      return;
+    }
+    const allowedPorts = String(fd.get("allowed_ports") || "")
+      .split(/[\s,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!allowedPorts.length) {
+      setStatus("trust-status", "Provide at least one allowed port or range", true);
+      return;
+    }
+    const expRaw = String(fd.get("expires_in_hours") || "").trim();
+    const payload = {
+      source_plane_id: sourcePlaneId,
+      target_plane_id: targetPlaneId,
+      direction: "one_way",
+      label: String(fd.get("label") || "").trim() || undefined,
+      allowed_ports: allowedPorts,
+      expires_in_hours: expRaw ? Number(expRaw) : undefined
+    };
+    setStatus("trust-status", "Compiling fail-closed trust bundle…");
+    const { ok, data } = await apiJson("/api/mesh/trusts", { method: "POST", body: JSON.stringify(payload) });
+    if (!ok) {
+      setStatus("trust-status", data?.error?.message || "Failed to create trust", true);
+      return;
+    }
+    setStatus("trust-status", `Created ${data.trust.id} (${data.trust.label})`);
+    showToast(`Trust ${data.trust.id} active`);
+    form.elements.label.value = "";
+    form.elements.expires_in_hours.value = "";
+    form.elements.allowed_ports.value = defaultTrustPorts.join(", ");
+    if (data.bundle) openTrustBundleDrawer(data.trust, data.bundle, true);
+    await refreshAll();
+  });
+
+  document.getElementById("btn-refresh-planes")?.addEventListener("click", refreshAll);
+  document.getElementById("btn-refresh-trusts")?.addEventListener("click", refreshAll);
+  document.getElementById("btn-close-trust-bundle")?.addEventListener("click", () => {
+    const d = document.getElementById("trust-bundle-drawer");
+    if (d) d.hidden = true;
+    activeBundleTrustId = "";
+  });
+  document.getElementById("btn-copy-trust-nft")?.addEventListener("click", () => {
+    if (!lastTrustBundle?.nftables) return;
+    navigator.clipboard?.writeText(lastTrustBundle.nftables).then(() => showToast("nftables rules copied"));
+  });
+  document.getElementById("btn-copy-trust-dns")?.addEventListener("click", () => {
+    if (!lastTrustBundle?.split_dns?.snippet) return;
+    navigator.clipboard?.writeText(lastTrustBundle.split_dns.snippet).then(() => showToast("Split-DNS config copied"));
+  });
+  document.getElementById("btn-copy-trust-json")?.addEventListener("click", () => {
+    if (!lastTrustBundle) return;
+    navigator.clipboard
+      ?.writeText(JSON.stringify(lastTrustBundle, null, 2))
+      .then(() => showToast("Trust bundle JSON copied"));
+  });
+
+  document.getElementById("a2a-trust-select")?.addEventListener("change", (ev) => {
+    const manual = document.getElementById("a2a-trust-manual");
+    if (!manual) return;
+    const isManual = ev.currentTarget.value === "__manual__";
+    manual.hidden = !isManual;
+    if (isManual) {
+      manual.focus();
+    } else {
+      manual.value = "";
+    }
+  });
+
+  document.getElementById("a2a-form")?.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const form = ev.currentTarget;
+    const fd = new FormData(form);
+    const skillsRaw = String(fd.get("skills") || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((name) => ({ id: name.toLowerCase().replace(/[^a-z0-9-]+/g, "-"), name }));
+    const allowedLogins = String(fd.get("allowed_logins") || "")
+      .split(",")
+      .map((s) => s.trim().replace(/^@/, ""))
+      .filter(Boolean);
+    const selectedTrust = String(fd.get("trust_id") || "").trim();
+    const resolvedTrustId =
+      selectedTrust === "__manual__" ? String(fd.get("trust_id_manual") || "").trim() : selectedTrust;
+    const payload = {
+      slug: String(fd.get("slug") || ""),
+      name: String(fd.get("name") || ""),
+      description: String(fd.get("description") || ""),
+      visibility: String(fd.get("visibility") || "trust"),
+      trust_id: resolvedTrustId,
+      endpoint_url: String(fd.get("endpoint_url") || "").trim(),
+      allowed_logins: allowedLogins,
+      skills: skillsRaw
+    };
+    setStatus("a2a-status", "Advertising Agent Card…");
+    const { ok, data } = await apiJson("/api/mesh/a2a/agents", { method: "POST", body: JSON.stringify(payload) });
+    if (!ok) {
+      setStatus("a2a-status", data?.error?.message || "Failed to save A2A Agent Card", true);
+      return;
+    }
+    setStatus("a2a-status", `Published ${data.agent.card_url}`);
+    form.reset();
+    const manual = document.getElementById("a2a-trust-manual");
+    if (manual) manual.hidden = true;
+    await refreshAll();
+  });
 
   document.getElementById("btn-prefill-example")?.addEventListener("click", () => {
     const form = document.getElementById("device-form");

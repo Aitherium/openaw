@@ -19,13 +19,32 @@
   let queryText = "";
 
   function copyText(text, btn) {
-    if (!navigator.clipboard || !navigator.clipboard.writeText) return;
-    navigator.clipboard.writeText(text).then(() => {
+    const done = () => {
       if (!btn) return;
-      const orig = btn.textContent;
+      if (!btn.dataset.copyLabel) btn.dataset.copyLabel = btn.textContent || "Copy";
+      if (btn._copyTimer) clearTimeout(btn._copyTimer);
       btn.textContent = "Copied";
-      setTimeout(() => { btn.textContent = orig; }, 1400);
-    }).catch(() => {});
+      btn._copyTimer = setTimeout(() => {
+        btn.textContent = btn.dataset.copyLabel || "Copy";
+        btn._copyTimer = 0;
+      }, 1400);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => {});
+      return;
+    }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const copied = document.execCommand("copy");
+      document.body.removeChild(ta);
+      if (copied) done();
+    } catch (_) {}
   }
 
   function makeCurlSnippet(method, path, isPublic) {
@@ -48,9 +67,11 @@
     if (!wrap) return;
     wrap.replaceChildren();
     for (const cat of CATEGORIES) {
+      const active = cat.id === activeCategory;
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "dev-flt" + (cat.id === activeCategory ? " on" : "");
+      b.className = "dev-flt" + (active ? " on" : "");
+      b.setAttribute("aria-pressed", active ? "true" : "false");
       b.textContent = cat.label;
       b.addEventListener("click", () => {
         activeCategory = cat.id;
@@ -81,10 +102,27 @@
     list.replaceChildren();
     if (!filtered.length) {
       const empty = document.createElement("div");
-      empty.className = "dev-card";
+      empty.className = "dev-card dev-empty-state";
       const p = document.createElement("p");
-      p.textContent = "No endpoints match your filter.";
+      p.textContent = q
+        ? `No endpoints match "${queryText.trim()}" in ${cat.label}.`
+        : "No endpoints match your filter.";
       empty.appendChild(p);
+      if (activeCategory !== "all" || q) {
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.className = "dev-btn";
+        resetBtn.textContent = "Reset filters";
+        resetBtn.addEventListener("click", () => {
+          activeCategory = "all";
+          queryText = "";
+          const searchInput = document.getElementById("devEpSearch");
+          if (searchInput) searchInput.value = "";
+          renderFilters();
+          renderEndpoints();
+        });
+        empty.appendChild(resetBtn);
+      }
       list.appendChild(empty);
       return;
     }
@@ -137,11 +175,13 @@
       cp.type = "button";
       cp.className = "dev-copy";
       cp.textContent = "Copy";
+      cp.setAttribute("aria-label", `Copy curl example for ${ep.method.toUpperCase()} ${ep.path}`);
       cp.addEventListener("click", () => copyText(snippet, cp));
       hd.appendChild(lbl);
       hd.appendChild(cp);
 
       const pre = document.createElement("pre");
+      pre.setAttribute("tabindex", "0");
       const code = document.createElement("code");
       code.textContent = snippet;
       pre.appendChild(code);
@@ -161,6 +201,15 @@
     if (stat) stat.textContent = String(tools.length || 0);
     if (!grid) return;
     grid.replaceChildren();
+    if (!tools.length) {
+      const empty = document.createElement("div");
+      empty.className = "dev-card";
+      const p = document.createElement("p");
+      p.textContent = "No MCP tools reported by /api/openapi.json yet.";
+      empty.appendChild(p);
+      grid.appendChild(empty);
+      return;
+    }
     const frag = document.createDocumentFragment();
     for (const t of tools) {
       const card = document.createElement("div");
@@ -178,6 +227,8 @@
 
   async function loadOpenApi() {
     const countEl = document.getElementById("devEpCount");
+    const list = document.getElementById("devEpList");
+    if (countEl) countEl.textContent = "Loading…";
     try {
       const res = await fetch("/api/openapi.json", { headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -207,13 +258,29 @@
       const mcpTools = (spec && spec["x-mcp"] && Array.isArray(spec["x-mcp"].tools)) ? spec["x-mcp"].tools : [];
       renderMcpTools(mcpTools);
     } catch (err) {
-      if (countEl) countEl.textContent = "Failed to load /api/openapi.json";
+      if (countEl) countEl.textContent = "Unavailable";
+      if (list) {
+        list.replaceChildren();
+        const box = document.createElement("div");
+        box.className = "dev-card dev-empty-state";
+        const p = document.createElement("p");
+        p.textContent = "Could not load /api/openapi.json. Check your connection or open the schema directly.";
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "dev-btn";
+        retry.textContent = "Retry";
+        retry.addEventListener("click", () => loadOpenApi());
+        box.appendChild(p);
+        box.appendChild(retry);
+        list.appendChild(box);
+      }
     }
   }
 
   function bindUi() {
     const themeBtn = document.getElementById("devThemeBtn");
     if (themeBtn) {
+      themeBtn.setAttribute("aria-expanded", "false");
       themeBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         if (window.OpenAWThemes && typeof window.OpenAWThemes.openPicker === "function") {
@@ -244,9 +311,15 @@
       const io = new IntersectionObserver((entries) => {
         for (const en of entries) {
           if (en.isIntersecting) {
-            tocLinks.forEach((l) => l.classList.remove("on"));
+            tocLinks.forEach((l) => {
+              l.classList.remove("on");
+              l.removeAttribute("aria-current");
+            });
             const hit = byId.get(en.target.id);
-            if (hit) hit.classList.add("on");
+            if (hit) {
+              hit.classList.add("on");
+              hit.setAttribute("aria-current", "true");
+            }
           }
         }
       }, { rootMargin: "-18% 0px -70% 0px" });

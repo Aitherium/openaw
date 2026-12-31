@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="aither">
+<html lang="en" data-theme="aither" data-surface="obsidian" data-accent="aither" data-scheme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -208,11 +208,21 @@
 
   footer { padding: 32px 0 48px; color: var(--dim); font-size: 12.5px; }
   .footer-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; align-items: center; }
+  html, body { overflow-x: clip; }
+  .card, .tier, .checkout-card, .stat, .pack { box-shadow: inset 0 1px 0 var(--glass-rim, transparent); }
+  a:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent, #38BDF8);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn-cta { transition: none !important; transform: none !important; }
+  }
 </style>
-<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
-<script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
+<link rel="stylesheet" href="/openaw-themes.css?v=c888290d">
+<script defer src="/openaw-themes.js?v=f513595f"></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 <header class="topbar">
   <div class="wrap topbar-inner">
     <a class="brand" href="/">
@@ -234,7 +244,7 @@
   </div>
 </header>
 
-<main>
+<main id="main-content" tabindex="-1">
   <section class="hero" id="subscribe">
     <div class="wrap hero-grid">
       <div>
@@ -262,8 +272,8 @@
         </div>
 
         <div style="display:flex;gap:6px;margin-top:14px;background:#07080B;border:1px solid var(--border);border-radius:9px;padding:4px" role="group" aria-label="Billing interval">
-          <button type="button" id="bill-month" class="btn-secondary" style="flex:1;border-color:var(--cyan);color:var(--cyan);padding:6px 10px;font-size:12px">Monthly ($20/mo)</button>
-          <button type="button" id="bill-year" class="btn-secondary" style="flex:1;background:transparent;border-color:transparent;padding:6px 10px;font-size:12px">Annual ($192/yr · 2 mo free)</button>
+          <button type="button" id="bill-month" aria-pressed="true" class="btn-secondary" style="flex:1;border-color:var(--cyan);color:var(--cyan);padding:6px 10px;font-size:12px">Monthly ($20/mo)</button>
+          <button type="button" id="bill-year" aria-pressed="false" class="btn-secondary" style="flex:1;background:transparent;border-color:transparent;padding:6px 10px;font-size:12px">Annual ($192/yr · 2 mo free)</button>
         </div>
 
         <div id="ref-banner" style="display:none;margin-top:10px;padding:7px 10px;border-radius:8px;border:1px solid rgba(52,211,153,0.4);background:rgba(52,211,153,0.08);font-family:var(--mono);font-size:11.5px;color:var(--green)"></div>
@@ -281,7 +291,7 @@
         <button id="pro-checkout-btn" class="btn-cta" type="button" data-plan="openaw_pro">
           Start openAW Pro — $20/mo →
         </button>
-        <div id="pro-error" class="err-box" hidden></div>
+        <div id="pro-error" class="err-box" role="alert" hidden></div>
         <p class="fine">
           <strong>Solo &amp; individual builder license.</strong> Automatic Stripe PDF invoices. Cancel anytime, or export local state with <code>adk backup</code> and <code>adk up</code>.
           Need managed business agents, CRM, or team licensing? See <a href="#ladder">$49 Sovereign Agent &amp; $149 Autonomous Ops below</a> or <a href="mailto:licensing@aitherium.com?subject=Commercial%20%26%20Enterprise%20Licensing">contact licensing@aitherium.com</a> (<a href="/gtm#licensing">edition &amp; license boundaries</a>).
@@ -513,6 +523,9 @@
       <a href="/#signin">Sign In</a>
       <a href="/start">HomeOS ($0)</a>
       <a href="/nixmas">25 Days of Nixmas</a>
+      <a href="https://a30.sh/" target="_blank" rel="noopener noreferrer">a30.sh ↗</a>
+      <a href="https://eusyra.com/" target="_blank" rel="noopener noreferrer">Eusyra ↗</a>
+      <a href="https://aitherium.org/" target="_blank" rel="noopener noreferrer">Foundation ↗</a>
       <a href="https://app.aitherium.com/cloud" target="_blank" rel="noopener noreferrer">Aitherium Cloud Console ↗</a>
       <a href="https://developer.aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium Docs ↗</a>
       <a href="/terms.html">Terms</a>
@@ -521,6 +534,6 @@
   </div>
 </footer>
 
-<script defer src="/pro.js?v=f33e9452"></script>
+<script defer src="/pro.js?v=d6f499a0"></script>
 </body>
 </html>

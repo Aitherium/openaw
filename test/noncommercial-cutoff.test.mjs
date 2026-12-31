@@ -192,3 +192,44 @@ test("Non-commercial cutoff: public UI bundles have zero prices, zero paid CTAs,
     }
   }
 });
+
+test("GTM surfaces, docs, and public/data catalogs have zero 301 commercial links and zero retired local models", () => {
+  const gtmPanel = readFileSync(path.join(ROOT, "public/gtm-panel.js"), "utf8");
+  for (const badHref of [/href:\s*["']\/gtm/i, /href:\s*["']\/pro/i, /href:\s*["']\/business/i, /href:\s*["']\/store/i]) {
+    assert.doesNotMatch(gtmPanel, badHref, `public/gtm-panel.js must not link to 301 commercial route ${badHref}`);
+  }
+
+  const gtmHtml = readFileSync(path.join(ROOT, "public/gtm.html"), "utf8");
+  for (const badHref of [/href="\/pro(?:#[^"]*)?"/i, /href="\/business"/i, /href="\/gtm"/i]) {
+    assert.doesNotMatch(gtmHtml, badHref, `public/gtm.html must not link to 301 route ${badHref}`);
+  }
+  assert.match(gtmHtml, /role="tab"\s+aria-selected="true"/, "public/gtm.html tablists must expose role=tab and aria-selected");
+  const gtmLdMatch = gtmHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i);
+  assert.ok(gtmLdMatch, "public/gtm.html must include valid Schema.org JSON-LD");
+  assert.equal(JSON.parse(gtmLdMatch[1])["@type"], "SoftwareApplication");
+
+  const retiredPatterns = [
+    /deepseek-v4(?:\.1)?-flash(?:-pool)?/i,
+    /DeepSeek\s+V4-Flash/i,
+    /AitherZeal\s*35B\s*v2\.2/i,
+    /aitherapex-284b/i,
+  ];
+  const auditedFiles = [
+    "public/data/mcp-catalog.json",
+    "public/data/bricks-catalog.json",
+    "public/data/shop-catalog.json",
+    "public/nixmas.html",
+    "public/nixmas.js",
+    "public/gtm.html",
+    "public/gtm.js",
+    "public/gtm-panel.js",
+    "docs/DEVELOPERS.md",
+    "tools/build-og-assets.py",
+  ];
+  for (const rel of auditedFiles) {
+    const text = readFileSync(path.join(ROOT, rel), "utf8");
+    for (const pat of retiredPatterns) {
+      assert.doesNotMatch(text, pat, `${rel} must not advertise retired model pattern ${pat}`);
+    }
+  }
+});

@@ -8,7 +8,7 @@ const crosslinkTablesReady = new WeakSet();
 const VALID_SOURCE_KINDS = new Set(["project", "message", "thread"]);
 const VALID_FILTER_MODES = new Set(["all", "updates", "releases", "keyword"]);
 const VALID_ENDPOINT_KINDS = new Set(["openaw_space", "aither_space", "town_venue"]);
-const VALID_SURFACE_KINDS = new Set(["hearth", "classroom", "aither_workspace"]);
+const VALID_SURFACE_KINDS = new Set(["hearth", "classroom", "aither_workspace", "aither_space"]);
 const VALID_SYNC_DIRECTIONS = new Set(["outbound", "inbound", "bidirectional"]);
 
 export const AIONYN_PLATFORM_ANCHORS = [
@@ -89,7 +89,7 @@ export const AIONYN_PLATFORM_ANCHORS = [
     name: "Aither Business Desk",
     kind: "openaw_space",
     slug: "business-desk",
-    url: "https://www.openaw.org/business",
+    url: "https://aitherium.com/business/",
     space_url: "https://www.openaw.org/p/business-desk",
     description: "Self-hosted first ($0) AI staff, AitherOne Office Suite, local Switch-from-Claude importer, and .WORKFORCE Managed Agent Twins."
   },
@@ -245,7 +245,7 @@ export async function ensureCrosslinkTables(env) {
       id TEXT PRIMARY KEY,
       project_id TEXT NOT NULL,
       project_slug TEXT NOT NULL,
-      surface_kind TEXT NOT NULL CHECK (surface_kind IN ('hearth','classroom','aither_workspace')),
+      surface_kind TEXT NOT NULL CHECK (surface_kind IN ('hearth','classroom','aither_workspace','aither_space')),
       surface_id TEXT NOT NULL,
       surface_name TEXT NOT NULL DEFAULT '',
       surface_url TEXT NOT NULL DEFAULT '',
@@ -277,6 +277,51 @@ export async function ensureCrosslinkTables(env) {
   await safeAlter(env, `ALTER TABLE space_sync_deliveries ADD COLUMN payload_json TEXT NOT NULL DEFAULT '{}'`);
   await safeAlter(env, `ALTER TABLE space_sync_deliveries ADD COLUMN delivery_status TEXT NOT NULL DEFAULT 'delivered'`);
   await safeAlter(env, `ALTER TABLE space_sync_deliveries ADD COLUMN http_status INTEGER NOT NULL DEFAULT 0`);
+
+  // Idempotent migration: widen pre-existing surface_bindings CHECK constraint to include 'aither_space'
+  try {
+    const sbMeta = await env.DB.prepare(
+      "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'surface_bindings'"
+    ).first();
+    if (sbMeta && typeof sbMeta.sql === "string" && !sbMeta.sql.includes("'aither_space'")) {
+      const migStmts = [
+        env.DB.prepare(`CREATE TABLE surface_bindings_v2 (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          project_slug TEXT NOT NULL,
+          surface_kind TEXT NOT NULL CHECK (surface_kind IN ('hearth','classroom','aither_workspace','aither_space')),
+          surface_id TEXT NOT NULL,
+          surface_name TEXT NOT NULL DEFAULT '',
+          surface_url TEXT NOT NULL DEFAULT '',
+          visibility_policy TEXT NOT NULL DEFAULT 'private' CHECK (visibility_policy IN ('private','unlisted','public')),
+          sync_enabled INTEGER NOT NULL DEFAULT 1,
+          sync_direction TEXT NOT NULL DEFAULT 'bidirectional' CHECK (sync_direction IN ('outbound','inbound','bidirectional')),
+          target_channel_key TEXT NOT NULL DEFAULT 'general',
+          last_synced_at TEXT,
+          last_sync_summary TEXT NOT NULL DEFAULT '',
+          created_by TEXT NOT NULL,
+          created_by_login TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          UNIQUE(project_id, surface_kind, surface_id)
+        )`),
+        env.DB.prepare(`INSERT INTO surface_bindings_v2 (id, project_id, project_slug, surface_kind, surface_id, surface_name, surface_url, visibility_policy, sync_enabled, sync_direction, target_channel_key, last_synced_at, last_sync_summary, created_by, created_by_login, created_at, updated_at)
+          SELECT id, project_id, project_slug, surface_kind, surface_id, surface_name, surface_url, visibility_policy, sync_enabled, sync_direction, target_channel_key, last_synced_at, last_sync_summary, created_by, created_by_login, created_at, updated_at FROM surface_bindings`),
+        env.DB.prepare(`DROP TABLE surface_bindings`),
+        env.DB.prepare(`ALTER TABLE surface_bindings_v2 RENAME TO surface_bindings`),
+        env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_surface_bindings_surface ON surface_bindings(surface_kind, surface_id, updated_at DESC)`),
+        env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_surface_bindings_project ON surface_bindings(project_id, updated_at DESC)`)
+      ];
+      if (typeof env.DB.batch === "function") {
+        await env.DB.batch(migStmts);
+      } else {
+        for (const s of migStmts) await s.run();
+      }
+    }
+  } catch (err) {
+    const msg = String((err && err.message) || err || "");
+    if (!/no such table/i.test(msg)) throw err;
+  }
 
   crosslinkTablesReady.add(env.DB);
 }
@@ -444,6 +489,9 @@ function defaultSurfaceUrl(kind, surfaceId) {
     return surfaceId === "study-studio" || surfaceId.startsWith("study-")
       ? "https://app.aitherium.com/classroom/study"
       : `https://app.aitherium.com/classroom/${id}`;
+  }
+  if (kind === "aither_space") {
+    return endpointJumpUrl("aither_space", surfaceId);
   }
   return "https://app.aitherium.com/workspace";
 }
@@ -1081,13 +1129,13 @@ export function createCrosslinkRoutes(deps) {
       const { project, membership } = await loadAccessibleProject(env, slug, user);
       await ensureCrosslinkTables(env);
       const row = await one(env, "SELECT * FROM project_town_links WHERE project_id = ?", project.id);
-      const canManage = Boolean(user && (can("lead", { user, membership, project, env }) || (isSiteAdmin && isSiteAdmin(user, env))));
+      const canManage = Boolean(user && (can("lead", { user, membership, project }) || (isSiteAdmin && isSiteAdmin(user, env))));
       return json({ venue: serializeTownVenue(row), can_manage: canManage });
     }],
     ["PUT", /^\/api\/(?:spaces|projects)\/([\w-]+)\/town-venue$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to bind a Tagalong Town venue");
       const { project, membership } = await loadAccessibleProject(env, slug, user);
-      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
+      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads can bind a Tagalong Town venue");
       }
       await ensureCrosslinkTables(env);
@@ -1139,7 +1187,7 @@ export function createCrosslinkRoutes(deps) {
     ["DELETE", /^\/api\/(?:spaces|projects)\/([\w-]+)\/town-venue$/, async ({ env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to unlink a Tagalong Town venue");
       const { project, membership } = await loadAccessibleProject(env, slug, user);
-      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
+      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads can unlink a Tagalong Town venue");
       }
       await ensureCrosslinkTables(env);
@@ -1179,14 +1227,14 @@ export function createCrosslinkRoutes(deps) {
         if (isOut) outbound.push(item);
         else inbound.push(item);
       }
-      const canManage = Boolean(user && (can("lead", { user, membership, project, env }) || (isSiteAdmin && isSiteAdmin(user, env))));
+      const canManage = Boolean(user && (can("lead", { user, membership, project }) || (isSiteAdmin && isSiteAdmin(user, env))));
       return json({ outbound, inbound, rules: [...outbound, ...inbound], can_manage: canManage });
     }],
 
     ["POST", /^\/api\/(?:spaces|projects)\/([\w-]+)\/sync-rules$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to configure sync rules");
       const { project, membership } = await loadAccessibleProject(env, slug, user);
-      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
+      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads can configure auto-sync rules");
       }
       await ensureCrosslinkTables(env);
@@ -1297,7 +1345,7 @@ export function createCrosslinkRoutes(deps) {
     ["PATCH", /^\/api\/(?:spaces|projects)\/([\w-]+)\/sync-rules\/([\w-]+)$/, async ({ req, env, user }, slug, ruleId) => {
       if (!user) fail(401, "auth_required", "Sign in to update sync rules");
       const { project, membership } = await loadAccessibleProject(env, slug, user);
-      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
+      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads can update auto-sync rules");
       }
       await ensureCrosslinkTables(env);
@@ -1359,7 +1407,7 @@ export function createCrosslinkRoutes(deps) {
     ["DELETE", /^\/api\/(?:spaces|projects)\/([\w-]+)\/sync-rules\/([\w-]+)$/, async ({ env, user }, slug, ruleId) => {
       if (!user) fail(401, "auth_required", "Sign in to delete sync rules");
       const { project, membership } = await loadAccessibleProject(env, slug, user);
-      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
+      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads can delete auto-sync rules");
       }
       await ensureCrosslinkTables(env);
@@ -1767,7 +1815,7 @@ export function createCrosslinkRoutes(deps) {
       const rawSurfaceId = cleanSurfaceId(url.searchParams.get("surface_id") || "");
       const rawSpaceSlug = cleanSlug(url.searchParams.get("space") || url.searchParams.get("project") || "");
       if (rawKind && !VALID_SURFACE_KINDS.has(rawKind)) {
-        fail(400, "invalid", "surface_kind must be hearth, classroom, or aither_workspace");
+        fail(400, "invalid", "surface_kind must be hearth, classroom, aither_workspace, or aither_space");
       }
 
       const where = [];
@@ -1836,7 +1884,7 @@ export function createCrosslinkRoutes(deps) {
           ORDER BY b.updated_at DESC`,
         project.id
       );
-      const canManage = Boolean(user && (can("lead", { user, membership, project, env }) || (isSiteAdmin && isSiteAdmin(user, env))));
+      const canManage = Boolean(user && (can("lead", { user, membership, project }) || (isSiteAdmin && isSiteAdmin(user, env))));
       return json({
         space: project.slug,
         can_manage: canManage,
@@ -1851,7 +1899,7 @@ export function createCrosslinkRoutes(deps) {
 
       const surfaceKind = String(body.surface_kind || "").trim().toLowerCase();
       if (!VALID_SURFACE_KINDS.has(surfaceKind)) {
-        fail(400, "invalid", "surface_kind must be hearth, classroom, or aither_workspace");
+        fail(400, "invalid", "surface_kind must be hearth, classroom, aither_workspace, or aither_space");
       }
       const surfaceId = cleanSurfaceId(body.surface_id);
       if (!surfaceId || surfaceId.length < 2) {
@@ -1861,7 +1909,7 @@ export function createCrosslinkRoutes(deps) {
       if (!spaceSlug) fail(400, "invalid", "space_slug is required");
 
       const { project, membership } = await loadAccessibleProject(env, spaceSlug, user);
-      if (!can("lead", { user, membership, project, env }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
+      if (!can("lead", { user, membership, project }) && !(isSiteAdmin && isSiteAdmin(user, env))) {
         deny("Only space leads or owners can bind a Hearth, Classroom, or Workspace");
       }
 
@@ -1939,7 +1987,7 @@ export function createCrosslinkRoutes(deps) {
 
       const surfaceKind = String(body.surface_kind || "").trim().toLowerCase();
       if (!VALID_SURFACE_KINDS.has(surfaceKind)) {
-        fail(400, "invalid", "surface_kind must be hearth, classroom, or aither_workspace");
+        fail(400, "invalid", "surface_kind must be hearth, classroom, aither_workspace, or aither_space");
       }
       const surfaceId = cleanSurfaceId(body.surface_id);
       if (!surfaceId || surfaceId.length < 2) {
@@ -2130,7 +2178,9 @@ export function createCrosslinkRoutes(deps) {
 
       const badge = row.surface_kind === "hearth"
         ? "Hearth"
-        : (row.surface_kind === "classroom" ? "Aither Academy" : "Aither Workspace");
+        : (row.surface_kind === "classroom"
+          ? "Aither Academy"
+          : (row.surface_kind === "aither_space" ? "Aither Space" : "Aither Workspace"));
       const msgBody = `[${badge} · ${row.surface_name || row.surface_id}] **${title}**\n\n${summary}`;
       const originEventId = String(body.origin_event_id || newId("sev")).slice(0, 128);
       const embed = {

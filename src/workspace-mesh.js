@@ -61,6 +61,13 @@ const MESH_CAPABILITIES = Object.freeze([
     summary: "Encrypted cross-device file indexing & peer mirror between granted devices only.",
     ports: ["8138"],
     default_on: false
+  },
+  {
+    id: "a2a",
+    label: "Google A2A Agent Federation",
+    summary: "Advertise and invoke Agent Cards via Google A2A protocol (/.well-known/agent.json + JSON-RPC) across trusted meshes.",
+    ports: ["8790", "8182"],
+    default_on: false
   }
 ]);
 
@@ -70,6 +77,9 @@ const VALID_GRANT_ROLES = new Set(["user", "viewer", "operator"]);
 const VALID_DEVICE_STATUSES = new Set(["online", "pending", "offline", "archived"]);
 const VALID_PLANE_ROLES = new Set(["operator", "sovereign"]);
 const VALID_PLANE_STATUSES = new Set(["active", "inactive", "archived"]);
+const VALID_A2A_VISIBILITIES = new Set(["trust", "private", "public"]);
+const VALID_A2A_STATUSES = new Set(["active", "paused", "archived"]);
+const VALID_A2A_TASK_STATES = new Set(["submitted", "working", "input-required", "completed", "failed", "canceled"]);
 const DEFAULT_TRUST_PORTS = Object.freeze(["22", "5900", "8199", "9443", "9449", "47984-48010"]);
 const DEFAULT_OPERATOR_CIDR = "100.64.0.0/16";
 const DEFAULT_OPERATOR_DNS = "aither.mesh";
@@ -169,7 +179,49 @@ async function ensureMeshTables(db) {
       updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )`,
     `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_trusts_owner ON openaw_mesh_trusts(owner_user_id, created_at DESC)`,
-    `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_trusts_planes ON openaw_mesh_trusts(source_plane_id, target_plane_id)`
+    `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_trusts_planes ON openaw_mesh_trusts(source_plane_id, target_plane_id)`,
+    `CREATE TABLE IF NOT EXISTS openaw_mesh_a2a_agents (
+      id TEXT PRIMARY KEY,
+      owner_user_id TEXT NOT NULL,
+      owner_login TEXT NOT NULL DEFAULT '',
+      slug TEXT NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      version TEXT NOT NULL DEFAULT '1.0.0',
+      plane_id TEXT NOT NULL DEFAULT '',
+      trust_id TEXT NOT NULL DEFAULT '',
+      endpoint_url TEXT NOT NULL DEFAULT '',
+      skills_json TEXT NOT NULL DEFAULT '[]',
+      capabilities_json TEXT NOT NULL DEFAULT '{"streaming":false,"pushNotifications":false,"stateTransitionHistory":true}',
+      default_input_modes_json TEXT NOT NULL DEFAULT '["text/plain","application/json"]',
+      default_output_modes_json TEXT NOT NULL DEFAULT '["text/plain","application/json"]',
+      allowed_logins_json TEXT NOT NULL DEFAULT '[]',
+      visibility TEXT NOT NULL DEFAULT 'trust',
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      UNIQUE(owner_user_id, slug)
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_a2a_owner ON openaw_mesh_a2a_agents(owner_user_id, status, updated_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_a2a_trust ON openaw_mesh_a2a_agents(trust_id, status)`,
+    `CREATE TABLE IF NOT EXISTS openaw_mesh_a2a_tasks (
+      id TEXT PRIMARY KEY,
+      agent_id TEXT NOT NULL,
+      agent_owner_user_id TEXT NOT NULL,
+      trust_id TEXT NOT NULL DEFAULT '',
+      caller_user_id TEXT NOT NULL,
+      caller_login TEXT NOT NULL DEFAULT '',
+      caller_agent_slug TEXT NOT NULL DEFAULT '',
+      state TEXT NOT NULL DEFAULT 'submitted',
+      messages_json TEXT NOT NULL DEFAULT '[]',
+      artifacts_json TEXT NOT NULL DEFAULT '[]',
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_a2a_tasks_agent ON openaw_mesh_a2a_tasks(agent_id, updated_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_a2a_tasks_owner ON openaw_mesh_a2a_tasks(agent_owner_user_id, state, updated_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_a2a_tasks_caller ON openaw_mesh_a2a_tasks(caller_user_id, updated_at DESC)`
   ];
   for (const sql of stmts) {
     await db.prepare(sql).run();
@@ -1291,8 +1343,8 @@ async function handleMeshJoinPage(req, env, url, token, deps = {}) {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Connect to ${escHtml(grant.label)} — openAW Mesh</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/mesh.css?v=74a3a4f5" />
-  <script type="module" src="/mesh.js?v=4fe10c14"></script>
+  <link rel="stylesheet" href="/mesh.css?v=f995badd" />
+  <script type="module" src="/mesh.js?v=00f1b115"></script>
 </head>
 <body class="join-body" data-mesh-join-token="${escHtml(token)}" data-signed-in="${user ? "1" : "0"}">
   <main class="join-shell">
@@ -1339,7 +1391,7 @@ async function handleMeshJoinPage(req, env, url, token, deps = {}) {
 
 async function handleMeshRoute(req, env, ctx, url, deps) {
   const { json, errorResponse, readJson, appOrigin, isSiteAdmin } = deps;
-  const origin = typeof appOrigin === "function" ? appOrigin(req, env) : url.origin;
+  const origin = (typeof appOrigin === "function" ? appOrigin(env) : "") || url.origin;
   const p = url.pathname.replace(/\/+$/, "");
   const m = req.method;
   const checkAdmin = (u) => typeof isSiteAdmin === "function" && Boolean(isSiteAdmin(u, env));
@@ -1677,6 +1729,13 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
 
     if (!action && (m === "GET" || m === "HEAD")) {
       return json({ ok: true, trust: formatTrustRow(existing, planesById) });
+    }
+
+    if (!action && m === "DELETE") {
+      await env.DB.prepare(
+        "DELETE FROM openaw_mesh_trusts WHERE id = ? AND owner_user_id = ?"
+      ).bind(trustId, String(user.id)).run();
+      return json({ ok: true, deleted: true, id: trustId });
     }
 
     if (action === "bundle" && (m === "GET" || m === "HEAD")) {
@@ -2608,6 +2667,690 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
     return errorResponse(405, "method_not_allowed", "Method not allowed");
   }
 
+  // ── Google A2A Agent Card & Federated Mesh Trust CRUD ──────────────────────
+  // GET/POST /api/mesh/a2a/agents
+  if (p === "/api/mesh/a2a/agents") {
+    const user = await resolveUser(req, env, deps);
+
+    if (m === "GET" || m === "HEAD") {
+      const scope = String(url.searchParams.get("scope") || "all").trim().toLowerCase();
+      if (!user && scope !== "public") {
+        const { results: pubRows } = await env.DB.prepare(
+          "SELECT * FROM openaw_mesh_a2a_agents WHERE visibility = 'public' AND status = 'active' ORDER BY updated_at DESC LIMIT 100"
+        ).all();
+        const agents = (pubRows || []).map((r) => formatA2aAgentRow(r, origin));
+        return json({ ok: true, agents, count: agents.length, scope: "public" });
+      }
+      if (!user) return errorResponse(401, "auth_required", "Sign in to list private or trusted A2A agents");
+
+      const mine = [];
+      const trusted = [];
+      const pub = [];
+
+      if (scope === "all" || scope === "mine") {
+        const { results } = await env.DB.prepare(
+          "SELECT * FROM openaw_mesh_a2a_agents WHERE owner_user_id = ? AND status != 'archived' ORDER BY updated_at DESC LIMIT 100"
+        ).bind(String(user.id)).all();
+        for (const r of results || []) mine.push(formatA2aAgentRow(r, origin));
+      }
+
+      if (scope === "all" || scope === "trusted") {
+        const { results } = await env.DB.prepare(
+          "SELECT * FROM openaw_mesh_a2a_agents WHERE owner_user_id != ? AND visibility = 'trust' AND status = 'active' ORDER BY updated_at DESC LIMIT 100"
+        ).bind(String(user.id)).all();
+        for (const r of results || []) {
+          const authz = await authorizeA2aAgentAccess(env.DB, r, user, { requireInvoke: false });
+          if (authz.allowed) trusted.push(formatA2aAgentRow(r, origin));
+        }
+      }
+
+      if (scope === "all" || scope === "public") {
+        const { results } = await env.DB.prepare(
+          "SELECT * FROM openaw_mesh_a2a_agents WHERE visibility = 'public' AND status = 'active' ORDER BY updated_at DESC LIMIT 100"
+        ).all();
+        for (const r of results || []) pub.push(formatA2aAgentRow(r, origin));
+      }
+
+      const seen = new Set();
+      const combined = [];
+      for (const a of [...mine, ...trusted, ...pub]) {
+        if (!seen.has(a.id)) {
+          seen.add(a.id);
+          combined.push(a);
+        }
+      }
+      return json({ ok: true, agents: combined, mine, trusted, public: pub, count: combined.length });
+    }
+
+    if (m === "POST") {
+      if (!user) return errorResponse(401, "auth_required", "Sign in to register A2A Agent Cards");
+      const body = await readJson(req);
+      const slug = sanitizeHostname(body?.slug || body?.name || "");
+      if (!slug || slug.length < 2) {
+        return errorResponse(400, "invalid_slug", "slug is required (lowercase letters, digits, hyphens, min 2 chars)");
+      }
+      const name = String(body?.name || slug).trim().slice(0, 120);
+      const description = String(body?.description || "").trim().slice(0, 600);
+      const version = String(body?.version || "1.0.0").trim().slice(0, 32) || "1.0.0";
+      const visibilityRaw = String(body?.visibility || "trust").trim().toLowerCase();
+      if (!VALID_A2A_VISIBILITIES.has(visibilityRaw)) {
+        return errorResponse(400, "invalid_visibility", "visibility must be one of: trust, private, public");
+      }
+      const statusRaw = String(body?.status || "active").trim().toLowerCase();
+      const status = VALID_A2A_STATUSES.has(statusRaw) && statusRaw !== "archived" ? statusRaw : "active";
+
+      const endpointUrl = normalizeA2aEndpointUrl(body?.endpoint_url);
+      if (endpointUrl === null) {
+        return errorResponse(
+          400,
+          "invalid_endpoint_url",
+          "endpoint_url must be empty (uses openAW hosted A2A RPC), an https:// URL, or a private mesh http://100.64-127.x.x URL (no loopback/metadata/credentials)"
+        );
+      }
+
+      const planeId = String(body?.plane_id || "").trim();
+      if (planeId) {
+        const pl = await env.DB.prepare("SELECT id, owner_user_id FROM openaw_mesh_planes WHERE id = ? AND status != 'archived'").bind(planeId).first();
+        if (!pl) return errorResponse(404, "plane_not_found", "Referenced plane_id not found");
+        if (String(pl.owner_user_id) !== String(user.id)) {
+          return errorResponse(403, "forbidden_plane", "You can only bind A2A agents to control planes you own");
+        }
+      }
+
+      const trustId = String(body?.trust_id || "").trim();
+      if (trustId) {
+        const tr = await env.DB.prepare("SELECT id, owner_user_id FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
+        if (!tr) return errorResponse(404, "trust_not_found", "Referenced trust_id not found");
+        if (String(tr.owner_user_id) !== String(user.id)) {
+          return errorResponse(403, "forbidden_trust", "You can only bind A2A agents to mesh trusts you own");
+        }
+      }
+
+      const skills = normalizeA2aSkills(body?.skills);
+      const allowedLogins = normalizeAllowedLogins(body?.allowed_logins);
+      const capabilities = normalizeA2aCapabilities(body?.capabilities);
+      const inputModes = normalizeA2aModes(body?.default_input_modes || body?.defaultInputModes);
+      const outputModes = normalizeA2aModes(body?.default_output_modes || body?.defaultOutputModes);
+      const nowIso = new Date().toISOString();
+
+      const existing = await env.DB.prepare(
+        "SELECT * FROM openaw_mesh_a2a_agents WHERE owner_user_id = ? AND slug = ?"
+      ).bind(String(user.id), slug).first();
+
+      if (existing) {
+        await env.DB.prepare(`
+          UPDATE openaw_mesh_a2a_agents
+          SET name = ?, description = ?, version = ?, plane_id = ?, trust_id = ?, endpoint_url = ?,
+              skills_json = ?, capabilities_json = ?, default_input_modes_json = ?, default_output_modes_json = ?,
+              allowed_logins_json = ?, visibility = ?, status = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(
+          name, description, version, planeId, trustId, endpointUrl,
+          JSON.stringify(skills), JSON.stringify(capabilities), JSON.stringify(inputModes), JSON.stringify(outputModes),
+          JSON.stringify(allowedLogins), visibilityRaw, status, nowIso, existing.id
+        ).run();
+        const updated = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_agents WHERE id = ?").bind(existing.id).first();
+        const agent = formatA2aAgentRow(updated, origin);
+        return json({ ok: true, updated: true, agent, agent_card: compileGoogleA2aCard(agent, origin) });
+      }
+
+      const id = `agt_${randomHex(6)}`;
+      await env.DB.prepare(`
+        INSERT INTO openaw_mesh_a2a_agents (
+          id, owner_user_id, owner_login, slug, name, description, version, plane_id, trust_id, endpoint_url,
+          skills_json, capabilities_json, default_input_modes_json, default_output_modes_json,
+          allowed_logins_json, visibility, status, created_at, updated_at
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `).bind(
+        id, String(user.id), String(user.login || "member"), slug, name, description, version,
+        planeId, trustId, endpointUrl,
+        JSON.stringify(skills), JSON.stringify(capabilities), JSON.stringify(inputModes), JSON.stringify(outputModes),
+        JSON.stringify(allowedLogins), visibilityRaw, status, nowIso, nowIso
+      ).run();
+      const created = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_agents WHERE id = ?").bind(id).first();
+      const agent = formatA2aAgentRow(created, origin);
+      return json({ ok: true, created: true, agent, agent_card: compileGoogleA2aCard(agent, origin) }, 201);
+    }
+
+    return errorResponse(405, "method_not_allowed", "Use GET or POST");
+  }
+
+  // GET /api/mesh/a2a/trusts/:trust_id/directory — Trust-scoped Google A2A Agent Card directory
+  const trustDirMatch = /^\/api\/mesh\/a2a\/trusts\/(trs_[a-zA-Z0-9_-]+)\/directory$/.exec(p);
+  if (trustDirMatch) {
+    if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
+    const user = await resolveUser(req, env, deps);
+    if (!user) return errorResponse(401, "auth_required", "Sign in to read a trust-scoped A2A directory");
+    const trustId = trustDirMatch[1];
+    const trustRow = await env.DB.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
+    if (!trustRow) return errorResponse(404, "trust_not_found", "Trust not found");
+    if (Number(trustRow.killswitch_active || 0) === 1 && String(trustRow.owner_user_id) !== String(user.id)) {
+      return errorResponse(403, "trust_killswitched", "This mesh trust kill-switch is engaged; A2A federation is suspended");
+    }
+    if (trustRow.expires_at && trustRow.expires_at <= new Date().toISOString() && String(trustRow.owner_user_id) !== String(user.id)) {
+      return errorResponse(403, "trust_expired", "This mesh trust has expired");
+    }
+    const { results } = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_a2a_agents WHERE trust_id = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 100"
+    ).bind(trustId).all();
+    const cards = [];
+    for (const r of results || []) {
+      const authz = await authorizeA2aAgentAccess(env.DB, r, user, { requireInvoke: false });
+      if (authz.allowed) {
+        cards.push(compileGoogleA2aCard(formatA2aAgentRow(r, origin), origin));
+      }
+    }
+    return json({
+      ok: true,
+      protocol: "google-a2a/0.2",
+      trust_id: trustId,
+      killswitch_active: Boolean(Number(trustRow.killswitch_active || 0)),
+      agents: cards,
+      count: cards.length
+    });
+  }
+
+  // /api/mesh/a2a/agents/:id(/(card|rpc))?
+  const a2aAgentMatch = /^\/api\/mesh\/a2a\/agents\/(agt_[a-zA-Z0-9_-]+)(?:\/(card|rpc))?$/.exec(p);
+  if (a2aAgentMatch) {
+    const agentId = a2aAgentMatch[1];
+    const action = a2aAgentMatch[2] || "";
+    const row = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_agents WHERE id = ? AND status != 'archived'").bind(agentId).first();
+    if (!row) return errorResponse(404, "agent_not_found", "A2A Agent Card not found");
+    const user = await resolveUser(req, env, deps);
+
+    if (action === "card") {
+      if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
+      const authz = await authorizeA2aAgentAccess(env.DB, row, user, { requireInvoke: false });
+      if (!authz.allowed) return errorResponse(authz.status, authz.code, authz.message);
+      return json(compileGoogleA2aCard(formatA2aAgentRow(row, origin), origin));
+    }
+
+    if (action === "rpc") {
+      if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST for A2A JSON-RPC");
+      if (!user) return errorResponse(401, "auth_required", "Sign in or pass Bearer PAT to invoke A2A JSON-RPC");
+      if (row.status !== "active") return errorResponse(409, "agent_paused", "This A2A agent is currently paused");
+      const authz = await authorizeA2aAgentAccess(env.DB, row, user, { requireInvoke: true });
+      if (!authz.allowed) return errorResponse(authz.status, authz.code, authz.message);
+
+      const rpc = await readJson(req);
+      const rpcId = rpc?.id ?? null;
+      const rpcMethod = String(rpc?.method || "").trim();
+      const params = rpc?.params && typeof rpc.params === "object" ? rpc.params : {};
+
+      if (rpcMethod === "tasks/send") {
+        const msg = params.message && typeof params.message === "object" ? params.message : null;
+        if (!msg || !Array.isArray(msg.parts) || msg.parts.length === 0) {
+          return json({ jsonrpc: "2.0", id: rpcId, error: { code: -32602, message: "params.message.parts[] is required" } }, 400);
+        }
+        const taskId = params.id && /^tsk_[a-zA-Z0-9_-]{4,64}$/.test(String(params.id))
+          ? String(params.id)
+          : `tsk_${randomHex(8)}`;
+        const nowIso = new Date().toISOString();
+        const normalizedMsg = {
+          role: String(msg.role || "user").slice(0, 24),
+          parts: msg.parts.slice(0, 16),
+          timestamp: nowIso
+        };
+        const existingTask = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ? AND agent_id = ?").bind(taskId, row.id).first();
+        if (existingTask) {
+          if (String(existingTask.caller_user_id) !== String(user.id) && String(existingTask.agent_owner_user_id) !== String(user.id)) {
+            return errorResponse(403, "forbidden_task", "You do not have access to append to this task");
+          }
+          const history = parseJsonArray(existingTask.messages_json, []);
+          history.push(normalizedMsg);
+          await env.DB.prepare(
+            "UPDATE openaw_mesh_a2a_tasks SET messages_json = ?, state = 'submitted', updated_at = ? WHERE id = ?"
+          ).bind(JSON.stringify(history), nowIso, taskId).run();
+        } else {
+          const callerAgentSlug = String(params.metadata?.caller_agent_slug || "").trim().slice(0, 64);
+          await env.DB.prepare(`
+            INSERT INTO openaw_mesh_a2a_tasks (
+              id, agent_id, agent_owner_user_id, trust_id, caller_user_id, caller_login, caller_agent_slug,
+              state, messages_json, artifacts_json, metadata_json, created_at, updated_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+          `).bind(
+            taskId, row.id, String(row.owner_user_id), String(row.trust_id || ""),
+            String(user.id), String(user.login || "member"), callerAgentSlug,
+            "submitted", JSON.stringify([normalizedMsg]), "[]",
+            JSON.stringify(params.metadata && typeof params.metadata === "object" ? params.metadata : {}),
+            nowIso, nowIso
+          ).run();
+        }
+        const saved = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ?").bind(taskId).first();
+        return json({ jsonrpc: "2.0", id: rpcId, result: formatA2aTaskRow(saved) });
+      }
+
+      if (rpcMethod === "tasks/get") {
+        const taskId = String(params.id || "").trim();
+        if (!taskId) return json({ jsonrpc: "2.0", id: rpcId, error: { code: -32602, message: "params.id is required" } }, 400);
+        const taskRow = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ? AND agent_id = ?").bind(taskId, row.id).first();
+        if (!taskRow) return json({ jsonrpc: "2.0", id: rpcId, error: { code: -32001, message: "Task not found" } }, 404);
+        if (String(taskRow.caller_user_id) !== String(user.id) && String(taskRow.agent_owner_user_id) !== String(user.id)) {
+          return errorResponse(403, "forbidden_task", "Only the task caller or agent owner may inspect this task");
+        }
+        return json({ jsonrpc: "2.0", id: rpcId, result: formatA2aTaskRow(taskRow) });
+      }
+
+      if (rpcMethod === "tasks/cancel") {
+        const taskId = String(params.id || "").trim();
+        if (!taskId) return json({ jsonrpc: "2.0", id: rpcId, error: { code: -32602, message: "params.id is required" } }, 400);
+        const taskRow = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ? AND agent_id = ?").bind(taskId, row.id).first();
+        if (!taskRow) return json({ jsonrpc: "2.0", id: rpcId, error: { code: -32001, message: "Task not found" } }, 404);
+        if (String(taskRow.caller_user_id) !== String(user.id) && String(taskRow.agent_owner_user_id) !== String(user.id)) {
+          return errorResponse(403, "forbidden_task", "Only the task caller or agent owner may cancel this task");
+        }
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare("UPDATE openaw_mesh_a2a_tasks SET state = 'canceled', updated_at = ? WHERE id = ?").bind(nowIso, taskId).run();
+        const updated = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ?").bind(taskId).first();
+        return json({ jsonrpc: "2.0", id: rpcId, result: formatA2aTaskRow(updated) });
+      }
+
+      return json({ jsonrpc: "2.0", id: rpcId, error: { code: -32601, message: `Unsupported A2A method: ${rpcMethod || "(empty)"}` } }, 400);
+    }
+
+    if (!action) {
+      if (m === "GET" || m === "HEAD") {
+        const authz = await authorizeA2aAgentAccess(env.DB, row, user, { requireInvoke: false });
+        if (!authz.allowed) return errorResponse(authz.status, authz.code, authz.message);
+        const agent = formatA2aAgentRow(row, origin);
+        return json({ ok: true, agent, agent_card: compileGoogleA2aCard(agent, origin) });
+      }
+      if (!user) return errorResponse(401, "auth_required", "Sign in to modify A2A agents");
+      if (String(row.owner_user_id) !== String(user.id)) {
+        return errorResponse(403, "forbidden", "Only the agent owner may modify or archive this Agent Card");
+      }
+      if (m === "PATCH") {
+        const body = await readJson(req);
+        const name = body?.name !== undefined ? String(body.name || "").trim().slice(0, 120) || row.name : row.name;
+        const description = body?.description !== undefined ? String(body.description || "").trim().slice(0, 600) : row.description;
+        const version = body?.version !== undefined ? String(body.version || "1.0.0").trim().slice(0, 32) : row.version;
+        const visibility = body?.visibility !== undefined ? String(body.visibility || "").trim().toLowerCase() : row.visibility;
+        if (!VALID_A2A_VISIBILITIES.has(visibility)) {
+          return errorResponse(400, "invalid_visibility", "visibility must be one of: trust, private, public");
+        }
+        const status = body?.status !== undefined ? String(body.status || "").trim().toLowerCase() : row.status;
+        if (!VALID_A2A_STATUSES.has(status) || status === "archived") {
+          return errorResponse(400, "invalid_status", "status must be active or paused");
+        }
+        let endpointUrl = row.endpoint_url;
+        if (body?.endpoint_url !== undefined) {
+          endpointUrl = normalizeA2aEndpointUrl(body.endpoint_url);
+          if (endpointUrl === null) return errorResponse(400, "invalid_endpoint_url", "Invalid A2A endpoint_url");
+        }
+        let trustId = row.trust_id;
+        if (body?.trust_id !== undefined) {
+          trustId = String(body.trust_id || "").trim();
+          if (trustId) {
+            const tr = await env.DB.prepare("SELECT id, owner_user_id FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
+            if (!tr || String(tr.owner_user_id) !== String(user.id)) {
+              return errorResponse(403, "forbidden_trust", "Referenced trust_id not found or not owned by you");
+            }
+          }
+        }
+        const skillsJson = body?.skills !== undefined ? JSON.stringify(normalizeA2aSkills(body.skills)) : row.skills_json;
+        const allowedLoginsJson = body?.allowed_logins !== undefined ? JSON.stringify(normalizeAllowedLogins(body.allowed_logins)) : row.allowed_logins_json;
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare(`
+          UPDATE openaw_mesh_a2a_agents
+          SET name = ?, description = ?, version = ?, trust_id = ?, endpoint_url = ?,
+              skills_json = ?, allowed_logins_json = ?, visibility = ?, status = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(name, description, version, trustId, endpointUrl, skillsJson, allowedLoginsJson, visibility, status, nowIso, agentId).run();
+        const updated = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_agents WHERE id = ?").bind(agentId).first();
+        const agent = formatA2aAgentRow(updated, origin);
+        return json({ ok: true, agent, agent_card: compileGoogleA2aCard(agent, origin) });
+      }
+      if (m === "DELETE") {
+        await env.DB.prepare("UPDATE openaw_mesh_a2a_agents SET status = 'archived', updated_at = ? WHERE id = ?")
+          .bind(new Date().toISOString(), agentId).run();
+        return json({ ok: true, archived: true, id: agentId });
+      }
+    }
+
+    return errorResponse(405, "method_not_allowed", "Method not allowed");
+  }
+
+  // GET /api/mesh/a2a/tasks — list incoming tasks for owned agents + tasks sent by caller
+  if (p === "/api/mesh/a2a/tasks") {
+    const user = await resolveUser(req, env, deps);
+    if (!user) return errorResponse(401, "auth_required", "Sign in to view A2A tasks");
+    if (m === "GET" || m === "HEAD") {
+      const roleFilter = String(url.searchParams.get("role") || "all").trim().toLowerCase();
+      const agentFilter = String(url.searchParams.get("agent_id") || "").trim();
+      let rows = [];
+      if (roleFilter === "inbox") {
+        const q = agentFilter
+          ? env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE agent_owner_user_id = ? AND agent_id = ? ORDER BY updated_at DESC LIMIT 100").bind(String(user.id), agentFilter)
+          : env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE agent_owner_user_id = ? ORDER BY updated_at DESC LIMIT 100").bind(String(user.id));
+        rows = (await q.all())?.results || [];
+      } else if (roleFilter === "outbox") {
+        const q = env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE caller_user_id = ? ORDER BY updated_at DESC LIMIT 100").bind(String(user.id));
+        rows = (await q.all())?.results || [];
+      } else {
+        const q = env.DB.prepare(
+          "SELECT * FROM openaw_mesh_a2a_tasks WHERE agent_owner_user_id = ? OR caller_user_id = ? ORDER BY updated_at DESC LIMIT 100"
+        ).bind(String(user.id), String(user.id));
+        rows = (await q.all())?.results || [];
+      }
+      return json({ ok: true, tasks: rows.map(formatA2aTaskRow), count: rows.length });
+    }
+    return errorResponse(405, "method_not_allowed", "Use GET");
+  }
+
+  // GET/PATCH /api/mesh/a2a/tasks/:id — inspect or respond/complete an A2A task
+  const a2aTaskMatch = /^\/api\/mesh\/a2a\/tasks\/(tsk_[a-zA-Z0-9_-]+)$/.exec(p);
+  if (a2aTaskMatch) {
+    const user = await resolveUser(req, env, deps);
+    if (!user) return errorResponse(401, "auth_required", "Sign in to manage A2A tasks");
+    const taskId = a2aTaskMatch[1];
+    const taskRow = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ?").bind(taskId).first();
+    if (!taskRow) return errorResponse(404, "task_not_found", "A2A task not found");
+    const isOwner = String(taskRow.agent_owner_user_id) === String(user.id);
+    const isCaller = String(taskRow.caller_user_id) === String(user.id);
+    if (!isOwner && !isCaller) {
+      return errorResponse(403, "forbidden_task", "Only the agent owner or task caller may access this task");
+    }
+    if (m === "GET" || m === "HEAD") {
+      return json({ ok: true, task: formatA2aTaskRow(taskRow) });
+    }
+    if (m === "PATCH") {
+      const body = await readJson(req);
+      const nowIso = new Date().toISOString();
+      const nextState = body?.state !== undefined ? String(body.state).trim().toLowerCase() : taskRow.state;
+      if (!VALID_A2A_TASK_STATES.has(nextState)) {
+        return errorResponse(400, "invalid_state", "state must be submitted, working, input-required, completed, failed, or canceled");
+      }
+      // Callers may only cancel or append user messages; agent owners may transition to working/completed/failed and attach artifacts
+      if (!isOwner && !["canceled", taskRow.state].includes(nextState)) {
+        return errorResponse(403, "forbidden_transition", "Only the target agent owner may set working/completed/failed states");
+      }
+      const history = parseJsonArray(taskRow.messages_json, []);
+      if (body?.message && typeof body.message === "object" && Array.isArray(body.message.parts)) {
+        history.push({
+          role: isOwner ? String(body.message.role || "agent").slice(0, 24) : "user",
+          parts: body.message.parts.slice(0, 16),
+          timestamp: nowIso
+        });
+      }
+      const artifacts = parseJsonArray(taskRow.artifacts_json, []);
+      if (isOwner && Array.isArray(body?.artifacts)) {
+        for (const art of body.artifacts.slice(0, 16)) {
+          if (art && typeof art === "object") artifacts.push(art);
+        }
+      }
+      await env.DB.prepare(
+        "UPDATE openaw_mesh_a2a_tasks SET state = ?, messages_json = ?, artifacts_json = ?, updated_at = ? WHERE id = ?"
+      ).bind(nextState, JSON.stringify(history), JSON.stringify(artifacts), nowIso, taskId).run();
+      const updated = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ?").bind(taskId).first();
+      return json({ ok: true, task: formatA2aTaskRow(updated) });
+    }
+    return errorResponse(405, "method_not_allowed", "Use GET or PATCH");
+  }
+
+  return null;
+}
+
+// ── Google A2A Helpers & /.well-known Discovery ──────────────────────────────
+function normalizeA2aEndpointUrl(raw) {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  let u;
+  try {
+    u = new URL(s);
+  } catch {
+    return null;
+  }
+  if (u.username || u.password) return null;
+  const host = String(u.hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || host === "localhost" || host === "0.0.0.0" || host === "::1" || host.startsWith("127.") || host === "169.254.169.254" || host.endsWith(".internal")) {
+    return null;
+  }
+  if (u.protocol === "https:") return u.toString();
+  if (u.protocol === "http:") {
+    // Allow RFC 6598 CGNAT WireGuard mesh IPs (100.64.0.0/10) only for direct private mesh A2A
+    const m = /^100\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+    if (m) {
+      const b = Number(m[1]);
+      const c = Number(m[2]);
+      const d = Number(m[3]);
+      if (b >= 64 && b <= 127 && c <= 255 && d <= 255) return u.toString();
+    }
+  }
+  return null;
+}
+
+function normalizeA2aSkills(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw.slice(0, 24)) {
+    if (!item || typeof item !== "object") continue;
+    const id = sanitizeHostname(item.id || item.name || "");
+    if (!id) continue;
+    out.push({
+      id,
+      name: String(item.name || id).trim().slice(0, 100),
+      description: String(item.description || "").trim().slice(0, 400),
+      tags: Array.isArray(item.tags) ? item.tags.map((t) => String(t || "").trim().slice(0, 40)).filter(Boolean).slice(0, 10) : [],
+      examples: Array.isArray(item.examples) ? item.examples.map((e) => String(e || "").trim().slice(0, 200)).filter(Boolean).slice(0, 5) : []
+    });
+  }
+  return out;
+}
+
+function normalizeAllowedLogins(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw.slice(0, 50)) {
+    const login = String(item || "").trim().toLowerCase().replace(/^@/, "").replace(/[^a-z0-9._-]/g, "").slice(0, 64);
+    if (login && !seen.has(login)) {
+      seen.add(login);
+      out.push(login);
+    }
+  }
+  return out;
+}
+
+function normalizeA2aCapabilities(raw) {
+  const obj = raw && typeof raw === "object" ? raw : {};
+  return {
+    streaming: Boolean(obj.streaming),
+    pushNotifications: Boolean(obj.pushNotifications),
+    stateTransitionHistory: obj.stateTransitionHistory !== false
+  };
+}
+
+function normalizeA2aModes(raw) {
+  if (!Array.isArray(raw) || raw.length === 0) return ["text/plain", "application/json"];
+  return raw.map((x) => String(x || "").trim().slice(0, 64)).filter(Boolean).slice(0, 8);
+}
+
+function formatA2aAgentRow(row, origin = "https://www.openaw.org") {
+  if (!row) return null;
+  const base = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+  const rpcUrl = `${base}/api/mesh/a2a/agents/${row.id}/rpc`;
+  const ownerLogin = String(row.owner_login || "member").toLowerCase();
+  return {
+    id: row.id,
+    owner_user_id: row.owner_user_id,
+    owner_login: ownerLogin,
+    slug: row.slug,
+    name: row.name,
+    description: row.description || "",
+    version: row.version || "1.0.0",
+    plane_id: row.plane_id || "",
+    trust_id: row.trust_id || "",
+    endpoint_url: row.endpoint_url || "",
+    rpc_url: rpcUrl,
+    card_url: `${base}/.well-known/a2a/${encodeURIComponent(ownerLogin)}/${encodeURIComponent(row.slug)}/agent.json`,
+    skills: parseJsonArray(row.skills_json, []),
+    capabilities: (() => { try { return JSON.parse(row.capabilities_json || "{}"); } catch { return {}; } })(),
+    default_input_modes: parseJsonArray(row.default_input_modes_json, ["text/plain", "application/json"]),
+    default_output_modes: parseJsonArray(row.default_output_modes_json, ["text/plain", "application/json"]),
+    allowed_logins: parseJsonArray(row.allowed_logins_json, []),
+    visibility: row.visibility || "trust",
+    status: row.status || "active",
+    created_at: row.created_at,
+    updated_at: row.updated_at
+  };
+}
+
+function compileGoogleA2aCard(agent, origin = "https://www.openaw.org") {
+  const base = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+  return {
+    name: agent.name,
+    description: agent.description || `${agent.name} advertised via openAW Sovereign Mesh A2A Federation.`,
+    url: agent.rpc_url,
+    provider: {
+      organization: `openAW (@${agent.owner_login})`,
+      url: base
+    },
+    version: agent.version || "1.0.0",
+    documentationUrl: `${base}/mesh`,
+    capabilities: {
+      streaming: Boolean(agent.capabilities?.streaming),
+      pushNotifications: Boolean(agent.capabilities?.pushNotifications),
+      stateTransitionHistory: agent.capabilities?.stateTransitionHistory !== false
+    },
+    authentication: {
+      schemes: ["Bearer"],
+      credentials: null
+    },
+    defaultInputModes: agent.default_input_modes || ["text/plain", "application/json"],
+    defaultOutputModes: agent.default_output_modes || ["text/plain", "application/json"],
+    skills: agent.skills || [],
+    "x-openaw": {
+      agent_id: agent.id,
+      slug: agent.slug,
+      owner_login: agent.owner_login,
+      visibility: agent.visibility,
+      plane_id: agent.plane_id || null,
+      trust_id: agent.trust_id || null,
+      mesh_endpoint_url: agent.endpoint_url || null,
+      card_url: agent.card_url
+    }
+  };
+}
+
+function formatA2aTaskRow(row) {
+  if (!row) return null;
+  let meta = {};
+  try { meta = JSON.parse(row.metadata_json || "{}"); } catch { meta = {}; }
+  return {
+    id: row.id,
+    agent_id: row.agent_id,
+    trust_id: row.trust_id || null,
+    caller_login: row.caller_login || "",
+    caller_agent_slug: row.caller_agent_slug || "",
+    status: {
+      state: row.state || "submitted",
+      timestamp: row.updated_at || row.created_at
+    },
+    history: parseJsonArray(row.messages_json, []),
+    artifacts: parseJsonArray(row.artifacts_json, []),
+    metadata: meta,
+    created_at: row.created_at,
+    updated_at: row.updated_at
+  };
+}
+
+async function authorizeA2aAgentAccess(db, agentRow, user, options = {}) {
+  const isOwner = Boolean(user && String(agentRow.owner_user_id) === String(user.id));
+
+  // Enforce linked trust kill-switch & expiry fail-closed for all non-owners
+  if (!isOwner && agentRow.trust_id) {
+    const tr = await db.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(agentRow.trust_id).first();
+    if (!tr) {
+      return { allowed: false, status: 403, code: "trust_missing", message: "Backing mesh trust no longer exists" };
+    }
+    if (Number(tr.killswitch_active || 0) === 1) {
+      return { allowed: false, status: 403, code: "trust_killswitched", message: "Backing mesh trust kill-switch is engaged" };
+    }
+    if (tr.expires_at && tr.expires_at <= new Date().toISOString()) {
+      return { allowed: false, status: 403, code: "trust_expired", message: "Backing mesh trust has expired" };
+    }
+  }
+
+  if (isOwner) return { allowed: true };
+
+  if (agentRow.visibility === "public") {
+    if (options.requireInvoke && !user) {
+      return { allowed: false, status: 401, code: "auth_required", message: "Sign in to invoke this A2A agent" };
+    }
+    return { allowed: true };
+  }
+
+  if (!user) {
+    return { allowed: false, status: 401, code: "auth_required", message: "Sign in to access this private or trust-scoped A2A Agent Card" };
+  }
+
+  if (agentRow.visibility === "private") {
+    return { allowed: false, status: 403, code: "forbidden", message: "This A2A Agent Card is private to its owner" };
+  }
+
+  // visibility === "trust": caller must be in allowed_logins OR hold an active non-revoked mesh grant from the owner
+  const callerLogin = String(user.login || "").trim().toLowerCase();
+  const allowedLogins = parseJsonArray(agentRow.allowed_logins_json, []);
+  if (callerLogin && allowedLogins.includes(callerLogin)) {
+    return { allowed: true };
+  }
+  if (callerLogin) {
+    const nowIso = new Date().toISOString();
+    const grant = await db.prepare(
+      "SELECT id FROM openaw_mesh_grants WHERE owner_user_id = ? AND LOWER(grantee_login) = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?) LIMIT 1"
+    ).bind(String(agentRow.owner_user_id), callerLogin, nowIso).first();
+    if (grant) return { allowed: true };
+  }
+  return { allowed: false, status: 403, code: "trust_access_denied", message: "Caller is not authorized under this A2A Agent Card's mesh trust" };
+}
+
+async function handleMeshA2aDiscovery(req, env, url, deps = {}) {
+  const { json, errorResponse, appOrigin } = deps;
+  const origin = (typeof appOrigin === "function" ? appOrigin(env) : "") || url.origin;
+  const base = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+  const p = url.pathname.replace(/\/+$/, "");
+
+  if (p === "/.well-known/agent.json") {
+    return json({
+      name: "openAW Sovereign Mesh A2A Directory",
+      description: "Federated Google A2A Agent Card registry & JSON-RPC task relay backed by fail-closed Headscale Sovereign Mesh Trusts.",
+      url: `${base}/api/mesh/a2a/agents`,
+      provider: { organization: "openAW / Aitherium", url: base },
+      version: "1.0.0",
+      documentationUrl: `${base}/mesh`,
+      capabilities: { streaming: false, pushNotifications: false, stateTransitionHistory: true },
+      authentication: { schemes: ["Bearer"], credentials: null },
+      defaultInputModes: ["text/plain", "application/json"],
+      defaultOutputModes: ["text/plain", "application/json"],
+      skills: [
+        {
+          id: "mesh-a2a-federation",
+          name: "Sovereign Mesh A2A Federation",
+          description: "Discover and invoke trust-scoped Agent Cards advertised by federated private meshes.",
+          tags: ["a2a", "mesh", "headscale", "federation"],
+          examples: ["List trusted agents on my mesh", "Send an architecture review task to @arthur/oxa-hydra"]
+        }
+      ]
+    });
+  }
+
+  const cardMatch = /^\/\.well-known\/a2a\/([a-zA-Z0-9._-]+)\/([a-z0-9-]+)\/agent\.json$/.exec(p);
+  if (cardMatch) {
+    if (!env || !env.DB) return errorResponse(503, "db_unavailable", "Mesh database unavailable");
+    await ensureMeshTables(env.DB);
+    const ownerLogin = cardMatch[1].toLowerCase();
+    const slug = cardMatch[2].toLowerCase();
+    const row = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_a2a_agents WHERE LOWER(owner_login) = ? AND slug = ? AND status != 'archived' LIMIT 1"
+    ).bind(ownerLogin, slug).first();
+    if (!row) return errorResponse(404, "agent_not_found", "A2A Agent Card not found");
+    const user = await resolveUser(req, env, deps);
+    const authz = await authorizeA2aAgentAccess(env.DB, row, user, { requireInvoke: false });
+    if (!authz.allowed) return errorResponse(authz.status, authz.code, authz.message);
+    return json(compileGoogleA2aCard(formatA2aAgentRow(row, origin), origin));
+  }
+
   return null;
 }
 
@@ -2778,6 +3521,17 @@ const MESH_MCP_TOOLS = [
     }
   },
   {
+    name: "mesh_delete_trust",
+    description: "Delete an owned One-Way Sovereign Mesh Trust (fail-closed: any A2A Agent Cards bound to it immediately deny non-owner access).",
+    inputSchema: {
+      type: "object",
+      required: ["trust_id"],
+      properties: {
+        trust_id: { type: "string" }
+      }
+    }
+  },
+  {
     name: "mesh_provision_customer",
     description: "Repeatable end-to-end onboarding for ANY customer sovereign mesh: auto-allocates next non-overlapping CIDR (100.65.0.0/16, 100.66.0.0/16, ...), creates sovereign plane, one-way trust + nftables/split-DNS/kill-switch bundle, enrolls initial devices, compiles scoped per-user RBAC grant, and mints a /mesh/join/<token> onboarding link.",
     inputSchema: {
@@ -2794,6 +3548,87 @@ const MESH_MCP_TOOLS = [
         expires_in_hours: { type: "integer" },
         initial_user_login: { type: "string" },
         capabilities: { type: "array", items: { type: "string" } }
+      }
+    }
+  },
+  {
+    name: "mesh_list_a2a_agents",
+    description: "List Google A2A Agent Cards owned by you, shared with you across active Sovereign Mesh Trusts, or publicly listed on openaw.org.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        scope: { type: "string", enum: ["all", "mine", "trusted", "public"] }
+      }
+    }
+  },
+  {
+    name: "mesh_register_a2a_agent",
+    description: "Register or update a Google A2A Agent Card (/.well-known/a2a/<owner>/<slug>/agent.json) bound to a Sovereign Mesh Plane and/or Trust with explicit skills and allowed_logins.",
+    inputSchema: {
+      type: "object",
+      required: ["slug", "name"],
+      properties: {
+        slug: { type: "string" },
+        name: { type: "string" },
+        description: { type: "string" },
+        version: { type: "string" },
+        plane_id: { type: "string" },
+        trust_id: { type: "string" },
+        endpoint_url: { type: "string" },
+        visibility: { type: "string", enum: ["trust", "private", "public"] },
+        allowed_logins: { type: "array", items: { type: "string" } },
+        skills: { type: "array", items: { type: "object" } }
+      }
+    }
+  },
+  {
+    name: "mesh_get_a2a_card",
+    description: "Fetch the Google A2A v0.2 AgentCard JSON for a federated agent (enforces Sovereign Mesh Trust kill-switch).",
+    inputSchema: {
+      type: "object",
+      required: ["agent_id"],
+      properties: {
+        agent_id: { type: "string" }
+      }
+    }
+  },
+  {
+    name: "mesh_send_a2a_task",
+    description: "Send a Google A2A JSON-RPC tasks/send message to a trusted federated agent over openaw.org.",
+    inputSchema: {
+      type: "object",
+      required: ["agent_id", "text"],
+      properties: {
+        agent_id: { type: "string" },
+        text: { type: "string" },
+        task_id: { type: "string" },
+        caller_agent_slug: { type: "string" },
+        metadata: { type: "object" }
+      }
+    }
+  },
+  {
+    name: "mesh_list_a2a_tasks",
+    description: "List incoming (inbox) or outgoing (outbox) Google A2A federation tasks on openaw.org.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        role: { type: "string", enum: ["all", "inbox", "outbox"] },
+        agent_id: { type: "string" }
+      }
+    }
+  },
+  {
+    name: "mesh_update_a2a_task",
+    description: "Update a federated A2A task state (working/completed/failed/canceled), append a reply message, or attach artifacts.",
+    inputSchema: {
+      type: "object",
+      required: ["task_id"],
+      properties: {
+        task_id: { type: "string" },
+        state: { type: "string", enum: ["submitted", "working", "input-required", "completed", "failed", "canceled"] },
+        text: { type: "string" },
+        artifacts: { type: "array", items: { type: "object" } }
       }
     }
   }
@@ -2815,22 +3650,21 @@ async function handleMeshMcpTool(name, args, ctxObj) {
     "mesh_create_trust",
     "mesh_get_trust_bundle",
     "mesh_toggle_trust_killswitch",
-    "mesh_provision_customer"
+    "mesh_delete_trust",
+    "mesh_provision_customer",
+    "mesh_list_a2a_agents",
+    "mesh_register_a2a_agent",
+    "mesh_get_a2a_card",
+    "mesh_send_a2a_task",
+    "mesh_list_a2a_tasks",
+    "mesh_update_a2a_task"
   ].includes(name)) return null;
 
   const { env, user, ToolError, appOrigin } = ctxObj;
   if (!env || !env.DB) throw new ToolError("Mesh database unavailable");
   await ensureMeshTables(env.DB);
 
-  const syntheticDeps = {
-    json: (data, status = 200) => ({ _status: status, data }),
-    errorResponse: (status, code, message) => ({ _status: status, error: { code, message } }),
-    readJson: async () => args || {},
-    sessionUser: async () => user || null,
-    tokenUser: async () => user || null,
-    appOrigin: appOrigin || (() => "https://www.openaw.org")
-  };
-
+  let payload = args || {};
   let method = "GET";
   let path = "/api/mesh/devices";
   if (name === "mesh_list_devices") {
@@ -2875,10 +3709,63 @@ async function handleMeshMcpTool(name, args, ctxObj) {
   } else if (name === "mesh_toggle_trust_killswitch") {
     method = "POST";
     path = `/api/mesh/trusts/${encodeURIComponent(String(args?.trust_id || ""))}/killswitch`;
+  } else if (name === "mesh_delete_trust") {
+    method = "DELETE";
+    path = `/api/mesh/trusts/${encodeURIComponent(String(args?.trust_id || ""))}`;
   } else if (name === "mesh_provision_customer") {
     method = "POST";
     path = "/api/mesh/provision-customer";
+  } else if (name === "mesh_list_a2a_agents") {
+    method = "GET";
+    const qs = args?.scope ? `?scope=${encodeURIComponent(String(args.scope))}` : "";
+    path = `/api/mesh/a2a/agents${qs}`;
+  } else if (name === "mesh_register_a2a_agent") {
+    method = "POST";
+    path = "/api/mesh/a2a/agents";
+  } else if (name === "mesh_get_a2a_card") {
+    method = "GET";
+    path = `/api/mesh/a2a/agents/${encodeURIComponent(String(args?.agent_id || ""))}/card`;
+  } else if (name === "mesh_send_a2a_task") {
+    method = "POST";
+    path = `/api/mesh/a2a/agents/${encodeURIComponent(String(args?.agent_id || ""))}/rpc`;
+    payload = {
+      jsonrpc: "2.0",
+      id: `mcp_${randomHex(4)}`,
+      method: "tasks/send",
+      params: {
+        ...(args?.task_id ? { id: String(args.task_id) } : {}),
+        message: { role: "user", parts: [{ type: "text", text: String(args?.text || "") }] },
+        metadata: {
+          ...(args?.metadata && typeof args.metadata === "object" ? args.metadata : {}),
+          ...(args?.caller_agent_slug ? { caller_agent_slug: String(args.caller_agent_slug) } : {})
+        }
+      }
+    };
+  } else if (name === "mesh_list_a2a_tasks") {
+    method = "GET";
+    const params = new URLSearchParams();
+    if (args?.role) params.set("role", String(args.role));
+    if (args?.agent_id) params.set("agent_id", String(args.agent_id));
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    path = `/api/mesh/a2a/tasks${qs}`;
+  } else if (name === "mesh_update_a2a_task") {
+    method = "PATCH";
+    path = `/api/mesh/a2a/tasks/${encodeURIComponent(String(args?.task_id || ""))}`;
+    payload = {
+      ...(args?.state ? { state: String(args.state) } : {}),
+      ...(args?.text ? { message: { role: "agent", parts: [{ type: "text", text: String(args.text) }] } } : {}),
+      ...(Array.isArray(args?.artifacts) ? { artifacts: args.artifacts } : {})
+    };
   }
+
+  const syntheticDeps = {
+    json: (data, status = 200) => ({ _status: status, data }),
+    errorResponse: (status, code, message) => ({ _status: status, error: { code, message } }),
+    readJson: async () => payload,
+    sessionUser: async () => user || null,
+    tokenUser: async () => user || null,
+    appOrigin: appOrigin || (() => "https://www.openaw.org")
+  };
 
   const reqUrl = new URL(`https://www.openaw.org${path}`);
   const out = await handleMeshRoute(new Request(reqUrl.toString(), { method }), env, ctxObj.ctx, reqUrl, syntheticDeps);
@@ -2903,6 +3790,10 @@ const MESH_OPENAPI_PATHS = {
   "/api/mesh/trusts": {
     get: { summary: "List owned One-Way Sovereign Mesh Trusts" },
     post: { summary: "Create a fail-closed One-Way Trust and compile nftables + split-DNS + kill-switch bundle" }
+  },
+  "/api/mesh/trusts/{id}": {
+    get: { summary: "Inspect an owned One-Way Sovereign Mesh Trust" },
+    delete: { summary: "Delete an owned One-Way Sovereign Mesh Trust (fail-closed for any bound A2A cards)" }
   },
   "/api/mesh/trusts/{id}/bundle": {
     get: { summary: "Compile stateful nftables one-way firewall rules, split-horizon DNS config, and awnix-mesh-trust kill-switch" }
@@ -2944,6 +3835,31 @@ const MESH_OPENAPI_PATHS = {
   },
   "/api/mesh/shares/{token}/accept": {
     post: { summary: "Accept a mesh device share link as an authenticated user and receive WireGuard connect commands" }
+  },
+  "/api/mesh/a2a/agents": {
+    get: { summary: "List owned, trust-federated, and public Google A2A Agent Cards on openaw.org" },
+    post: { summary: "Register or update a Google A2A Agent Card bound to a Sovereign Mesh plane/trust" }
+  },
+  "/api/mesh/a2a/agents/{id}": {
+    get: { summary: "Inspect a Google A2A Agent Card registration" },
+    patch: { summary: "Update an owned Google A2A Agent Card (skills, visibility, trust binding, allowed_logins)" },
+    delete: { summary: "Archive an owned Google A2A Agent Card" }
+  },
+  "/api/mesh/a2a/agents/{id}/card": {
+    get: { summary: "Fetch the standard Google A2A v0.2 AgentCard JSON (fail-closed on trust kill-switch)" }
+  },
+  "/api/mesh/a2a/agents/{id}/rpc": {
+    post: { summary: "Invoke Google A2A JSON-RPC 2.0 (tasks/send, tasks/get, tasks/cancel) across a trusted mesh" }
+  },
+  "/api/mesh/a2a/trusts/{trust_id}/directory": {
+    get: { summary: "Discover all active Google A2A Agent Cards advertised under a specific Sovereign Mesh Trust" }
+  },
+  "/api/mesh/a2a/tasks": {
+    get: { summary: "List incoming (inbox) and outgoing (outbox) federated Google A2A tasks" }
+  },
+  "/api/mesh/a2a/tasks/{id}": {
+    get: { summary: "Inspect a federated Google A2A task and its artifacts/history" },
+    patch: { summary: "Transition task state, post agent response messages, or attach artifacts" }
   }
 };
 
@@ -2952,6 +3868,8 @@ export {
   MESH_CAPABILITIES,
   ensureMeshTables,
   normalizeRemoteUrl,
+  normalizeA2aEndpointUrl,
+  compileGoogleA2aCard,
   mintAwbeamSessionTicket,
   verifyAwbeamSessionTicket,
   parseIpv4Cidr,
@@ -2962,6 +3880,7 @@ export {
   handleMeshPage,
   handleMeshJoinPage,
   handleMeshRoute,
+  handleMeshA2aDiscovery,
   MESH_MCP_TOOLS,
   handleMeshMcpTool,
   MESH_OPENAPI_PATHS

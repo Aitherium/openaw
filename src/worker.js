@@ -22,7 +22,7 @@ import { ensureAitherOneTables, searchAitherOneKnowledge, handleAitherOneRoute, 
 import { ensureCrosslinkTables, createCrosslinkRoutes, fanOutSyncRules, CROSSLINK_OPENAPI_PATHS } from "./workspace-crosslink.js";
 import { ensureWorkspaceAppsTables, createWorkspaceAppsRoutes, dispatchOutboundBridges, WORKSPACE_APPS_MCP_TOOLS, handleWorkspaceAppsMcpTool } from "./workspace-apps.js";
 import { ensureGigsTables, handleGigsPage, handleGigsRoute, GIGS_MCP_TOOLS, handleGigsMcpTool, GIGS_OPENAPI_PATHS } from "./workspace-gigs.js";
-import { ensureMeshTables, handleMeshPage, handleMeshJoinPage, handleMeshRoute, MESH_MCP_TOOLS, handleMeshMcpTool, MESH_OPENAPI_PATHS } from "./workspace-mesh.js";
+import { ensureMeshTables, handleMeshPage, handleMeshJoinPage, handleMeshRoute, handleMeshA2aDiscovery, MESH_MCP_TOOLS, handleMeshMcpTool, MESH_OPENAPI_PATHS } from "./workspace-mesh.js";
 import { isBrowserPath, handleBrowserRoute, callEdge, BROWSER_MCP_TOOLS, handleBrowserMcpTool, BROWSER_OPENAPI_PATHS } from "./workspace-browser.js";
 import { isOsPath, handleOsRoute, OS_MCP_TOOLS, handleOsMcpTool, OS_OPENAPI_PATHS } from "./workspace-os.js";
 import { isChatServicePath, handleChatServiceRoute, CHAT_SERVICE_MCP_TOOLS, handleChatServiceMcpTool, CHAT_SERVICE_OPENAPI_PATHS } from "./workspace-chat-service.js";
@@ -53,7 +53,19 @@ import { ensureWhisperwellTables, createWhisperwellRoutes, WHISPERWELL_OPENAPI_P
 import { ensureSereneHrTables, createSereneHrRoutes, SERENEHR_MCP_TOOLS, handleSereneHrMcpTool, SERENEHR_OPENAPI_PATHS } from "./workspace-serenehr.js";
 import { ensureHydraOpsTables, createHydraOpsRoutes, HYDRA_OPS_MCP_TOOLS, handleHydraOpsMcpTool, HYDRA_OPS_OPENAPI_PATHS } from "./workspace-hydra-ops.js";
 import { ensureUprizeRolesTables, createUprizeRolesRoutes, UPRIZE_ROLES_OPENAPI_PATHS } from "./workspace-uprize-roles.js";
+import {
+  ensureWorkspaceRbacTables,
+  createWorkspaceRbacRoutes,
+  evaluateAppAccess,
+  evaluateAndApplyInviteRules,
+  validateInviteAutoConfig,
+  persistAionynClaims,
+  buildInviteLandingPreview,
+  WORKSPACE_RBAC_OPENAPI_PATHS
+} from "./workspace-rbac.js";
+import { seedAitheriumWorkspace } from "./aitherium-dogfood-catalog.js";
 import { ensureGreetwellTables, createGreetwellRoutes, GREETWELL_MCP_TOOLS, handleGreetwellMcpTool, GREETWELL_OPENAPI_PATHS } from "./workspace-greetwell.js";
+import { handleBotAuthRoute } from "./bot-auth.js";
 import { ensureDatawellTables, createDatawellRoutes, DATAWELL_MCP_TOOLS, handleDatawellMcpTool, DATAWELL_OPENAPI_PATHS } from "./workspace-datawell.js";
 import { createHydraDemoSeedRoutes } from "./workspace-hydra-demo-seed.js";
 import { createAgentPortalRoutes, handleAgentPortalPage, handleCreateAgentRedirect, AGENT_PORTAL_OPENAPI_PATHS } from "./agent-portal.js";
@@ -97,12 +109,12 @@ var fail = /* @__PURE__ */ __name((status, code, message) => {
 }, "fail");
 var CSP = [
   "default-src 'self'",
-  "script-src 'self' 'sha256-g0678YNcvzB1JV91X8xJ9KPB78vwp3+enKLkAw6KVpg=' 'sha256-yQZG7l3+sZfV2oI0JJgik47Ivl7HkRgMZGPMsXImWPA=' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
+  "script-src 'self' 'wasm-unsafe-eval' 'sha256-g0678YNcvzB1JV91X8xJ9KPB78vwp3+enKLkAw6KVpg=' 'sha256-yQZG7l3+sZfV2oI0JJgik47Ivl7HkRgMZGPMsXImWPA=' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://aitherium.com",
   "style-src 'self' 'unsafe-inline'",
   "style-src-attr 'unsafe-inline'",
   "img-src 'self' data: blob: https://avatars.githubusercontent.com https://cdn.discordapp.com https://*.a30.link https://*.aitherium.com",
   "media-src 'self' https://media.openaw.org https://receipts.aitherium.com https://receipts.a30.run",
-  "connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com https://index.aitherium.com https://*.a30.link wss://*.a30.link https://*.aitherium.com wss://*.aitherium.com https://api.github.com http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*",
+  "connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com https://index.aitherium.com https://*.a30.link wss://*.a30.link https://aitherium.com https://*.aitherium.com wss://*.aitherium.com https://ple.a30.services https://api.github.com http://127.0.0.1:* https://127.0.0.1:* http://localhost:* https://localhost:*",
   "frame-src 'self' https://challenges.cloudflare.com https://arc.aitherium.com https://aitherium.com https://app.aitherium.com https://studio.aitherium.com https://index.aitherium.com https://uprize.aitherium.com",
   "worker-src 'self' blob:",
   "font-src 'self'",
@@ -119,7 +131,7 @@ var SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(self), microphone=(self), display-capture=(self), local-network-access=(self \"https://studio.aitherium.com\" \"https://aitherium.com\"), geolocation=(), payment=(), usb=()",
+  "Permissions-Policy": "camera=(self), microphone=(self), display-capture=(self), local-network-access=(self \"https://studio.aitherium.com\" \"https://aitherium.com\"), cross-origin-isolated=(self \"https://aitherium.com\" \"https://app.aitherium.com\"), geolocation=(), payment=(), usb=()",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Embedder-Policy": "credentialless",
   "Cross-Origin-Resource-Policy": "same-origin"
@@ -223,11 +235,27 @@ async function readForm(req) {
   return new URLSearchParams(raw);
 }
 __name(readForm, "readForm");
+function safeDecodeParam(raw) {
+  try {
+    return decodeURIComponent(String(raw ?? ""));
+  } catch {
+    fail(400, "bad_encoding", "Malformed URL percent-encoding");
+  }
+}
+__name(safeDecodeParam, "safeDecodeParam");
 function parseCookies(req) {
   const out = {};
   for (const part of (req.headers.get("cookie") || "").split(";")) {
     const i = part.indexOf("=");
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0) {
+      const k = part.slice(0, i).trim();
+      const rawVal = part.slice(i + 1).trim();
+      try {
+        out[k] = decodeURIComponent(rawVal);
+      } catch {
+        out[k] = rawVal;
+      }
+    }
   }
   return out;
 }
@@ -753,9 +781,21 @@ async function ensureInvitesTable(env) {
       use_count INTEGER NOT NULL DEFAULT 0,
       expires_at TEXT,
       revoked_at TEXT,
-      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      auto_role_ids_json TEXT NOT NULL DEFAULT '[]',
+      auto_app_slugs_json TEXT NOT NULL DEFAULT '[]'
     )`
   );
+  for (const [col, def] of [
+    ["auto_role_ids_json", "TEXT NOT NULL DEFAULT '[]'"],
+    ["auto_app_slugs_json", "TEXT NOT NULL DEFAULT '[]'"]
+  ]) {
+    try {
+      await run(env, `ALTER TABLE project_invites ADD COLUMN ${col} ${def}`);
+    } catch (_) {
+      // column already exists
+    }
+  }
   invitesTableReady.add(env.DB);
 }
 __name(ensureInvitesTable, "ensureInvitesTable");
@@ -822,6 +862,41 @@ function normalizeSpaceHandle(raw) {
   return s;
 }
 __name(normalizeSpaceHandle, "normalizeSpaceHandle");
+function sanitizeOptionalSpaceHandle(raw) {
+  const s = String(raw || "").trim().replace(/^@+/, "").toLowerCase();
+  if (!s || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(s)) return "";
+  return s;
+}
+__name(sanitizeOptionalSpaceHandle, "sanitizeOptionalSpaceHandle");
+async function seedMemberAitherSpaceHandle(env, userId, rawHandle, { overwrite = false } = {}) {
+  const handle = sanitizeOptionalSpaceHandle(rawHandle);
+  if (!env || !env.DB || !userId || !handle) return "";
+  await ensureMemberProfilesTable(env);
+  const cur = await one(env, "SELECT aither_space_handle FROM member_profiles WHERE user_id = ?", userId);
+  const curHandle = sanitizeOptionalSpaceHandle(cur && cur.aither_space_handle);
+  if (curHandle && !overwrite) return curHandle;
+  const now = nowIso();
+  if (!cur) {
+    await run(
+      env,
+      `INSERT INTO member_profiles (user_id, aither_space_handle, updated_at)
+       VALUES (?, ?, ?)`,
+      userId,
+      handle,
+      now
+    );
+  } else if (curHandle !== handle) {
+    await run(
+      env,
+      "UPDATE member_profiles SET aither_space_handle = ?, updated_at = ? WHERE user_id = ?",
+      handle,
+      now,
+      userId
+    );
+  }
+  return handle;
+}
+__name(seedMemberAitherSpaceHandle, "seedMemberAitherSpaceHandle");
 function spaceViewUrl(handle) {
   return `https://aitherium.com/spaces/view/?h=${encodeURIComponent(handle)}`;
 }
@@ -1006,6 +1081,32 @@ async function fetchLiveAitherSpace(env, rawHandle, fetchFn = fetch) {
   }
   const spRes = await fetchViaVpcOrPublic(env, "AITHER_VEIL", base, `/api/myspace/${encodeURIComponent(canonical)}`, { headers, signal: AbortSignal.timeout(8e3) }, fetchFn);
   if (spRes.status === 404) fail(404, "space_not_found", `Aither Space @${handle} was not found on aitherium.com`);
+  if (spRes.status === 410) fail(410, "space_unavailable", `Aither Space @${canonical} is no longer available`);
+  if (spRes.status === 403) {
+    return {
+      ok: true,
+      handle: canonical,
+      private: true,
+      visibility: "private",
+      space_url: spaceViewUrl(canonical),
+      edit_url: "https://aitherium.com/spaces/edit/",
+      aionyn_url: "https://aionyn.com/",
+      display_name: canonical,
+      entity_type: "member",
+      mood: { emoji: "", text: "" },
+      bio_excerpt: "",
+      visitors: 0,
+      theme: null,
+      blocks_count: 0,
+      standing: null,
+      guestbook_count: 0,
+      guestbook: [],
+      readme_card: null,
+      aionyn_verified: false,
+      live: true,
+      synced_at: nowIso()
+    };
+  }
   if (!spRes.ok) fail(502, "space_upstream_error", `Aither Spaces returned HTTP ${spRes.status} for @${canonical}`);
   const detail = await spRes.json().catch(() => null);
   if (!detail || typeof detail !== "object") fail(502, "space_upstream_error", "Aither Spaces returned invalid JSON");
@@ -1031,7 +1132,10 @@ async function fetchLiveAitherSpace(env, rawHandle, fetchFn = fetch) {
     ? detail.aionyn_verified
     : Boolean(detail.envelope && detail.envelope.sig && detail.envelope.pubkey && detail.source && detail.source !== "platform" && detail.live !== false);
   return {
+    ok: true,
     handle: canonical,
+    private: false,
+    visibility: "public",
     space_url: spaceViewUrl(canonical),
     edit_url: "https://aitherium.com/spaces/edit/",
     aionyn_url: "https://aionyn.com/",
@@ -1393,18 +1497,61 @@ async function mintGitHubInstallationToken(env, installationId, fetchImpl = fetc
   return String(data.token);
 }
 
-async function resolveSpaceGitHubToken(env, projectId, { installationIdOverride = null, fetchImpl = fetch } = {}) {
+async function resolveOrgGitHubInstallationToken(env, org, fetchImpl = globalThis.fetch) {
+  const cleanOrg = String(org || "").trim();
+  if (!cleanOrg || !/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(cleanOrg)) return null;
+  if (!env || !env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY) return null;
+  const doFetch = fetchImpl || globalThis.fetch;
+  try {
+    const jwt = await createGitHubAppJwt(env.GITHUB_APP_ID, env.GITHUB_APP_PRIVATE_KEY);
+    const hdrs = {
+      "Accept": "application/vnd.github+json",
+      "Authorization": `Bearer ${jwt}`,
+      "User-Agent": "openaw-space-pages/1.0",
+      "X-GitHub-Api-Version": "2022-11-28",
+    };
+    let res = await doFetch(`https://api.github.com/orgs/${encodeURIComponent(cleanOrg)}/installation`, {
+      headers: hdrs,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.status === 404) {
+      res = await doFetch(`https://api.github.com/users/${encodeURIComponent(cleanOrg)}/installation`, {
+        headers: hdrs,
+        signal: AbortSignal.timeout(8000),
+      });
+    }
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    const installId = cleanInstallationId(data && data.id);
+    if (!installId) return null;
+    const token = await mintGitHubInstallationToken(env, installId, doFetch);
+    return { token, source: "github_app_installation", installation_id: installId };
+  } catch {
+    return null;
+  }
+}
+
+async function resolveSpaceGitHubToken(
+  env,
+  projectId,
+  { installationIdOverride = null, ownerHint = "", allowOrgLookup = false, includeEnvFallback = true, fetchImpl = null } = {}
+) {
+  const doFetch = fetchImpl || globalThis.fetch;
   const cfg = projectId ? await projectGithubConfig(env, projectId) : { github_token: null, github_installation_id: null };
   const effectiveInstallationId = cleanInstallationId(installationIdOverride) || cleanInstallationId(cfg.github_installation_id);
   if (effectiveInstallationId && env && env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY) {
-    const token = await mintGitHubInstallationToken(env, effectiveInstallationId, fetchImpl);
-    return { token, source: "github_app_installation" };
+    const token = await mintGitHubInstallationToken(env, effectiveInstallationId, doFetch);
+    return { token, source: "github_app_installation", installation_id: effectiveInstallationId };
+  }
+  if (allowOrgLookup && ownerHint && env && env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY) {
+    const orgAuth = await resolveOrgGitHubInstallationToken(env, ownerHint, doFetch);
+    if (orgAuth && orgAuth.token) return orgAuth;
   }
   if (cfg.github_token) {
-    return { token: cfg.github_token, source: "space_token" };
+    return { token: cfg.github_token, source: "space_token", installation_id: null };
   }
-  const fallback = (env && (env.GITHUB_TOKEN || env.GH_TOKEN || env.GITHUB_APP_TOKEN)) || "";
-  return { token: fallback, source: fallback ? "env_fallback" : "anonymous" };
+  const fallback = includeEnvFallback ? ((env && (env.GITHUB_TOKEN || env.GH_TOKEN || env.GITHUB_APP_TOKEN)) || "") : "";
+  return { token: fallback, source: fallback ? "env_fallback" : "anonymous", installation_id: null };
 }
 
 async function fetchGitHubRepoHtml(env, repoSpec, filePath, ref = "main", opts = {}) {
@@ -2490,9 +2637,15 @@ async function verifyAitheriumBearer(env, rawToken) {
         info = {
           sub: String(body.sub || body.id || body.user_id),
           preferred_username: body.preferred_username || body.username || body.login || "",
+          username: body.username || "",
+          aither_space_handle: body.aither_space_handle || body.space_handle || "",
           name: body.name || body.display_name || "",
           email: body.email || "",
-          picture: body.picture || body.avatar_url || null
+          picture: body.picture || body.avatar_url || null,
+          groups: Array.isArray(body.groups) ? body.groups : (Array.isArray(body.aionyn_groups) ? body.aionyn_groups : []),
+          workspace_roles: body.workspace_roles && typeof body.workspace_roles === "object" ? body.workspace_roles : {},
+          app_entitlements: body.app_entitlements && typeof body.app_entitlements === "object" ? body.app_entitlements : {},
+          resource_grants: body.resource_grants && typeof body.resource_grants === "object" ? body.resource_grants : {}
         };
         break;
       }
@@ -2503,8 +2656,23 @@ async function verifyAitheriumBearer(env, rawToken) {
   if (!info || !info.sub) return null;
   const user = await upsertAitheriumUser(env, info);
   if (!user || user.banned_at) return null;
+  try {
+    await persistAionynClaims(env, user.id, {
+      login: user.login,
+      email: info.email,
+      groups: info.groups,
+      workspace_roles: info.workspace_roles,
+      app_entitlements: info.app_entitlements,
+      resource_grants: info.resource_grants
+    });
+  } catch {}
   return {
     ...user,
+    email: info.email || user.email || "",
+    groups: info.groups,
+    workspace_roles: info.workspace_roles,
+    app_entitlements: info.app_entitlements,
+    resource_grants: info.resource_grants,
     token_id: `aitherium:${user.id}`,
     scopes: ["read", "write"],
     auth_via: "aitherium_bearer"
@@ -2680,7 +2848,8 @@ async function githubCallback(req, env, url, fetchImpl = fetch) {
   };
   if (!state) return errOut("expired", rawStateCookie ? "bad_cookie" : "no_cookie");
   if (!safeEqual(state, url.searchParams.get("state"))) return errOut("expired", "state_mismatch");
-  if (Date.now() - Number(ts) > 6e5) return errOut("expired", "timeout");
+  const tsNum = Number(ts);
+  if (!Number.isFinite(tsNum) || Date.now() - tsNum > 6e5 || tsNum > Date.now() + 6e4) return errOut("expired", "timeout");
   if (isLink) {
     const cur = await sessionUser(req, env);
     if (!cur || cur.banned_at || !safeEqual(cur.id, linkUserId)) return errOut("expired", "session_mismatch");
@@ -2731,6 +2900,22 @@ async function githubCallback(req, env, url, fetchImpl = fetch) {
   const linked = await one(env, "SELECT user_id FROM user_github_links WHERE github_id = ?", gh.id);
   let user = linked ? await one(env, "SELECT * FROM users WHERE id = ?", linked.user_id) : await one(env, "SELECT * FROM users WHERE github_id = ?", gh.id);
   const now = nowIso();
+  if (!user && gh.login) {
+    const preProvisioned = await one(env, "SELECT * FROM users WHERE lower(login) = lower(?) AND github_id IS NULL", gh.login);
+    if (preProvisioned && !preProvisioned.banned_at) {
+      await run(env, "UPDATE users SET github_id = ?, login = ?, name = COALESCE(?, name), avatar_url = COALESCE(?, avatar_url) WHERE id = ?",
+        gh.id, gh.login, gh.name || null, gh.avatar_url || null, preProvisioned.id);
+      await run(
+        env,
+        `INSERT INTO user_github_links (user_id, github_id, github_login, github_avatar_url, linked_at)
+         VALUES (?,?,?,?,?)
+         ON CONFLICT(user_id) DO UPDATE SET github_id = excluded.github_id, github_login = excluded.github_login,
+           github_avatar_url = excluded.github_avatar_url, linked_at = excluded.linked_at`,
+        preProvisioned.id, gh.id, gh.login, gh.avatar_url || null, now
+      );
+      user = await one(env, "SELECT * FROM users WHERE id = ?", preProvisioned.id);
+    }
+  }
   if (!user) {
     const id = newId("usr");
     await run(
@@ -2851,6 +3036,10 @@ async function upsertAitheriumUser(env, info) {
   if (!user.banned_at) {
     const hub = await hubProject(env);
     if (hub) await run(env, "INSERT OR IGNORE INTO memberships (project_id, user_id, role) VALUES (?,?,'member')", hub.id, user.id);
+    try {
+      const spaceCandidate = info.aither_space_handle || info.space_handle || info.preferred_username || info.username || user.login;
+      await seedMemberAitherSpaceHandle(env, user.id, spaceCandidate, { overwrite: false });
+    } catch {}
   }
   return user;
 }
@@ -2859,7 +3048,8 @@ async function aitheriumCallback(req, env, url) {
   await rateLimit(env.RL_AUTH, `auth:${clientIp(req)}`);
   const [state, verifier, ts, nextB64] = String(parseCookies(req)[STATE_COOKIE] || "").split(".");
   const clear = { "set-cookie": clearCookie(STATE_COOKIE) };
-  if (!state || !safeEqual(state, url.searchParams.get("state")) || Date.now() - Number(ts) > 6e5)
+  const tsNum = Number(ts);
+  if (!state || !safeEqual(state, url.searchParams.get("state")) || !Number.isFinite(tsNum) || Date.now() - tsNum > 6e5 || tsNum > Date.now() + 6e4)
     return back("expired", clear);
   const errCode = url.searchParams.get("error") || "";
   const errDesc = (url.searchParams.get("error_description") || "").toLowerCase();
@@ -2890,6 +3080,16 @@ async function aitheriumCallback(req, env, url) {
   if (!info || !info.sub) return back("aitherium_error", clear);
   const user = await upsertAitheriumUser(env, info);
   if (!user || user.banned_at) return back("suspended", clear);
+  try {
+    await persistAionynClaims(env, user.id, {
+      login: user.login,
+      email: info.email || "",
+      groups: Array.isArray(info.groups) ? info.groups : (Array.isArray(info.aionyn_groups) ? info.aionyn_groups : []),
+      workspace_roles: info.workspace_roles && typeof info.workspace_roles === "object" ? info.workspace_roles : {},
+      app_entitlements: info.app_entitlements && typeof info.app_entitlements === "object" ? info.app_entitlements : {},
+      resource_grants: info.resource_grants && typeof info.resource_grants === "object" ? info.resource_grants : {}
+    });
+  } catch {}
   // Persist caller's Aitherium OIDC access token server-side in D1 so openAW workspaces
   // can seamlessly invoke Aitherium Cloud Infra (Deploy Plane, Cloud GPUs, Agent Fleet, Managed MCP).
   try {
@@ -2959,21 +3159,25 @@ async function aitheriumSsoHandoff(req, env, url) {
 }
 __name(aitheriumSsoHandoff, "aitheriumSsoHandoff");
 var SITE_ADMIN_LOGINS = new Set(["david", "wizzense", "jason"]);
-var FIRST_PARTY_ADMIN_ORIGINS = new Set(["https://openaw.org", "https://www.openaw.org", "https://openaw-preview.aitherium.com"]);
+var SITE_ADMIN_EMAILS = new Set(["david@aitherium.com", "jason@aitherium.com"]);
+var OFFICIAL_OPENAW_ADMIN_ORIGINS = new Set([
+  "https://openaw.org",
+  "https://www.openaw.org",
+  "https://openaw-preview.aitherium.com"
+]);
 function isSiteAdmin(user, env) {
   if (!user || user.banned_at || !user.login) return false;
   const login = String(user.login).toLowerCase();
+  const email = String(user.email || "").trim().toLowerCase();
   const configured = env && env.SITE_ADMIN_LOGINS != null ? String(env.SITE_ADMIN_LOGINS).trim() : "";
   if (configured !== "") {
     const allowed = configured.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
     return allowed.includes(login);
   }
-  if (env && (env.OPENAW_PRIVATE_INSTANCE === "1" || env.OPENAW_PRIVATE_INSTANCE === "true")) {
-    return false;
-  }
+  if (isPrivateInstance(env)) return false;
   const origin = env ? appOrigin(env).toLowerCase() : "";
-  if (origin && FIRST_PARTY_ADMIN_ORIGINS.has(origin)) {
-    return SITE_ADMIN_LOGINS.has(login);
+  if (OFFICIAL_OPENAW_ADMIN_ORIGINS.has(origin)) {
+    return SITE_ADMIN_LOGINS.has(login) || Boolean(email && SITE_ADMIN_EMAILS.has(email));
   }
   return false;
 }
@@ -3079,6 +3283,8 @@ async function handleApi(req, env, ctx, url, userOverride) {
     path === "/api/bridge/discord/inbound" ||
     /^\/api\/projects\/[\w-]+\/integrations\/(?:salescompel|signx|gidora|servidora|sophidora)\/webhook$/.test(path) ||
     /^\/api\/projects\/[\w-]+\/hydra-ops\/events$/.test(path) ||
+    /^\/api\/workspaces\/[\w-]+\/directory-sync$/.test(path) ||
+    (/^\/api\/workspaces\/[\w-]+\/apps\/[\w.-]+\/entitlements$/.test(path) && Boolean(req.headers.get("x-aither-signature") || req.headers.get("stripe-signature"))) ||
     path === "/integrations/gidora/webhook" ||
     path === "/integrations/servidora/webhook" ||
     path === "/integrations/sophidora/webhook"
@@ -3103,7 +3309,7 @@ async function handleApi(req, env, ctx, url, userOverride) {
   const ctxw = { req, env, ctx, url, user, viaToken };
   let m;
   for (const [meth, re, fn] of ROUTES) {
-    if (meth === method && (m = re.exec(path))) return fn(ctxw, ...m.slice(1).map(decodeURIComponent));
+    if (meth === method && (m = re.exec(path))) return fn(ctxw, ...m.slice(1).map(safeDecodeParam));
   }
   if (path === "/api/my/lockbox/secrets" || /^\/api\/my\/lockbox\/secrets\/([^/]+)$/.test(path)) {
     const me = user;
@@ -3162,7 +3368,7 @@ async function handleApi(req, env, ctx, url, userOverride) {
       return json({ ok: true, secret: { id: secId, name: rawName, scope: rawScope, key_hint: hint, note: rawNote, updated_at: now } }, existing ? 200 : 201);
     }
     if (req.method === "DELETE" && mDel) {
-      const sid = decodeURIComponent(mDel[1]);
+      const sid = safeDecodeParam(mDel[1]);
       await env.DB.prepare("DELETE FROM user_lockbox_secrets WHERE id = ? AND user_id = ?").bind(sid, me.id).run();
       return json({ ok: true, deleted: sid });
     }
@@ -3562,10 +3768,10 @@ var ROUTES = [
       "admin", "administrator", "root", "system", "support", "help", "api", "auth",
       "openaw", "aither", "aitherium", "aitheros", "aionyn", "github", "login", "signup",
       "settings", "profile", "workspace", "workspaces", "developers", "docs", "feed", "shop", "pass", "me",
-      "security", "billing", "enterprise", "business", "status", "health", "owner", "moderator", "mod",
-      ...SITE_ADMIN_LOGINS
+      "security", "billing", "enterprise", "business", "status", "health", "owner", "moderator", "mod"
     ]);
-    if (env && env.SITE_ADMIN_LOGINS) {
+    for (const adm of SITE_ADMIN_LOGINS) RESERVED_LOGINS.add(adm);
+    if (env && env.SITE_ADMIN_LOGINS != null) {
       for (const adm of String(env.SITE_ADMIN_LOGINS).split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)) {
         RESERVED_LOGINS.add(adm);
       }
@@ -3580,7 +3786,7 @@ var ROUTES = [
     try {
       await run(env, "UPDATE users SET login = ? WHERE id = ?", raw, user.id);
     } catch (err) {
-      if (/UNIQUE/i.test(String((err && err.message) || err))) {
+      if (/unique|constraint/i.test(String((err && err.message) || err || ""))) {
         fail(409, "username_taken", `Username @${raw} is already taken.`);
       }
       throw err;
@@ -4057,8 +4263,16 @@ var ROUTES = [
     const body = await readJson(req);
     if (body.coc !== true) fail(400, "coc_required", "Accept the project's Code of Conduct to join");
     await run(env, "INSERT INTO memberships (project_id, user_id, role, coc_accepted_at) VALUES (?,?,'member',?)", project.id, user.id, nowIso());
-    await audit(env, { projectId: project.id, actorId: user.id, action: "member.join" });
-    return json({ ok: true, role: "member" }, 201);
+    let autoApplied = { auto_assigned_roles: [], auto_granted_apps: [], matched_rule_ids: [] };
+    try {
+      autoApplied = await evaluateAndApplyInviteRules(env, crosslinkDeps, {
+        project,
+        user,
+        triggerEvent: "workspace_join"
+      });
+    } catch {}
+    await audit(env, { projectId: project.id, actorId: user.id, action: "member.join", detail: autoApplied });
+    return json({ ok: true, role: "member", ...autoApplied }, 201);
   }],
   ["POST", /^\/api\/projects\/([\w-]+)\/leave$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
@@ -4204,7 +4418,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/repos$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     const repos = projectReposOf(project);
     return json({
       ok: true,
@@ -4255,7 +4469,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/channels$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     const channels = (await channelsOf(env, project.id)).map((c) => ({
       ...serializeChannel(c),
       can_chat: can("chat", { user, membership, project, channel: c }),
@@ -4285,7 +4499,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/elements$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     await ensureSpaceElementsTables(env);
     const rows = await all(env, "SELECT * FROM space_elements WHERE project_id = ? ORDER BY atomic_num ASC, created_at ASC LIMIT 250", project.id);
     const cleanSlug = String(project.slug || slug).toLowerCase();
@@ -4351,7 +4565,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/custom-pages$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     await ensureSpaceElementsTables(env);
     const rows = await all(env, "SELECT * FROM space_custom_pages WHERE project_id = ? ORDER BY created_at ASC LIMIT 30", project.id);
     return json({
@@ -4609,29 +4823,198 @@ var ROUTES = [
     if (!user) fail(401, "auth_required", "Sign in to view workspace members");
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     await ensureMemberProfilesTable(env);
-    const rawMembers = await all(env, `SELECT u.login, u.name, u.avatar_url, m.role,
+    await ensureGithubLinksTable(env);
+    const rawMembers = await all(env, `SELECT u.id AS user_id, u.login, u.name, u.avatar_url, u.github_id, m.role,
+        gl.github_login AS linked_github_login, gl.github_id AS linked_github_id,
         mp.headline, mp.skills_json, mp.languages_json, mp.non_tech_skills_json, mp.availability, mp.aither_space_handle
       FROM memberships m
       JOIN users u ON u.id = m.user_id
+      LEFT JOIN user_github_links gl ON gl.user_id = u.id
       LEFT JOIN member_profiles mp ON mp.user_id = u.id
       WHERE m.project_id = ? AND m.banned_at IS NULL AND u.banned_at IS NULL
       ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'lead' THEN 1 WHEN 'contributor' THEN 2 ELSE 3 END, u.login LIMIT 200`, project.id);
-    const members = rawMembers.map((m) => ({
-      login: m.login,
-      name: m.name,
-      avatar_url: m.avatar_url,
-      role: m.role,
-      headline: m.headline || "",
-      skills: parseJson(m.skills_json, []),
-      languages: parseJson(m.languages_json, []),
-      non_tech_skills: parseJson(m.non_tech_skills_json, []),
-      availability: m.availability || "open",
-      aither_space_handle: m.aither_space_handle || ""
-    }));
+    const members = rawMembers.map((m) => {
+      const ghId = m.linked_github_id ? Number(m.linked_github_id) : (Number(m.github_id) > 0 ? Number(m.github_id) : null);
+      const ghLogin = m.linked_github_login || (ghId ? m.login : null);
+      const spHandle = sanitizeOptionalSpaceHandle(m.aither_space_handle);
+      return {
+        user_id: m.user_id,
+        login: m.login,
+        name: m.name,
+        avatar_url: m.avatar_url,
+        github_login: ghLogin,
+        github_id: ghId,
+        role: m.role,
+        headline: m.headline || "",
+        skills: parseJson(m.skills_json, []),
+        languages: parseJson(m.languages_json, []),
+        non_tech_skills: parseJson(m.non_tech_skills_json, []),
+        availability: m.availability || "open",
+        aither_space_handle: spHandle,
+        aither_space_url: spHandle ? spaceViewUrl(spHandle) : ""
+      };
+    });
     const total = await one(env, "SELECT COUNT(*) AS n FROM memberships WHERE project_id = ? AND banned_at IS NULL", project.id);
     return json({ members, total: total.n });
+  }],
+  ["POST", /^\/api\/projects\/([\w-]+)\/members\/provision$/, async ({ req, env, user }, slug) => {
+    if (!user) fail(401, "auth_required", "Sign in required");
+    const project = await loadProject(env, slug);
+    const membership = await membershipOf(env, project.id, user.id);
+    if (!can("owner", { user, membership, project, env })) {
+      deny("Only project owners or site admins can pre-provision collaborators");
+    }
+    const body = await readJson(req);
+    const rawLogin = str(body.login, 64, { min: 1, name: "login" }).replace(/^@+/, "").trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(rawLogin)) {
+      fail(400, "invalid_login", "login must be a valid GitHub/openAW username");
+    }
+    let githubId = null;
+    if (body.github_id !== undefined && body.github_id !== null && body.github_id !== "") {
+      const parsedGhId = Number(body.github_id);
+      if (!Number.isInteger(parsedGhId) || parsedGhId <= 0 || parsedGhId > Number.MAX_SAFE_INTEGER) {
+        fail(400, "invalid_github_id", "github_id must be a positive integer");
+      }
+      githubId = parsedGhId;
+    }
+    const rawRole = body.role === undefined || body.role === null || body.role === "" ? "contributor" : String(body.role).trim().toLowerCase();
+    const targetRole = rawRole === "maintainer" ? "lead" : rawRole;
+    if (!VALID_INVITE_ROLES.has(targetRole)) {
+      fail(400, "invalid_role", "role must be member, contributor, maintainer, or lead");
+    }
+    const displayName = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 120) : null;
+    const email = typeof body.email === "string" && body.email.trim() ? body.email.trim().toLowerCase().slice(0, 160) : null;
+    let requestedSpaceHandle = "";
+    if (body.aither_space_handle !== undefined && body.aither_space_handle !== null && String(body.aither_space_handle).trim() !== "") {
+      requestedSpaceHandle = sanitizeOptionalSpaceHandle(body.aither_space_handle);
+      if (!requestedSpaceHandle) {
+        fail(400, "invalid_aither_space_handle", "aither_space_handle must be alphanumeric (letters, digits, ., _, -)");
+      }
+    }
+    const avatarUrl = githubId ? `https://avatars.githubusercontent.com/u/${githubId}?v=4` : null;
+
+    await ensureGithubLinksTable(env);
+    const now = nowIso();
+
+    let target = null;
+    let byGhId = null;
+    if (githubId) {
+      const linkRow = await one(env, "SELECT user_id FROM user_github_links WHERE github_id = ?", githubId);
+      if (linkRow) byGhId = await one(env, "SELECT * FROM users WHERE id = ?", linkRow.user_id);
+      if (!byGhId) byGhId = await one(env, "SELECT * FROM users WHERE github_id = ?", githubId);
+    }
+    const linkByLogin = await one(env, "SELECT user_id FROM user_github_links WHERE lower(github_login) = lower(?)", rawLogin);
+    let byLogin = linkByLogin ? await one(env, "SELECT * FROM users WHERE id = ?", linkByLogin.user_id) : null;
+    if (!byLogin) byLogin = await one(env, "SELECT * FROM users WHERE lower(login) = lower(?)", rawLogin);
+
+    if (byGhId && byLogin && byGhId.id !== byLogin.id) {
+      fail(409, "github_id_conflict", `github_id ${githubId} is already linked to a different user (@${byGhId.login})`);
+    }
+    target = byGhId || byLogin;
+    if (target && target.banned_at) {
+      fail(403, "user_suspended", `User @${target.login} is suspended`);
+    }
+
+    let createdUser = false;
+    if (!target) {
+      const id = newId("usr");
+      await run(
+        env,
+        `INSERT INTO users (id, github_id, login, name, avatar_url, age_attested_at, tos_accepted_at)
+         VALUES (?,?,?,?,?,?,?)`,
+        id,
+        githubId,
+        rawLogin,
+        displayName || rawLogin,
+        avatarUrl,
+        now,
+        now
+      );
+      target = await one(env, "SELECT * FROM users WHERE id = ?", id);
+      createdUser = true;
+    } else {
+      const nextName = displayName || target.name || rawLogin;
+      const nextAvatar = target.avatar_url || avatarUrl;
+      const canSetNativeGhId = githubId && (target.github_id === null || target.github_id === undefined);
+      if (canSetNativeGhId) {
+        await run(env, "UPDATE users SET github_id = ?, name = ?, avatar_url = ? WHERE id = ?", githubId, nextName, nextAvatar, target.id);
+      } else if (nextName !== target.name || nextAvatar !== target.avatar_url) {
+        await run(env, "UPDATE users SET name = ?, avatar_url = ? WHERE id = ?", nextName, nextAvatar, target.id);
+      }
+      target = await one(env, "SELECT * FROM users WHERE id = ?", target.id);
+    }
+
+    if (githubId) {
+      await run(
+        env,
+        `INSERT INTO user_github_links (user_id, github_id, github_login, github_avatar_url, linked_at)
+         VALUES (?,?,?,?,?)
+         ON CONFLICT(user_id) DO UPDATE SET github_id = excluded.github_id, github_login = excluded.github_login,
+           github_avatar_url = COALESCE(excluded.github_avatar_url, user_github_links.github_avatar_url), linked_at = excluded.linked_at`,
+        target.id,
+        githubId,
+        rawLogin,
+        avatarUrl,
+        now
+      );
+    }
+
+    const existingMem = await membershipOf(env, project.id, target.id);
+    const effectiveRole = existingMem && existingMem.role === "owner" ? "owner" : targetRole;
+    if (existingMem) {
+      if (existingMem.role !== "owner") {
+        await run(env, "UPDATE memberships SET role = ?, banned_at = NULL WHERE project_id = ? AND user_id = ?", targetRole, project.id, target.id);
+      }
+    } else {
+      await run(env, "INSERT INTO memberships (project_id, user_id, role, coc_accepted_at) VALUES (?,?,?,?)", project.id, target.id, targetRole, now);
+    }
+
+    const hub = await hubProject(env);
+    if (hub && hub.id !== project.id) {
+      await run(env, "INSERT OR IGNORE INTO memberships (project_id, user_id, role) VALUES (?,?,'member')", hub.id, target.id);
+    }
+
+    if (requestedSpaceHandle) {
+      await seedMemberAitherSpaceHandle(env, target.id, requestedSpaceHandle, { overwrite: true });
+    }
+    await ensureMemberProfilesTable(env);
+    const mpRow = await one(env, "SELECT aither_space_handle FROM member_profiles WHERE user_id = ?", target.id);
+    const effectiveSpaceHandle = sanitizeOptionalSpaceHandle(mpRow && mpRow.aither_space_handle);
+
+    await audit(env, {
+      projectId: project.id,
+      actorId: user.id,
+      action: "member.provision",
+      target: target.id,
+      detail: {
+        login: target.login,
+        github_id: githubId,
+        email,
+        role: effectiveRole,
+        created_user: createdUser,
+        aither_space_handle: effectiveSpaceHandle || null,
+      },
+    });
+
+    const ghLinkRow = await one(env, "SELECT github_id, github_login FROM user_github_links WHERE user_id = ?", target.id);
+    return json({
+      ok: true,
+      provisioned: true,
+      created_user: createdUser,
+      member: {
+        user_id: target.id,
+        login: target.login,
+        github_login: (ghLinkRow && ghLinkRow.github_login) || (Number(target.github_id) > 0 ? target.login : rawLogin),
+        github_id: (ghLinkRow && Number(ghLinkRow.github_id)) || (Number(target.github_id) > 0 ? Number(target.github_id) : null),
+        name: target.name || target.login,
+        avatar_url: target.avatar_url || null,
+        role: effectiveRole,
+        aither_space_handle: effectiveSpaceHandle,
+        aither_space_url: effectiveSpaceHandle ? spaceViewUrl(effectiveSpaceHandle) : "",
+      },
+    }, 201);
   }],
   ["POST", /^\/api\/projects\/([\w-]+)\/members$/, async ({ req, env, user }, slug) => {
     const project = await loadProject(env, slug);
@@ -4693,14 +5076,27 @@ var ROUTES = [
     const membership = await membershipOf(env, project.id, user && user.id);
     if (!can("lead", { user, membership, project, env })) deny("Leads only");
     await ensureInvitesTable(env);
-    const invites = await all(
+    const rawInvites = await all(
       env,
-      `SELECT i.id, i.role, i.max_uses, i.use_count, i.expires_at, i.revoked_at, i.created_at, u.login AS created_by
+      `SELECT i.id, i.role, i.max_uses, i.use_count, i.expires_at, i.revoked_at, i.created_at,
+              i.auto_role_ids_json, i.auto_app_slugs_json, u.login AS created_by
          FROM project_invites i LEFT JOIN users u ON u.id = i.created_by
         WHERE i.project_id = ?
         ORDER BY i.created_at DESC LIMIT 50`,
       project.id
     );
+    const invites = rawInvites.map((i) => ({
+      id: i.id,
+      role: i.role,
+      max_uses: i.max_uses,
+      use_count: i.use_count,
+      expires_at: i.expires_at,
+      revoked_at: i.revoked_at,
+      created_at: i.created_at,
+      created_by: i.created_by,
+      auto_role_ids: parseJson(i.auto_role_ids_json, []),
+      auto_app_slugs: parseJson(i.auto_app_slugs_json, [])
+    }));
     return json({ invites });
   }],
   ["POST", /^\/api\/projects\/([\w-]+)\/invites$/, async ({ req, env, user }, slug) => {
@@ -4712,6 +5108,18 @@ var ROUTES = [
     const targetRole = body.role === void 0 ? "contributor" : String(body.role).toLowerCase();
     if (!VALID_INVITE_ROLES.has(targetRole)) fail(400, "invalid", "role must be member, contributor, or lead");
     if (targetRole === "lead" && !can("owner", { user, membership, project, env })) deny("Only the project owner can mint lead invites");
+    let autoRoleIds = [];
+    let autoAppSlugs = [];
+    if (Array.isArray(body.auto_role_ids) || Array.isArray(body.auto_app_slugs)) {
+      const validated = await validateInviteAutoConfig(env, {
+        project,
+        autoRoleIds: Array.isArray(body.auto_role_ids) ? body.auto_role_ids : [],
+        autoAppSlugs: Array.isArray(body.auto_app_slugs) ? body.auto_app_slugs : [],
+        fail
+      });
+      autoRoleIds = validated.autoRoleIds;
+      autoAppSlugs = validated.autoAppSlugs;
+    }
     const maxUses = body.max_uses === null ? null : Math.max(1, Math.min(100, Number(body.max_uses || 1) | 0));
     const days = Math.max(1, Math.min(90, Number(body.expires_in_days || 7) | 0));
     const activeCount = await one(env, "SELECT COUNT(*) AS n FROM project_invites WHERE project_id = ? AND revoked_at IS NULL", project.id);
@@ -4721,14 +5129,14 @@ var ROUTES = [
     const expiresAt = isoIn(days * 86400);
     await run(
       env,
-      `INSERT INTO project_invites (id, project_id, token_hash, role, created_by, max_uses, use_count, expires_at)
-       VALUES (?,?,?,?,?,?,0,?)`,
-      id, project.id, await sha256hex(token), targetRole, user.id, maxUses, expiresAt
+      `INSERT INTO project_invites (id, project_id, token_hash, role, created_by, max_uses, use_count, expires_at, auto_role_ids_json, auto_app_slugs_json)
+       VALUES (?,?,?,?,?,?,0,?,?,?)`,
+      id, project.id, await sha256hex(token), targetRole, user.id, maxUses, expiresAt, JSON.stringify(autoRoleIds), JSON.stringify(autoAppSlugs)
     );
-    await audit(env, { projectId: project.id, actorId: user.id, action: "invite.create", target: id, detail: { role: targetRole, max_uses: maxUses, expires_at: expiresAt } });
+    await audit(env, { projectId: project.id, actorId: user.id, action: "invite.create", target: id, detail: { role: targetRole, max_uses: maxUses, expires_at: expiresAt, auto_role_ids: autoRoleIds, auto_app_slugs: autoAppSlugs } });
     const origin = appOrigin(env) || "https://www.openaw.org";
     return json({
-      invite: { id, role: targetRole, max_uses: maxUses, use_count: 0, expires_at: expiresAt },
+      invite: { id, role: targetRole, max_uses: maxUses, use_count: 0, expires_at: expiresAt, auto_role_ids: autoRoleIds, auto_app_slugs: autoAppSlugs },
       token,
       invite_url: `${origin}/invite/${token}`,
       hash_invite_url: `${origin}/#invite=${token}`
@@ -4766,7 +5174,17 @@ var ROUTES = [
     } else {
       await run(env, "INSERT INTO memberships (project_id, user_id, role, coc_accepted_at) VALUES (?,?,?,?)", project.id, user.id, grantedRole, nowIso());
     }
-    await audit(env, { projectId: project.id, actorId: user.id, action: "invite.accept", target: inv.id, detail: { role: grantedRole } });
+    let autoApplied = { auto_assigned_roles: [], auto_granted_apps: [], matched_rule_ids: [] };
+    try {
+      autoApplied = await evaluateAndApplyInviteRules(env, crosslinkDeps, {
+        project,
+        user,
+        invite: inv,
+        rawToken: token,
+        triggerEvent: "invite_accept"
+      });
+    } catch {}
+    await audit(env, { projectId: project.id, actorId: user.id, action: "invite.accept", target: inv.id, detail: { role: grantedRole, ...autoApplied } });
     return json({
       ok: true,
       project: {
@@ -4776,7 +5194,8 @@ var ROUTES = [
         group_kind: project.group_kind || "community",
         world_link: project.world_link || null
       },
-      role: grantedRole
+      role: grantedRole,
+      ...autoApplied
     });
   }],
   ["POST", /^\/api\/projects\/([\w-]+)\/channels$/, async ({ req, env, user }, slug) => {
@@ -4861,7 +5280,7 @@ var ROUTES = [
     const row = await one(env, "SELECT channel_id FROM messages WHERE id = ? AND deleted_at IS NULL", id);
     if (!row) fail(404, "not_found", "Message not found");
     const { channel, project, membership } = await loadChannel(env, row.channel_id, user);
-    if (!can("react", { user, membership, project })) deny(`Join ${project.name} to react`);
+    if (!can("react", { user, membership, project, env })) deny(`Join ${project.name} to react`);
     let body = {};
     try { body = await readJson(req); } catch {}
     const emoji = normalizeReactionEmoji(body && body.emoji, fail);
@@ -4975,7 +5394,7 @@ var ROUTES = [
   }],
   ["POST", /^\/api\/threads\/([\w-]+)\/vote$/, async ({ env, user }, id) => {
     const { thread, project, membership } = await loadThread(env, id, user);
-    if (!can("vote", { user, membership, project })) deny("Contributors and leads vote");
+    if (!can("vote", { user, membership, project, env })) deny("Contributors and leads vote");
     const had = await one(env, "SELECT 1 AS x FROM votes WHERE thread_id = ? AND user_id = ?", thread.id, user.id);
     await env.DB.batch(had ? [
       env.DB.prepare("DELETE FROM votes WHERE thread_id = ? AND user_id = ?").bind(thread.id, user.id),
@@ -5013,7 +5432,7 @@ var ROUTES = [
   ["POST", /^\/api\/projects\/([\w-]+)\/cards$/, async ({ req, env, ctx, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user.id);
-    if (!can("card", { user, membership, project })) deny(membership ? "You are already verified here" : `Join ${project.name} first`);
+    if (!can("card", { user, membership, project, env })) deny(membership ? "You are already verified here" : `Join ${project.name} first`);
     const body = await readJson(req);
     const skills = str(body.skills || "", 200, { name: "skills" }), interests = str(body.interests || "", 200, { name: "interests" }), hours = str(body.hours || "", 40, { name: "hours" });
     await run(
@@ -5053,14 +5472,14 @@ var ROUTES = [
     const card = await one(env, "SELECT * FROM contribution_cards WHERE id = ?", id);
     if (!card) fail(404, "not_found", "Card not found");
     const project = await projectById(env, card.project_id);
-    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project })) deny("Leads only");
+    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project, env })) deny("Leads only");
     await run(env, "UPDATE contribution_cards SET mentor_id = ?, stage = 'mentored' WHERE id = ?", user.id, id);
     await audit(env, { projectId: project.id, actorId: user.id, action: "card.claim", target: id });
     return json({ ok: true });
   }],
   ["POST", /^\/api\/projects\/([\w-]+)\/members\/([\w-]+)\/verify$/, async ({ env, user }, slug, login) => {
     const project = await loadProject(env, slug);
-    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project })) deny("Leads only");
+    if (!can("lead", { user, membership: await membershipOf(env, project.id, user.id), project, env })) deny("Leads only");
     const target = await one(env, "SELECT id FROM users WHERE login = ?", login);
     const tm = target && await membershipOf(env, project.id, target.id);
     if (!tm) fail(404, "not_found", "That person has not joined this project");
@@ -5152,7 +5571,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/github\/overview$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     let feed = await channelByKey(env, project.id, "github");
     const threads = feed ? await listThreads(env, { channel: feed, limit: 60, viewerId: user && user.id }) : [];
     const counts = {
@@ -5280,7 +5699,10 @@ var ROUTES = [
 
     let pushedToGithub = false;
     let pushNote = null;
-    const projGhTok = repo ? await projectGithubToken(env, project.id) : null;
+    const ghAuth = repo
+      ? await resolveSpaceGitHubToken(env, project.id, { includeEnvFallback: false }).catch(() => ({ token: "", source: "anonymous" }))
+      : { token: "", source: "anonymous" };
+    const projGhTok = ghAuth.token || null;
     const wantPush = body.push_to_github !== false && Boolean(repo && projGhTok);
     if (wantPush) {
       const ghEndpoint = kind === "PR"
@@ -5373,12 +5795,21 @@ var ROUTES = [
     const linked = env && env.DB
       ? await one(env, "SELECT p.slug, p.name, p.visibility FROM project_space_links l JOIN projects p ON p.id = l.project_id LEFT JOIN project_world_meta wm ON wm.project_id = p.id WHERE lower(l.space_handle) = lower(?) AND p.visibility = 'public' AND LOWER(COALESCE(wm.group_kind, '')) != 'family' AND LOWER(COALESCE(p.group_kind, '')) != 'family' LIMIT 1", snap.handle)
       : null;
-    return json({ space: snap, linked_project: linked ? { slug: linked.slug, name: linked.name } : null }, 200, { "cache-control": "public, max-age=30" });
+    return json({
+      ok: true,
+      handle: snap.handle,
+      private: Boolean(snap.private),
+      visibility: snap.visibility || "public",
+      space_url: snap.space_url,
+      edit_url: snap.edit_url,
+      space: snap,
+      linked_project: linked ? { slug: linked.slug, name: linked.name } : null
+    }, 200, { "cache-control": snap.private ? "no-store" : "public, max-age=30" });
   }],
   ["GET", /^\/api\/projects\/([\w-]+)\/space$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     const link = await getProjectSpaceLink(env, project.id);
     return json({
       project: { slug: project.slug, name: project.name },
@@ -5604,7 +6035,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/wiki$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     const wiki = await getProjectWikiLink(env, project.id, true);
     return json({
       project: { slug: project.slug, name: project.name },
@@ -5653,7 +6084,7 @@ var ROUTES = [
   ["GET", /^\/api\/projects\/([\w-]+)\/wiki\/search$/, async ({ env, url, user }, slug) => {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+    if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
     const existing = await getProjectWikiLink(env, project.id, false);
     if (!existing) fail(404, "not_linked", "No Wiki is linked to this Space");
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 200);
@@ -5802,7 +6233,7 @@ ROUTES.push(...createChatRoutes({
   slugify,
   MAX_BODY2
 }));
-ROUTES.push(...createWorkspaceAppsRoutes({ ...crosslinkDeps, isSiteAdmin }));
+ROUTES.push(...createWorkspaceAppsRoutes({ ...crosslinkDeps, isSiteAdmin, evaluateAppAccess }));
 ROUTES.push(...createZeroAuthyRoutes({ ...socialDeps, deny }));
 ROUTES.push(...createCrmRoutes({
   ...crosslinkDeps,
@@ -5850,11 +6281,20 @@ ROUTES.push(
 );
 ROUTES.push(...createHydraOpsRoutes({ ...crosslinkDeps, isSiteAdmin }));
 ROUTES.push(...createUprizeRolesRoutes({ ...crosslinkDeps, isSiteAdmin }));
+ROUTES.push(...createWorkspaceRbacRoutes({ ...crosslinkDeps, isSiteAdmin, appOrigin, seedAitheriumWorkspace }));
 ROUTES.push(...createGreetwellRoutes({ ...crosslinkDeps, isSiteAdmin }));
 ROUTES.push(...createDatawellRoutes({ ...crosslinkDeps, isSiteAdmin }));
 ROUTES.push(...createHydraDemoSeedRoutes({ ...crosslinkDeps, isSiteAdmin }));
 ROUTES.push(...createAgentPortalRoutes({ ...crosslinkDeps, appOrigin }));
-ROUTES.push(...createDevRoutes({ ...crosslinkDeps, projectGithubToken, syncProjectGithubRepo }));
+ROUTES.push(...createDevRoutes({
+  ...crosslinkDeps,
+  projectGithubToken,
+  projectGithubConfig,
+  resolveSpaceGitHubToken,
+  syncProjectGithubRepo,
+  ensureTasksTables,
+  isSiteAdmin,
+}));
 var zeroAuthyAuthDeps = {
   rateLimit, clientIp, assertSameOrigin, readForm, back, redirect,
   setCookie, clearCookie, parseCookies, STATE_COOKIE, safeEqual,
@@ -6990,8 +7430,16 @@ async function projectGithubConfig(env, projectId) {
 }
 __name(projectGithubConfig, "projectGithubConfig");
 
-async function projectGithubToken(env, projectId) {
+async function projectGithubToken(env, projectId, opts = {}) {
   const cfg = await projectGithubConfig(env, projectId);
+  if (cfg.github_installation_id && env && env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY) {
+    try {
+      const resolved = await resolveSpaceGitHubToken(env, projectId, { includeEnvFallback: false, fetchImpl: opts && opts.fetchImpl });
+      if (resolved && resolved.token) return resolved.token;
+    } catch {
+      // Fall through to stored Space PAT if installation mint fails
+    }
+  }
   return cfg.github_token;
 }
 __name(projectGithubToken, "projectGithubToken");
@@ -7019,10 +7467,11 @@ async function githubIntegrationStatus(env, projectId) {
 }
 __name(githubIntegrationStatus, "githubIntegrationStatus");
 
-async function syncProjectGithubRepo({ env, ctx, user, slug, fetchImpl = fetch }) {
+async function syncProjectGithubRepo({ env, ctx, user, slug, fetchImpl = null }) {
+  const doFetch = fetchImpl || globalThis.fetch;
   const project = await loadProject(env, slug);
   const membership = await membershipOf(env, project.id, user && user.id);
-  if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
+  if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
   const repo = project.repo_full_name;
   if (!repo) {
     fail(400, "no_repo_linked", `No GitHub repository is linked to ${project.name} yet. Open Invite & Project Settings to link owner/repo (e.g. aitherium/awdk).`);
@@ -7042,13 +7491,14 @@ async function syncProjectGithubRepo({ env, ctx, user, slug, fetchImpl = fetch }
     }
     feed = await channelById(env, chId);
   }
-  const ghHeaders = { accept: "application/vnd.github+json", "user-agent": "openAW-GitStudio/1.0" };
-  const projTok = await projectGithubToken(env, project.id);
+  const ghHeaders = { accept: "application/vnd.github+json", "user-agent": "openAW-GitStudio/1.0", "x-github-api-version": "2022-11-28" };
+  const ghAuth = await resolveSpaceGitHubToken(env, project.id, { includeEnvFallback: false, fetchImpl: doFetch });
+  const projTok = ghAuth.token || null;
   const bearerTok = projTok || env.GITHUB_PUBLIC_READ_TOKEN || "";
   if (bearerTok) ghHeaders.authorization = `Bearer ${bearerTok}`;
   const [issuesRes, relRes] = await Promise.allSettled([
-    fetchImpl(`https://api.github.com/repos/${repo}/issues?state=all&per_page=20`, { headers: ghHeaders, signal: AbortSignal.timeout(8e3) }),
-    fetchImpl(`https://api.github.com/repos/${repo}/releases?per_page=5`, { headers: ghHeaders, signal: AbortSignal.timeout(8e3) })
+    doFetch(`https://api.github.com/repos/${repo}/issues?state=all&per_page=20`, { headers: ghHeaders, signal: AbortSignal.timeout(8e3) }),
+    doFetch(`https://api.github.com/repos/${repo}/releases?per_page=5`, { headers: ghHeaders, signal: AbortSignal.timeout(8e3) })
   ]);
   const items = [];
   if (issuesRes.status === "fulfilled" && issuesRes.value.ok) {
@@ -7120,6 +7570,7 @@ async function syncProjectGithubRepo({ env, ctx, user, slug, fetchImpl = fetch }
     ok: true,
     repo,
     authenticated_sync: Boolean(projTok),
+    auth_source: ghAuth.source,
     imported: synced,
     total_seen: items.length,
     synced,
@@ -10073,6 +10524,26 @@ async function streamEdgeTextChunks(env, sysPrompt, userPrompt, emitDelta, { max
     { role: "system", content: sysPrompt },
     { role: "user", content: userPrompt }
   ];
+  const makeThinkStripper = () => {
+    let inThink = false;
+    return (delta) => {
+      if (!delta) return "";
+      let visible = "";
+      let rem = String(delta);
+      while (rem.length > 0) {
+        if (inThink) {
+          const endIdx = rem.indexOf("</think>");
+          if (endIdx === -1) { rem = ""; }
+          else { inThink = false; rem = rem.slice(endIdx + 8); }
+        } else {
+          const startIdx = rem.indexOf("<think>");
+          if (startIdx === -1) { visible += rem; rem = ""; }
+          else { visible += rem.slice(0, startIdx); inThink = true; rem = rem.slice(startIdx + 7); }
+        }
+      }
+      return visible;
+    };
+  };
   // Tier 1 ($0): Sovereign streaming OpenAI-compatible endpoints (AWZEAL_EDGE_URL / GATEWAY_ORIGIN)
   const streamEndpoints = [];
   if (env && env.AWZEAL_EDGE_URL) {
@@ -10083,42 +10554,60 @@ async function streamEdgeTextChunks(env, sysPrompt, userPrompt, emitDelta, { max
     streamEndpoints.push({ url: gw, model: (env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b", engine: "sovereign:aither-gateway" });
   }
   for (const ep of streamEndpoints) {
+    let res = null;
     try {
       const headers = { "content-type": "application/json", accept: "text/event-stream", "X-Priority": "critical", "X-Caller-Priority": "0" };
       if (env && env.AITHER_PLATFORM_KEY) headers.authorization = `Bearer ${String(env.AITHER_PLATFORM_KEY).trim()}`;
       const bodyStr = JSON.stringify({ model: ep.model, messages, stream: true, priority: "interactive", temperature, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false } });
-      const res = ep.engine === "sovereign:aither-gateway"
+      res = ep.engine === "sovereign:aither-gateway"
         ? await fetchViaVpcOrPublic(env, "AITHER_GATEWAY", ep.url, "/v1/chat/completions", { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(14e3) }, fetchImpl)
         : await fetchImpl(`${ep.url}/v1/chat/completions`, { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(14e3) });
       if (res && res.ok && res.body) {
         const reader = res.body.getReader();
         const dec = new TextDecoder();
+        const stripThink = makeThinkStripper();
         let buf = "";
         let full = "";
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buf += dec.decode(value, { stream: true });
-          const lines = buf.split("\n");
-          buf = lines.pop() || "";
-          for (const raw of lines) {
-            const ln = raw.trim();
-            if (!ln.startsWith("data:")) continue;
-            const dStr = ln.slice(5).trim();
-            if (dStr === "[DONE]") continue;
-            try {
-              const ev = JSON.parse(dStr);
-              const tok = (ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content) || "";
-              if (tok) {
-                full += tok;
-                emitDelta(tok);
-              }
-            } catch {}
+        const handleLine = (raw) => {
+          const ln = raw.trim();
+          if (!ln.startsWith("data:")) return;
+          const dStr = ln.slice(5).trim();
+          if (!dStr || dStr === "[DONE]") return;
+          try {
+            const ev = JSON.parse(dStr);
+            const rawTok = (ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content) || "";
+            const tok = stripThink(rawTok);
+            if (tok) {
+              full += tok;
+              emitDelta(tok);
+            }
+          } catch {}
+        };
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const lines = buf.split("\n");
+            buf = lines.pop() || "";
+            for (const raw of lines) handleLine(raw);
           }
+          buf += dec.decode();
+          if (buf.trim()) {
+            for (const raw of buf.split("\n")) handleLine(raw);
+          }
+        } finally {
+          try { reader.releaseLock(); } catch {}
         }
         if (full.trim()) return { answer: full.trim(), engine: ep.engine };
+      } else if (res && res.body) {
+        try { await res.body.cancel(); } catch {}
       }
-    } catch {}
+    } catch {
+      if (res && res.body) {
+        try { await res.body.cancel(); } catch {}
+      }
+    }
   }
   // Tier 2: Cloudflare Workers AI real token stream (fast <500ms TTFT for interactive Ask)
   if (env && env.AI && typeof env.AI.run === "function") {
@@ -10130,27 +10619,36 @@ async function streamEdgeTextChunks(env, sysPrompt, userPrompt, emitDelta, { max
           const dec = new TextDecoder();
           let buf = "";
           let full = "";
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            buf += typeof value === "string" ? value : dec.decode(value, { stream: true });
-            const lines = buf.split("\n");
-            buf = lines.pop() || "";
-            for (const raw of lines) {
-              const ln = raw.trim();
-              if (!ln.startsWith("data:")) continue;
-              const dStr = ln.slice(5).trim();
-              if (dStr === "[DONE]") continue;
-              try {
-                const ev = JSON.parse(dStr);
-                const tok = (typeof ev.response === "string" && ev.response)
-                  || (ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content) || "";
-                if (tok) {
-                  full += tok;
-                  emitDelta(tok);
-                }
-              } catch {}
+          const handleLine = (raw) => {
+            const ln = raw.trim();
+            if (!ln.startsWith("data:")) return;
+            const dStr = ln.slice(5).trim();
+            if (!dStr || dStr === "[DONE]") return;
+            try {
+              const ev = JSON.parse(dStr);
+              const tok = (typeof ev.response === "string" && ev.response)
+                || (ev.choices && ev.choices[0] && ev.choices[0].delta && ev.choices[0].delta.content) || "";
+              if (tok) {
+                full += tok;
+                emitDelta(tok);
+              }
+            } catch {}
+          };
+          try {
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buf += typeof value === "string" ? value : dec.decode(value, { stream: true });
+              const lines = buf.split("\n");
+              buf = lines.pop() || "";
+              for (const raw of lines) handleLine(raw);
             }
+            buf += dec.decode();
+            if (buf.trim()) {
+              for (const raw of buf.split("\n")) handleLine(raw);
+            }
+          } finally {
+            try { reader.releaseLock(); } catch {}
           }
           if (full.trim()) return { answer: full.trim(), engine: `cloudflare-ai-stream:${model}` };
         }
@@ -10172,31 +10670,35 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
   const encoder = new TextEncoder();
   const sseHeaders = new Headers({
     "content-type": "text/event-stream; charset=utf-8",
-    "cache-control": "no-store",
+    "cache-control": "no-cache, no-store, no-transform",
     "x-accel-buffering": "no"
   });
+  // 1. Check L1/L2/L3 cache before rate limiting; on cache miss enforce rateLimit BEFORE returning HTTP 200 SSE
+  let cachedHit = null;
+  if (cacheKey && !bypassCache) {
+    try {
+      cachedHit = (await readPopEdgeCache(cacheKey))
+        || (await readEdgeSearchCache(env, cacheKey, { ttlMs: cacheTtlSec * 1000 }))
+        || (await readStrataTierCache(env, cacheKey, { fetchImpl }));
+    } catch {}
+  }
+  if (!cachedHit) {
+    await rateLimit(env.RL_WRITE, `s:${clientIp(req)}`);
+  }
   const stream = new ReadableStream({
     async start(controller) {
       const send = (obj) => {
         try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`)); } catch {}
       };
       try {
-        // 1. Fast L1/L2/L3 cache check
-        if (cacheKey && !bypassCache) {
-          const hit = (await readPopEdgeCache(cacheKey))
-            || (await readEdgeSearchCache(env, cacheKey, { ttlMs: cacheTtlSec * 1000 }))
-            || (await readStrataTierCache(env, cacheKey, { fetchImpl }));
-          if (hit) {
-            const hitSources = Array.isArray(hit.results) ? hit.results : (Array.isArray(hit.sources) ? hit.sources : []);
-            const hitAns = String(hit.answer || hit.synthesis || "").trim();
-            if (hitSources.length) send({ type: "sources", sources: hitSources.slice(0, 6), cached: true });
-            if (hitAns) send({ type: "delta", text: hitAns });
-            send({ type: "done", cached: true, cache_tier: hit.cache_layer || "edge-cache", engine: hit.edge_engine || hit.provider || "openaw-cache", elapsed_ms: Date.now() - started });
-            controller.close();
-            return;
-          }
+        if (cachedHit) {
+          const hitSources = Array.isArray(cachedHit.results) ? cachedHit.results : (Array.isArray(cachedHit.sources) ? cachedHit.sources : []);
+          const hitAns = String(cachedHit.answer || cachedHit.synthesis || "").trim();
+          if (hitSources.length) send({ type: "sources", sources: hitSources.slice(0, 6), cached: true });
+          if (hitAns) send({ type: "delta", text: hitAns });
+          send({ type: "done", cached: true, cache_tier: cachedHit.cache_layer || "edge-cache", engine: cachedHit.edge_engine || cachedHit.provider || "openaw-cache", elapsed_ms: Date.now() - started });
+          return;
         }
-        await rateLimit(env.RL_WRITE, `s:${clientIp(req)}`);
         const aboutHint = /\b(openaw|aitherium|aitheros|founder|nonprofit|who\s+(?:built|founded|made|owns))\b/i.test(rawQuery)
           ? " Ground truth: openAW (Open Access World) is built by Aitherium, LLC — an independent software company, NOT a nonprofit — and released under AGPL-3.0."
           : "";
@@ -10210,7 +10712,6 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
             if (conv && conv.answer) send({ type: "delta", text: conv.answer });
           }
           send({ type: "done", cached: false, engine: (res && res.engine) || "edge-stream", elapsed_ms: Date.now() - started });
-          controller.close();
           return;
         }
         // 3. Primary unified search engine: a30.sh multi-specialist live SSE stream
@@ -10326,6 +10827,8 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
                   snippet: cleanSnippetText(r.snippet || r.description || "", 320)
                 }));
               }
+            } else if (up && up.body) {
+              try { await up.body.cancel(); } catch {}
             }
           } catch {}
         }
@@ -10675,10 +11178,11 @@ function buildEdgeRuntimeManifest(env, url) {
         id: "browser_webcpu_webgpu",
         title: "Client Browser Edge (WebCPU SharedArrayBuffer + WebGPU)",
         cost_tier: "$0 server cost",
-        runtime: "awzeal-webcpu + awkit WebGPU worker",
+        runtime: "shared @aitherium/awbonsai + awkit/webml + unkernel Linux 7.x WASM (zero duplication)",
         capabilities: [
-          "Zero-server in-tab inference with SharedArrayBuffer multi-worker weight sharing",
-          "Works offline inside installed openAW PWAs and AitherVeil"
+          "Zero-server in-tab inference with SharedArrayBuffer multi-worker weight sharing (COOP: same-origin + COEP: credentialless)",
+          "Consumes canonical https://aitherium.com/workers/manifest.json, https://aitherium.com/unkernel/web.mjs, weights.aitherium.com, ple.a30.services, and artifact.aitherium.com/microembedder-v1/",
+          "Works offline inside installed openAW PWAs and AitherOS Online Living Desktop"
         ]
       },
       {
@@ -10707,6 +11211,22 @@ function buildEdgeRuntimeManifest(env, url) {
         ]
       }
     ],
+    shared_browser_engine: {
+      zero_duplication: true,
+      os_embed_origin: "https://aitherium.com/os/",
+      workers_base: "https://aitherium.com/workers",
+      workers_manifest_url: "https://aitherium.com/workers/manifest.json",
+      unkernel_base: "https://aitherium.com/unkernel",
+      unkernel_entry: "https://aitherium.com/unkernel/web.mjs",
+      weights_origin: weightsOrigin,
+      ple_origin: "https://ple.a30.services",
+      microembedder_origin: "https://artifact.aitherium.com/microembedder-v1",
+      isolation: {
+        coop: "same-origin",
+        coep: "credentialless",
+        iframe_allow: "cross-origin-isolated"
+      }
+    },
     endpoints: {
       manifest: `${origin}/api/edge-runtime`,
       public_workflow_yaml: `${origin}/api/edge-runtime/workflow.yml?tier=public`,
@@ -13461,16 +13981,40 @@ function injectNixmasDayMeta(html, day, origin, nowMs) {
 }
 __name(injectNixmasDayMeta, "injectNixmasDayMeta");
 
+function formatNixmasCountdownSsr(targetMs, nowMs) {
+  const diff = Math.max(0, Number(targetMs || 0) - Number(nowMs || 0));
+  if (diff <= 0) return "00d : 00h : 00m : 00s";
+  const sec = Math.floor(diff / 1000);
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d)}d : ${pad(h)}h : ${pad(m)}m : ${pad(s)}s`;
+}
+__name(formatNixmasCountdownSsr, "formatNixmasCountdownSsr");
+
 function injectNixmasLiveState(html, nowMs) {
-  const payload = buildNixmasPayload({ nowMs });
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const payload = buildNixmasPayload({ nowMs: now });
   const unlocked = Number(payload.unlocked_count || 0);
   const total = Number(payload.total_days || 25);
   const pct = total > 0 ? Math.min(100, Math.round((unlocked / total) * 100)) : 0;
   const lockedNext = (payload.days || []).find((d) => !d.time_unlocked) || null;
-  const nextDateLabel = lockedNext ? `${lockedNext.date_label} · 16:00 UTC` : "Complete";
+  const launchStartsAtMs = payload.launch && payload.launch.starts_at ? Date.parse(payload.launch.starts_at) : Date.parse("2027-01-01T16:00:00Z");
+  const isLaunched = Boolean((payload.launch && payload.launch.launched) || now >= launchStartsAtMs);
+  const nextDateLabel = lockedNext
+    ? `${lockedNext.date_label} · 16:00 UTC`
+    : (isLaunched ? "LIVE NOW · Jan 1, 2027" : "Complete · Jan 1 Next");
   const nextSubLabel = lockedNext
     ? `Next: Day ${String(lockedNext.day).padStart(2, "0")} (${lockedNext.category}) — ${lockedNext.date_label}`
-    : "All 25 daily drops unlocked — Jan 1 launch up next";
+    : (isLaunched
+      ? "HomeOS + Eusyra Studio are LIVE — all 25 daily drops unlocked"
+      : "All 25 daily drops unlocked — Jan 1 launch up next");
+  const nextTimerText = lockedNext
+    ? formatNixmasCountdownSsr(Date.parse(lockedNext.starts_at), now)
+    : (isLaunched ? "LIVE NOW" : formatNixmasCountdownSsr(launchStartsAtMs, now));
+  const launchTimerText = isLaunched ? "LIVE NOW" : formatNixmasCountdownSsr(launchStartsAtMs, now);
 
   let out = String(html || "");
   out = out.replace(
@@ -13497,9 +14041,20 @@ function injectNixmasLiveState(html, nowMs) {
     `$1${esc(nextDateLabel)}$2`
   );
   out = out.replace(
+    /(<div\b[^>]*id="next-unlock-timer"[^>]*>)[\s\S]*?(<\/div>)/i,
+    `$1${esc(nextTimerText)}$2`
+  );
+  out = out.replace(
     /(<div\b[^>]*id="next-unlock-sub"[^>]*>)[\s\S]*?(<\/div>)/i,
     `$1${esc(nextSubLabel)}$2`
   );
+  out = out.replace(
+    /(<div\b[^>]*id="launch-timer"[^>]*>)[\s\S]*?(<\/div>)/i,
+    `$1${esc(launchTimerText)}$2`
+  );
+  if (isLaunched) {
+    out = out.replace(/<html\b([^>]*)>/i, `<html$1 data-nixmas-launched="1">`);
+  }
   return out;
 }
 __name(injectNixmasLiveState, "injectNixmasLiveState");
@@ -13626,15 +14181,52 @@ async function handleInviteLandingPage(req, env, url, token) {
         );
         if (!upd || !upd.meta || upd.meta.changes > 0) {
           await run(env, "INSERT INTO memberships (project_id, user_id, role, coc_accepted_at) VALUES (?,?,?,?)", project.id, user.id, grantedRole, now);
+          try {
+            await evaluateAndApplyInviteRules(env, crosslinkDeps, {
+              project,
+              user,
+              invite: inv,
+              rawToken: token,
+              triggerEvent: "invite_accept"
+            });
+          } catch {}
           await audit(env, { projectId: project.id, actorId: user.id, action: "invite.accept", target: inv.id, detail: { role: grantedRole, via: "invite_landing" } });
         }
       } else if ((RANK[grantedRole] || 0) > (RANK[existing.role] || 0)) {
         await run(env, "UPDATE memberships SET role = ? WHERE project_id = ? AND user_id = ?", grantedRole, project.id, user.id);
+        try {
+          await evaluateAndApplyInviteRules(env, crosslinkDeps, {
+            project,
+            user,
+            invite: inv,
+            rawToken: token,
+            triggerEvent: "invite_accept"
+          });
+        } catch {}
         await audit(env, { projectId: project.id, actorId: user.id, action: "invite.accept", target: inv.id, detail: { role: grantedRole, via: "invite_landing_upgrade" } });
       }
       return redirect(`/#p=${encodeURIComponent(project.slug)}&c=dev&welcome=1`, 303, { "cache-control": "no-store" });
     }
   }
+
+  let preview = { auto_roles: [], unlocked_apps: [], paid_apps: [] };
+  try {
+    preview = await buildInviteLandingPreview(env, { project, invite: inv, rawToken: token });
+  } catch {}
+  const previewSections = [];
+  if (preview.auto_roles.length > 0) {
+    const rolePills = preview.auto_roles.map((r) => `<span class="pill pill-role">${invEsc(r.name || r.slug)}</span>`).join("");
+    previewSections.push(`<div class="preview-block"><div class="preview-label">Auto-assigned roles on join</div><div class="preview-pills">${rolePills}</div></div>`);
+  }
+  if (preview.unlocked_apps.length > 0) {
+    const appPills = preview.unlocked_apps.map((a) => `<span class="pill pill-app">${invEsc(a.name || a.slug)}</span>`).join("");
+    previewSections.push(`<div class="preview-block"><div class="preview-label">Apps unlocked on join</div><div class="preview-pills">${appPills}</div></div>`);
+  }
+  if (preview.paid_apps.length > 0) {
+    const paidRows = preview.paid_apps.map((a) => `<div class="paid-row"><span>${invEsc(a.name || a.slug)}</span><span class="pill pill-paid">${invEsc(a.price_label)}</span></div>`).join("");
+    previewSections.push(`<div class="preview-block"><div class="preview-label">Paid app unlocks available</div><div class="paid-list">${paidRows}</div></div>`);
+  }
+  const previewHtml = previewSections.length > 0 ? `<section class="preview">${previewSections.join("")}</section>` : "";
 
   const nextPath = encodeURIComponent(`/invite/${token}`);
   const aionynSignupUrl = `/auth/aitherium/start?screen_hint=signup&next=${nextPath}`;
@@ -13642,7 +14234,7 @@ async function handleInviteLandingPage(req, env, url, token) {
   const safeName = invEsc(project.name || project.slug);
   const safeDesc = invEsc(project.description || "Private collaboration Space, GitHub repos, dev workspaces, and PR previews on openAW.");
   const safeRole = invEsc(inv.role || "contributor");
-  const html = `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join ${safeName} on openAW</title><meta property="og:title" content="You're invited to ${safeName} on openAW"><meta property="og:description" content="${safeDesc}"><meta property="og:image" content="https://www.openaw.org/og.png"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07080B;color:#F4F7FB;font-family:Inter,system-ui,sans-serif;padding:24px}.card{max-width:540px;width:100%;background:#0D1017;border:1px solid rgba(56,189,248,.34);border-radius:16px;padding:34px;box-shadow:0 24px 70px rgba(0,0,0,.55)}.eyebrow{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#38BDF8;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.35);padding:4px 10px;border-radius:999px;margin-bottom:14px}h1{margin:0 0 10px;font-size:28px;line-height:1.15;letter-spacing:-.025em}p{margin:0 0 18px;color:#A9B5C9;line-height:1.55}.meta{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 24px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#98A3B8}.pill{padding:4px 10px;border-radius:8px;background:#131823;border:1px solid rgba(255,255,255,.11)}.actions{display:flex;flex-direction:column;gap:10px}.btn{display:flex;align-items:center;justify-content:center;padding:13px 18px;border-radius:10px;font-weight:700;font-size:15px;text-decoration:none}.btn-primary{background:#F97316;color:#07080B}.btn-sec{background:#131823;color:#F4F7FB;border:1px solid rgba(255,255,255,.22);font-size:14px}</style></head><body><main class="card"><span class="eyebrow">openAW Space Invitation · Aionyn SSO</span><h1>Join ${safeName}</h1><p>${safeDesc}</p><div class="meta"><span class="pill">Role: ${safeRole}</span><span class="pill">Includes: Chat · Docs · GitHub · Dev Workspaces</span></div><div class="actions"><a class="btn btn-primary" href="${invEsc(aionynSignupUrl)}">Create Account &amp; Join with Aionyn →</a><a class="btn btn-sec" href="${invEsc(aionynSigninUrl)}">Already have an Aionyn account? Sign in</a></div></main></body></html>`;
+  const html = `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join ${safeName} on openAW</title><meta property="og:title" content="You're invited to ${safeName} on openAW"><meta property="og:description" content="${safeDesc}"><meta property="og:image" content="https://www.openaw.org/og.png"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07080B;color:#F4F7FB;font-family:Inter,system-ui,sans-serif;padding:24px}.card{max-width:540px;width:100%;background:#0D1017;border:1px solid rgba(56,189,248,.34);border-radius:16px;padding:34px;box-shadow:0 24px 70px rgba(0,0,0,.55)}.eyebrow{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#38BDF8;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.35);padding:4px 10px;border-radius:999px;margin-bottom:14px}h1{margin:0 0 10px;font-size:28px;line-height:1.15;letter-spacing:-.025em}p{margin:0 0 18px;color:#A9B5C9;line-height:1.55}.meta{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 20px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#98A3B8}.pill{padding:4px 10px;border-radius:8px;background:#131823;border:1px solid rgba(255,255,255,.11)}.pill-role{border-color:rgba(56,189,248,.38);color:#BAE6FD}.pill-app{border-color:rgba(16,185,129,.38);color:#A7F3D0}.pill-paid{border-color:rgba(249,115,22,.45);color:#FDBA74}.preview{display:flex;flex-direction:column;gap:12px;margin:0 0 22px;padding:14px;border-radius:12px;background:#0A0D14;border:1px solid rgba(255,255,255,.09)}.preview-label{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#94A3B8;margin-bottom:6px}.preview-pills{display:flex;flex-wrap:wrap;gap:6px;font-family:'JetBrains Mono',monospace;font-size:12px}.paid-list{display:flex;flex-direction:column;gap:6px}.paid-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#E2E8F0}.actions{display:flex;flex-direction:column;gap:10px}.btn{display:flex;align-items:center;justify-content:center;padding:13px 18px;border-radius:10px;font-weight:700;font-size:15px;text-decoration:none}.btn-primary{background:#F97316;color:#07080B}.btn-sec{background:#131823;color:#F4F7FB;border:1px solid rgba(255,255,255,.22);font-size:14px}</style></head><body><main class="card"><span class="eyebrow">openAW Space Invitation · Aionyn SSO</span><h1>Join ${safeName}</h1><p>${safeDesc}</p><div class="meta"><span class="pill">Role: ${safeRole}</span><span class="pill">Includes: Chat · Docs · GitHub · Dev Workspaces</span></div>${previewHtml}<div class="actions"><a class="btn btn-primary" href="${invEsc(aionynSignupUrl)}">Create Account &amp; Join with Aionyn →</a><a class="btn btn-sec" href="${invEsc(aionynSigninUrl)}">Already have an Aionyn account? Sign in</a></div></main></body></html>`;
   return new Response(req.method === "HEAD" ? null : html, { status: 200, headers });
 }
 __name(handleInviteLandingPage, "handleInviteLandingPage");
@@ -14399,7 +14991,7 @@ async function handleDiscordServerInstall(req, env, url, guildIdRaw) {
   }
   if (inferenceMode === "self_host") {
     envLines.push("AWDISCORD_LOCAL_BASE_URL=http://127.0.0.1:11434/v1");
-    envLines.push("AWDISCORD_LOCAL_MODEL=bonsai-27b");
+    envLines.push("AWDISCORD_LOCAL_MODEL=bonsai2.5-27b");
   }
 
   const selfHostBundle = {
@@ -14884,6 +15476,7 @@ function buildOpenApiSpec(origin) {
       ...SERENEHR_OPENAPI_PATHS,
       ...HYDRA_OPS_OPENAPI_PATHS,
       ...UPRIZE_ROLES_OPENAPI_PATHS,
+      ...WORKSPACE_RBAC_OPENAPI_PATHS,
       ...GREETWELL_OPENAPI_PATHS,
       ...DATAWELL_OPENAPI_PATHS,
       ...AGENT_PORTAL_OPENAPI_PATHS,
@@ -15481,6 +16074,57 @@ async function route(req, env, ctx) {
     if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Read-only");
     return json(buildOAuthAuthorizationServerMetadata(env), 200, OAUTH_DISCOVERY_CORS_HEADERS);
   }
+  // Serve Android Digital Asset Links directly with 200 OK on apex + www (Android autoVerify rejects 301/302 redirects)
+  if (p === "/.well-known/assetlinks.json" && (m === "GET" || m === "HEAD")) {
+    const body = JSON.stringify(
+      [{
+        relation: [
+          "delegate_permission/common.handle_all_urls",
+          "delegate_permission/common.get_login_creds"
+        ],
+        target: {
+          namespace: "android_app",
+          package_name: "com.aitherium.aither",
+          sha256_cert_fingerprints: [
+            "89:1D:84:53:37:B0:E6:A1:58:B9:2A:10:0A:42:28:A0:F8:AD:EA:B5:60:E2:EC:BB:4F:91:CD:44:B9:8B:44:53"
+          ]
+        }
+      },
+      {
+        relation: [
+          "delegate_permission/common.handle_all_urls",
+          "delegate_permission/common.get_login_creds"
+        ],
+        target: {
+          namespace: "android_app",
+          package_name: "com.aitherium.aither.pack.openaw",
+          sha256_cert_fingerprints: [
+            "89:1D:84:53:37:B0:E6:A1:58:B9:2A:10:0A:42:28:A0:F8:AD:EA:B5:60:E2:EC:BB:4F:91:CD:44:B9:8B:44:53"
+          ]
+        }
+      },
+      {
+        relation: [
+          "delegate_permission/common.handle_all_urls",
+          "delegate_permission/common.get_login_creds"
+        ],
+        target: {
+          namespace: "android_app",
+          package_name: "org.openaw.app",
+          sha256_cert_fingerprints: [
+            "89:1D:84:53:37:B0:E6:A1:58:B9:2A:10:0A:42:28:A0:F8:AD:EA:B5:60:E2:EC:BB:4F:91:CD:44:B9:8B:44:53"
+          ]
+        }
+      }]
+    );
+    return new Response(m === "HEAD" ? null : body, {
+      status: 200,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "public, max-age=3600"
+      }
+    });
+  }
   if (hostLower === "www.opencopilot.dev" && (m === "GET" || m === "HEAD")) {
     return Response.redirect("https://opencopilot.dev" + p + url.search, 301);
   }
@@ -15567,49 +16211,10 @@ async function route(req, env, ctx) {
       }, 200, { "cache-control": "public, max-age=30" });
     }
   }
-  if (p === "/.well-known/assetlinks.json") return json(
-    [{
-      relation: [
-        "delegate_permission/common.handle_all_urls",
-        "delegate_permission/common.get_login_creds"
-      ],
-      target: {
-        namespace: "android_app",
-        package_name: "com.aitherium.aither",
-        sha256_cert_fingerprints: [
-          "89:1D:84:53:37:B0:E6:A1:58:B9:2A:10:0A:42:28:A0:F8:AD:EA:B5:60:E2:EC:BB:4F:91:CD:44:B9:8B:44:53"
-        ]
-      }
-    },
-    {
-      relation: [
-        "delegate_permission/common.handle_all_urls",
-        "delegate_permission/common.get_login_creds"
-      ],
-      target: {
-        namespace: "android_app",
-        package_name: "com.aitherium.aither.pack.openaw",
-        sha256_cert_fingerprints: [
-          "89:1D:84:53:37:B0:E6:A1:58:B9:2A:10:0A:42:28:A0:F8:AD:EA:B5:60:E2:EC:BB:4F:91:CD:44:B9:8B:44:53"
-        ]
-      }
-    },
-    {
-      relation: [
-        "delegate_permission/common.handle_all_urls",
-        "delegate_permission/common.get_login_creds"
-      ],
-      target: {
-        namespace: "android_app",
-        package_name: "org.openaw.app",
-        sha256_cert_fingerprints: [
-          "89:1D:84:53:37:B0:E6:A1:58:B9:2A:10:0A:42:28:A0:F8:AD:EA:B5:60:E2:EC:BB:4F:91:CD:44:B9:8B:44:53"
-        ]
-      }
-    }],
-    200,
-    { "cache-control": "public, max-age=3600" }
-  );
+  if (p === "/.well-known/agent.json" || p.startsWith("/.well-known/a2a/")) {
+    const a2aDisc = await handleMeshA2aDiscovery(req, env, url, { json, errorResponse, sessionUser, tokenUser, appOrigin });
+    if (a2aDisc) return a2aDisc;
+  }
   if (p === "/.well-known/security.txt") return new Response(
     `Contact: mailto:security@openaw.org
 Expires: 2027-11-16T00:00:00.000Z
@@ -15744,7 +16349,9 @@ Policy: ${origin}/terms.html
     const assetReqHeaders = new Headers(req.headers);
     assetReqHeaders.delete("if-none-match");
     assetReqHeaders.delete("if-modified-since");
-    const indexRes = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin).toString(), { method: "GET", headers: assetReqHeaders }));
+    const indexRes = (env && env.ASSETS && typeof env.ASSETS.fetch === "function")
+      ? await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin).toString(), { method: "GET", headers: assetReqHeaders }))
+      : null;
     if (indexRes && indexRes.ok) {
       const headers = new Headers(indexRes.headers);
       headers.set("content-type", "text/html; charset=utf-8");
@@ -15768,7 +16375,9 @@ Policy: ${origin}/terms.html
     const assetReqHeaders = new Headers(req.headers);
     assetReqHeaders.delete("if-none-match");
     assetReqHeaders.delete("if-modified-since");
-    const oneRes = await env.ASSETS.fetch(new Request(new URL("/one.html", url.origin).toString(), { method: "GET", headers: assetReqHeaders }));
+    const oneRes = (env && env.ASSETS && typeof env.ASSETS.fetch === "function")
+      ? await env.ASSETS.fetch(new Request(new URL("/one.html", url.origin).toString(), { method: "GET", headers: assetReqHeaders }))
+      : null;
     if (oneRes && oneRes.ok) {
       const headers = new Headers(oneRes.headers);
       headers.set("content-type", "text/html; charset=utf-8");
@@ -15789,7 +16398,9 @@ Policy: ${origin}/terms.html
     const assetReqHeaders = new Headers(req.headers);
     assetReqHeaders.delete("if-none-match");
     assetReqHeaders.delete("if-modified-since");
-    const indexRes = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin).toString(), { method: "GET", headers: assetReqHeaders }));
+    const indexRes = (env && env.ASSETS && typeof env.ASSETS.fetch === "function")
+      ? await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin).toString(), { method: "GET", headers: assetReqHeaders }))
+      : null;
     if (indexRes && indexRes.ok) {
       const headers = new Headers(indexRes.headers);
       headers.set("content-type", "text/html; charset=utf-8");
@@ -16131,6 +16742,25 @@ Policy: ${origin}/terms.html
   if (p === "/auth/aitherium/sso" && (m === "GET" || m === "HEAD")) return aitheriumSsoHandoff(req, env, url);
   if (p === "/auth/zeroauthy/start" && (m === "POST" || m === "GET")) return handleZeroAuthyStart(req, env, zeroAuthyAuthDeps);
   if (p === "/auth/zeroauthy/callback" && m === "GET") return handleZeroAuthyCallback(req, env, url, zeroAuthyAuthDeps);
+  if (p === "/bot-login" || p === "/bot-login/" || p === "/api/auth/bot-login" || p === "/api/admin/bot-accounts" || p.startsWith("/api/admin/bot-accounts/")) {
+    const botRes = await handleBotAuthRoute(req, env, url, {
+      json,
+      errorResponse,
+      one,
+      all,
+      run,
+      newId,
+      nowIso,
+      sessionUser,
+      tokenUser,
+      isSiteAdmin,
+      createSession,
+      rateLimit,
+      clientIp,
+      appOrigin,
+    });
+    if (botRes) return botRes;
+  }
   if (p === "/auth/logout" && m === "POST") return logout(req, env);
   if (p === "/webhooks/github" && m === "POST") return githubWebhook(req, env, ctx);
   if (p === "/mcp") return handleMcp(req, env, ctx);
@@ -16419,7 +17049,7 @@ Policy: ${origin}/terms.html
               byoLanes = byoCtx.lanes || [];
               byoContextBlock = byoCtx.context_block || "";
               byoLlmTarget = byoCtx.byo_llm || null;
-              if (askBody.byo_llm_id && byoLlmTarget && byoLlmTarget.id !== askBody.byo_llm_id) {
+              if (askBody.byo_llm_id && (!byoLlmTarget || byoLlmTarget.id !== askBody.byo_llm_id)) {
                 const picked = await one(env, "SELECT * FROM workspace_byo_connectors WHERE id = ? AND workspace_id = ? AND kind = 'llm' AND enabled = 1", String(askBody.byo_llm_id), `ws_proj_${proj.id}`).catch(() => null);
                 if (picked) byoLlmTarget = picked;
               }
@@ -16609,12 +17239,13 @@ Policy: ${origin}/terms.html
     return handleAppBuild(req, env, url);
   }
   const awflowRunMatch = m === "POST" && /^\/api\/projects\/([\w-]+)\/awflow\/run$/.exec(p.replace(/\/+$/, ""));
-  if (awflowRunMatch) return handleProjectAwflowRun(req, env, ctx, decodeURIComponent(awflowRunMatch[1]));
+  if (awflowRunMatch) return handleProjectAwflowRun(req, env, ctx, safeDecodeParam(awflowRunMatch[1]));
   const awflowMatch = m === "POST" && /^\/api\/projects\/([\w-]+)\/awflow$/.exec(p.replace(/\/+$/, ""));
-  if (awflowMatch) return handleProjectAwflow(req, env, decodeURIComponent(awflowMatch[1]));
-async function handleUniverseHealth(env) {
+  if (awflowMatch) return handleProjectAwflow(req, env, safeDecodeParam(awflowMatch[1]));
+async function handleUniverseHealth(req, env) {
   const origin = "https://arc.aitherium.com/";
   const t0 = Date.now();
+  const isHead = req && req.method === "HEAD";
   try {
     const res = await fetch(origin, {
       method: "GET",
@@ -16627,7 +17258,7 @@ async function handleUniverseHealth(env) {
     const looksHtml = /<!doctype html|<html\b/i.test(text);
     const ok = res.ok && ct.includes("text/html") && looksHtml && !badText;
     const reason = ok ? "ok" : badText ? "origin_unavailable" : (!res.ok ? `http_${res.status}` : "invalid_html");
-    return new Response(JSON.stringify({
+    return new Response(isHead ? null : JSON.stringify({
       ok,
       status: res.status,
       latency_ms: Date.now() - t0,
@@ -16639,7 +17270,7 @@ async function handleUniverseHealth(env) {
       headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=15, s-maxage=15" }
     });
   } catch (err) {
-    return new Response(JSON.stringify({
+    return new Response(isHead ? null : JSON.stringify({
       ok: false,
       status: 503,
       latency_ms: Date.now() - t0,
@@ -16652,7 +17283,7 @@ async function handleUniverseHealth(env) {
     });
   }
 }
-  if (p === "/api/universe/health" && (m === "GET" || m === "HEAD")) return handleUniverseHealth(env);
+  if (p === "/api/universe/health" && (m === "GET" || m === "HEAD")) return handleUniverseHealth(req, env);
   if (p === "/api/network" && (m === "GET" || m === "HEAD")) return handleNetworkGraph(env, url);
   if (p === "/api/mcp-catalog" && (m === "GET" || m === "HEAD")) return handleMcpCatalog(req, env, url);
   if (p === "/api/mcp-discover" && m === "POST") return handleMcpDiscover(req, env, url);
@@ -16679,12 +17310,12 @@ async function handleUniverseHealth(env) {
   const discordApprovalMatch = /^\/api\/discord\/servers\/([^/]+)\/(approve|reject)\/?$/.exec(p);
   if (discordApprovalMatch) {
     if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
-    return handleDiscordServerApproval(req, env, url, decodeURIComponent(discordApprovalMatch[1]), discordApprovalMatch[2]);
+    return handleDiscordServerApproval(req, env, url, safeDecodeParam(discordApprovalMatch[1]), discordApprovalMatch[2]);
   }
   const discordInstallMatch = /^\/api\/discord\/servers\/([^/]+)\/install\/?$/.exec(p);
   if (discordInstallMatch) {
     if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
-    return handleDiscordServerInstall(req, env, url, decodeURIComponent(discordInstallMatch[1]));
+    return handleDiscordServerInstall(req, env, url, safeDecodeParam(discordInstallMatch[1]));
   }
   if (p === "/api/discord/feedback") {
     if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
@@ -16877,6 +17508,9 @@ async function handleUniverseHealth(env) {
   if (p === "/integrations/gidora/webhook" || p === "/integrations/servidora/webhook" || p === "/integrations/sophidora/webhook") return handleApi(req, env, ctx, url);
   if (p.startsWith("/api/")) return handleApi(req, env, ctx, url);
   if (p.startsWith("/auth/") || p.startsWith("/webhooks/")) return errorResponse(404, "not_found", "Not found");
+  if (!env || !env.ASSETS || typeof env.ASSETS.fetch !== "function") {
+    return notFound(env);
+  }
   const assetRes = await env.ASSETS.fetch(req);
   if (assetRes && assetRes.status === 404 && (m === "GET" || m === "HEAD")) {
     const hasStaticExt = /\.(?:js|mjs|css|png|jpg|jpeg|webp|gif|svg|ico|woff2?|ttf|wasm|erofs|json|xml|txt|map|webmanifest)$/i.test(p);
@@ -16898,8 +17532,10 @@ async function handleUniverseHealth(env) {
 __name(route, "route");
 var worker_default = {
   async fetch(req, env, ctx) {
+    let reqPath = "";
     try {
       const reqUrl = new URL(req.url);
+      reqPath = reqUrl.pathname;
       // Hard non-commercial cutoff: openaw.org never proxies Plutus tenant hosts.
       if (/^plutus-[a-z0-9-]+\./i.test(String(reqUrl.hostname || ""))) {
         return withSecurity(Response.redirect("https://plutus.aitherium.com/", 301), env);
@@ -16930,9 +17566,11 @@ var worker_default = {
       }
       return withSecurity(rawRes, env);
     } catch (e) {
-      if (e instanceof HttpError) return withSecurity(errorResponse(e.status, e.code, e.message), env);
+      const isAiCorsRoute = reqPath === "/api/search" || reqPath === "/api/ask" || reqPath === "/api/research" || reqPath === "/api/intel/swarm" || reqPath.startsWith("/api/intel/");
+      const wrapErr = (res) => withSecurity(isAiCorsRoute ? withAiCors(req, env, res) : res, env);
+      if (e instanceof HttpError) return wrapErr(errorResponse(e.status, e.code, e.message));
       console.error("unhandled", e && e.stack || e);
-      return withSecurity(errorResponse(500, "internal", "Something went wrong"), env);
+      return wrapErr(errorResponse(500, "internal", "Something went wrong"));
     }
   },
   async email(message, env, ctx) {
@@ -17002,6 +17640,7 @@ export {
   handleStudioCommerceRoute,
   handleStudioRoute,
   handleTaxdeskProxy,
+  injectNixmasLiveState,
   injectOpenawSdk,
   lintStudioBundle,
   llmsTxt,

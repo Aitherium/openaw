@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="aither">
+<html lang="en" data-theme="aither" data-surface="obsidian" data-accent="aither" data-scheme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -26,13 +26,14 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/core.css?v=f8c638b7">
-<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
-<script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
+<link rel="stylesheet" href="/core.css?v=04ecdce4">
+<link rel="stylesheet" href="/openaw-themes.css?v=c888290d">
+<script defer src="/openaw-themes.js?v=f513595f"></script>
 <script type="module" src="/core.js?v=a7dd07fe"></script>
-<script src="/webmcp.js?v=75274b1c" defer></script>
+<script src="/webmcp.js?v=29afa6aa" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 
 <header class="topbar">
   <div class="wrap topbar-inner">
@@ -50,7 +51,7 @@
   </div>
 </header>
 
-<main class="wrap">
+<main id="main-content" tabindex="-1" class="wrap">
   <section class="hero" aria-labelledby="hero-title">
     <p class="eyebrow">Aitherium Constellation · One-Pager</p>
     <h1 id="hero-title">What You Get With Core Install — And When You Go Premium.</h1>
@@ -172,7 +173,7 @@
           <span class="demo-title" id="demo-title">awnix — immutable bootc OS &amp; LAN PXE provisioning</span>
           <button type="button" class="cmd-copy" id="demo-replay">Replay</button>
         </div>
-        <pre class="demo-pre" id="demo-output" aria-live="polite"></pre>
+        <pre tabindex="0" class="demo-pre" id="demo-output" aria-live="polite"></pre>
         <div class="demo-foot">
           <span id="demo-caption">Boots bare metal over LAN via awboot or imports into WSL2 in one line — zero cloud dependency.</span>
           <a href="/start">Run it on your hardware →</a>
@@ -323,7 +324,7 @@
         <div class="card-top"><span class="card-num">P8</span><span class="tag tag-premium">$299–$12,000/mo · HPC</span></div>
         <h3>FAIRIES HPC Clusters, Enterprise Appliances &amp; Rooms</h3>
         <p>Scale from single nodes to <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer"><strong>FAIRIES ↗</strong></a> multi-node HPC &amp; supercomputer clusters (<code>awnix</code> PXE + <code>awzeal-3fs</code> KV + <code>AitherZeal-35B-v3 / Bonsai-2.5-27B</code>), hardened <code>aither-core</code> Base Security Appliances, <a href="https://aithernet.aitherium.com/" target="_blank" rel="noopener noreferrer">ShadowBroker ↗</a> threat intercept (66 OSINT layers), and Company Rooms ($999–$2,999/mo).</p>
-        <div class="card-foot"><span><a href="/enterprise">Enterprise Self-Host →</a></span><a href="/partners">Field Partners →</a></div>
+        <div class="card-foot"><span><a href="/enterprise">Enterprise Self-Host →</a></span><a href="https://developer.aitherium.com/partners" target="_blank" rel="noopener noreferrer">Field Partners ↗</a></div>
       </article>
     </div>
   </section>
@@ -342,7 +343,7 @@
 
 <footer class="wrap site-footer">
   <span>openAW · awnix × awsh × awdk + Aitherium · Customizable Self-Extending Sovereign OS</span>
-  <span><a href="/store">App Store</a> · <a href="/pro">Pro</a> · <a href="/copilot">OpenCopilot</a> · <a href="/start">5-Track Onboarding</a> · <a href="/partners">Field Partners</a> · <a href="https://aitherium.io/" target="_blank" rel="noopener noreferrer">AitherOS ↗</a> · <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer">FAIRIES HPC ↗</a> · <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face ↗</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></span>
+  <span><a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop ↗</a> · <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a> · <a href="/copilot">OpenCopilot</a> · <a href="/start">5-Track Onboarding</a> · <a href="https://a30.sh/" target="_blank" rel="noopener noreferrer">a30.sh ↗</a> · <a href="https://eusyra.com/" target="_blank" rel="noopener noreferrer">Eusyra ↗</a> · <a href="https://aitherium.org/" target="_blank" rel="noopener noreferrer">Foundation ↗</a> · <a href="https://aitherium.io/" target="_blank" rel="noopener noreferrer">AitherOS ↗</a> · <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer">FAIRIES HPC ↗</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></span>
 </footer>
 
 </body>

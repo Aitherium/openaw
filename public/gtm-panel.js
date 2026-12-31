@@ -120,11 +120,14 @@
     return "$" + n.toLocaleString("en-US", { maximumFractionDigits: 0 });
   }
 
-  function fmtAgo(iso) {
+  function fmtAgo(iso, nowMs) {
     if (!iso) return "—";
     var ts = Date.parse(iso);
     if (Number.isNaN(ts)) return String(iso);
-    var sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    var refNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+    var delta = refNow - ts;
+    if (delta < -60000) return "scheduled";
+    var sec = Math.max(0, Math.floor(delta / 1000));
     if (sec < 60) return "just now";
     if (sec < 3600) return Math.floor(sec / 60) + "m ago";
     if (sec < 86400) return Math.floor(sec / 3600) + "h ago";
@@ -617,8 +620,8 @@
             }),
         el("a", {
           className: "gtm-btn",
-          href: "/gtm#demo",
-          text: "Try Interactive GTM Demo →",
+          href: "/developers",
+          text: "API & MCP Docs →",
         }),
         el("a", {
           className: "gtm-btn",
@@ -2327,10 +2330,10 @@
             }),
             el("a", {
               className: "gtm-btn sm",
-              href: "/gtm",
+              href: "/developers",
               target: "_blank",
               rel: "noopener noreferrer",
-              text: "GTM Docs ↗",
+              text: "API & MCP Docs ↗",
             }),
           ]),
         ])

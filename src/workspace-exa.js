@@ -1058,10 +1058,18 @@ export async function handleExaRoute(req, env, ctx, url, deps) {
       return json(result, result.terminal ? 200 : 202, { "cache-control": "no-store" });
     }
 
+    const decodeRunIdParam = (raw) => {
+      try {
+        return decodeURIComponent(raw);
+      } catch {
+        throw new ExaValidationError("Malformed URL encoding in research run ID", "invalid_run_id", 400);
+      }
+    };
+
     const eventsMatch = /^\/api\/exa\/research\/([^/]+)\/events$/.exec(p);
     if (eventsMatch) {
       if (m !== "GET") return errorResponse(405, "method_not_allowed", "Use GET");
-      const runId = validateRunId(decodeURIComponent(eventsMatch[1]));
+      const runId = validateRunId(decodeRunIdParam(eventsMatch[1]));
       const accept = (req.headers.get("accept") || "").toLowerCase();
       if (accept.includes("text/event-stream")) {
         const headers = {
@@ -1072,13 +1080,30 @@ export async function handleExaRoute(req, env, ctx, url, deps) {
         if (lastEventId) headers["last-event-id"] = lastEventId;
         const upstream = await fetchImpl(`https://api.exa.ai/agent/runs/${encodeURIComponent(runId)}/events`, {
           method: "GET",
-          headers
+          headers,
+          signal: AbortSignal.timeout(60000)
         });
+        if (!upstream || !upstream.ok) {
+          let errMsg = `Exa research stream failed (HTTP ${upstream ? upstream.status : 502})`;
+          if (upstream && upstream.body) {
+            try {
+              const txt = await upstream.text();
+              const parsed = JSON.parse(txt);
+              if (parsed && typeof parsed.error === "string") errMsg = parsed.error.slice(0, 240);
+              else if (parsed && parsed.error && typeof parsed.error.message === "string") errMsg = parsed.error.message.slice(0, 240);
+            } catch {
+              try { await upstream.body.cancel(); } catch {}
+            }
+          }
+          const st = upstream && upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502;
+          return errorResponse(st, "exa_api_error", errMsg);
+        }
         return new Response(upstream.body, {
           status: upstream.status,
           headers: {
             "content-type": upstream.headers.get("content-type") || "text/event-stream; charset=utf-8",
-            "cache-control": "no-store"
+            "cache-control": "no-cache, no-store, no-transform",
+            "x-accel-buffering": "no"
           }
         });
       }
@@ -1091,7 +1116,7 @@ export async function handleExaRoute(req, env, ctx, url, deps) {
     const cancelMatch = /^\/api\/exa\/research\/([^/]+)\/cancel$/.exec(p);
     if (cancelMatch) {
       if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
-      const runId = decodeURIComponent(cancelMatch[1]);
+      const runId = decodeRunIdParam(cancelMatch[1]);
       const result = await cancelExaAgentRun(runId, env, fetchImpl, creds);
       return json(result, 200, { "cache-control": "no-store" });
     }
@@ -1099,7 +1124,7 @@ export async function handleExaRoute(req, env, ctx, url, deps) {
     const getMatch = /^\/api\/exa\/research\/([^/]+)$/.exec(p);
     if (getMatch) {
       if (m !== "GET") return errorResponse(405, "method_not_allowed", "Use GET");
-      const runId = decodeURIComponent(getMatch[1]);
+      const runId = decodeRunIdParam(getMatch[1]);
       const result = await getExaAgentRun(runId, env, fetchImpl, creds);
       return json(result, 200, { "cache-control": "no-store" });
     }

@@ -12,10 +12,7 @@
 #   - AITHERIUM_OIDC_CLIENT_SECRET
 #   - ZEROAUTHY_OIDC_CLIENT_SECRET
 #   - SESSION_SECRET
-#   - GTM_WEBHOOK_SEAL_KEY
-#   - CRM_WEBHOOK_SEAL_KEY
 #   - EXA_API_KEY
-#   - EXA_BYOK_MASTER_KEY
 
 name = "openaw"
 main = "src/worker.js"
@@ -43,9 +40,6 @@ invocation_logs = true
 directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
-
-[ai]
-binding = "AI"
 
 [[dispatch_namespaces]]
 binding = "USER_WORKERS"
@@ -91,10 +85,8 @@ simple = { limit = 120, period = 60 }
 [vars]
 APP_ORIGIN = "https://www.openaw.example.org"
 APP_VERSION = "beta-1"
-A30_SH_ORIGIN = "https://a30.example.org"
 API_ORIGIN = "https://api.example.org"
 GATEWAY_ORIGIN = "https://mcp.example.org"
-WALLET_GATEWAY_ORIGIN = "https://wallet.example.org"
 WEIGHTS_ORIGIN = "https://weights.example.org"
 PLUTUS_TENANT_ROUTER_ORIGIN = "https://plutus-tenants.example.org"
 AWZEAL_RUNTIME = "awzeal-edge-v1"
@@ -103,10 +95,6 @@ MIN_GITHUB_ACCOUNT_DAYS = "7"
 TURNSTILE_SITE_KEY = "YOUR_TURNSTILE_SITE_KEY"
 ZEROAUTHY_OIDC_ISSUER = "https://zeroauthy.example.org"
 ZEROAUTHY_OIDC_CLIENT_ID = "openaw"
-HEADSCALE_API_URL = "https://headscale.example.org"
-AITHER_BROWSER_EDGE_URL = "https://os-edge.example.org"
-# Comma-separated usernames granted site-admin privileges on your deployment:
-SITE_ADMIN_LOGINS = ""
 
 # ── Preview environment ──────────────────────────────────────────────────────
 [env.preview]
@@ -129,9 +117,6 @@ invocation_logs = true
 directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
-
-[env.preview.ai]
-binding = "AI"
 
 [[env.preview.d1_databases]]
 binding = "DB"
@@ -165,10 +150,8 @@ simple = { limit = 120, period = 60 }
 [env.preview.vars]
 APP_ORIGIN = "https://openaw-preview.example.org"
 APP_VERSION = "beta-1-preview"
-A30_SH_ORIGIN = "https://a30.example.org"
 API_ORIGIN = "https://api.example.org"
 GATEWAY_ORIGIN = "https://mcp.example.org"
-WALLET_GATEWAY_ORIGIN = "https://wallet.example.org"
 WEIGHTS_ORIGIN = "https://weights.example.org"
 PLUTUS_TENANT_ROUTER_ORIGIN = "https://plutus-tenants.example.org"
 AWZEAL_RUNTIME = "awzeal-edge-v1"
@@ -177,7 +160,4 @@ MIN_GITHUB_ACCOUNT_DAYS = "7"
 TURNSTILE_SITE_KEY = "YOUR_TURNSTILE_SITE_KEY"
 ZEROAUTHY_OIDC_ISSUER = "https://zeroauthy.example.org"
 ZEROAUTHY_OIDC_CLIENT_ID = "openaw"
-HEADSCALE_API_URL = "https://headscale.example.org"
-AITHER_BROWSER_EDGE_URL = "https://os-edge.example.org"
-SITE_ADMIN_LOGINS = ""
 NOINDEX = "1"

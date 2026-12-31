@@ -2402,7 +2402,7 @@ export function createSocialRoutes(deps) {
       await ensureSocialTables(env);
       const project = await loadProject(env, slug);
       const membership = await membershipOf(env, project.id, user.id);
-      if (!can("read", { user, membership, project })) {
+      if (!can("read", { user, membership, project, env })) {
         fail(404, "not_found", "Project not found");
       }
       if (!can("lead", { user, membership, project, env }) && !isSiteAdmin(user, env)) {
@@ -2445,7 +2445,7 @@ export function createSocialRoutes(deps) {
       await ensureSocialTables(env);
       const project = await loadProject(env, slug);
       const membership = await membershipOf(env, project.id, user.id);
-      if (!can("read", { user, membership, project })) {
+      if (!can("read", { user, membership, project, env })) {
         fail(404, "not_found", "Project not found");
       }
       if (!can("lead", { user, membership, project, env }) && !isSiteAdmin(user, env)) {
@@ -2772,10 +2772,15 @@ ${extraBody}
     );
   };
 
+  const safeDecode = (s) => {
+    try { return decodeURIComponent(s); } catch { return null; }
+  };
+
   // 1. /u/:login
   let m = /^\/u\/([\w.-]+)$/.exec(path);
   if (m) {
-    const login = decodeURIComponent(m[1]);
+    const login = safeDecode(m[1]);
+    if (!login) return notFoundHtml();
     let row = null;
     try {
       row = await one(
@@ -2810,7 +2815,9 @@ ${extraBody}
   m = /^\/([wsh])\/([\w-]+)$/.exec(path);
   if (m) {
     const reqPrefix = m[1];
-    const slug = decodeURIComponent(m[2]).toLowerCase();
+    const decodedSlug = safeDecode(m[2]);
+    if (!decodedSlug) return notFoundHtml();
+    const slug = decodedSlug.toLowerCase();
     let project = null;
     if (typeof deps.projectBySlug === "function") {
       project = await deps.projectBySlug(env, slug);
@@ -2868,7 +2875,8 @@ ${extraBody}
   // 3. /t/:id (public thread or public feed post)
   m = /^\/t\/([\w-]+)$/.exec(path);
   if (m) {
-    const id = decodeURIComponent(m[1]);
+    const id = safeDecode(m[1]);
+    if (!id) return notFoundHtml();
     const thread = await one(
       env,
       `SELECT t.id, t.title, t.body, t.project_id,

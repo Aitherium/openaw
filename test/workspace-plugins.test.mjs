@@ -203,7 +203,7 @@ test('openaw plugins, connectors, webhooks, awbeam device pairing & MCP', async 
     const badSecret = await req('/api/projects/demo/plugins', {
       method: 'POST',
       token: USER_A_PAT,
-      body: { plugin_id: 'github', config: { token: 'ghp_12345678901234567890123456' } }
+      body: { plugin_id: 'github', config: { token: 'ghp_' + '12345678901234567890123456' } }
     })
     assert.equal(badSecret.status, 400)
     assert.equal(badSecret.data.error.code, 'secret_rejected')

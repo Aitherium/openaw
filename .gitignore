@@ -1,19 +1,12 @@
-# Local / private Wrangler configuration (copy from wrangler.example.toml)
+# Local / private Wrangler & Enterprise configuration (copy from wrangler.example.toml / .env.enterprise.example)
 wrangler.toml
 .wrangler/
 .dev.vars
 .dev.vars.*
-
-# Local / private self-hosted enterprise secrets & runtime state
-.env
-.env.local
 .env.enterprise
-.env.*.local
-!.env.enterprise.example
-.openaw-data/
 *.sqlite
-*.sqlite-wal
 *.sqlite-shm
+*.sqlite-wal
 
 # Dependencies & build output
 node_modules/
@@ -22,5 +15,4 @@ public/downloads/
 
 # Python cache
 scripts/__pycache__/
-tools/__pycache__/
 *.pyc

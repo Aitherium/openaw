@@ -12,6 +12,7 @@ import worker from '../src/worker.js'
 import {
   compileOneWayTrustBundle,
   ensureMeshTables,
+  normalizeA2aEndpointUrl,
   normalizeRemoteUrl,
   verifyAwbeamSessionTicket
 } from '../src/workspace-mesh.js'
@@ -1042,4 +1043,550 @@ test('10. In-Browser Remote Desktop & PTY: remote_url SSRF validation, migration
   assert.match(devJs, /Launch Live Desktop/)
   assert.match(osJs, /Connect Live Shell/)
   assert.match(osJs, /OpenAWRemoteBridge/)
+})
+
+test('11. Google A2A Agent Card & Federated Mesh Trust CRUD: discovery, SSRF guard, kill-switch fail-closed, JSON-RPC tasks, MCP & OpenAPI', async () => {
+  // 1. SSRF validation for A2A endpoint_url
+  assert.equal(normalizeA2aEndpointUrl(''), '')
+  assert.equal(normalizeA2aEndpointUrl('https://agents.aitherium.com/a2a/rpc'), 'https://agents.aitherium.com/a2a/rpc')
+  assert.equal(normalizeA2aEndpointUrl('http://100.64.0.2:8790/rpc'), 'http://100.64.0.2:8790/rpc')
+  for (const bad of [
+    'http://169.254.169.254/latest/meta-data',
+    'http://127.0.0.1:8150/rpc',
+    'http://localhost:8182/rpc',
+    'http://192.168.1.5:8790/rpc',
+    'https://user:pass@agents.aitherium.com/rpc',
+    'ftp://agents.aitherium.com/rpc'
+  ]) {
+    assert.equal(normalizeA2aEndpointUrl(bad), null, `Expected unsafe A2A endpoint_url to be rejected: ${bad}`)
+  }
+
+  // 2. Root /.well-known/agent.json discovery works publicly
+  const rootCard = await reqJson('/.well-known/agent.json')
+  assert.equal(rootCard.status, 200)
+  assert.equal(rootCard.data.name, 'openAW Sovereign Mesh A2A Directory')
+  assert.ok(Array.isArray(rootCard.data.skills) && rootCard.data.skills.length >= 1)
+
+  // 3. Provision a partner sovereign mesh + trust for collaborator (jasonlogin acts as federated peer)
+  const prov = await reqJson('/api/mesh/provision-customer', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: {
+      customer_slug: 'tendril-partner',
+      customer_name: 'Tendril Partner Sovereign Mesh',
+      initial_user_login: 'jason'
+    }
+  })
+  assert.equal(prov.status, 201)
+  const trustId = prov.data.trust.id
+  const planeId = prov.data.customer_plane.id
+
+  // 4. Register a trust-scoped Google A2A Agent Card bound to that plane + trust
+  const badReg = await reqJson('/api/mesh/a2a/agents', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: { slug: 'bad-agent', name: 'Bad', endpoint_url: 'http://169.254.169.254/latest' }
+  })
+  assert.equal(badReg.status, 400)
+  assert.equal(badReg.data.error.code, 'invalid_endpoint_url')
+
+  const reg = await reqJson('/api/mesh/a2a/agents', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: {
+      slug: 'aither-tendril',
+      name: 'Aither Tendril Architect',
+      description: 'Cross-mesh research and bipolar LoRA eclipse analysis.',
+      plane_id: planeId,
+      trust_id: trustId,
+      endpoint_url: 'http://100.64.0.2:8790/rpc',
+      visibility: 'trust',
+      allowed_logins: ['jason'],
+      skills: [
+        { id: 'eclipse-audit', name: 'Bipolar Eclipse Audit', tags: ['lora', 'research'] }
+      ]
+    }
+  })
+  assert.equal(reg.status, 201)
+  const agentId = reg.data.agent.id
+  assert.equal(reg.data.agent_card.name, 'Aither Tendril Architect')
+  assert.equal(reg.data.agent_card['x-openaw'].trust_id, trustId)
+  assert.equal(reg.data.agent_card['x-openaw'].mesh_endpoint_url, 'http://100.64.0.2:8790/rpc')
+
+  // 5. Fail-closed discovery: unauth -> 401, stranger (OTHER_TOK) -> 403, trusted peer (JASON_TOK) -> 200
+  const cardPath = `/.well-known/a2a/wzns/aither-tendril/agent.json`
+  assert.equal((await reqJson(cardPath)).status, 401)
+  assert.equal((await reqJson(cardPath, { token: OTHER_TOK })).status, 403)
+  const peerCard = await reqJson(cardPath, { token: JASON_TOK })
+  assert.equal(peerCard.status, 200)
+  assert.equal(peerCard.data.url, `${ORIGIN}/api/mesh/a2a/agents/${agentId}/rpc`)
+
+  // Trust-scoped directory exposes the card to trusted peer
+  const dirRes = await reqJson(`/api/mesh/a2a/trusts/${trustId}/directory`, { token: JASON_TOK })
+  assert.equal(dirRes.status, 200)
+  assert.equal(dirRes.data.protocol, 'google-a2a/0.2')
+  assert.equal(dirRes.data.count, 1)
+
+  // 6. Full Google A2A JSON-RPC 2.0 task lifecycle (peer sends -> owner completes with artifact -> peer reads)
+  const rpcSend = await reqJson(`/api/mesh/a2a/agents/${agentId}/rpc`, {
+    method: 'POST',
+    token: JASON_TOK,
+    body: {
+      jsonrpc: '2.0',
+      id: 'rpc-1',
+      method: 'tasks/send',
+      params: {
+        message: { role: 'user', parts: [{ type: 'text', text: 'Run eclipse operator E_12 on our LoRA spec' }] },
+        metadata: { caller_agent_slug: 'oxa-hydra' }
+      }
+    }
+  })
+  assert.equal(rpcSend.status, 200)
+  assert.equal(rpcSend.data.jsonrpc, '2.0')
+  const taskId = rpcSend.data.result.id
+  assert.equal(rpcSend.data.result.status.state, 'submitted')
+
+  // Stranger cannot inspect or modify the task
+  assert.equal((await reqJson(`/api/mesh/a2a/tasks/${taskId}`, { token: OTHER_TOK })).status, 403)
+  // Caller cannot forge completed state (owner-only transition)
+  assert.equal(
+    (await reqJson(`/api/mesh/a2a/tasks/${taskId}`, { method: 'PATCH', token: JASON_TOK, body: { state: 'completed' } })).status,
+    403
+  )
+
+  // Owner polls inbox, completes task with artifact
+  const inbox = await reqJson(`/api/mesh/a2a/tasks?role=inbox&agent_id=${agentId}`, { token: OWNER_TOK })
+  assert.equal(inbox.status, 200)
+  assert.ok(inbox.data.tasks.some((t) => t.id === taskId))
+
+  const complete = await reqJson(`/api/mesh/a2a/tasks/${taskId}`, {
+    method: 'PATCH',
+    token: OWNER_TOK,
+    body: {
+      state: 'completed',
+      message: { role: 'agent', parts: [{ type: 'text', text: 'Eclipse surface computed: 3 blind spots isolated.' }] },
+      artifacts: [{ name: 'eclipse-report.json', parts: [{ type: 'data', data: { intersections: 3 } }] }]
+    }
+  })
+  assert.equal(complete.status, 200)
+  assert.equal(complete.data.task.status.state, 'completed')
+  assert.equal(complete.data.task.artifacts.length, 1)
+
+  // Peer reads completed task via A2A JSON-RPC tasks/get
+  const rpcGet = await reqJson(`/api/mesh/a2a/agents/${agentId}/rpc`, {
+    method: 'POST',
+    token: JASON_TOK,
+    body: { jsonrpc: '2.0', id: 'rpc-2', method: 'tasks/get', params: { id: taskId } }
+  })
+  assert.equal(rpcGet.status, 200)
+  assert.equal(rpcGet.data.result.status.state, 'completed')
+  assert.equal(rpcGet.data.result.history.length, 2)
+
+  // 7. Kill-switch fail-closed: engaging trust kill-switch immediately blocks peer from card, directory, AND RPC
+  const ksOn = await reqJson(`/api/mesh/trusts/${trustId}/killswitch`, {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: { active: true }
+  })
+  assert.equal(ksOn.status, 200)
+  const blockedCard = await reqJson(cardPath, { token: JASON_TOK })
+  assert.equal(blockedCard.status, 403)
+  assert.equal(blockedCard.data.error.code, 'trust_killswitched')
+  const blockedDir = await reqJson(`/api/mesh/a2a/trusts/${trustId}/directory`, { token: JASON_TOK })
+  assert.equal(blockedDir.status, 403)
+  const blockedRpc = await reqJson(`/api/mesh/a2a/agents/${agentId}/rpc`, {
+    method: 'POST',
+    token: JASON_TOK,
+    body: { jsonrpc: '2.0', id: 'rpc-3', method: 'tasks/get', params: { id: taskId } }
+  })
+  assert.equal(blockedRpc.status, 403)
+  assert.equal(blockedRpc.data.error.code, 'trust_killswitched')
+
+  // 8. MCP tools & OpenAPI paths registered
+  const mcpList = await reqJson('/mcp', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: { jsonrpc: '2.0', id: 30, method: 'tools/list', params: {} }
+  })
+  const names = (mcpList.data.result.tools || []).map((t) => t.name)
+  for (const tName of [
+    'mesh_list_a2a_agents',
+    'mesh_register_a2a_agent',
+    'mesh_get_a2a_card',
+    'mesh_send_a2a_task',
+    'mesh_list_a2a_tasks',
+    'mesh_update_a2a_task'
+  ]) {
+    assert.ok(names.includes(tName), `Missing MCP tool ${tName}`)
+  }
+
+  const spec = await reqJson('/api/openapi.json')
+  for (const pathKey of [
+    '/api/mesh/a2a/agents',
+    '/api/mesh/a2a/agents/{id}',
+    '/api/mesh/a2a/agents/{id}/card',
+    '/api/mesh/a2a/agents/{id}/rpc',
+    '/api/mesh/a2a/trusts/{trust_id}/directory',
+    '/api/mesh/a2a/tasks',
+    '/api/mesh/a2a/tasks/{id}'
+  ]) {
+    assert.ok(spec.data.paths[pathKey], `Missing OpenAPI path ${pathKey}`)
+  }
+})
+
+test('12. Owner-checked DELETE /api/mesh/trusts/:id & full Planes/Trusts/Kill-Switch lifecycle (real SQLite D1)', async () => {
+  // 1. HTTPS-only validation on POST /api/mesh/planes
+  const badPlane = await reqJson('/api/mesh/planes', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: {
+      name: 'insecure-plane',
+      server_url: 'http://mesh.example.com',
+      dns_domain: 'insecure.mesh',
+      role: 'sovereign'
+    }
+  })
+  assert.equal(badPlane.status, 400)
+  assert.equal(badPlane.data.error.code, 'invalid_server_url')
+
+  // 2. Register two control planes with auto-allocated non-overlapping /16 CIDRs
+  const pHome = await reqJson('/api/mesh/planes', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: {
+      name: 'home-mesh',
+      server_url: 'https://mesh.example.com',
+      dns_domain: 'home.mesh',
+      role: 'sovereign',
+      cidr: 'auto'
+    }
+  })
+  assert.equal(pHome.status, 201)
+  const homePlaneId = pHome.data.plane.id
+  assert.match(homePlaneId, /^pln_/)
+  assert.match(pHome.data.plane.cidr, /^100\.\d+\.0\.0\/16$/)
+
+  const pLab = await reqJson('/api/mesh/planes', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: {
+      name: 'lab-mesh',
+      server_url: 'https://lab.example.com',
+      dns_domain: 'lab.mesh',
+      role: 'sovereign',
+      cidr: 'auto'
+    }
+  })
+  assert.equal(pLab.status, 201)
+  const labPlaneId = pLab.data.plane.id
+  assert.notEqual(pHome.data.plane.cidr, pLab.data.plane.cidr)
+
+  // Upsert existing plane by name updates in place
+  const pHomeUpd = await reqJson('/api/mesh/planes', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: {
+      name: 'home-mesh',
+      server_url: 'https://mesh2.example.com',
+      dns_domain: 'home.mesh',
+      role: 'sovereign',
+      cidr: pHome.data.plane.cidr
+    }
+  })
+  assert.equal(pHomeUpd.status, 200)
+  assert.equal(pHomeUpd.data.updated, true)
+  assert.equal(pHomeUpd.data.plane.server_url, 'https://mesh2.example.com')
+
+  // 3. Create one-way trust with explicit allowed_ports
+  const trCreate = await reqJson('/api/mesh/trusts', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: {
+      label: 'Home -> Lab Scoped Trust',
+      source_plane_id: homePlaneId,
+      target_plane_id: labPlaneId,
+      direction: 'one_way',
+      allowed_ports: ['22', '8199'],
+      expires_in_hours: 24
+    }
+  })
+  assert.equal(trCreate.status, 201)
+  const trId = trCreate.data.trust.id
+  assert.match(trId, /^trs_/)
+  assert.deepEqual(trCreate.data.trust.allowed_ports, ['22', '8199'])
+  assert.equal(trCreate.data.trust.killswitch_active, false)
+  assert.equal(trCreate.data.trust.status, 'active')
+
+  // Bundle inspection returns forward-only nftables scoped to 22, 8199
+  const bundleRes = await reqJson(`/api/mesh/trusts/${trId}/bundle`, { token: OWNER_TOK })
+  assert.equal(bundleRes.status, 200)
+  assert.match(bundleRes.data.bundle.nftables, /th dport \{ 22, 8199 \}/)
+  assert.match(bundleRes.data.bundle.nftables, /drop-target-to-source-new/)
+
+  // Kill-switch explicit ON then explicit OFF
+  const ksEngage = await reqJson(`/api/mesh/trusts/${trId}/killswitch`, {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: { active: true }
+  })
+  assert.equal(ksEngage.status, 200)
+  assert.equal(ksEngage.data.killswitch_active, true)
+  assert.equal(ksEngage.data.trust.status, 'killswitch_engaged')
+  assert.match(ksEngage.data.bundle.nftables, /killswitch-active-block-forward/)
+
+  const ksRelease = await reqJson(`/api/mesh/trusts/${trId}/killswitch`, {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: { active: false }
+  })
+  assert.equal(ksRelease.status, 200)
+  assert.equal(ksRelease.data.killswitch_active, false)
+  assert.equal(ksRelease.data.trust.status, 'active')
+
+  // Bind an A2A Agent Card to this trust so we can verify fail-closed behavior on DELETE
+  const a2aBind = await reqJson('/api/mesh/a2a/agents', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: {
+      slug: 'trust-bound-agent',
+      name: 'Trust Bound Agent',
+      trust_id: trId,
+      visibility: 'trust',
+      allowed_logins: ['jmorse']
+    }
+  })
+  assert.equal(a2aBind.status, 201)
+  assert.equal((await reqJson('/.well-known/a2a/wzns/trust-bound-agent/agent.json', { token: JASON_TOK })).status, 200)
+
+  // 4. Fail-closed authorization checks on DELETE /api/mesh/trusts/:id
+  assert.equal((await reqJson(`/api/mesh/trusts/${trId}`, { method: 'DELETE' })).status, 401)
+  assert.equal((await reqJson(`/api/mesh/trusts/${trId}`, { method: 'DELETE', token: OTHER_TOK })).status, 403)
+  assert.equal((await reqJson('/api/mesh/trusts/trs_nonexistent999', { method: 'DELETE', token: OWNER_TOK })).status, 404)
+
+  // Cross-owner DELETE must not have removed the trust
+  assert.equal((await reqJson(`/api/mesh/trusts/${trId}`, { token: OWNER_TOK })).status, 200)
+
+  // Owner DELETE succeeds and returns { ok: true, deleted: true, id }
+  const delTrust = await reqJson(`/api/mesh/trusts/${trId}`, { method: 'DELETE', token: OWNER_TOK })
+  assert.equal(delTrust.status, 200)
+  assert.deepEqual(delTrust.data, { ok: true, deleted: true, id: trId })
+
+  // Trust is gone on subsequent GET & list, and bound A2A card immediately fails closed (403 trust_missing)
+  assert.equal((await reqJson(`/api/mesh/trusts/${trId}`, { token: OWNER_TOK })).status, 404)
+  const listAfterDel = await reqJson('/api/mesh/trusts', { token: OWNER_TOK })
+  assert.equal(listAfterDel.data.trusts.some((t) => t.id === trId), false)
+  const cardAfterDel = await reqJson('/.well-known/a2a/wzns/trust-bound-agent/agent.json', { token: JASON_TOK })
+  assert.equal(cardAfterDel.status, 403)
+  assert.equal(cardAfterDel.data.error.code, 'trust_missing')
+
+  // 5. MCP tool mesh_delete_trust + OpenAPI DELETE /api/mesh/trusts/{id}
+  const spec = await reqJson('/api/openapi.json')
+  assert.ok(spec.data.paths['/api/mesh/trusts/{id}']?.delete, 'OpenAPI must document DELETE /api/mesh/trusts/{id}')
+  assert.ok(spec.data.paths['/api/mesh/planes/{id}']?.delete, 'OpenAPI must document DELETE /api/mesh/planes/{id}')
+
+  const tr2 = await reqJson('/api/mesh/trusts', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: { source_plane_id: homePlaneId, target_plane_id: labPlaneId, allowed_ports: ['22'] }
+  })
+  assert.equal(tr2.status, 201)
+  const tr2Id = tr2.data.trust.id
+
+  const mcpDel = await reqJson('/mcp', {
+    method: 'POST',
+    token: OWNER_TOK,
+    body: {
+      jsonrpc: '2.0',
+      id: 40,
+      method: 'tools/call',
+      params: { name: 'mesh_delete_trust', arguments: { trust_id: tr2Id } }
+    }
+  })
+  assert.equal(mcpDel.status, 200)
+  const mcpDelOut = JSON.parse(mcpDel.data.result.content[0].text)
+  assert.deepEqual(mcpDelOut, { ok: true, deleted: true, id: tr2Id })
+
+  // 6. Owner-checked DELETE /api/mesh/planes/:id auth matrix
+  assert.equal((await reqJson(`/api/mesh/planes/${homePlaneId}`, { method: 'DELETE' })).status, 401)
+  assert.equal((await reqJson(`/api/mesh/planes/${homePlaneId}`, { method: 'DELETE', token: OTHER_TOK })).status, 403)
+  assert.equal((await reqJson('/api/mesh/planes/pln_nonexistent999', { method: 'DELETE', token: OWNER_TOK })).status, 404)
+  const delHome = await reqJson(`/api/mesh/planes/${homePlaneId}`, { method: 'DELETE', token: OWNER_TOK })
+  assert.equal(delHome.status, 200)
+  assert.equal(delHome.data.ok, true)
+  assert.equal(delHome.data.archived, true)
+  assert.equal(delHome.data.id, homePlaneId)
+})
+
+test('13. /mesh UI HTML/JS/CSS contracts: Planes & Trusts panels, A2A trust dropdown, strict CSP, zero PII', async () => {
+  const publicDir = path.resolve(import.meta.dirname, '..', 'public')
+  const meshHtml = fs.readFileSync(path.join(publicDir, 'mesh.html'), 'utf8')
+  const meshJs = fs.readFileSync(path.join(publicDir, 'mesh.js'), 'utf8')
+  const meshCss = fs.readFileSync(path.join(publicDir, 'mesh.css'), 'utf8')
+  const meshWorkerSrc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'src', 'workspace-mesh.js'), 'utf8')
+
+  // 1. Live /mesh route serves public/mesh.html with strict CSP header when ASSETS is wired
+  const assetEnv = {
+    ...env,
+    ASSETS: {
+      async fetch(req) {
+        const u = new URL(req.url)
+        if (u.pathname === '/mesh' || u.pathname === '/mesh.html') {
+          return new Response(meshHtml, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })
+        }
+        return new Response('', { status: 404 })
+      }
+    }
+  }
+  const served = await worker.fetch(new Request(`${ORIGIN}/mesh`), assetEnv, ctx)
+  assert.equal(served.status, 200)
+  const servedHtml = await served.text()
+  assert.match(servedHtml, /id="planes-section"/)
+  assert.match(servedHtml, /id="trusts-section"/)
+  const csp = served.headers.get('content-security-policy') || ''
+  const scriptSrc = (csp.match(/script-src[^;]*/) || [''])[0]
+  assert.ok(scriptSrc && !scriptSrc.includes('unsafe-inline'), `script-src must disallow unsafe-inline: ${scriptSrc}`)
+
+  // 2. Strict CSP in mesh.html & mesh.js: ZERO inline <script>, ZERO inline event handlers (onclick=, etc.)
+  const scriptTags = [...meshHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+  assert.ok(scriptTags.length >= 2, 'Expected external script tags in mesh.html')
+  for (const [, attrs, body] of scriptTags) {
+    assert.match(attrs, /\bsrc\s*=/i, `Inline <script> without src is forbidden by strict CSP: <script${attrs}>`)
+    assert.equal(body.trim(), '', 'External <script> tags must have empty inline body')
+  }
+  assert.doesNotMatch(meshHtml, /\bon[a-z]+\s*=/i, 'mesh.html must contain ZERO inline event handlers')
+  assert.doesNotMatch(meshJs, /\bon[a-z]+\s*=/i, 'mesh.js must contain ZERO inline event handlers')
+
+  // 3. Cache-buster query ?v= on /mesh.js bumped and consistent with /mesh/join
+  const htmlJsMatch = /src="\/mesh\.js\?v=([a-f0-9]+)"/.exec(meshHtml)
+  assert.ok(htmlJsMatch, 'mesh.html must include cache-busted /mesh.js?v=<hash>')
+  assert.notEqual(htmlJsMatch[1], '4fe10c14', '/mesh.js cache-buster must be bumped')
+  assert.ok(
+    meshWorkerSrc.includes(`/mesh.js?v=${htmlJsMatch[1]}`),
+    'workspace-mesh.js /mesh/join page must reference the same /mesh.js cache-buster'
+  )
+
+  // 4. All existing mesh.html IDs remain intact
+  for (const existingId of [
+    'nav-auth-btn',
+    'main-content',
+    'st-devices',
+    'st-grants',
+    'st-shares',
+    'st-bridge',
+    'auth-banner',
+    'devices-heading',
+    'btn-prefill-example',
+    'device-form',
+    'device-status',
+    'devices-list',
+    'grant-heading',
+    'grant-form',
+    'grant-device-checks',
+    'grant-cap-checks',
+    'grant-status',
+    'grants-list-heading',
+    'btn-refresh-mesh',
+    'grants-list',
+    'acl-drawer',
+    'acl-drawer-heading',
+    'acl-drawer-sub',
+    'btn-copy-acl',
+    'btn-close-acl',
+    'acl-json-out',
+    'acl-cmds-out',
+    'a2a-heading',
+    'a2a-form',
+    'a2a-status',
+    'a2a-agents-list',
+    'toast'
+  ]) {
+    assert.ok(meshHtml.includes(`id="${existingId}"`), `Existing mesh.html element id="${existingId}" must remain intact`)
+  }
+
+  // 5. Section 0 (Mesh Control Planes + Self-Hosted Headscale Quickstart) hooks
+  for (const planeId of [
+    'st-planes',
+    'st-trusts',
+    'planes-section',
+    'planes-heading',
+    'plane-next-cidr',
+    'plane-form',
+    'plane-name',
+    'plane-role',
+    'plane-server-url',
+    'plane-dns-domain',
+    'plane-cidr',
+    'btn-plane-use-suggested',
+    'plane-status',
+    'planes-list',
+    'quickstart-selfhost-card'
+  ]) {
+    assert.ok(meshHtml.includes(`id="${planeId}"`), `Missing Section 0 element id="${planeId}"`)
+  }
+  assert.match(meshHtml, /pip install awtunnel &amp;&amp; awtunnel mesh init &amp;&amp; awtunnel mesh invite/)
+  assert.match(meshHtml, /adk mesh init/)
+  assert.match(meshHtml, /adk mesh join/)
+
+  // 6. Section 3.5 (Sovereign Mesh Trusts & Kill-Switch) hooks appear BEFORE Section 4 A2A
+  const idxTrusts = meshHtml.indexOf('id="trusts-section"')
+  const idxA2a = meshHtml.indexOf('id="a2a-heading"')
+  assert.ok(idxTrusts > 0 && idxA2a > idxTrusts, 'Section 3.5 Trusts must appear before Section 4 A2A')
+  for (const trustElId of [
+    'trusts-heading',
+    'trust-form',
+    'trust-source-plane',
+    'trust-target-plane',
+    'trust-label',
+    'trust-expires-hours',
+    'trust-allowed-ports',
+    'trust-status',
+    'trusts-list',
+    'trust-bundle-drawer',
+    'trust-bundle-sub',
+    'trust-nft-out',
+    'trust-dns-out',
+    'btn-copy-trust-nft',
+    'btn-copy-trust-dns',
+    'btn-copy-trust-json',
+    'btn-close-trust-bundle'
+  ]) {
+    assert.ok(meshHtml.includes(`id="${trustElId}"`), `Missing Section 3.5 element id="${trustElId}"`)
+  }
+
+  // 7. Section 4 A2A trust_id upgraded to <select> dropdown + optional manual override
+  assert.match(meshHtml, /<select[^>]*name="trust_id"[^>]*id="a2a-trust-select"/)
+  assert.match(meshHtml, /id="a2a-trust-manual"/)
+
+  // 8. mesh.js API wiring, safe DOM rendering, CSRF & zero hardcoded hex colors
+  assert.match(meshJs, /\/api\/mesh\/planes/)
+  assert.match(meshJs, /\/api\/mesh\/trusts/)
+  assert.match(meshJs, /\/bundle/)
+  assert.match(meshJs, /\/killswitch/)
+  assert.match(meshJs, /allowed_ports/)
+  assert.doesNotMatch(meshJs, /allowed_scopes/, 'Must use backend schema field allowed_ports (not allowed_scopes)')
+  assert.match(meshJs, /renderPlanes/)
+  assert.match(meshJs, /renderTrusts/)
+  assert.match(meshJs, /renderA2aTrustSelect/)
+  assert.match(meshJs, /X-OpenAW-CSRF/)
+  assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(meshJs), false, 'mesh.js must have 0 hardcoded hex colors')
+  assert.doesNotMatch(meshCss, /rgba\(12,\s*14,\s*19|rgba\(17,\s*21,\s*30/i, 'mesh.css must use theme tokens')
+
+  // 9. Zero real-person PII or example usernames in placeholders/markup
+  assert.match(meshHtml, /placeholder="home-mesh"/)
+  assert.match(meshHtml, /placeholder="https:\/\/mesh\.example\.com"/)
+  assert.match(meshHtml, /placeholder="home\.mesh"/)
+  for (const forbidden of [
+    /Jason\s+Morse/i,
+    /Jason\s+Framework/i,
+    /\bjmorse\b/i,
+    /\bgarg-desktop\b/i,
+    /8065S/i,
+    /184\s*GiB/i,
+    /\barthur\b/i,
+    /\bwzns\b/i,
+    /\bdavid\b/i
+  ]) {
+    assert.doesNotMatch(meshHtml, forbidden, `mesh.html must not contain PII/username ${forbidden}`)
+    assert.doesNotMatch(meshJs, forbidden, `mesh.js must not contain PII/username ${forbidden}`)
+  }
 })

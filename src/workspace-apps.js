@@ -3,6 +3,9 @@
 
 const VALID_KINDS = new Set(["app", "service", "plugin", "pack", "link"]);
 const VALID_SCOPES = new Set(["world", "project", "member"]);
+const VALID_ACCESS_MODES = new Set(["public", "members", "roles", "paid"]);
+const VALID_BILLING_INTERVALS = new Set(["one_time", "monthly"]);
+const CURRENCY_RE = /^[A-Z]{3}$/;
 const VALID_DIRECTIONS = new Set(["inbound", "outbound", "bidirectional"]);
 const VALID_BOT_HANDLES = new Set(["aither", "urbot", "atlas", "demiurge", "lyra", "hera", "iris", "saga", "vera"]);
 const VALID_COMMUNITY_STAGES = new Set(["observe", "hide", "full", "off"]);
@@ -39,7 +42,13 @@ export async function ensureWorkspaceAppsTables(env) {
       pinned          INTEGER NOT NULL DEFAULT 0,
       position        INTEGER NOT NULL DEFAULT 100,
       created_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-      updated_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+      updated_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      access_mode     TEXT NOT NULL DEFAULT 'members',
+      allowed_roles_json TEXT NOT NULL DEFAULT '[]',
+      price_cents     INTEGER NOT NULL DEFAULT 0,
+      currency        TEXT NOT NULL DEFAULT 'USD',
+      billing_interval TEXT NOT NULL DEFAULT 'one_time',
+      auto_role_id    TEXT NOT NULL DEFAULT ''
     )`),
     env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_project_apps_proj ON project_apps(project_id, scope, position)`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS discord_channel_bridges (
@@ -96,6 +105,20 @@ export async function ensureWorkspaceAppsTables(env) {
     )`),
     env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_discord_bot_cmds_proj ON discord_bot_commands(project_id, created_at DESC)`)
   ]);
+  for (const [col, def] of [
+    ["access_mode", "TEXT NOT NULL DEFAULT 'members'"],
+    ["allowed_roles_json", "TEXT NOT NULL DEFAULT '[]'"],
+    ["price_cents", "INTEGER NOT NULL DEFAULT 0"],
+    ["currency", "TEXT NOT NULL DEFAULT 'USD'"],
+    ["billing_interval", "TEXT NOT NULL DEFAULT 'one_time'"],
+    ["auto_role_id", "TEXT NOT NULL DEFAULT ''"]
+  ]) {
+    try {
+      await env.DB.prepare(`ALTER TABLE project_apps ADD COLUMN ${col} ${def}`).run();
+    } catch {
+      // Column already exists
+    }
+  }
   appsTablesReady.add(env.DB);
 }
 
@@ -152,7 +175,26 @@ function parseJsonSafe(s, fallback) {
   try { return s ? JSON.parse(s) : fallback; } catch { return fallback; }
 }
 
+function cleanRoleList(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    const v = String(item || "").trim().toLowerCase().slice(0, 80);
+    if (!v || seen.has(v)) continue;
+    seen.add(v);
+    out.push(v);
+    if (out.length >= 64) break;
+  }
+  return out;
+}
+
 function formatAppRow(r) {
+  const accessMode = VALID_ACCESS_MODES.has(r.access_mode) ? r.access_mode : "members";
+  const priceCents = Math.max(0, Math.floor(Number(r.price_cents || 0) || 0));
+  const rawCur = String(r.currency || "USD").trim().toUpperCase();
+  const currency = CURRENCY_RE.test(rawCur) ? rawCur : "USD";
+  const billingInterval = VALID_BILLING_INTERVALS.has(r.billing_interval) ? r.billing_interval : "one_time";
   return {
     id: r.id,
     project_id: r.project_id,
@@ -171,6 +213,12 @@ function formatAppRow(r) {
     config: parseJsonSafe(r.config_json, {}),
     pinned: Boolean(r.pinned),
     position: Number(r.position || 100),
+    access_mode: accessMode,
+    allowed_roles: cleanRoleList(parseJsonSafe(r.allowed_roles_json, [])),
+    price_cents: priceCents,
+    currency,
+    billing_interval: billingInterval,
+    auto_role_id: String(r.auto_role_id || ""),
     created_at: r.created_at,
     updated_at: r.updated_at
   };
@@ -550,18 +598,42 @@ export function createWorkspaceAppsRoutes(deps) {
   const {
     one, all, run, json, fail, deny, readJson, str, newId, nowIso,
     loadProject, membershipOf, can, audit, slugify, emitWorkspaceEvent,
-    channelByKey, insertMessage, broadcast, isSiteAdmin
+    channelByKey, insertMessage, broadcast, isSiteAdmin, evaluateAppAccess
   } = deps;
 
-  return [
-    // ----- World / Project / Member Apps, Services & Plugins -----
-    ["GET", /^\/api\/projects\/([\w-]+)\/apps$/, async ({ env, user, url }, slug) => {
+  function fallbackAppAccessCheck({ project, app, user, membership, isLeadUser }) {
+    const mode = VALID_ACCESS_MODES.has(app.access_mode) ? app.access_mode : "members";
+    const checkoutEndpoint = mode === "paid"
+      ? `/api/workspaces/${encodeURIComponent(project.slug)}/apps/${encodeURIComponent(app.slug)}/checkout`
+      : null;
+    const base = {
+      access_mode: mode,
+      required_roles: app.allowed_roles || [],
+      price_cents: app.price_cents || 0,
+      price_usd: Number(((app.price_cents || 0) / 100).toFixed(2)),
+      currency: app.currency || "USD",
+      billing_interval: app.billing_interval || "one_time",
+      creator_share_pct: 80,
+      checkout_endpoint: checkoutEndpoint
+    };
+    if (mode === "public") return { ...base, allowed: true, reason: "public_app" };
+    if (!user) return { ...base, allowed: false, reason: mode === "paid" ? "payment_required" : "auth_required" };
+    if (isLeadUser) return { ...base, allowed: true, reason: "owner_admin_bypass" };
+    if (mode === "members") {
+      const ok = Boolean(membership && !membership.banned_at);
+      return { ...base, allowed: ok, reason: ok ? "workspace_member" : "membership_required" };
+    }
+    return { ...base, allowed: false, reason: mode === "paid" ? "payment_required" : "role_required" };
+  }
+
+  const handleListApps = async ({ env, user, url }, slug) => {
       const project = await loadProject(env, slug);
       const membership = await membershipOf(env, project.id, user && user.id);
       if (!can("read", { user, membership, project })) fail(404, "not_found", "Project not found");
       await ensureWorkspaceAppsTables(env);
       const subproject = (url.searchParams.get("subproject") || "").trim().toLowerCase();
       const kindFilter = (url.searchParams.get("kind") || "").trim().toLowerCase();
+      const accessibleOnly = url.searchParams.get("accessible_only") === "1";
       const userId = (user && user.id) || "";
 
       const rows = await all(
@@ -577,8 +649,32 @@ export function createWorkspaceAppsRoutes(deps) {
       if (subproject) items = items.filter((it) => !it.subproject_slug || it.subproject_slug.toLowerCase() === subproject);
       if (kindFilter && VALID_KINDS.has(kindFilter)) items = items.filter((it) => it.kind === kindFilter);
 
-      const canManageWorld = Boolean(user && (can("lead", { user, membership, project }) || (isSiteAdmin && isSiteAdmin(user, env))));
+      const callerIsSiteAdmin = Boolean(user && isSiteAdmin && isSiteAdmin(user, env));
+      const canManageWorld = Boolean(user && (can("lead", { user, membership, project }) || callerIsSiteAdmin));
       const canAddPersonal = Boolean(user && (!membership || !membership.banned_at));
+
+      const evaluatedItems = [];
+      for (const it of items) {
+        let access;
+        if (typeof evaluateAppAccess === "function") {
+          const ev = await evaluateAppAccess(env, {
+            project,
+            app: it,
+            user,
+            membership,
+            isSiteAdmin: callerIsSiteAdmin
+          });
+          const { status: _st, ...rest } = ev;
+          access = rest;
+        } else {
+          access = fallbackAppAccessCheck({ project, app: it, user, membership, isLeadUser: canManageWorld });
+        }
+        if (accessibleOnly && !access.allowed) continue;
+        const safeItem = !access.allowed && !canManageWorld ? { ...it, config: {} } : it;
+        evaluatedItems.push({ ...safeItem, access });
+      }
+      items = evaluatedItems;
+
       let installedStoreSlugs = [];
       try {
         const wsId = `ws_proj_${project.id}`;
@@ -602,9 +698,9 @@ export function createWorkspaceAppsRoutes(deps) {
         installed_store_slugs: installedStoreSlugs,
         catalog_presets: CATALOG_PRESETS
       });
-    }],
+  };
 
-    ["POST", /^\/api\/projects\/([\w-]+)\/apps$/, async ({ req, env, user }, slug) => {
+  const handleCreateApp = async ({ req, env, user }, slug) => {
       if (!user) fail(401, "unauthorized", "Sign in required");
       const project = await loadProject(env, slug);
       const membership = await membershipOf(env, project.id, user.id);
@@ -640,6 +736,33 @@ export function createWorkspaceAppsRoutes(deps) {
       const pinned = body.pinned ? 1 : 0;
       const position = Number.isFinite(Number(body.position)) ? Math.max(0, Math.min(9999, Math.floor(Number(body.position)))) : 100;
       const configJson = JSON.stringify(body.config && typeof body.config === "object" ? body.config : {});
+
+      // Access control & paid monetization fields (leads/owners only)
+      const accessMode = String(body.access_mode || "members").trim().toLowerCase();
+      if (!VALID_ACCESS_MODES.has(accessMode)) fail(400, "invalid_access_mode", "access_mode must be public, members, roles, or paid");
+      const allowedRoles = cleanRoleList(body.allowed_roles ?? body.default_roles ?? []);
+      const rawPrice = body.price_cents === undefined || body.price_cents === null ? 0 : Number(body.price_cents);
+      if (!Number.isFinite(rawPrice) || !Number.isInteger(rawPrice) || rawPrice < 0 || rawPrice > 100000000) {
+        fail(400, "invalid_price", "price_cents must be a non-negative integer");
+      }
+      const priceCents = rawPrice;
+      if (accessMode === "paid" && priceCents <= 0) {
+        fail(400, "invalid_price", "Paid apps require price_cents > 0");
+      }
+      const currency = String(body.currency || "USD").trim().toUpperCase();
+      if (!CURRENCY_RE.test(currency)) fail(400, "invalid_currency", "currency must be a 3-letter ISO code (e.g. USD)");
+      const billingInterval = String(body.billing_interval || "one_time").trim().toLowerCase();
+      if (!VALID_BILLING_INTERVALS.has(billingInterval)) {
+        fail(400, "invalid_billing_interval", "billing_interval must be one_time or monthly");
+      }
+      const autoRoleId = typeof body.auto_role_id === "string" ? body.auto_role_id.trim().slice(0, 80) : "";
+      if (autoRoleId.toLowerCase() === "owner") {
+        deny("Owner role cannot be auto-assigned on app purchase");
+      }
+      if (!isLeadUser && (accessMode !== "members" || allowedRoles.length > 0 || priceCents > 0 || autoRoleId)) {
+        deny("Leads/owners only may configure RBAC access_mode, roles, or paid pricing");
+      }
+
       const id = newId("app");
       const now = nowIso();
 
@@ -647,10 +770,12 @@ export function createWorkspaceAppsRoutes(deps) {
         env,
         `INSERT INTO project_apps
           (id, project_id, kind, slug, name, description, url, badge, icon, scope, subproject_slug,
-           tenant_id, workspace_slug, owner_user_id, config_json, pinned, position, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+           tenant_id, workspace_slug, owner_user_id, config_json, pinned, position, created_at, updated_at,
+           access_mode, allowed_roles_json, price_cents, currency, billing_interval, auto_role_id)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         id, project.id, kind, appSlug, name, description, urlVal, badge, icon, scope, subprojectSlug,
-        tenantId, workspaceSlug, user.id, configJson, pinned, position, now, now
+        tenantId, workspaceSlug, user.id, configJson, pinned, position, now, now,
+        accessMode, JSON.stringify(allowedRoles), priceCents, currency, billingInterval, autoRoleId
       );
       const saved = await one(env, "SELECT * FROM project_apps WHERE id = ?", id);
       const appObj = formatAppRow(saved);
@@ -664,15 +789,15 @@ export function createWorkspaceAppsRoutes(deps) {
             entityKind: "app",
             entityId: id,
             actor: user,
-            payload: { action: "added", kind, slug: appSlug, name, scope, tenant_id: tenantId }
+            payload: { action: "added", kind, slug: appSlug, name, scope, tenant_id: tenantId, access_mode: accessMode, price_cents: priceCents }
           });
         } catch {}
       }
-      await audit(env, { projectId: project.id, actorId: user.id, action: "app.assign", target: appSlug, detail: { id, kind, scope, tenant_id: tenantId } });
+      await audit(env, { projectId: project.id, actorId: user.id, action: "app.assign", target: appSlug, detail: { id, kind, scope, tenant_id: tenantId, access_mode: accessMode, price_cents: priceCents } });
       return json({ ok: true, app: appObj }, 201);
-    }],
+  };
 
-    ["PATCH", /^\/api\/projects\/([\w-]+)\/apps\/([\w-]+)$/, async ({ req, env, user }, slug, appId) => {
+  const handlePatchApp = async ({ req, env, user }, slug, appId) => {
       if (!user) fail(401, "unauthorized", "Sign in required");
       const project = await loadProject(env, slug);
       const membership = await membershipOf(env, project.id, user.id);
@@ -704,15 +829,62 @@ export function createWorkspaceAppsRoutes(deps) {
       if (body.position !== undefined && Number.isFinite(Number(body.position))) {
         sets.push("position = ?"); args.push(Math.max(0, Math.min(9999, Math.floor(Number(body.position)))));
       }
+      const touchesRbac =
+        body.access_mode !== undefined ||
+        body.allowed_roles !== undefined ||
+        body.price_cents !== undefined ||
+        body.currency !== undefined ||
+        body.billing_interval !== undefined ||
+        body.auto_role_id !== undefined;
+      if (touchesRbac && !isLeadUser) {
+        deny("Leads/owners only may modify app access_mode, roles, or paid pricing");
+      }
+      let nextMode = existing.access_mode || "members";
+      let nextPrice = Math.max(0, Math.floor(Number(existing.price_cents || 0) || 0));
+      if (body.access_mode !== undefined) {
+        const am = String(body.access_mode || "").trim().toLowerCase();
+        if (!VALID_ACCESS_MODES.has(am)) fail(400, "invalid_access_mode", "access_mode must be public, members, roles, or paid");
+        nextMode = am;
+        sets.push("access_mode = ?"); args.push(am);
+      }
+      if (body.allowed_roles !== undefined) {
+        sets.push("allowed_roles_json = ?"); args.push(JSON.stringify(cleanRoleList(body.allowed_roles)));
+      }
+      if (body.price_cents !== undefined) {
+        const p = Number(body.price_cents);
+        if (!Number.isFinite(p) || !Number.isInteger(p) || p < 0 || p > 100000000) {
+          fail(400, "invalid_price", "price_cents must be a non-negative integer");
+        }
+        nextPrice = p;
+        sets.push("price_cents = ?"); args.push(p);
+      }
+      if (nextMode === "paid" && nextPrice <= 0) {
+        fail(400, "invalid_price", "Paid apps require price_cents > 0");
+      }
+      if (body.currency !== undefined) {
+        const cur = String(body.currency || "USD").trim().toUpperCase();
+        if (!CURRENCY_RE.test(cur)) fail(400, "invalid_currency", "currency must be a 3-letter ISO code");
+        sets.push("currency = ?"); args.push(cur);
+      }
+      if (body.billing_interval !== undefined) {
+        const bi = String(body.billing_interval || "").trim().toLowerCase();
+        if (!VALID_BILLING_INTERVALS.has(bi)) fail(400, "invalid_billing_interval", "billing_interval must be one_time or monthly");
+        sets.push("billing_interval = ?"); args.push(bi);
+      }
+      if (body.auto_role_id !== undefined) {
+        const ar = String(body.auto_role_id || "").trim().slice(0, 80);
+        if (ar.toLowerCase() === "owner") deny("Owner role cannot be auto-assigned on app purchase");
+        sets.push("auto_role_id = ?"); args.push(ar);
+      }
       if (!sets.length) return json({ ok: true, app: formatAppRow(existing) });
       sets.push("updated_at = ?"); args.push(nowIso());
       args.push(appId, project.id);
       await run(env, `UPDATE project_apps SET ${sets.join(", ")} WHERE id = ? AND project_id = ?`, ...args);
       const updated = await one(env, "SELECT * FROM project_apps WHERE id = ?", appId);
       return json({ ok: true, app: formatAppRow(updated) });
-    }],
+  };
 
-    ["DELETE", /^\/api\/projects\/([\w-]+)\/apps\/([\w-]+)$/, async ({ env, user }, slug, appId) => {
+  const handleDeleteApp = async ({ env, user }, slug, appId) => {
       if (!user) fail(401, "unauthorized", "Sign in required");
       const project = await loadProject(env, slug);
       const membership = await membershipOf(env, project.id, user.id);
@@ -726,7 +898,18 @@ export function createWorkspaceAppsRoutes(deps) {
       await run(env, "DELETE FROM project_apps WHERE id = ? AND project_id = ?", appId, project.id);
       await audit(env, { projectId: project.id, actorId: user.id, action: "app.remove", target: existing.slug, detail: { id: appId, scope: existing.scope } });
       return json({ ok: true, deleted: appId });
-    }],
+  };
+
+  return [
+    // ----- World / Project / Member Apps, Services & Plugins -----
+    ["GET", /^\/api\/projects\/([\w-]+)\/apps$/, handleListApps],
+    ["GET", /^\/api\/workspaces\/([\w-]+)\/apps$/, handleListApps],
+    ["POST", /^\/api\/projects\/([\w-]+)\/apps$/, handleCreateApp],
+    ["POST", /^\/api\/workspaces\/([\w-]+)\/apps$/, handleCreateApp],
+    ["PATCH", /^\/api\/projects\/([\w-]+)\/apps\/([\w-]+)$/, handlePatchApp],
+    ["PATCH", /^\/api\/workspaces\/([\w-]+)\/apps\/([\w-]+)$/, handlePatchApp],
+    ["DELETE", /^\/api\/projects\/([\w-]+)\/apps\/([\w-]+)$/, handleDeleteApp],
+    ["DELETE", /^\/api\/workspaces\/([\w-]+)\/apps\/([\w-]+)$/, handleDeleteApp],
 
     // ----- Discord Server / Channel / DM Bridge Config -----
     ["GET", /^\/api\/projects\/([\w-]+)\/discord-bridges$/, async ({ env, user }, slug) => {

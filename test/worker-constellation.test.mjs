@@ -138,7 +138,7 @@ test('GET/OPTIONS /constellation-bar.js serves CORS + cross-origin CORP headers 
     openaw: 'https://www.openaw.org/',
     enterprise: 'https://www.openaw.org/enterprise',
     opencopilot: 'https://opencopilot.dev/',
-    partners: 'https://www.openaw.org/partners',
+    partners: 'https://developer.aitherium.com/partners',
     discord: 'https://www.openaw.org/discord',
     secbench: 'https://agentvs.ai/secbench',
     shadowbroker: 'https://aithernet.aitherium.com/',

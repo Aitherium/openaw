@@ -531,3 +531,138 @@ test('GET /nixmas SSR injects live unlocked count and HomeOS ($0 Free) copy with
   assert.ok(allUnlocked.days[24].title.includes('HomeOS ($0 Free)'))
   assert.equal(JSON.stringify(allUnlocked).includes('Hearth'), false, 'Nixmas API payload should have zero stale Hearth references')
 })
+
+test('Deterministic Dec 31 -> Jan 1 (UTC & PST) clock-boundary rollover renders cleanly with zero negative countdowns or stale copy', async () => {
+  const {
+    formatCountdown,
+    formatUtcLabel,
+    computeNixmasPhase,
+    applyNixmasPhaseToDom,
+  } = await import('../public/nixmas.js')
+
+  // Guard against negative countdowns across past, exact boundary, and invalid timestamps
+  assert.equal(formatCountdown('2027-01-01T16:00:00Z', Date.parse('2027-01-01T15:59:59Z')), '00d : 00h : 00m : 01s')
+  assert.equal(formatCountdown('2027-01-01T16:00:00Z', Date.parse('2027-01-01T16:00:00Z')), '00d : 00h : 00m : 00s')
+  assert.equal(formatCountdown('2027-01-01T16:00:00Z', Date.parse('2027-01-02T05:30:00Z')), '00d : 00h : 00m : 00s')
+  assert.equal(formatCountdown('not-a-date', Date.parse('2027-01-01T00:00:00Z')), '--d : --h : --m : --s')
+  assert.equal(formatUtcLabel('2027-01-01T00:00:00Z'), 'Jan 1 · 00:00 UTC')
+  assert.equal(formatUtcLabel('2027-01-01T16:00:00Z'), 'Jan 1 · 16:00 UTC')
+
+  const makeMockEl = () => {
+    const attrs = new Map()
+    const classes = new Set()
+    return {
+      textContent: '',
+      hidden: false,
+      style: {},
+      attrs,
+      classes,
+      setAttribute(k, v) { attrs.set(k, String(v)) },
+      removeAttribute(k) { attrs.delete(k) },
+      classList: {
+        toggle(cls, force) {
+          if (force) classes.add(cls)
+          else classes.delete(cls)
+        },
+      },
+    }
+  }
+  const makeMockDoc = () => {
+    const ids = [
+      'hero-eyebrow', 'hero-lede', 'launch-hero-cta', 'preview-badge',
+      'progress-label', 'progress-bar-wrap', 'progress-fill',
+      'next-unlock-kicker', 'next-unlock-date', 'next-unlock-timer', 'next-unlock-sub',
+      'launch-card', 'launch-kicker', 'launch-date', 'launch-timer', 'launch-sub',
+      'launch-section-eyebrow', 'launch-section-cta',
+    ]
+    const map = new Map(ids.map((id) => [id, makeMockEl()]))
+    return { map, getElementById: (id) => map.get(id) || null }
+  }
+
+  // 1. Dec 31 15:59:59 UTC (1s before Day 25 unlocks)
+  const dec31PreDay25Ms = Date.parse('2026-12-31T15:59:59Z')
+  const dec31PrePayload = buildNixmasPayload({ nowMs: dec31PreDay25Ms })
+  assert.equal(dec31PrePayload.unlocked_count, 24)
+  assert.equal(dec31PrePayload.days[24].unlocked, false)
+  const p1 = computeNixmasPhase(dec31PrePayload, dec31PreDay25Ms)
+  assert.equal(p1.phase, 'advent')
+  assert.equal(p1.nextUnlockTimer, '00d : 00h : 00m : 01s')
+  assert.equal(p1.launchTimerText, '01d : 00h : 00m : 01s')
+  assert.equal(p1.needsBoundaryRefresh, false)
+
+  // Live tab crosses Dec 31 16:00:00 UTC with stale payload -> triggers one-shot refresh
+  const pCrossDay25 = computeNixmasPhase(dec31PrePayload, Date.parse('2026-12-31T16:00:00Z'))
+  assert.equal(pCrossDay25.needsBoundaryRefresh, true)
+  assert.equal(pCrossDay25.allDoorsOpen, true)
+  assert.equal(pCrossDay25.nextUnlockTimer, 'ALL 25 DOORS OPEN')
+
+  // 2. Dec 31 23:59:59 UTC (1s before Jan 1 00:00 UTC)
+  const dec31LateMs = Date.parse('2026-12-31T23:59:59Z')
+  const dec31LatePayload = buildNixmasPayload({ nowMs: dec31LateMs })
+  assert.equal(dec31LatePayload.unlocked_count, 25)
+  assert.equal(dec31LatePayload.launch.launched, false)
+  const docPreJan1 = makeMockDoc()
+  const p2 = applyNixmasPhaseToDom(docPreJan1, dec31LatePayload, dec31LateMs)
+  assert.equal(p2.phase, 'all-unlocked-pre-jan1')
+  assert.equal(docPreJan1.getElementById('next-unlock-kicker').textContent, 'ADVENT CALENDAR')
+  assert.equal(docPreJan1.getElementById('next-unlock-timer').textContent, 'ALL 25 DOORS OPEN')
+  assert.equal(docPreJan1.getElementById('launch-timer').textContent, '00d : 16h : 00m : 01s')
+  assert.doesNotMatch(docPreJan1.getElementById('launch-timer').textContent, /-/)
+
+  // 3. Jan 1, 2027 00:00:00 UTC (New Year midnight UTC)
+  const jan1UtcMs = Date.parse('2027-01-01T00:00:00Z')
+  const jan1UtcPayload = buildNixmasPayload({ nowMs: jan1UtcMs })
+  assert.equal(jan1UtcPayload.unlocked_count, 25)
+  assert.equal(jan1UtcPayload.launch.launched, false)
+  const docJan1Utc = makeMockDoc()
+  const p3 = applyNixmasPhaseToDom(docJan1Utc, jan1UtcPayload, jan1UtcMs)
+  assert.equal(p3.phase, 'launch-day-countdown')
+  assert.equal(docJan1Utc.getElementById('hero-eyebrow').textContent, 'LAUNCH DAY · JAN 1, 2027 · ALL 25 DROPS OPEN')
+  assert.equal(docJan1Utc.getElementById('launch-kicker').textContent, 'LAUNCHING TODAY · JAN 1')
+  assert.equal(docJan1Utc.getElementById('launch-timer').textContent, '00d : 16h : 00m : 00s')
+  assert.equal(docJan1Utc.getElementById('launch-section-cta').attrs.get('href'), '/start')
+  assert.equal(docJan1Utc.getElementById('launch-section-cta').attrs.has('download'), false)
+  assert.ok(docJan1Utc.getElementById('launch-card').classes.has('is-launch-day'))
+
+  // 4. Jan 1, 2027 00:00:00 PST (2027-01-01T08:00:00Z — New Year midnight Pacific)
+  const jan1PstMs = Date.parse('2027-01-01T08:00:00Z')
+  const jan1PstPayload = buildNixmasPayload({ nowMs: jan1PstMs })
+  const p4 = computeNixmasPhase(jan1PstPayload, jan1PstMs)
+  assert.equal(p4.phase, 'launch-day-countdown')
+  assert.equal(p4.launchTimerText, '00d : 08h : 00m : 00s')
+  assert.doesNotMatch(p4.launchTimerText, /-/)
+
+  // 5. Jan 1, 2027 16:00:00 UTC (Official launch flips live) & Jan 2, 2027
+  for (const iso of ['2027-01-01T16:00:00Z', '2027-01-02T12:00:00Z']) {
+    const ms = Date.parse(iso)
+    const payload = buildNixmasPayload({ nowMs: ms })
+    assert.equal(payload.unlocked_count, 25)
+    assert.equal(payload.launch.launched, true)
+    assert.equal(payload.next_unlock_at, null)
+    const docLive = makeMockDoc()
+    const pLive = applyNixmasPhaseToDom(docLive, payload, ms)
+    assert.equal(pLive.phase, 'launched')
+    assert.equal(docLive.getElementById('next-unlock-timer').textContent, 'ALL 25 DOORS OPEN')
+    assert.equal(docLive.getElementById('launch-timer').textContent, 'LAUNCHED · LIVE NOW')
+    assert.equal(docLive.getElementById('launch-kicker').textContent, 'OFFICIAL LAUNCH · LIVE NOW')
+    assert.equal(docLive.getElementById('hero-eyebrow').textContent, 'LIVE NOW · LAUNCHED JAN 1, 2027 · ALL 25 DROPS OPEN')
+    assert.equal(docLive.getElementById('launch-section-cta').attrs.get('href'), '/start')
+    assert.equal(docLive.getElementById('launch-section-cta').textContent, 'Install HomeOS ($0 Free) →')
+    assert.ok(docLive.getElementById('launch-card').classes.has('is-launched'))
+    assert.equal(docLive.getElementById('launch-card').classes.has('is-launch-day'), false)
+    assert.doesNotMatch(docLive.getElementById('next-unlock-sub').textContent, /up next/i)
+    assert.doesNotMatch(docLive.getElementById('hero-lede').textContent, /counting down/i)
+  }
+})
+
+test('nixmas.html embeds valid EventSeries JSON-LD and zero commercial pricing copy on openaw.org', () => {
+  const html = readFileSync(join(PUBLIC_DIR, 'nixmas.html'), 'utf8')
+  const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i)
+  assert.ok(ldMatch, 'nixmas.html must embed Schema.org JSON-LD')
+  const ld = JSON.parse(ldMatch[1])
+  assert.equal(ld['@type'], 'EventSeries')
+  assert.equal(ld.url, 'https://www.openaw.org/nixmas')
+  assert.equal(ld.isAccessibleForFree, true)
+  assert.doesNotMatch(html, /\$19\b|\$20\/mo/i, 'nixmas.html must not carry commercial $19 or $20/mo pricing copy on non-commercial openaw.org')
+  assert.equal(html.includes('Dec 7 · 16:00 UTC'), false, 'nixmas.html static fallback must not hardcode Dec 7 date')
+})

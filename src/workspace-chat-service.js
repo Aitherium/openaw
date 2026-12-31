@@ -22,12 +22,15 @@ import { buildSensePromptBlock } from "./workspace-sense.js";
 const ID_RE = /^[a-z]+_[a-f0-9]{8,40}$/;
 const CURATED_CHAT_META = Object.freeze({
   "aither-auto": { label: "Aither Auto (Fastest Sovereign · $0)", description: "Automatically routes to the fastest live sovereign GPU lane", priority: 0 },
-  "aitherzeal-35b": { label: "AitherZeal 35B v3 (Flagship Coding & Reasoning)", description: "Flagship 35B sovereign coding & reasoning model", priority: 1 },
-  "superintelligence-1": { label: "Superintelligence 1 (Fast Local)", description: "Ultra-low-latency sovereign local chat model", priority: 2 },
-  "bonsai2.5-27b": { label: "Bonsai 2.5 27B (Ternary Reasoning)", description: "High-throughput ternary reasoning model on DGX Spark", priority: 3 }
+  "aitherzeal-35b": { label: "AitherZeal 35B (Flagship Coding & Reasoning)", description: "Flagship 35B sovereign coding & reasoning model", priority: 1 },
+  "aitherzeal-35b-v3": { label: "AitherZeal 35B v3 (1M Ctx + Vision + LoRAs)", description: "1M-context flagship multimodal sovereign model with awseal LoRAs", priority: 2 },
+  "aitherzeal-35b-engineer-mixed": { label: "AitherZeal 35B Engineer Mixed", description: "DGX Spark 1M-context engineering specialist", priority: 3 },
+  "bonsai2.5-27b": { label: "Bonsai 2.5 27B (Ternary Sovereign)", description: "High-throughput 27B ternary sovereign reasoning model", priority: 4 },
+  "aither-awzeal-pool": { label: "AitherZeal Sovereign Pool (Load-Balanced)", description: "Load-balanced multi-node AitherZeal 35B GPU pool", priority: 5 },
+  "superintelligence-1": { label: "Superintelligence 1 (Fast Local)", description: "Ultra-low-latency sovereign local chat model", priority: 6 }
 });
 const DEFAULT_CHAT_MODELS = Object.freeze(["aither-auto", "aitherzeal-35b", "superintelligence-1"]);
-const BLOCKED_MODEL_RE = /(embed|abliterated|nano-73m|whisper|tts|-5090\b|-dgx\b|-8065s\b|-ptq1\b|-q8\b|-v2\b|-v2-|-mote\b|:metaskills\b|aither-zeal-)/i;
+const BLOCKED_MODEL_RE = /(embed|abliterated|nano-73m|whisper|tts|-5090\b|-dgx\b|-8065s\b|-ptq1\b|-q8\b|-v2\b|-v2-|-mote\b|:metaskills\b|aither-zeal-|aitherapex|deepseek-v4(?:\.\d+)?-flash-pool)/i;
 const CHAT_EDGE_TIMEOUT_MS = 95000;
 
 function normalizeCuratedChatModels(rawList) {
@@ -409,7 +412,12 @@ async function handleChatServiceRoute(req, env, ctx, url, deps) {
     const user = await resolveWorkspaceUser(req, env, deps);
     if (!user) return errorResponse(401, "auth_required", "Sign in to revoke AitherChat API keys");
     if (csrfViolation(req, deps)) return errorResponse(403, "csrf_required", "Missing X-OpenAW-CSRF header");
-    const id = decodeURIComponent(keyDel[1]);
+    let id;
+    try {
+      id = decodeURIComponent(keyDel[1]);
+    } catch {
+      return errorResponse(400, "invalid_id", "Malformed key ID");
+    }
     if (!ID_RE.test(id)) return errorResponse(404, "not_found", "Key not found");
     const row = await env.DB.prepare("SELECT * FROM workspace_chat_keys WHERE id = ?").bind(id).first();
     if (!row || !(await canAccessScopedRow(env, user, row))) return errorResponse(404, "not_found", "Key not found");
@@ -448,6 +456,7 @@ async function handleChatServiceRoute(req, env, ctx, url, deps) {
 
     if (stream) {
       const edge = edgeBase(env);
+      if (!edge) return errorResponse(503, "edge_not_configured", "AitherChat sovereign LLM edge is not configured");
       const nowSec = Math.floor(Date.now() / 1000);
       const ticket = await mintAwbeamSessionTicket({
         host: edge.host,
@@ -469,17 +478,22 @@ async function handleChatServiceRoute(req, env, ctx, url, deps) {
             accept: "text/event-stream",
             "user-agent": "openaw-worker/1.0"
           },
-          body: JSON.stringify(llmPayload)
+          body: JSON.stringify(llmPayload),
+          signal: AbortSignal.timeout(CHAT_EDGE_TIMEOUT_MS)
         });
       } catch {
         return errorResponse(502, "edge_unavailable", "AitherChat sovereign edge could not be reached");
       }
       if (!upstream.ok || !upstream.body) {
+        if (upstream && upstream.body) {
+          try { await upstream.body.cancel(); } catch {}
+        }
         return errorResponse(502, "edge_unavailable", `AitherChat sovereign edge returned HTTP ${upstream.status}`);
       }
       const hdrs = new Headers({
         "content-type": "text/event-stream; charset=utf-8",
-        "cache-control": "no-cache",
+        "cache-control": "no-cache, no-store, no-transform",
+        "x-accel-buffering": "no",
         "x-aither-scope": caller.scope,
         "x-aither-sense": enriched.senseApplied ? "1" : "0",
         "x-aither-citations": String(enriched.citations.length)

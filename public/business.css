@@ -417,4 +417,20 @@ a:hover { text-decoration: underline; }
   .biz-brand small { display: none; }
   .biz-nav { display: none; }
   .biz-mob-actions { display: inline-flex; flex-shrink: 0; }
+  .biz-section { padding: 1.25rem; }
+}
+
+html, body { overflow-x: clip; }
+.biz-shot-grid { grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.biz-grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); }
+.biz-grid-4 { grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.biz-card, .biz-section, .biz-hw-result, .biz-migrate-box {
+  box-shadow: inset 0 1px 0 var(--glass-rim, transparent);
+}
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent, #38BDF8);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
 }

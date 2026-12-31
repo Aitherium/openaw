@@ -327,22 +327,134 @@ export async function syncPrPreviewFromWebhook(env, deps, { project, repoFullNam
 export function createDevRoutes(deps) {
   const {
     one, all, run, json, fail, deny, readJson, newId, nowIso, audit,
-    loadProject, membershipOf, can, projectGithubToken, syncProjectGithubRepo,
-    fetchImpl = fetch,
+    loadProject, membershipOf, can, projectGithubToken, projectGithubConfig,
+    resolveSpaceGitHubToken, syncProjectGithubRepo, ensureTasksTables,
+    channelByKey, insertMessage, broadcast, isSiteAdmin,
   } = deps;
+  const doFetch = (...args) => (typeof deps.fetchImpl === "function" ? deps.fetchImpl(...args) : globalThis.fetch(...args));
+
+  async function resolveGhAuth(env, projectId, opts = {}) {
+    if (typeof resolveSpaceGitHubToken === "function") {
+      try {
+        return await resolveSpaceGitHubToken(env, projectId, { ...opts, fetchImpl: doFetch });
+      } catch {
+        // Graceful fallback to PAT or anonymous if installation token mint fails transiently
+      }
+    }
+    const tok = typeof projectGithubToken === "function" ? await projectGithubToken(env, projectId, { fetchImpl: doFetch }) : null;
+    return { token: tok || "", source: tok ? "space_token" : "anonymous", installation_id: null };
+  }
+
+  async function ensurePrimaryRepoHydrated(env, project) {
+    await ensureDevTables(env);
+    const norm = normalizeRepoFullName(project && project.repo_full_name);
+    if (!norm) return;
+    const existing = await one(
+      env,
+      "SELECT id, is_primary FROM project_repos WHERE project_id = ? AND LOWER(repo_full_name) = ?",
+      project.id,
+      norm
+    );
+    const now = nowIso();
+    if (!existing) {
+      const hasAnyPrimary = await one(
+        env,
+        "SELECT id FROM project_repos WHERE project_id = ? AND is_primary = 1 LIMIT 1",
+        project.id
+      );
+      await run(
+        env,
+        `INSERT OR IGNORE INTO project_repos
+          (id, project_id, repo_full_name, visibility, default_branch, html_url, clone_url,
+           source, auto_preview, deploy_lane, is_primary, created_by, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        newId("rep"),
+        project.id,
+        norm,
+        (project.visibility || "public") === "private" ? "private" : "public",
+        "main",
+        `https://github.com/${norm}`,
+        `https://github.com/${norm}.git`,
+        "project_primary",
+        1,
+        "awrun",
+        hasAnyPrimary ? 0 : 1,
+        "system",
+        now,
+        now
+      );
+    } else if (!Number(existing.is_primary)) {
+      const hasAnyPrimary = await one(
+        env,
+        "SELECT id FROM project_repos WHERE project_id = ? AND is_primary = 1 LIMIT 1",
+        project.id
+      );
+      if (!hasAnyPrimary) {
+        await run(env, "UPDATE project_repos SET is_primary = 1, updated_at = ? WHERE id = ?", now, existing.id);
+      }
+    }
+  }
+
+  function serializeTaskRow(t) {
+    let labels = [];
+    try {
+      const parsed = JSON.parse(t.labels_json || "[]");
+      if (Array.isArray(parsed)) labels = parsed;
+    } catch {
+      labels = [];
+    }
+    return {
+      id: t.id,
+      project_id: t.project_id,
+      milestone_id: t.milestone_id || null,
+      title: t.title,
+      description: t.description || "",
+      status: t.status || "todo",
+      lane: t.lane || "now",
+      priority: t.priority || "p2",
+      assignee_login: t.assignee_login || null,
+      due_date: t.due_date || null,
+      labels,
+      github_issue_url: t.github_issue_url || null,
+      position: Number(t.position || 0),
+      created_by: t.created_by || "",
+      created_at: t.created_at,
+      updated_at: t.updated_at,
+    };
+  }
+
+  function inferTaskMeta(labels, isPr, state) {
+    const ls = (labels || []).map((l) => String(l || "").toLowerCase());
+    let status = "todo";
+    if (String(state || "").toLowerCase() === "closed" || String(state || "").toLowerCase() === "merged") status = "done";
+    else if (isPr || ls.some((l) => l.includes("review") || l === "pr")) status = "review";
+    else if (ls.some((l) => l.includes("in progress") || l.includes("in-progress") || l === "wip")) status = "in_progress";
+    else if (ls.some((l) => l.includes("backlog") || l === "later")) status = "backlog";
+
+    let priority = "p2";
+    if (ls.some((l) => l === "p0" || l.includes("critical") || l.includes("urgent") || l.includes("security"))) priority = "p0";
+    else if (ls.some((l) => l === "p1" || l.includes("high") || l === "bug")) priority = "p1";
+    else if (ls.some((l) => l === "p3" || l.includes("low"))) priority = "p3";
+
+    let lane = status === "backlog" ? "later" : "now";
+    if (ls.some((l) => l === "later" || l.includes("backlog"))) lane = "later";
+    else if (ls.some((l) => l === "next" || l.includes("planned"))) lane = "next";
+    return { status, priority, lane };
+  }
 
   async function requireDevProjectAccess(env, slug, user, minRole = "member") {
     const project = await loadProject(env, slug);
     const membership = await membershipOf(env, project.id, user && user.id);
-    if ((project.visibility || "public") !== "public" && (!membership || membership.banned_at)) {
+    const siteAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
+    if ((project.visibility || "public") !== "public" && !siteAdmin && (!membership || membership.banned_at)) {
       fail(404, "not_found", "Project not found");
     }
     if (minRole === "member") {
       if (!user) fail(401, "auth_required", "Sign in required");
-      if ((project.visibility || "public") !== "public" && !membership) fail(404, "not_found", "Project not found");
+      if ((project.visibility || "public") !== "public" && !siteAdmin && !membership) fail(404, "not_found", "Project not found");
     } else if (minRole === "contributor") {
       if (!user) fail(401, "auth_required", "Sign in required");
-      if (!membership || membership.banned_at) deny(`Join ${project.name} first`);
+      if (!siteAdmin && (!membership || membership.banned_at)) deny(`Join ${project.name} first`);
     } else if (minRole === "lead") {
       if (!user) fail(401, "auth_required", "Sign in required");
       if (!can("lead", { user, membership, project, env })) deny("Leads only");
@@ -350,11 +462,33 @@ export function createDevRoutes(deps) {
     return { project, membership };
   }
 
+  async function buildIntegrationsSummary(env, project) {
+    const cfg = typeof projectGithubConfig === "function"
+      ? await projectGithubConfig(env, project.id)
+      : { github_token: null, github_installation_id: null };
+    const hasAppCreds = Boolean(env && env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY);
+    const hasAppInstallation = Boolean(cfg.github_installation_id && hasAppCreds);
+    const hasPat = Boolean(cfg.github_token);
+    const ghAuthSource = hasAppInstallation ? "github_app_installation" : (hasPat ? "space_token" : "anonymous");
+    return {
+      has_github_token: hasAppInstallation || hasPat,
+      has_github_app: hasAppInstallation,
+      github_app_configured: hasAppCreds,
+      github_installation_id: cfg.github_installation_id || null,
+      github_auth_source: ghAuthSource,
+      tunnel_origin: "https://tunnel.aitherium.com",
+      preview_zone: "a30.run",
+      deploy_lanes: VALID_DEPLOY_LANES,
+      runtime_lanes: VALID_RUNTIME_LANES,
+      genesis_provisioner_configured: Boolean(env && env.GENESIS_URL),
+    };
+  }
+
   return [
     // GET /api/projects/:slug/dev/overview
     ["GET", /^\/api\/projects\/([\w-]+)\/dev\/overview$/, async ({ env, user }, slug) => {
       const { project, membership } = await requireDevProjectAccess(env, slug, user, "member");
-      await ensureDevTables(env);
+      await ensurePrimaryRepoHydrated(env, project);
       const repos = await all(
         env,
         "SELECT * FROM project_repos WHERE project_id = ? ORDER BY is_primary DESC, updated_at DESC LIMIT 30",
@@ -370,7 +504,7 @@ export function createDevRoutes(deps) {
         "SELECT * FROM project_pr_previews WHERE project_id = ? ORDER BY updated_at DESC LIMIT 40",
         project.id
       );
-      const ghTok = typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
+      const integrations = await buildIntegrationsSummary(env, project);
       const primaryRepo = (repos[0] && repos[0].repo_full_name) || project.repo_full_name || "";
       return json({
         ok: true,
@@ -379,16 +513,9 @@ export function createDevRoutes(deps) {
           name: project.name,
           visibility: project.visibility || "public",
           primary_repo: primaryRepo,
-          role: membership ? membership.role : "visitor",
+          role: membership ? membership.role : (typeof isSiteAdmin === "function" && isSiteAdmin(user, env) ? "owner" : "visitor"),
         },
-        integrations: {
-          has_github_token: Boolean(ghTok),
-          tunnel_origin: "https://tunnel.aitherium.com",
-          preview_zone: "a30.run",
-          deploy_lanes: VALID_DEPLOY_LANES,
-          runtime_lanes: VALID_RUNTIME_LANES,
-          genesis_provisioner_configured: Boolean(env && env.GENESIS_URL),
-        },
+        integrations,
         repos: repos.map(serializeRepoRow),
         workspaces: workspaces.map((w) => serializeWorkspaceRow(w, project.slug)),
         previews: previews.map(serializePreviewRow),
@@ -401,40 +528,545 @@ export function createDevRoutes(deps) {
       });
     }],
 
-    // GET /api/projects/:slug/github/available-repos
-    ["GET", /^\/api\/projects\/([\w-]+)\/github\/available-repos$/, async ({ env, user }, slug) => {
-      const { project } = await requireDevProjectAccess(env, slug, user, "contributor");
-      const ghTok = typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
+    // GET /api/projects/:slug/dev/repos
+    ["GET", /^\/api\/projects\/([\w-]+)\/dev\/repos$/, async ({ env, user }, slug) => {
+      const { project } = await requireDevProjectAccess(env, slug, user, "member");
+      await ensurePrimaryRepoHydrated(env, project);
+      const repos = await all(
+        env,
+        "SELECT * FROM project_repos WHERE project_id = ? ORDER BY is_primary DESC, updated_at DESC LIMIT 30",
+        project.id
+      );
+      const integrations = await buildIntegrationsSummary(env, project);
+      const primaryRepo = (repos[0] && repos[0].repo_full_name) || project.repo_full_name || "";
+      return json({
+        ok: true,
+        primary_repo: primaryRepo,
+        repos: repos.map(serializeRepoRow),
+        integrations,
+      });
+    }],
+
+    // GET /api/projects/:slug/dev/issues
+    ["GET", /^\/api\/projects\/([\w-]+)\/dev\/issues$/, async ({ env, user, url }, slug) => {
+      const { project } = await requireDevProjectAccess(env, slug, user, "member");
+      await ensurePrimaryRepoHydrated(env, project);
+      if (typeof ensureTasksTables === "function") await ensureTasksTables(env);
+
+      const reqState = String((url && url.searchParams.get("state")) || "open").toLowerCase();
+      const ghState = reqState === "closed" || reqState === "all" ? reqState : "open";
+      const reqKind = String((url && url.searchParams.get("kind")) || "all").toLowerCase();
+      const reqRepo = normalizeRepoFullName((url && url.searchParams.get("repo")) || "");
+
+      const repoRows = await all(
+        env,
+        "SELECT repo_full_name FROM project_repos WHERE project_id = ? ORDER BY is_primary DESC, updated_at DESC LIMIT 4",
+        project.id
+      );
+      let repoList = repoRows.map((r) => normalizeRepoFullName(r.repo_full_name)).filter(Boolean);
+      if (reqRepo) {
+        repoList = repoList.includes(reqRepo) ? [reqRepo] : [reqRepo];
+      }
+      if (!repoList.length) {
+        return json({
+          ok: true,
+          auth_source: "anonymous",
+          repos: [],
+          issues: [],
+          note: "Attach a GitHub repository in the Repos tab to view live Issues & Pull Requests.",
+        });
+      }
+
+      const ghAuth = await resolveGhAuth(env, project.id, { includeEnvFallback: false });
+      const taskRows = typeof ensureTasksTables === "function"
+        ? await all(env, "SELECT id, github_issue_url FROM workspace_tasks WHERE project_id = ? AND github_issue_url IS NOT NULL", project.id)
+        : [];
+      const taskByUrl = new Map();
+      for (const tr of taskRows) {
+        if (tr.github_issue_url) {
+          taskByUrl.set(String(tr.github_issue_url).trim().toLowerCase(), tr.id);
+        }
+      }
+
       const hdrs = {
         accept: "application/vnd.github+json",
         "user-agent": "openAW-DevWorkspace/1.0",
-        ...(ghTok ? { authorization: `Bearer ${ghTok}` } : {}),
+        "x-github-api-version": "2022-11-28",
+        ...(ghAuth.token ? { authorization: `Bearer ${ghAuth.token}` } : {}),
       };
-      let endpoint = "";
-      if (ghTok) {
-        endpoint = "https://api.github.com/user/repos?per_page=50&sort=updated&affiliation=owner,collaborator,organization_member";
-      } else if (user && user.login && /^[A-Za-z0-9-]+$/.test(user.login)) {
-        endpoint = `https://api.github.com/users/${encodeURIComponent(user.login)}/repos?per_page=40&sort=updated`;
-      } else {
-        return json({ ok: true, source: "none", repos: [], note: "Bind a GitHub token or link your GitHub account to browse repositories." });
+
+      const issues = [];
+      let liveFetched = false;
+      let note = "";
+
+      const results = await Promise.allSettled(
+        repoList.map(async (repoName) => {
+          const r = await doFetch(
+            `https://api.github.com/repos/${repoName}/issues?state=${encodeURIComponent(ghState)}&per_page=30`,
+            { headers: hdrs, signal: AbortSignal.timeout(8e3) }
+          );
+          if (!r.ok) return { repoName, ok: false, status: r.status, items: [] };
+          const arr = await r.json().catch(() => []);
+          return { repoName, ok: true, status: r.status, items: Array.isArray(arr) ? arr : [] };
+        })
+      );
+
+      for (const res of results) {
+        if (res.status !== "fulfilled") continue;
+        const { repoName, ok, status, items } = res.value;
+        if (!ok) {
+          if (!note) {
+            note = status === 404 || status === 401 || status === 403
+              ? `GitHub returned HTTP ${status} for ${repoName}. Bind a GitHub App installation or repo token to read private repo issues.`
+              : `GitHub API returned HTTP ${status} for ${repoName}.`;
+          }
+          continue;
+        }
+        liveFetched = true;
+        for (const it of items) {
+          const isPr = Boolean(it.pull_request);
+          if (reqKind === "issue" && isPr) continue;
+          if (reqKind === "pr" && !isPr) continue;
+          const htmlUrl = String(it.html_url || `https://github.com/${repoName}/${isPr ? "pull" : "issues"}/${it.number}`);
+          const altUrl = `https://github.com/${repoName}/${isPr ? "issues" : "pull"}/${it.number}`;
+          const linkedTaskId = taskByUrl.get(htmlUrl.toLowerCase()) || taskByUrl.get(altUrl.toLowerCase()) || null;
+          const labels = (Array.isArray(it.labels) ? it.labels : [])
+            .map((l) => (typeof l === "string" ? l : (l && l.name) || ""))
+            .filter(Boolean)
+            .slice(0, 10);
+          issues.push({
+            repo_full_name: repoName,
+            number: Number(it.number),
+            kind: isPr ? "PR" : "Issue",
+            title: String(it.title || "").slice(0, 200),
+            body: String(it.body || "").slice(0, 4000),
+            state: it.pull_request && it.pull_request.merged_at ? "merged" : String(it.state || "open").toLowerCase(),
+            html_url: htmlUrl,
+            author: (it.user && it.user.login) || "",
+            author_avatar: (it.user && it.user.avatar_url) || null,
+            labels,
+            comments: Number(it.comments || 0),
+            created_at: String(it.created_at || ""),
+            updated_at: String(it.updated_at || ""),
+            linked_task_id: linkedTaskId,
+          });
+        }
+      }
+
+      // Graceful fallback to synced #github threads in D1 if GitHub is unreachable
+      if (!liveFetched) {
+        const cached = await all(
+          env,
+          `SELECT title, body, tags, external_kind, external_number, external_url, external_state, meta, created_at, updated_at
+             FROM threads
+            WHERE project_id = ? AND external_kind IN ('Issue','PR')
+            ORDER BY updated_at DESC LIMIT 40`,
+          project.id
+        );
+        for (const t of cached) {
+          const isPr = t.external_kind === "PR";
+          if (reqKind === "issue" && isPr) continue;
+          if (reqKind === "pr" && !isPr) continue;
+          const st = String(t.external_state || "open").toLowerCase();
+          if (ghState === "open" && (st === "closed" || st === "merged")) continue;
+          if (ghState === "closed" && st === "open") continue;
+          const urlStr = String(t.external_url || "");
+          let tags = [];
+          try { tags = JSON.parse(t.tags || "[]"); } catch { tags = []; }
+          let meta = {};
+          try { meta = JSON.parse(t.meta || "{}"); } catch { meta = {}; }
+          issues.push({
+            repo_full_name: repoList[0] || "",
+            number: Number(t.external_number || 0),
+            kind: isPr ? "PR" : "Issue",
+            title: String(t.title || ""),
+            body: String(t.body || "").slice(0, 4000),
+            state: st,
+            html_url: urlStr,
+            author: String(meta.author || ""),
+            author_avatar: null,
+            labels: Array.isArray(tags) ? tags : [],
+            comments: 0,
+            created_at: String(t.created_at || ""),
+            updated_at: String(t.updated_at || ""),
+            linked_task_id: urlStr ? (taskByUrl.get(urlStr.toLowerCase()) || null) : null,
+          });
+        }
+      }
+
+      issues.sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+      return json({
+        ok: true,
+        auth_source: ghAuth.source,
+        repos: repoList,
+        ...(note ? { note } : {}),
+        issues,
+      });
+    }],
+
+    // POST /api/projects/:slug/dev/issues/:number/to-task
+    ["POST", /^\/api\/projects\/([\w-]+)\/dev\/issues\/(\d+)\/to-task$/, async ({ req, env, ctx, user }, slug, rawNum) => {
+      const { project } = await requireDevProjectAccess(env, slug, user, "contributor");
+      const issueNum = Math.floor(Number(rawNum || 0));
+      if (!Number.isFinite(issueNum) || issueNum < 1 || issueNum > 9999999) {
+        fail(400, "invalid_issue_number", "Issue number must be a positive integer");
+      }
+      await ensurePrimaryRepoHydrated(env, project);
+      if (typeof ensureTasksTables === "function") await ensureTasksTables(env);
+
+      const body = await readJson(req).catch(() => ({}));
+      const firstRepo = await one(
+        env,
+        "SELECT repo_full_name FROM project_repos WHERE project_id = ? ORDER BY is_primary DESC, updated_at DESC LIMIT 1",
+        project.id
+      );
+      const repoNorm = normalizeRepoFullName(body.repo || body.repo_full_name || project.repo_full_name || (firstRepo && firstRepo.repo_full_name));
+
+      let title = typeof body.title === "string" ? body.title.trim().slice(0, 200) : "";
+      let description = typeof body.body === "string" ? body.body.trim().slice(0, 4000) : "";
+      let htmlUrl = typeof body.html_url === "string" && /^https?:\/\//i.test(body.html_url.trim()) ? body.html_url.trim().slice(0, 400) : "";
+      let labels = Array.isArray(body.labels) ? body.labels.map((l) => String(l || "").trim().slice(0, 32)).filter(Boolean).slice(0, 8) : [];
+      let isPr = String(body.kind || "").toUpperCase() === "PR" || /\/pull\/\d+/i.test(htmlUrl);
+      let state = typeof body.state === "string" ? body.state.trim().toLowerCase() : "open";
+
+      if ((!title || !htmlUrl) && repoNorm) {
+        const ghAuth = await resolveGhAuth(env, project.id, { includeEnvFallback: false });
+        try {
+          const r = await doFetch(`https://api.github.com/repos/${repoNorm}/issues/${issueNum}`, {
+            headers: {
+              accept: "application/vnd.github+json",
+              "user-agent": "openAW-DevWorkspace/1.0",
+              "x-github-api-version": "2022-11-28",
+              ...(ghAuth.token ? { authorization: `Bearer ${ghAuth.token}` } : {}),
+            },
+            signal: AbortSignal.timeout(8e3),
+          });
+          if (r.ok) {
+            const it = await r.json().catch(() => null);
+            if (it && it.number) {
+              if (!title) title = String(it.title || "").trim().slice(0, 200);
+              if (!description) description = String(it.body || "").trim().slice(0, 4000);
+              if (!htmlUrl) htmlUrl = String(it.html_url || "").trim().slice(0, 400);
+              if (!labels.length && Array.isArray(it.labels)) {
+                labels = it.labels.map((l) => (typeof l === "string" ? l : (l && l.name) || "")).filter(Boolean).slice(0, 8);
+              }
+              if (it.pull_request) isPr = true;
+              if (it.state) state = String(it.state).toLowerCase();
+            }
+          }
+        } catch {
+          // Fall through to cached D1 thread or synthetic fallback
+        }
+      }
+
+      if (!title || !htmlUrl) {
+        const cached = await one(
+          env,
+          "SELECT title, body, tags, external_kind, external_url, external_state FROM threads WHERE project_id = ? AND external_number = ? ORDER BY updated_at DESC LIMIT 1",
+          project.id,
+          issueNum
+        );
+        if (cached) {
+          if (!title) title = String(cached.title || "").trim().slice(0, 200);
+          if (!description) description = String(cached.body || "").trim().slice(0, 4000);
+          if (!htmlUrl && cached.external_url) htmlUrl = String(cached.external_url).trim().slice(0, 400);
+          if (!labels.length) {
+            try { labels = JSON.parse(cached.tags || "[]"); } catch { labels = []; }
+          }
+          if (cached.external_kind === "PR") isPr = true;
+          if (cached.external_state) state = String(cached.external_state).toLowerCase();
+        }
+      }
+
+      if (!title) title = `${isPr ? "PR" : "Issue"} #${issueNum}${repoNorm ? ` (${repoNorm})` : ""}`;
+      if (!htmlUrl) {
+        htmlUrl = repoNorm
+          ? `https://github.com/${repoNorm}/${isPr ? "pull" : "issues"}/${issueNum}`
+          : `https://github.com/issues/${issueNum}`;
+      }
+      const altUrl = repoNorm
+        ? `https://github.com/${repoNorm}/${isPr ? "issues" : "pull"}/${issueNum}`
+        : htmlUrl;
+
+      const existing = await one(
+        env,
+        "SELECT * FROM workspace_tasks WHERE project_id = ? AND (LOWER(github_issue_url) = LOWER(?) OR LOWER(github_issue_url) = LOWER(?)) LIMIT 1",
+        project.id,
+        htmlUrl,
+        altUrl
+      );
+      if (existing) {
+        return json({
+          ok: true,
+          created: false,
+          deduplicated: true,
+          task: serializeTaskRow(existing),
+          shared_to_chat: false,
+        }, 200);
+      }
+
+      const inferred = inferTaskMeta(labels, isPr, state);
+      const validStatuses = new Set(["backlog", "todo", "in_progress", "review", "done"]);
+      const validPriorities = new Set(["p0", "p1", "p2", "p3"]);
+      const validLanes = new Set(["now", "next", "later"]);
+      const taskStatus = validStatuses.has(String(body.status || "").toLowerCase()) ? String(body.status).toLowerCase() : inferred.status;
+      const taskPriority = validPriorities.has(String(body.priority || "").toLowerCase()) ? String(body.priority).toLowerCase() : inferred.priority;
+      const taskLane = validLanes.has(String(body.lane || "").toLowerCase()) ? String(body.lane).toLowerCase() : inferred.lane;
+      const assigneeLogin = typeof body.assignee_login === "string" && body.assignee_login.trim()
+        ? body.assignee_login.trim().replace(/^@+/, "").slice(0, 64)
+        : null;
+
+      const mergedLabels = Array.from(new Set([...labels, isPr ? "github-pr" : "github-issue"])).slice(0, 8);
+      const posRow = await one(env, "SELECT COALESCE(MAX(position), -1) + 1 AS p FROM workspace_tasks WHERE project_id = ?", project.id);
+      const taskId = newId("tsk");
+      const now = nowIso();
+      const taskTitle = `[#${issueNum}] ${title}`.slice(0, 200);
+
+      await run(
+        env,
+        `INSERT INTO workspace_tasks
+          (id, project_id, milestone_id, title, description, status, lane, priority, assignee_login, due_date, labels_json, github_issue_url, position, created_by, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        taskId,
+        project.id,
+        null,
+        taskTitle,
+        description,
+        taskStatus,
+        taskLane,
+        taskPriority,
+        assigneeLogin,
+        null,
+        JSON.stringify(mergedLabels),
+        htmlUrl,
+        Number((posRow && posRow.p) || 0),
+        user.login || user.id,
+        now,
+        now
+      );
+
+      await audit(env, {
+        projectId: project.id,
+        actorId: user.id,
+        action: "dev.issue.to_task",
+        target: taskId,
+        detail: { repo: repoNorm, number: issueNum, github_issue_url: htmlUrl, status: taskStatus },
+      });
+
+      let sharedToChat = false;
+      if (body.share_to_chat === true && typeof insertMessage === "function") {
+        try {
+          let chatCh = typeof channelByKey === "function" ? await channelByKey(env, project.id, "general") : null;
+          if (!chatCh) {
+            chatCh = await one(env, "SELECT * FROM channels WHERE project_id = ? AND type = 'text' ORDER BY position ASC LIMIT 1", project.id);
+          }
+          if (chatCh) {
+            const msgBody = `Tracked GitHub ${isPr ? "PR" : "Issue"} **#${issueNum}** (${title}) as Workspace Task \`${taskId}\` — ${htmlUrl}`;
+            const msg = await insertMessage(env, { channel: chatCh, userId: user.id, body: msgBody });
+            if (msg && typeof broadcast === "function" && ctx && typeof ctx.waitUntil === "function") {
+              ctx.waitUntil(broadcast(env, chatCh.id, { type: "message.created", message: msg }));
+            }
+            sharedToChat = true;
+          }
+        } catch {
+          sharedToChat = false;
+        }
+      }
+
+      const inserted = await one(env, "SELECT * FROM workspace_tasks WHERE id = ?", taskId);
+      return json({
+        ok: true,
+        created: true,
+        deduplicated: false,
+        task: serializeTaskRow(inserted),
+        shared_to_chat: sharedToChat,
+      }, 201);
+    }],
+
+    // GET /api/projects/:slug/github/available-repos
+    ["GET", /^\/api\/projects\/([\w-]+)\/github\/available-repos$/, async ({ env, user, url }, slug) => {
+      const { project, membership } = await requireDevProjectAccess(env, slug, user, "member");
+      const canViewPrivate = Boolean(
+        user && (
+          can("owner", { user, membership, project, env }) ||
+          can("lead", { user, membership, project, env }) ||
+          (typeof isSiteAdmin === "function" && isSiteAdmin(user, env))
+        )
+      );
+
+      const rawOwner = String((url && url.searchParams.get("owner")) || "").trim().replace(/^@+/, "");
+      const owner = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(rawOwner) ? rawOwner : "";
+      const filterQ = String((url && url.searchParams.get("q")) || "").trim().toLowerCase();
+
+      const normalizeGhRepo = (it) => ({
+        full_name: String(it.full_name || "").toLowerCase(),
+        display_name: String(it.full_name || ""),
+        private: Boolean(it.private),
+        default_branch: String(it.default_branch || "main"),
+        language: it.language ? String(it.language) : "",
+        description: String(it.description || "").slice(0, 200),
+        html_url: String(it.html_url || ""),
+        open_issues_count: Number(it.open_issues_count || 0),
+        updated_at: String(it.updated_at || ""),
+      });
+
+      const finishRepos = (list, source, extra = {}) => {
+        let out = (Array.isArray(list) ? list : []).map(normalizeGhRepo).filter((r) => r.full_name);
+        if (!canViewPrivate) {
+          out = out.filter((r) => !r.private);
+        }
+        if (filterQ) {
+          out = out.filter((r) =>
+            r.full_name.includes(filterQ) ||
+            r.description.toLowerCase().includes(filterQ) ||
+            r.language.toLowerCase().includes(filterQ)
+          );
+        }
+        out.sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+        return json({
+          ok: true,
+          source,
+          can_view_private: canViewPrivate,
+          has_github_app: Boolean(extra.hasGithubApp),
+          owner,
+          repos: out.slice(0, 100),
+          ...(extra.note ? { note: extra.note } : {}),
+        });
+      };
+
+      const baseHdrs = {
+        accept: "application/vnd.github+json",
+        "user-agent": "openAW-DevWorkspace/1.0",
+        "x-github-api-version": "2022-11-28",
+      };
+
+      // Fail-closed: only authenticated space owners/leads or site admins may use App/Space private tokens.
+      if (canViewPrivate) {
+        const ghAuth = await resolveGhAuth(env, project.id, {
+          ownerHint: owner,
+          allowOrgLookup: Boolean(owner),
+          includeEnvFallback: true,
+        });
+        const hdrs = ghAuth.token ? { ...baseHdrs, authorization: `Bearer ${ghAuth.token}` } : baseHdrs;
+        const hasGithubApp = ghAuth.source === "github_app_installation";
+
+        try {
+          if (hasGithubApp && ghAuth.token) {
+            const instRes = await doFetch("https://api.github.com/installation/repositories?per_page=100", {
+              headers: hdrs,
+              signal: AbortSignal.timeout(8e3),
+            });
+            if (instRes.ok) {
+              const data = await instRes.json().catch(() => ({}));
+              let repos = Array.isArray(data && data.repositories) ? [...data.repositories] : [];
+              const totalCount = Number((data && data.total_count) || repos.length);
+              // GitHub /installation/repositories has no sort=updated param and caps at 100/page.
+              // For large orgs (>100 repos, e.g. Aitherium with 680+ repos), query /orgs/:owner/repos?type=all&sort=updated
+              // (plus authenticated /search/repositories when a filter query is supplied) so newly created private repos appear immediately.
+              if (totalCount > repos.length && owner) {
+                const orgFetches = [
+                  doFetch(`https://api.github.com/orgs/${encodeURIComponent(owner)}/repos?type=all&per_page=100&sort=updated`, {
+                    headers: hdrs,
+                    signal: AbortSignal.timeout(8e3),
+                  }).then((res) => (res.ok ? res.json().catch(() => []) : [])),
+                ];
+                if (filterQ) {
+                  orgFetches.push(
+                    doFetch(`https://api.github.com/search/repositories?q=${encodeURIComponent(`${filterQ} org:${owner}`)}&per_page=30`, {
+                      headers: hdrs,
+                      signal: AbortSignal.timeout(8e3),
+                    }).then((res) => (res.ok ? res.json().catch(() => ({})).then((d) => (Array.isArray(d && d.items) ? d.items : [])) : []))
+                  );
+                }
+                const settled = await Promise.allSettled(orgFetches);
+                const seen = new Set();
+                const merged = [];
+                for (const s of settled) {
+                  if (s.status === "fulfilled" && Array.isArray(s.value)) {
+                    for (const item of s.value) {
+                      const fn = String((item && item.full_name) || "").toLowerCase();
+                      if (fn && !seen.has(fn)) {
+                        seen.add(fn);
+                        merged.push(item);
+                      }
+                    }
+                  }
+                }
+                if (merged.length > 0) {
+                  return finishRepos(merged, "github_app_installation", { hasGithubApp: true });
+                }
+              }
+              if (owner) {
+                const ownerLow = owner.toLowerCase();
+                const ownerMatched = repos.filter((r) => {
+                  const ro = String((r.owner && r.owner.login) || String(r.full_name || "").split("/")[0] || "").toLowerCase();
+                  return ro === ownerLow;
+                });
+                if (ownerMatched.length > 0) {
+                  return finishRepos(ownerMatched, "github_app_installation", { hasGithubApp: true });
+                }
+              } else {
+                return finishRepos(repos, "github_app_installation", { hasGithubApp: true });
+              }
+            }
+          }
+
+          if (ghAuth.token) {
+            if (owner) {
+              let r = await doFetch(`https://api.github.com/orgs/${encodeURIComponent(owner)}/repos?type=all&per_page=100&sort=updated`, {
+                headers: hdrs,
+                signal: AbortSignal.timeout(8e3),
+              });
+              if (r.status === 404) {
+                r = await doFetch(`https://api.github.com/users/${encodeURIComponent(owner)}/repos?per_page=100&sort=updated`, {
+                  headers: hdrs,
+                  signal: AbortSignal.timeout(8e3),
+                });
+              }
+              if (r.ok) {
+                const list = await r.json().catch(() => []);
+                return finishRepos(list, ghAuth.source, { hasGithubApp });
+              }
+              return finishRepos([], ghAuth.source, { hasGithubApp, note: `GitHub API returned HTTP ${r.status}` });
+            }
+            const r = await doFetch("https://api.github.com/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member", {
+              headers: hdrs,
+              signal: AbortSignal.timeout(8e3),
+            });
+            if (r.ok) {
+              const list = await r.json().catch(() => []);
+              return finishRepos(list, ghAuth.source, { hasGithubApp });
+            }
+            return finishRepos([], ghAuth.source, { hasGithubApp, note: `GitHub API returned HTTP ${r.status}` });
+          }
+        } catch {
+          return finishRepos([], "unreachable", { hasGithubApp, note: "Could not reach GitHub API right now; paste owner/repo manually to import." });
+        }
+      }
+
+      // Public-only fallback for non-owner members or Spaces without GitHub App/token
+      const targetOwner = owner || (user && user.login && /^[A-Za-z0-9-]+$/.test(user.login) ? user.login : "");
+      if (!targetOwner) {
+        return finishRepos([], "none", { note: "Enter a GitHub org/username or bind a GitHub App installation to browse repositories." });
       }
       try {
-        const r = await fetchImpl(endpoint, { headers: hdrs, signal: AbortSignal.timeout(8e3) });
+        let r = await doFetch(`https://api.github.com/orgs/${encodeURIComponent(targetOwner)}/repos?type=public&per_page=50&sort=updated`, {
+          headers: baseHdrs,
+          signal: AbortSignal.timeout(8e3),
+        });
+        if (r.status === 404) {
+          r = await doFetch(`https://api.github.com/users/${encodeURIComponent(targetOwner)}/repos?per_page=50&sort=updated`, {
+            headers: baseHdrs,
+            signal: AbortSignal.timeout(8e3),
+          });
+        }
         if (!r.ok) {
-          return json({ ok: true, source: ghTok ? "project_token" : "public_login", repos: [], note: `GitHub API returned HTTP ${r.status}` });
+          return finishRepos([], owner ? "public_org" : "public_login", { note: `GitHub API returned HTTP ${r.status}` });
         }
         const list = await r.json().catch(() => []);
-        const repos = (Array.isArray(list) ? list : []).slice(0, 50).map((it) => ({
-          full_name: String(it.full_name || "").toLowerCase(),
-          private: Boolean(it.private),
-          default_branch: String(it.default_branch || "main"),
-          description: String(it.description || "").slice(0, 200),
-          html_url: String(it.html_url || ""),
-          updated_at: String(it.updated_at || ""),
-        }));
-        return json({ ok: true, source: ghTok ? "project_token" : "public_login", repos });
+        return finishRepos(list, owner ? "public_org" : "public_login");
       } catch {
-        return json({ ok: true, source: "unreachable", repos: [], note: "Could not reach GitHub API right now; paste owner/repo manually to import." });
+        return finishRepos([], "unreachable", { note: "Could not reach GitHub API right now; paste owner/repo manually to import." });
       }
     }],
 
@@ -459,13 +1091,14 @@ export function createDevRoutes(deps) {
       let verifiedRemote = false;
 
       if (body.skip_remote_check !== true) {
-        const ghTok = typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
+        const ghAuth = await resolveGhAuth(env, project.id, { includeEnvFallback: false });
         try {
-          const r = await fetchImpl(`https://api.github.com/repos/${norm}`, {
+          const r = await doFetch(`https://api.github.com/repos/${norm}`, {
             headers: {
               accept: "application/vnd.github+json",
               "user-agent": "openAW-DevWorkspace/1.0",
-              ...(ghTok ? { authorization: `Bearer ${ghTok}` } : {}),
+              "x-github-api-version": "2022-11-28",
+              ...(ghAuth.token ? { authorization: `Bearer ${ghAuth.token}` } : {}),
             },
             signal: AbortSignal.timeout(6e3),
           });
@@ -558,10 +1191,10 @@ export function createDevRoutes(deps) {
       const isPrivate = body.private !== false;
       const description = String(body.description || `${project.name} workspace repository (provisioned via openAW)`).slice(0, 300);
 
-      // Prefer Space-bound encrypted GitHub token; allow ephemeral X-GitHub-Token header (never stored/logged)
-      const boundTok = typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
+      // Prefer Space-bound GitHub App installation or PAT; allow ephemeral X-GitHub-Token header (never stored/logged)
+      const ghAuth = await resolveGhAuth(env, project.id, { includeEnvFallback: false });
       const headerTok = String(req.headers.get("x-github-token") || "").trim();
-      const ghTok = boundTok || headerTok;
+      const ghTok = ghAuth.token || headerTok;
       if (!ghTok) {
         fail(
           412,
@@ -575,7 +1208,7 @@ export function createDevRoutes(deps) {
         : "https://api.github.com/user/repos";
       let ghRes;
       try {
-        ghRes = await fetchImpl(endpoint, {
+        ghRes = await doFetch(endpoint, {
           method: "POST",
           headers: {
             accept: "application/vnd.github+json",
@@ -614,7 +1247,7 @@ export function createDevRoutes(deps) {
       if (body.scaffold_aitherflow !== false) {
         try {
           const contentB64 = btoa(unescape(encodeURIComponent(previewYaml)));
-          const putRes = await fetchImpl(`https://api.github.com/repos/${norm}/contents/.aitherflow/preview.yaml`, {
+          const putRes = await doFetch(`https://api.github.com/repos/${norm}/contents/.aitherflow/preview.yaml`, {
             method: "PUT",
             headers: {
               accept: "application/vnd.github+json",
@@ -704,7 +1337,7 @@ export function createDevRoutes(deps) {
           return "adk";
         })();
         try {
-          const gRes = await fetchImpl(`${String(env.GENESIS_URL).replace(/\/+$/, "")}/v1/dev-workspace/provision`, {
+          const gRes = await doFetch(`${String(env.GENESIS_URL).replace(/\/+$/, "")}/v1/dev-workspace/provision`, {
             method: "POST",
             headers: {
               "content-type": "application/json",
@@ -815,7 +1448,7 @@ export function createDevRoutes(deps) {
       await run(env, "UPDATE project_dev_workspaces SET status = 'torn_down', updated_at = ? WHERE id = ?", nowIso(), wsId);
       if (row.genesis_workspace_id && env && env.GENESIS_URL && env.GENESIS_INTERNAL_TOKEN) {
         try {
-          await fetchImpl(
+          await doFetch(
             `${String(env.GENESIS_URL).replace(/\/+$/, "")}/v1/dev-workspace/${encodeURIComponent(row.genesis_workspace_id)}/teardown`,
             {
               method: "POST",
@@ -860,10 +1493,11 @@ export function createDevRoutes(deps) {
       const now = nowIso();
 
       let workflowDispatched = false;
-      const ghTok = typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
+      const ghAuth = await resolveGhAuth(env, project.id, { includeEnvFallback: false });
+      const ghTok = ghAuth.token || null;
       if (ghTok && body.dispatch_workflow !== false) {
         try {
-          const dRes = await fetchImpl(
+          const dRes = await doFetch(
             `https://api.github.com/repos/${repoNorm}/actions/workflows/preview-deploy.yml/dispatches`,
             {
               method: "POST",
@@ -1077,6 +1711,18 @@ export async function handleDevMcpTool(name, args, { env, ctx, user, handleApi, 
 export const DEV_OPENAPI_PATHS = {
   "/api/projects/{slug}/dev/overview": {
     get: { summary: "Inspect Space GitHub repos, scoped tunnel.aitherium.com dev workspaces, and PR preview containers (awrun/AitherComet/AitherFlow)" },
+  },
+  "/api/projects/{slug}/dev/repos": {
+    get: { summary: "List Space attached GitHub repositories (auto-hydrating projects.repo_full_name as primary)" },
+  },
+  "/api/projects/{slug}/dev/issues": {
+    get: { summary: "List live GitHub issues & pull requests for Space repositories (supports private repos via GitHub App installation tokens)" },
+  },
+  "/api/projects/{slug}/dev/issues/{number}/to-task": {
+    post: { summary: "Convert a GitHub issue or pull request into a deduplicated Space Workspace Task (with optional #chat share)" },
+  },
+  "/api/projects/{slug}/members/provision": {
+    post: { summary: "Pre-provision and GitHub-link a collaborator directly into a Space (project owner or site admin only)" },
   },
   "/api/projects/{slug}/github/available-repos": {
     get: { summary: "List GitHub repositories available to import into this Space" },

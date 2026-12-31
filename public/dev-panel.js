@@ -1,11 +1,21 @@
-/* openAW Obsidian Engineering Console — Mesh · awbeam · awtunnel / AitherTunnel · Repos · Previews · Invites
- * Strict-CSP safe (zero inline handlers), zero-overflow responsive layout, Aitherium Obsidian visual hierarchy.
+/* openAW Obsidian Workspace Engineering & Repos Console — Repos · Issues & PRs · Collaborators · Previews · Mesh
+ * Strict-CSP safe (zero inline handlers, zero innerHTML, zero hardcoded hex colors), zero-overflow responsive layout.
  * Exposes window.OpenAWDevPanel.mount(container, slug, opts)
  */
 (function () {
   "use strict";
 
-  var STYLE_ID = "openaw-dev-panel-styles-v4";
+  var STYLE_ID = "openaw-dev-panel-styles-v5";
+
+  function safeHttpsUrl(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return "";
+    try {
+      var u = new URL(s);
+      if (u.protocol === "https:") return u.href;
+    } catch (_) {}
+    return "";
+  }
 
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
@@ -37,7 +47,7 @@
   }
 
   function ensureStyles() {
-    ["openaw-dev-panel-styles", "openaw-dev-panel-styles-v2", "openaw-dev-panel-styles-v3"].forEach(function (id) {
+    ["openaw-dev-panel-styles", "openaw-dev-panel-styles-v2", "openaw-dev-panel-styles-v3", "openaw-dev-panel-styles-v4"].forEach(function (id) {
       var prev = document.getElementById(id);
       if (prev) prev.remove();
     });
@@ -45,9 +55,15 @@
     var css = [
       ".oaw-eng{box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding:18px 20px 36px;color:var(--ink);font-family:var(--font,Inter,system-ui,-apple-system,sans-serif);overflow-x:hidden}",
       ".oaw-eng *,.oaw-eng *::before,.oaw-eng *::after{box-sizing:border-box;min-width:0}",
-      ".oaw-eng-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}",
-      ".oaw-eng-title{margin:0;font-size:18px;font-weight:750;letter-spacing:-0.02em;color:var(--ink)}",
-      ".oaw-eng-sub{margin:3px 0 0;color:var(--muted);font-size:12.5px;line-height:1.45;max-width:74ch}",
+      ".oaw-eng-hero{background:var(--sheet,var(--surface));border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px;display:flex;flex-direction:column;gap:12px}",
+      ".oaw-eng-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}",
+      ".oaw-eng-kicker{font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--accent);margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+      ".oaw-eng-title{margin:0;font-size:18px;font-weight:750;letter-spacing:-0.02em;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}",
+      ".oaw-eng-sub{margin:4px 0 0;color:var(--muted);font-size:12.5px;line-height:1.45;max-width:78ch}",
+      ".oaw-eng-jumps{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)}",
+      ".oaw-eng-jump{appearance:none;border:1px solid var(--line);background:var(--paper,var(--bg));color:var(--ink);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-decoration:none;white-space:nowrap;transition:border-color .12s,background .12s,color .12s}",
+      ".oaw-eng-jump:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);text-decoration:none}",
+      ".oaw-eng-jump.is-pri{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}",
       ".oaw-eng-seg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px;border-radius:11px;background:var(--paper,var(--bg));border:1px solid var(--line);margin-bottom:16px}",
       ".oaw-eng-tab{appearance:none;border:1px solid transparent;background:transparent;color:var(--muted);padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .12s,color .12s,border-color .12s}",
       ".oaw-eng-tab:hover{color:var(--ink);background:var(--hover)}",
@@ -67,6 +83,7 @@
       ".oaw-eng-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
       ".oaw-eng-btn{appearance:none;border:1px solid var(--line);background:var(--surface-2,var(--side));color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}",
       ".oaw-eng-btn:hover{border-color:var(--accent);background:var(--hover);text-decoration:none}",
+      ".oaw-eng-btn:disabled{opacity:.55;cursor:not-allowed}",
       ".oaw-eng-btn-pri{background:var(--accent);color:var(--accent-ink,var(--on-accent));border-color:var(--accent);font-weight:700}",
       ".oaw-eng-btn-pri:hover{filter:brightness(1.08);background:var(--accent);color:var(--accent-ink,var(--on-accent))}",
       ".oaw-eng-btn-ghost{background:transparent;border-color:var(--line);color:var(--muted)}",
@@ -76,31 +93,43 @@
       ".oaw-eng-btn-sm{padding:5px 9px;font-size:11.5px;border-radius:7px}",
       ".oaw-eng-drawer{background:var(--paper,var(--bg));border:1px solid var(--accent);border-radius:10px;padding:14px;margin-bottom:14px}",
       ".oaw-eng-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}",
-      "@media(max-width:740px){.oaw-eng-form{grid-template-columns:1fr}}",
+      "@media(max-width:740px){.oaw-eng-form{grid-template-columns:minmax(0,1fr)}}",
       ".oaw-eng-span2{grid-column:1 / -1}",
       ".oaw-eng-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted)}",
       ".oaw-eng-input,.oaw-eng-select{width:100%;max-width:100%;background:var(--surface-2,var(--side));color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px}",
       ".oaw-eng-input:focus,.oaw-eng-select:focus{outline:none;border-color:var(--accent)}",
-      ".oaw-eng-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:7px;margin-top:4px}",
+      ".oaw-eng-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:7px;margin-top:4px}",
       ".oaw-eng-check{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:8px;background:var(--sheet,var(--surface));border:1px solid var(--line);cursor:pointer;font-size:12px;color:var(--ink)}",
       ".oaw-eng-check input{margin-top:2px;accent-color:var(--accent);flex:none}",
       ".oaw-eng-check small{display:block;font-family:var(--mono,'JetBrains Mono',monospace);font-size:10.5px;color:var(--muted);margin-top:2px}",
       ".oaw-eng-list{display:flex;flex-direction:column;gap:8px}",
       ".oaw-eng-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 13px;border-radius:9px;background:var(--paper,var(--bg));border:1px solid var(--line)}",
-      ".oaw-eng-row-main{flex:1;min-width:200px}",
-      ".oaw-eng-name{font-size:13.5px;font-weight:650;color:var(--ink);display:flex;align-items:center;gap:7px;flex-wrap:wrap}",
+      ".oaw-eng-row-main{flex:1 1 220px;min-width:0}",
+      ".oaw-eng-name{font-size:13.5px;font-weight:650;color:var(--ink);display:flex;align-items:center;gap:7px;flex-wrap:wrap;overflow-wrap:anywhere}",
+      ".oaw-eng-name a{color:var(--ink);text-decoration:none}",
+      ".oaw-eng-name a:hover{color:var(--accent);text-decoration:underline}",
+      ".oaw-eng-name a.oaw-eng-pill{color:var(--accent);text-decoration:none}",
+      ".oaw-eng-name a.oaw-eng-pill-ok{color:var(--ok,var(--accent))}",
+      ".oaw-eng-name a.oaw-eng-pill:hover{filter:brightness(1.12);text-decoration:none}",
       ".oaw-eng-meta{font-family:var(--mono,'JetBrains Mono',monospace);font-size:11.5px;color:var(--muted);margin-top:3px;word-break:break-word}",
+      ".oaw-eng-desc{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45;overflow-wrap:anywhere}",
       ".oaw-eng-pills{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}",
-      ".oaw-eng-pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-family:var(--mono,'JetBrains Mono',monospace);font-size:10.5px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}",
+      ".oaw-eng-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-family:var(--mono,'JetBrains Mono',monospace);font-size:10.5px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}",
       ".oaw-eng-pill-ok{background:var(--ok-soft,var(--accent-soft));color:var(--ok,var(--accent));border-color:var(--ok,var(--accent))}",
+      ".oaw-eng-pill-warn{background:var(--gold-soft,var(--accent-soft));color:var(--gold,var(--warn,var(--accent)));border-color:var(--gold,var(--warn,var(--accent)))}",
       ".oaw-eng-pill-muted{background:var(--surface-2,var(--side));color:var(--muted);border-color:var(--line)}",
       ".oaw-eng-pill-bad{background:var(--danger-soft,var(--accent-soft));color:var(--danger,var(--err));border-color:var(--danger,var(--err))}",
+      ".oaw-eng-filterbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}",
+      ".oaw-eng-repo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:8px;max-height:260px;overflow:auto;margin-top:8px}",
+      ".oaw-eng-repo-card{text-align:left;padding:10px 11px;border-radius:10px;cursor:pointer;border:1.5px solid var(--line);background:var(--paper,var(--bg));display:flex;flex-direction:column;gap:4px;min-width:0}",
+      ".oaw-eng-repo-card:hover,.oaw-eng-repo-card.is-sel{border-color:var(--accent);background:var(--accent-soft,var(--surface-2))}",
       ".oaw-eng-code{margin:8px 0 0;padding:11px 12px;background:var(--code-bg,var(--paper));border:1px solid var(--line);border-radius:8px;font-family:var(--mono,'JetBrains Mono',monospace);font-size:11.5px;color:var(--ink);overflow-x:auto;white-space:pre-wrap;word-break:break-word;max-width:100%}",
       ".oaw-eng-notice{margin-bottom:12px;padding:10px 12px;border-radius:9px;font-size:12.5px;background:var(--accent-soft);border:1px solid var(--accent);color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}",
       ".oaw-eng-notice.is-err{background:var(--danger-soft,var(--accent-soft));border-color:var(--danger,var(--err));color:var(--ink)}",
       ".oaw-eng-empty{padding:18px 14px;text-align:center;border:1px dashed var(--line);border-radius:9px;color:var(--muted);font-size:12.5px}",
-      ".oaw-eng-split{display:grid;grid-template-columns:1fr 1fr;gap:12px}",
-      "@media(max-width:860px){.oaw-eng-split{grid-template-columns:1fr}}",
+      ".oaw-eng-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}",
+      "@media(max-width:860px){.oaw-eng-split{grid-template-columns:minmax(0,1fr)}}",
+      "@media(max-width:640px){.oaw-eng{padding:12px 12px 28px}.oaw-eng-hero,.oaw-eng-panel{padding:13px}.oaw-eng-tab{padding:6px 9px;font-size:12px}.oaw-eng-row-main{flex-basis:100%}}",
     ].join("\n");
     document.head.appendChild(el("style", { id: STYLE_ID, text: css }));
   }
@@ -136,11 +165,16 @@
   function mount(container, slug, opts) {
     if (!container || !slug) return;
     ensureStyles();
-    var initialTab = (opts && opts.initialTab) || "mesh";
+    var initialTab = (opts && opts.initialTab) || "repos";
+    var onTasksChanged = opts && typeof opts.onTasksChanged === "function" ? opts.onTasksChanged : null;
     var state = {
       tab: initialTab,
       loading: true,
       dev: null,
+      devIssues: [],
+      devIssuesMeta: { loading: false, auth_source: "", note: "", state: "open", kind: "all", repo: "", q: "" },
+      issueBusyKey: "",
+      repoSyncBusy: false,
       meshCfg: null,
       meshDevices: [],
       sharedDevices: [],
@@ -160,6 +194,7 @@
       meshTrusts: [],
       notice: "",
       noticeErr: false,
+      noticeAction: null,
       openDrawer: "",
       lastInviteUrl: "",
       lastPairInfo: null,
@@ -177,15 +212,61 @@
       activeLiveBridgeHandle = null;
     }
 
-    function setNotice(text, isErr) {
+    function setNotice(text, isErr, actionObj) {
       state.notice = text || "";
       state.noticeErr = Boolean(isErr);
+      state.noticeAction = actionObj || null;
       render();
+    }
+
+    function getNormalizedRepos() {
+      var data = state.dev || {};
+      var list = Array.isArray(data.repos) ? data.repos.slice() : [];
+      var pRepo = data.project && data.project.primary_repo ? String(data.project.primary_repo).trim() : "";
+      if (pRepo && !list.some(function (r) { return String(r.repo_full_name || "").toLowerCase() === pRepo.toLowerCase(); })) {
+        list.unshift({
+          id: "primary_" + pRepo,
+          repo_full_name: pRepo,
+          visibility: (data.project && data.project.visibility) || "private",
+          default_branch: "main",
+          html_url: "https://github.com/" + pRepo,
+          is_primary: true,
+          deploy_lane: "awrun",
+          source: "primary",
+        });
+      }
+      return list;
+    }
+
+    async function loadIssues(overrides) {
+      var m = state.devIssuesMeta;
+      if (overrides) {
+        if (overrides.state !== undefined) m.state = overrides.state;
+        if (overrides.kind !== undefined) m.kind = overrides.kind;
+        if (overrides.repo !== undefined) m.repo = overrides.repo;
+      }
+      m.loading = true;
+      render();
+      try {
+        var qs = "?state=" + encodeURIComponent(m.state || "open") + "&kind=" + encodeURIComponent(m.kind || "all");
+        if (m.repo) qs += "&repo=" + encodeURIComponent(m.repo);
+        var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/issues" + qs);
+        state.devIssues = Array.isArray(out.issues) ? out.issues : [];
+        m.auth_source = out.auth_source || "";
+        m.note = out.note || "";
+      } catch (e) {
+        m.note = e && e.message ? e.message : "Could not load GitHub issues right now.";
+      } finally {
+        m.loading = false;
+        render();
+      }
     }
 
     async function load() {
       state.loading = true;
       render();
+      var issueQs = "?state=" + encodeURIComponent(state.devIssuesMeta.state || "open") + "&kind=" + encodeURIComponent(state.devIssuesMeta.kind || "all");
+      if (state.devIssuesMeta.repo) issueQs += "&repo=" + encodeURIComponent(state.devIssuesMeta.repo);
       var results = await Promise.allSettled([
         apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/overview"),
         apiJson("/api/mesh/config"),
@@ -199,6 +280,7 @@
         apiJson("/api/profiles?limit=80"),
         apiJson("/api/mesh/planes"),
         apiJson("/api/mesh/trusts"),
+        apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/issues" + issueQs),
       ]);
       state.dev = results[0].status === "fulfilled" ? results[0].value : null;
       state.meshCfg = results[1].status === "fulfilled" ? results[1].value : null;
@@ -215,6 +297,11 @@
       state.meshPlanes = results[10].status === "fulfilled" ? (results[10].value.planes || []) : [];
       state.nextSuggestedCidr = (results[10].status === "fulfilled" && results[10].value.next_suggested_cidr) || "100.65.0.0/16";
       state.meshTrusts = results[11].status === "fulfilled" ? (results[11].value.trusts || []) : [];
+      if (results[12].status === "fulfilled" && results[12].value) {
+        state.devIssues = Array.isArray(results[12].value.issues) ? results[12].value.issues : [];
+        state.devIssuesMeta.auth_source = results[12].value.auth_source || "";
+        state.devIssuesMeta.note = results[12].value.note || "";
+      }
       state.loading = false;
       render();
     }
@@ -1401,41 +1488,78 @@
 
     function renderReposTab() {
       var data = state.dev || {};
-      var repos = data.repos || [];
+      var integ = data.integrations || {};
+      var repos = getNormalizedRepos();
+      var hasApp = Boolean(integ.has_github_app || integ.github_installation_id);
+      var authPillText = hasApp
+        ? ("GitHub App Connected" + (integ.github_installation_id ? " · inst " + String(integ.github_installation_id) : ""))
+        : integ.has_github_token
+          ? "GitHub Token Connected"
+          : "Public GitHub Read";
+
       var panel = el("div", { className: "oaw-eng-panel" });
       panel.appendChild(el("div", { className: "oaw-eng-phead" }, [
-        el("h4", { text: "GitHub Repositories" }),
+        el("h4", null, [
+          "Connected Repositories",
+          el("span", { className: "oaw-eng-pill " + (hasApp || integ.has_github_token ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: authPillText }),
+        ]),
         el("div", { className: "oaw-eng-actions" }, [
           el("button", {
             type: "button",
-            className: "oaw-eng-btn",
+            className: "oaw-eng-btn oaw-eng-btn-sm",
+            disabled: state.repoSyncBusy,
+            text: state.repoSyncBusy ? "Syncing Issues…" : "↻ Sync Issues",
+            onClick: async function () {
+              state.repoSyncBusy = true;
+              render();
+              try {
+                await apiJson("/api/projects/" + encodeURIComponent(slug) + "/github/sync", { method: "POST", body: "{}" }).catch(function () { return null; });
+                await loadIssues();
+                setNotice("Synced GitHub issues & PRs (" + state.devIssues.length + " open).", false, { label: "View Issues & PRs →", onClick: function () { state.tab = "issues"; render(); } });
+              } catch (e) {
+                setNotice(e.message, true);
+              } finally {
+                state.repoSyncBusy = false;
+                render();
+              }
+            },
+          }),
+          el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-sm",
             text: state.openDrawer === "create_repo" ? "Close" : "+ Create New Repo",
             onClick: function () { state.openDrawer = state.openDrawer === "create_repo" ? "" : "create_repo"; render(); },
           }),
           el("button", {
             type: "button",
-            className: "oaw-eng-btn oaw-eng-btn-pri",
-            text: state.openDrawer === "import_repo" ? "Close" : "Import GitHub Repo",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: state.openDrawer === "import_repo" ? "Close" : "+ Add Repository",
             onClick: function () { state.openDrawer = state.openDrawer === "import_repo" ? "" : "import_repo"; render(); },
           }),
         ]),
       ]));
 
       if (state.openDrawer === "import_repo") {
+        var defaultOwner = "Aitherium";
+        if (repos.length && repos[0].repo_full_name && repos[0].repo_full_name.indexOf("/") > 0) {
+          defaultOwner = repos[0].repo_full_name.split("/")[0];
+        }
         if (!state.repoWiz) {
           state.repoWiz = {
             step: 1,
             mode: "browse", // browse | manual
-            owner: "Aitherium",
+            owner: defaultOwner,
             filter: "",
             loading: false,
             error: "",
+            source: "",
+            canViewPrivate: false,
             items: [],
             loadedOwner: "",
             selectedRepo: "",
             branch: "main",
             lane: "awrun",
-            primary: true,
+            primary: repos.length === 0,
           };
         }
         var rw = state.repoWiz;
@@ -1447,21 +1571,22 @@
           rw.loadedOwner = cleanOwner;
           render();
           try {
-            var r = await fetch("https://api.github.com/orgs/" + encodeURIComponent(cleanOwner) + "/repos?sort=updated&per_page=30", { headers: { Accept: "application/vnd.github+json" } });
-            if (r.status === 404) {
-              r = await fetch("https://api.github.com/users/" + encodeURIComponent(cleanOwner) + "/repos?sort=updated&per_page=30", { headers: { Accept: "application/vnd.github+json" } });
-            }
-            if (!r.ok) throw new Error("GitHub returned HTTP " + r.status + " for " + cleanOwner);
-            var arr = await r.json();
-            rw.items = Array.isArray(arr) ? arr.map(function (it) {
+            var qs = "?owner=" + encodeURIComponent(cleanOwner);
+            var dataOut = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/github/available-repos" + qs);
+            var arr = Array.isArray(dataOut.repos) ? dataOut.repos : [];
+            rw.source = String(dataOut.source || "");
+            rw.canViewPrivate = Boolean(dataOut.can_view_private);
+            rw.items = arr.map(function (it) {
               return {
-                full_name: it.full_name,
+                full_name: it.display_name || it.full_name,
+                raw_full_name: it.full_name,
                 description: it.description || "",
                 default_branch: it.default_branch || "main",
                 language: it.language || "",
                 private: Boolean(it.private),
+                open_issues_count: typeof it.open_issues_count === "number" ? it.open_issues_count : null,
               };
-            }) : [];
+            });
           } catch (err) {
             rw.error = (err && err.message) || "Could not load GitHub repositories";
             rw.items = [];
@@ -1475,7 +1600,13 @@
         }
 
         var rwHead = el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px" }, [
-          el("div", { style: "font-weight:700;font-size:13.5px;color:var(--ink)", text: "Add Repository Wizard" }),
+          el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
+            el("span", { style: "font-weight:700;font-size:13.5px;color:var(--ink)", text: "Add Repository" }),
+            rw.source ? el("span", {
+              className: "oaw-eng-pill " + (rw.canViewPrivate ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"),
+              text: rw.canViewPrivate ? ("Private + Public · " + rw.source) : ("Public Only · " + rw.source),
+            }) : null,
+          ]),
           el("div", { style: "display:flex;align-items:center;gap:8px;font-size:12px" }, [
             el("span", { className: "oaw-eng-pill " + (rw.step === 1 ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: "1 · Pick Repository" }),
             el("span", { style: "color:var(--muted)", text: "—" }),
@@ -1485,9 +1616,10 @@
 
         var rwBody;
         if (rw.step === 1) {
-          var ownerIn = el("input", { className: "oaw-eng-input", value: rw.owner, placeholder: "GitHub org or username (e.g. Aitherium)" });
+          var ownerIn = el("input", { className: "oaw-eng-input", style: "flex:1 1 160px", value: rw.owner, placeholder: "GitHub org or username (e.g. Aitherium)" });
           var filterIn = el("input", {
             className: "oaw-eng-input",
+            style: "flex:1 1 180px",
             value: rw.filter,
             placeholder: "Filter repositories by name…",
             onInput: function () { rw.filter = filterIn.value; render(); },
@@ -1537,19 +1669,23 @@
               ]),
             ]);
           } else {
-            var repoGrid = el("div", { style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-height:240px;overflow:auto;margin-top:8px" });
+            var repoGrid = el("div", { className: "oaw-eng-repo-grid" });
             if (rw.loading) {
-              repoGrid.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading repositories for " + rw.owner + "…" }));
+              repoGrid.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading private & public repositories for " + rw.owner + "…" }));
             } else if (rw.error) {
               repoGrid.appendChild(el("div", { className: "oaw-eng-empty", text: rw.error + " — switch to Paste URL above or try another org/user." }));
             } else if (!visibleItems.length) {
-              repoGrid.appendChild(el("div", { className: "oaw-eng-empty", text: "No matching public repositories found for " + rw.owner + "." }));
+              repoGrid.appendChild(el("div", { className: "oaw-eng-empty", text: "No matching repositories found for " + rw.owner + "." }));
             } else {
-              visibleItems.slice(0, 24).forEach(function (it) {
+              visibleItems.slice(0, 40).forEach(function (it) {
                 var sel = rw.selectedRepo === it.full_name;
+                var metaParts = [];
+                if (it.language) metaParts.push(it.language);
+                metaParts.push("branch: " + it.default_branch);
+                if (typeof it.open_issues_count === "number") metaParts.push(String(it.open_issues_count) + " open");
                 repoGrid.appendChild(el("button", {
                   type: "button",
-                  style: "text-align:left;padding:9px 11px;border-radius:10px;cursor:pointer;border:1.5px solid " + (sel ? "var(--accent)" : "var(--line)") + ";background:" + (sel ? "var(--accent-soft,var(--surface-2))" : "var(--paper)"),
+                  className: "oaw-eng-repo-card" + (sel ? " is-sel" : ""),
                   onClick: function () {
                     rw.selectedRepo = it.full_name;
                     rw.branch = it.default_branch || "main";
@@ -1557,8 +1693,15 @@
                     render();
                   },
                 }, [
-                  el("div", { style: "font-weight:700;font-size:12.5px;color:var(--ink)", text: it.full_name }),
-                  el("div", { style: "font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", text: (it.language ? it.language + " · " : "") + "branch: " + it.default_branch + (it.description ? " · " + it.description : "") }),
+                  el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap" }, [
+                    el("span", { style: "font-weight:700;font-size:12.5px;color:var(--ink);overflow-wrap:anywhere", text: it.full_name }),
+                    el("span", {
+                      className: "oaw-eng-pill " + (it.private ? "oaw-eng-pill-warn" : "oaw-eng-pill-muted"),
+                      text: it.private ? "🔒 PRIVATE" : "PUBLIC",
+                    }),
+                  ]),
+                  el("div", { style: "font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis", text: metaParts.join(" · ") }),
+                  it.description ? el("div", { style: "font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis", text: it.description }) : null,
                 ]));
               });
             }
@@ -1570,7 +1713,7 @@
                   type: "button",
                   className: "oaw-eng-btn",
                   text: "Load Repos",
-                  onClick: function () { rw.owner = ownerIn.value.trim() || "Aitherium"; fetchOwnerRepos(rw.owner); },
+                  onClick: function () { rw.owner = ownerIn.value.trim() || defaultOwner; fetchOwnerRepos(rw.owner); },
                 }),
                 filterIn,
               ]),
@@ -1605,7 +1748,7 @@
                     await apiJson("/api/projects/" + encodeURIComponent(slug) + "/github/import", {
                       method: "POST",
                       headers: { "content-type": "application/json" },
-                      body: JSON.stringify({ repo: rw.selectedRepo, default_branch: rw.branch || "main", deploy_lane: rw.lane, set_primary: true }),
+                      body: JSON.stringify({ repo: rw.selectedRepo, default_branch: rw.branch || "main", deploy_lane: rw.lane, set_primary: Boolean(rw.primary) }),
                     });
                     state.openDrawer = "";
                     state.repoWiz = null;
@@ -1659,17 +1802,220 @@
 
       var list = el("div", { className: "oaw-eng-list" });
       if (!repos.length) {
-        list.appendChild(el("div", { className: "oaw-eng-empty", text: "No GitHub repositories attached to this Space yet." }));
+        list.appendChild(el("div", { className: "oaw-eng-empty", text: "No GitHub repositories attached to this Space yet. Click '+ Add Repository' above to browse private & public repos." }));
       }
       repos.forEach(function (r) {
+        var isPriv = String(r.visibility || "").toLowerCase() === "private" || Boolean(r.private);
+        var ghHref = safeHttpsUrl(r.html_url || ("https://github.com/" + r.repo_full_name));
+        var metaBits = ["branch: " + (r.default_branch || "main")];
+        if (r.language) metaBits.push(r.language);
+        if (typeof r.open_issues_count === "number") metaBits.push(String(r.open_issues_count) + " open issues");
+        if (r.source) metaBits.push(r.source);
         list.appendChild(el("div", { className: "oaw-eng-row" }, [
           el("div", { className: "oaw-eng-row-main" }, [
             el("div", { className: "oaw-eng-name" }, [
-              el("a", { href: r.html_url, target: "_blank", rel: "noopener noreferrer", text: r.repo_full_name }),
-              el("span", { className: "oaw-eng-pill", text: r.deploy_lane }),
+              ghHref ? el("a", { href: ghHref, target: "_blank", rel: "noopener noreferrer", text: r.repo_full_name }) : el("span", { text: r.repo_full_name }),
+              el("span", { className: "oaw-eng-pill " + (isPriv ? "oaw-eng-pill-warn" : "oaw-eng-pill-muted"), text: isPriv ? "🔒 PRIVATE" : "PUBLIC" }),
               r.is_primary ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "primary" }) : null,
+              r.deploy_lane ? el("span", { className: "oaw-eng-pill", text: r.deploy_lane }) : null,
             ]),
-            el("div", { className: "oaw-eng-meta", text: r.source + " · branch: " + r.default_branch }),
+            el("div", { className: "oaw-eng-meta", text: metaBits.join(" · ") }),
+            r.description ? el("div", { className: "oaw-eng-desc", text: r.description }) : null,
+          ]),
+          el("div", { className: "oaw-eng-actions" }, [
+            el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-sm",
+              text: "Issues & PRs",
+              onClick: function () {
+                state.tab = "issues";
+                loadIssues({ repo: r.repo_full_name });
+              },
+            }),
+            ghHref ? el("a", { href: ghHref, target: "_blank", rel: "noopener noreferrer", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "GitHub ↗" }) : null,
+          ]),
+        ]));
+      });
+      panel.appendChild(list);
+      return panel;
+    }
+
+    function renderIssuesTab() {
+      var m = state.devIssuesMeta;
+      var repos = getNormalizedRepos();
+      var panel = el("div", { className: "oaw-eng-panel" });
+
+      panel.appendChild(el("div", { className: "oaw-eng-phead" }, [
+        el("h4", null, [
+          "GitHub Issues & Pull Requests",
+          m.auth_source ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "via " + m.auth_source }) : null,
+        ]),
+        el("div", { className: "oaw-eng-actions" }, [
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", "data-act": "opentaskstab", text: "☑ Open Workspace Tasks" }),
+          el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            disabled: m.loading,
+            text: m.loading ? "Loading…" : "↻ Sync Issues",
+            onClick: function () { loadIssues(); },
+          }),
+        ]),
+      ]));
+
+      var kindBtns = [
+        { id: "all", label: "All" },
+        { id: "issue", label: "Issues" },
+        { id: "pr", label: "PRs" },
+      ].map(function (k) {
+        return el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-sm" + (m.kind === k.id ? " oaw-eng-btn-pri" : " oaw-eng-btn-ghost"),
+          text: k.label,
+          onClick: function () { loadIssues({ kind: k.id }); },
+        });
+      });
+      var stateBtns = [
+        { id: "open", label: "Open" },
+        { id: "closed", label: "Closed" },
+      ].map(function (st) {
+        return el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-sm" + (m.state === st.id ? " oaw-eng-btn-pri" : " oaw-eng-btn-ghost"),
+          text: st.label,
+          onClick: function () { loadIssues({ state: st.id }); },
+        });
+      });
+      var repoSel = repos.length > 1 ? el("select", {
+        className: "oaw-eng-select",
+        style: "width:auto;padding:5px 9px;font-size:11.5px",
+        "aria-label": "Filter by repository",
+        onChange: function () { loadIssues({ repo: repoSel.value }); },
+      }, [el("option", { value: "", text: "All Attached Repos (" + repos.length + ")", selected: !m.repo })].concat(
+        repos.map(function (r) {
+          return el("option", { value: r.repo_full_name, text: r.repo_full_name, selected: m.repo === r.repo_full_name });
+        })
+      )) : null;
+      var qInput = el("input", {
+        className: "oaw-eng-input",
+        style: "flex:1 1 170px;padding:6px 10px;font-size:12px",
+        value: m.q || "",
+        placeholder: "Filter issues & PRs by title, author, or label…",
+        onInput: function () { m.q = qInput.value; render(); },
+      });
+
+      panel.appendChild(el("div", { className: "oaw-eng-filterbar" }, kindBtns.concat(stateBtns).concat([repoSel, qInput])));
+
+      if (m.note) {
+        panel.appendChild(el("div", { className: "oaw-eng-notice", style: "margin-bottom:10px" }, [
+          el("span", { text: m.note }),
+        ]));
+      }
+
+      var needle = String(m.q || "").trim().toLowerCase();
+      var filtered = state.devIssues.filter(function (it) {
+        if (!needle) return true;
+        var hay = [it.title, it.author, it.repo_full_name, String(it.number || ""), (it.labels || []).join(" ")].join(" ").toLowerCase();
+        return hay.indexOf(needle) >= 0;
+      });
+
+      var list = el("div", { className: "oaw-eng-list" });
+      if (m.loading && !filtered.length) {
+        list.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading GitHub issues & pull requests…" }));
+      } else if (!filtered.length) {
+        list.appendChild(el("div", {
+          className: "oaw-eng-empty",
+          text: repos.length
+            ? "No matching " + (m.state || "open") + " issues or pull requests found."
+            : "Attach a GitHub repository in the Repos tab first to pull live issues & PRs into your Workspace.",
+        }));
+      }
+
+      async function convertIssueToTask(it, shareToChat) {
+        var key = String(it.repo_full_name || "") + ":" + String(it.number) + ":" + (shareToChat ? "chat" : "task");
+        state.issueBusyKey = key;
+        render();
+        try {
+          var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/issues/" + encodeURIComponent(String(it.number)) + "/to-task", {
+            method: "POST",
+            body: JSON.stringify({
+              repo: it.repo_full_name,
+              title: it.title,
+              body: it.body || "",
+              html_url: it.html_url || "",
+              labels: Array.isArray(it.labels) ? it.labels : [],
+              kind: it.kind || "Issue",
+              share_to_chat: Boolean(shareToChat),
+            }),
+          });
+          if (out && out.task && out.task.id) {
+            it.linked_task_id = out.task.id;
+          }
+          if (onTasksChanged) onTasksChanged();
+          var msg = shareToChat
+            ? (out.shared_to_chat
+                ? ("Shared " + it.kind + " #" + String(it.number) + " to #general Chat" + (out.created ? " & added to Tasks." : " (linked to existing Task)."))
+                : ("Linked " + it.kind + " #" + String(it.number) + " in Tasks."))
+            : (out.deduplicated
+                ? (it.kind + " #" + String(it.number) + " is already tracked in Workspace Tasks.")
+                : ("Added " + it.kind + " #" + String(it.number) + " to Workspace Tasks."));
+          setNotice(
+            msg,
+            false,
+            shareToChat
+              ? { label: "Open # Chat →", act: "channel", c: "general" }
+              : { label: "Open Tasks →", act: "opentaskstab" }
+          );
+        } catch (e) {
+          setNotice(e.message, true);
+        } finally {
+          state.issueBusyKey = "";
+          render();
+        }
+      }
+
+      filtered.forEach(function (it) {
+        var href = safeHttpsUrl(it.html_url);
+        var isPr = String(it.kind || "").toUpperCase() === "PR";
+        var isLinked = Boolean(it.linked_task_id);
+        var taskKey = String(it.repo_full_name || "") + ":" + String(it.number) + ":task";
+        var chatKey = String(it.repo_full_name || "") + ":" + String(it.number) + ":chat";
+        var numLabel = (isPr ? "PR #" : "Issue #") + String(it.number);
+        var metaParts = [it.repo_full_name];
+        if (it.author) metaParts.push("by @" + it.author);
+        if (typeof it.comments === "number" && it.comments > 0) metaParts.push(String(it.comments) + " comments");
+        if (it.updated_at) metaParts.push("updated " + new Date(it.updated_at).toLocaleDateString());
+
+        var labelPills = (Array.isArray(it.labels) ? it.labels : []).slice(0, 6).map(function (lb) {
+          return el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: String(lb) });
+        });
+        if (isLinked) {
+          labelPills.unshift(el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "✓ Tracked in Tasks" }));
+        }
+
+        list.appendChild(el("div", { className: "oaw-eng-row" }, [
+          el("div", { className: "oaw-eng-row-main" }, [
+            el("div", { className: "oaw-eng-name" }, [
+              el("span", { className: "oaw-eng-pill " + (isPr ? "oaw-eng-pill-ok" : ""), text: numLabel }),
+              href ? el("a", { href: href, target: "_blank", rel: "noopener noreferrer", text: it.title || numLabel }) : el("span", { text: it.title || numLabel }),
+            ]),
+            el("div", { className: "oaw-eng-meta", text: metaParts.join(" · ") }),
+            labelPills.length ? el("div", { className: "oaw-eng-pills" }, labelPills) : null,
+          ]),
+          el("div", { className: "oaw-eng-actions" }, [
+            el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-sm" + (isLinked ? "" : " oaw-eng-btn-pri"),
+              disabled: state.issueBusyKey === taskKey,
+              text: state.issueBusyKey === taskKey ? "Adding…" : (isLinked ? "✓ In Tasks" : "→ Add to Tasks"),
+              onClick: function () { convertIssueToTask(it, false); },
+            }),
+            el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-sm",
+              disabled: state.issueBusyKey === chatKey,
+              text: state.issueBusyKey === chatKey ? "Sharing…" : "Share to # Chat",
+              onClick: function () { convertIssueToTask(it, true); },
+            }),
           ]),
         ]));
       });
@@ -1832,11 +2178,15 @@
       }).slice(0, 80).map(function (pr) {
         return el("option", { value: pr.login, text: (pr.name && pr.name !== pr.login ? pr.name + " (@" + pr.login + ")" : "@" + pr.login) });
       }));
-      var addLoginIn = el("input", { className: "oaw-eng-input", list: dlId, placeholder: "Type @login or display name…" });
-      var addRoleSel = el("select", { className: "oaw-eng-select" }, [
-        el("option", { value: "contributor", text: "Contributor (workspaces, repos & PRs)" }),
+      var provLoginIn = el("input", { className: "oaw-eng-input", list: dlId, placeholder: "GitHub / openAW handle (e.g. aditazzz)" });
+      var provNameIn = el("input", { className: "oaw-eng-input", placeholder: "Full name (optional)" });
+      var provEmailIn = el("input", { className: "oaw-eng-input", type: "email", placeholder: "Email (optional)" });
+      var provGhIdIn = el("input", { className: "oaw-eng-input", placeholder: "GitHub numeric ID (optional, auto-links OAuth)" });
+      var provSpaceIn = el("input", { className: "oaw-eng-input", placeholder: "Aither Space handle (optional, e.g. aditazzz)" });
+      var provRoleSel = el("select", { className: "oaw-eng-select" }, [
+        el("option", { value: "contributor", text: "Contributor (repos, issues, tasks & PRs)" }),
+        el("option", { value: "maintainer", text: "Maintainer / Lead (repo & Space RBAC)" }),
         el("option", { value: "member", text: "Member (read + Space rooms)" }),
-        el("option", { value: "lead", text: "Lead (repo & Space RBAC)" }),
       ]);
 
       var memPanel = el("div", { className: "oaw-eng-panel" }, [
@@ -1846,6 +2196,12 @@
             el("span", { className: "oaw-eng-pill", text: String(state.wsMembers.length) + " members" }),
           ]),
           el("div", { className: "oaw-eng-actions" }, [
+            el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+              text: state.openDrawer === "provision_collab" ? "Close Form" : "+ Add / Pre-Provision Collaborator",
+              onClick: function () { state.openDrawer = state.openDrawer === "provision_collab" ? "" : "provision_collab"; render(); },
+            }),
             el("button", {
               type: "button",
               className: "oaw-eng-btn oaw-eng-btn-sm",
@@ -1858,36 +2214,60 @@
             el("button", {
               type: "button",
               className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "Share Hardware Devices →",
+              text: "Mesh Devices →",
               onClick: function () { state.tab = "mesh"; render(); },
             }),
           ]),
         ]),
-        el("div", { className: "oaw-eng-form", style: "margin-bottom:14px" }, [
-          el("label", { className: "oaw-eng-field" }, ["Add Existing openAW User (@login or name)", addLoginIn, dl]),
-          el("label", { className: "oaw-eng-field" }, ["Assigned Role", addRoleSel]),
-          el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-pri",
-              text: "+ Add to s/" + slug,
-              onClick: async function () {
-                var raw = String(addLoginIn.value || "").trim().replace(/^@+/, "");
-                if (!raw) { setNotice("Enter a @login or display name first.", true); return; }
-                try {
-                  var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/members", {
-                    method: "POST",
-                    body: JSON.stringify({ login: raw, role: addRoleSel.value }),
-                  });
-                  setNotice("Added @" + ((out.member && out.member.login) || raw) + " as " + ((out.member && out.member.role) || addRoleSel.value) + ".", false);
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }),
+        state.openDrawer === "provision_collab" ? el("div", { className: "oaw-eng-drawer" }, [
+          el("div", { style: "font-weight:700;font-size:13px;color:var(--ink);margin-bottom:4px", text: "Add or Pre-Provision Collaborator (Zero-Friction GitHub OAuth Link)" }),
+          el("p", { className: "oaw-eng-sub", style: "margin:0 0 10px", text: "Adds existing openAW members immediately or pre-provisions & links a collaborator's GitHub handle so signing in via GitHub OAuth drops them straight into this Space." }),
+          el("div", { className: "oaw-eng-form" }, [
+            el("label", { className: "oaw-eng-field" }, ["GitHub / openAW Handle *", provLoginIn, dl]),
+            el("label", { className: "oaw-eng-field" }, ["Role", provRoleSel]),
+            el("label", { className: "oaw-eng-field" }, ["Display Name (optional)", provNameIn]),
+            el("label", { className: "oaw-eng-field" }, ["Email (optional)", provEmailIn]),
+            el("label", { className: "oaw-eng-field" }, ["GitHub Numeric User ID (optional)", provGhIdIn]),
+            el("label", { className: "oaw-eng-field" }, ["Aither Space @handle (optional)", provSpaceIn]),
+            el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
+              el("button", {
+                type: "button",
+                className: "oaw-eng-btn oaw-eng-btn-pri",
+                text: "✓ Provision & Link Collaborator",
+                onClick: async function () {
+                  var rawLogin = String(provLoginIn.value || "").trim().replace(/^@+/, "");
+                  if (!rawLogin) { setNotice("Enter a GitHub or openAW handle first.", true); return; }
+                  var payload = {
+                    login: rawLogin,
+                    role: provRoleSel.value,
+                  };
+                  if (provNameIn.value.trim()) payload.name = provNameIn.value.trim();
+                  if (provEmailIn.value.trim()) payload.email = provEmailIn.value.trim();
+                  if (provGhIdIn.value.trim()) payload.github_id = provGhIdIn.value.trim();
+                  var rawSpace = String(provSpaceIn.value || "").trim().replace(/^@+/, "");
+                  if (rawSpace) payload.aither_space_handle = rawSpace;
+                  try {
+                    var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/members/provision", {
+                      method: "POST",
+                      body: JSON.stringify(payload),
+                    });
+                    state.openDrawer = "";
+                    var mObj = out.member || {};
+                    setNotice("Provisioned @" + (mObj.login || rawLogin) + " (" + (mObj.role || provRoleSel.value) + ") into Space.", false);
+                    load();
+                  } catch (e) { setNotice(e.message, true); }
+                },
+              }),
+            ]),
           ]),
-        ]),
+        ]) : null,
         el("div", { className: "oaw-eng-list" }, state.wsMembers.length ? state.wsMembers.map(function (mb) {
           var isOwn = mb.role === "owner";
+          var ghHandle = mb.github_login ? String(mb.github_login).replace(/^@+/, "") : "";
+          var spaceHandle = mb.aither_space_handle ? String(mb.aither_space_handle).trim().replace(/^@+/, "") : "";
+          var spaceHref = spaceHandle
+            ? safeHttpsUrl(mb.aither_space_url || ("https://aitherium.com/spaces/view/?h=" + encodeURIComponent(spaceHandle)))
+            : "";
           var rSel = !isOwn ? el("select", {
             className: "oaw-eng-select",
             style: "width:auto;padding:5px 9px;font-size:11.5px",
@@ -1913,7 +2293,22 @@
               el("div", { className: "oaw-eng-name" }, [
                 "@" + mb.login,
                 mb.name && mb.name.toLowerCase() !== String(mb.login || "").toLowerCase() ? el("span", { className: "oaw-eng-meta", text: mb.name }) : null,
-                isOwn ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "owner" }) : null,
+                ghHandle ? el("a", {
+                  className: "oaw-eng-pill",
+                  href: safeHttpsUrl("https://github.com/" + ghHandle),
+                  target: "_blank",
+                  rel: "noopener noreferrer",
+                  text: "GitHub @" + ghHandle,
+                }) : null,
+                (spaceHandle && spaceHref) ? el("a", {
+                  className: "oaw-eng-pill oaw-eng-pill-ok",
+                  href: spaceHref,
+                  target: "_blank",
+                  rel: "noopener noreferrer",
+                  title: "Open Aither Space @" + spaceHandle,
+                  text: "✦ @" + spaceHandle + " ↗",
+                }) : null,
+                isOwn ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "owner" }) : el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: mb.role || "member" }),
               ]),
             ]),
             el("div", { className: "oaw-eng-actions" }, [
@@ -2021,29 +2416,68 @@
 
     function render() {
       destroyLiveBridge();
-      container.innerHTML = "";
+      container.textContent = "";
       var root = el("div", { className: "oaw-eng" });
 
-      // Header
-      root.appendChild(el("div", { className: "oaw-eng-top" }, [
-        el("div", null, [
-          el("h3", { className: "oaw-eng-title", text: "Mesh, awbeam, Tunnels & Dev Console" }),
-          el("p", { className: "oaw-eng-sub", text: "Granular AitherMesh device RBAC, awbeam sovereign remote desktop, awtunnel & AitherTunnel (a30.link / a30.run), GitHub repos, and Aionyn invites." }),
+      var data = state.dev || {};
+      var proj = data.project || {};
+      var integ = data.integrations || {};
+      var repos = getNormalizedRepos();
+      var primaryRepo = repos.find(function (r) { return r.is_primary; }) || repos[0] || null;
+      var primaryPrivate = primaryRepo ? (String(primaryRepo.visibility || "").toLowerCase() === "private" || Boolean(primaryRepo.private)) : (String(proj.visibility || "").toLowerCase() === "private");
+      var primaryGhUrl = primaryRepo ? safeHttpsUrl(primaryRepo.html_url || ("https://github.com/" + primaryRepo.repo_full_name)) : "";
+      var openIssuesCt = state.devIssues.length || (primaryRepo && typeof primaryRepo.open_issues_count === "number" ? primaryRepo.open_issues_count : 0);
+
+      // Workspace Engineering & Repos Header anchored to Space's linked repository
+      var heroTitleKids = [
+        primaryRepo ? primaryRepo.repo_full_name : ((proj.name || slug) + " · Engineering & Repos"),
+        primaryRepo ? el("span", {
+          className: "oaw-eng-pill " + (primaryPrivate ? "oaw-eng-pill-warn" : "oaw-eng-pill-muted"),
+          text: primaryPrivate ? "🔒 PRIVATE" : "PUBLIC",
+        }) : null,
+        primaryRepo ? el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: "branch: " + (primaryRepo.default_branch || "main") }) : null,
+        el("span", { className: "oaw-eng-pill", text: String(openIssuesCt) + " open issues/PRs" }),
+      ];
+      var heroSub = primaryRepo
+        ? ("Connected workspace repository for " + (proj.name || slug) + " — sync GitHub issues directly into Tasks, collaborate in # Chat & Docs, and manage team access.")
+        : ("Connect a private or public GitHub repository to sync Issues & PRs into " + (proj.name || slug) + " Tasks, Docs, and # Chat.");
+
+      root.appendChild(el("div", { className: "oaw-eng-hero" }, [
+        el("div", { className: "oaw-eng-top" }, [
+          el("div", null, [
+            el("div", { className: "oaw-eng-kicker" }, [
+              "WORKSPACE ENGINEERING & REPOS · p/" + slug,
+              integ.has_github_app || integ.github_installation_id
+                ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "GitHub App Active" })
+                : null,
+            ]),
+            el("h3", { className: "oaw-eng-title" }, heroTitleKids),
+            el("p", { className: "oaw-eng-sub", text: heroSub }),
+          ]),
+          el("div", { className: "oaw-eng-actions" }, [
+            el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "↻ Refresh", onClick: load }),
+          ]),
         ]),
-        el("div", { className: "oaw-eng-actions" }, [
-          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "↻ Refresh", onClick: load }),
+        el("div", { className: "oaw-eng-jumps", role: "navigation", "aria-label": "Workspace quick jumps" }, [
+          el("button", { type: "button", className: "oaw-eng-jump", "data-act": "opentaskstab", text: "☑ Tasks" }),
+          el("button", { type: "button", className: "oaw-eng-jump", "data-act": "opendocstab", text: "≡ Docs" }),
+          el("button", { type: "button", className: "oaw-eng-jump", "data-act": "channel", "data-c": "general", text: "# Chat" }),
+          primaryGhUrl ? el("a", { className: "oaw-eng-jump", href: primaryGhUrl, target: "_blank", rel: "noopener noreferrer", text: "GitHub ↗" }) : null,
+          el("button", { type: "button", className: "oaw-eng-jump is-pri", "data-act": "openostab", text: "⊞ Open in Workstation / OpenCopilot" }),
         ]),
       ]));
 
-      // Segmented Sub-Nav
-      var repoCt = (state.dev && state.dev.repos && state.dev.repos.length) || 0;
-      var tunCt = ((state.dev && state.dev.workspaces && state.dev.workspaces.length) || 0) + ((state.dev && state.dev.previews && state.dev.previews.length) || 0);
+      // Segmented Sub-Nav: Project Collaboration FIRST, Infra LAST
+      var repoCt = repos.length;
+      var issueCt = state.devIssues.length;
+      var tunCt = ((data.workspaces && data.workspaces.length) || 0) + ((data.previews && data.previews.length) || 0);
       var meshCt = state.meshDevices.length + state.beamMachines.length + state.fleetNodes.length;
       var tabs = [
-        { id: "mesh", label: "Mesh · awbeam · awtunnel", count: meshCt },
         { id: "repos", label: "Repos", count: repoCt },
-        { id: "tunnels", label: "Tunnels & Previews", count: tunCt },
-        { id: "invites", label: "Collaborators", count: state.wsMembers.length || null },
+        { id: "issues", label: "Issues & PRs", count: issueCt },
+        { id: "invites", label: "Collaborators", count: state.wsMembers.length || 0 },
+        { id: "tunnels", label: "Previews & Tunnels", count: tunCt },
+        { id: "mesh", label: "Mesh & Infra", count: meshCt },
       ];
       root.appendChild(el("div", { className: "oaw-eng-seg", role: "tablist" }, tabs.map(function (t) {
         return el("button", {
@@ -2051,7 +2485,14 @@
           role: "tab",
           "aria-selected": state.tab === t.id ? "true" : "false",
           className: "oaw-eng-tab" + (state.tab === t.id ? " is-on" : ""),
-          onClick: function () { state.tab = t.id; state.openDrawer = ""; render(); },
+          onClick: function () {
+            state.tab = t.id;
+            state.openDrawer = "";
+            render();
+            if (t.id === "issues" && !state.devIssues.length && !state.devIssuesMeta.loading) {
+              loadIssues();
+            }
+          },
         }, [
           t.label,
           t.count !== null ? el("span", { className: "oaw-eng-ct", text: String(t.count) }) : null,
@@ -2059,22 +2500,41 @@
       })));
 
       if (state.notice) {
+        var noticeBtns = [];
+        if (state.noticeAction) {
+          var actProps = {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: state.noticeAction.label,
+          };
+          if (state.noticeAction.act) actProps["data-act"] = state.noticeAction.act;
+          if (state.noticeAction.c) actProps["data-c"] = state.noticeAction.c;
+          if (state.noticeAction.onClick) actProps.onClick = state.noticeAction.onClick;
+          noticeBtns.push(el("button", actProps));
+        }
+        noticeBtns.push(el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm",
+          text: "✕",
+          onClick: function () { state.notice = ""; state.noticeAction = null; render(); },
+        }));
         root.appendChild(el("div", { className: "oaw-eng-notice" + (state.noticeErr ? " is-err" : "") }, [
           el("span", { text: state.notice }),
-          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "✕", onClick: function () { state.notice = ""; render(); } }),
+          el("div", { className: "oaw-eng-actions" }, noticeBtns),
         ]));
       }
 
       if (state.loading) {
-        root.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading Mesh, awbeam, awtunnel & Space Dev Console…" }));
+        root.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading Workspace Engineering, Repos & Issues…" }));
         container.appendChild(root);
         return;
       }
 
-      if (state.tab === "mesh") root.appendChild(renderMeshTab());
-      else if (state.tab === "repos") root.appendChild(renderReposTab());
+      if (state.tab === "repos") root.appendChild(renderReposTab());
+      else if (state.tab === "issues") root.appendChild(renderIssuesTab());
+      else if (state.tab === "invites") root.appendChild(renderCollaboratorsTab());
       else if (state.tab === "tunnels") root.appendChild(renderTunnelsTab());
-      else root.appendChild(renderCollaboratorsTab());
+      else root.appendChild(renderMeshTab());
 
       container.appendChild(root);
     }

@@ -23,12 +23,13 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
-<link rel="stylesheet" href="/developers.css?v=1978851b">
-<script src="/openaw-themes.js?v=9d4cb6e1" defer></script>
-<script src="/developers.js?v=4cca4490" defer></script>
+<link rel="stylesheet" href="/openaw-themes.css?v=c888290d">
+<link rel="stylesheet" href="/developers.css?v=1fb305ff">
+<script src="/openaw-themes.js?v=f513595f" defer></script>
+<script src="/developers.js?v=c2225662" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 <header class="dev-top">
   <a class="dev-brand" href="/">
     <img src="/logos/openaw.svg" alt="openAW" width="22" height="22">
@@ -49,7 +50,7 @@
 <div class="dev-shell">
   <aside class="dev-toc" aria-label="Documentation sections">
     <div class="dev-toc-sec">Getting Started</div>
-    <a href="#overview" class="on">Overview</a>
+    <a href="#overview" class="on" aria-current="true">Overview</a>
     <a href="#auth">Authentication &amp; Tokens</a>
     <a href="#hierarchy">Worlds, Spaces &amp; Projects</a>
     <div class="dev-toc-sec">Manage Workspaces</div>
@@ -64,7 +65,7 @@
     <a href="#mcp-tools">Live MCP Tool Catalog</a>
   </aside>
 
-  <main class="dev-main">
+  <main id="main-content" tabindex="-1" class="dev-main">
     <div class="dev-wrap">
 
       <section id="overview" class="dev-hero">
@@ -450,6 +451,9 @@ curl -fsS -X POST "https://www.openaw.org/api/store/install" \
           <a href="/api/openapi.json">OpenAPI 3.1</a> ·
           <a href="/.well-known/mcp.json">MCP Discovery</a> ·
           <a href="/enterprise">Self-Host Enterprise</a> ·
+          <a href="https://a30.sh/" target="_blank" rel="noopener noreferrer">a30.sh ↗</a> ·
+          <a href="https://eusyra.com/" target="_blank" rel="noopener noreferrer">Eusyra ↗</a> ·
+          <a href="https://aitherium.org/" target="_blank" rel="noopener noreferrer">Foundation ↗</a> ·
           <a href="https://github.com/Aitherium/openaw" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
         </span>
       </footer>

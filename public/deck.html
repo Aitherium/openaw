@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="aither">
+<html lang="en" data-theme="aither" data-surface="obsidian" data-accent="aither" data-scheme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -25,26 +25,27 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/deck.css?v=0b4d8c29">
-<link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
-<script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
+<link rel="stylesheet" href="/deck.css?v=7b5e1f31">
+<link rel="stylesheet" href="/openaw-themes.css?v=c888290d">
+<script defer src="/openaw-themes.js?v=f513595f"></script>
 <script type="module" src="/deck.js"></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to slides</a>
 
 <header class="deck-chrome">
   <a class="brand" href="/">Aither<span>OS</span><span class="pill">Pitch Deck</span></a>
   <div class="chrome-right">
-    <span class="slide-counter" id="slide-counter">01 / 10</span>
+    <span class="slide-counter" id="slide-counter" aria-live="polite" aria-atomic="true">01 / 10</span>
     <button type="button" class="btn" id="btn-prev" aria-label="Previous slide">← Prev</button>
     <button type="button" class="btn btn-gold" id="btn-next" aria-label="Next slide">Next →</button>
     <button type="button" class="btn" id="btn-print">Export PDF</button>
   </div>
 </header>
 
-<div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+<div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
 
-<main class="deck-stage">
+<main id="main-content" tabindex="-1" class="deck-stage">
 
   <!-- SLIDE 1: HERO THESIS -->
   <section class="slide is-active" aria-label="Slide 1">
@@ -160,7 +161,7 @@
             <button type="button" class="btn btn-gold" data-card-action="approve">Approve &amp; Ship</button>
             <button type="button" class="btn" data-card-action="hold">Hold in Preview</button>
           </div>
-          <p id="mock-card-status" class="card-status">Click a button above to test the Decision Card flow.</p>
+          <p id="mock-card-status" class="card-status" aria-live="polite">Click a button above to test the Decision Card flow.</p>
         </div>
         <div class="mock-win">
           <div class="mock-win-title">Composable aw* Stack (1-Click Install)</div>
@@ -311,6 +312,13 @@ $ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
         <p class="mt-10"><a href="/#signin">Sign in to openAW →</a></p>
       </div>
     </div>
+    <nav class="deck-xlinks" aria-label="Ecosystem links">
+      <span>Ecosystem:</span>
+      <a href="https://a30.sh/" target="_blank" rel="noopener noreferrer">a30.sh Search ↗</a>
+      <a href="https://eusyra.com/" target="_blank" rel="noopener noreferrer">Eusyra Studio ↗</a>
+      <a href="https://aitherium.org/" target="_blank" rel="noopener noreferrer">Aitherium Foundation ↗</a>
+      <a href="/developers">Developer Docs →</a>
+    </nav>
   </section>
 
 </main>

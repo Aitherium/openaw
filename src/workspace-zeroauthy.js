@@ -556,7 +556,8 @@ export async function handleZeroAuthyCallback(req, env, url, deps) {
     return deps.back("expired", clear);
   }
   const [, state, verifier, ts] = parts;
-  if (!state || !verifier || !safeEqual(state, url.searchParams.get("state")) || Date.now() - Number(ts) > 6e5) {
+  const tsNum = Number(ts);
+  if (!state || !verifier || !safeEqual(state, url.searchParams.get("state")) || !Number.isFinite(tsNum) || Date.now() - tsNum > 6e5 || tsNum > Date.now() + 6e4) {
     return deps.back("expired", clear);
   }
 

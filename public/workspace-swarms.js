@@ -3156,7 +3156,7 @@
       var hwProfiles = [
         { id: "aithercore-8b", badge: "8 GB RAM · CPU", title: "AitherCore 8B", desc: "Runs cleanly on any laptop CPU with no GPU required." },
         { id: "bonsai2.5-27b", badge: "16 GB RAM · 8 GB GPU", title: "Bonsai 2.5 27B", desc: "Strong local coding & tool calling on mid-range hardware." },
-        { id: "aitherzeal-35b", badge: "16 GB+ GPU · Recommended", title: "AitherZeal 35B v3", desc: "Flagship local speed and accuracy at $0 per task." },
+        { id: "aitherzeal-35b", badge: "16 GB+ GPU · Recommended", title: "AitherZeal 35B v3", desc: "Flagship 1M-context local speed and accuracy at $0 per task." },
       ];
 
       var wiz = el("div", { className: "wss-wizard" }, [
@@ -3175,6 +3175,7 @@
           return el("button", {
             type: "button",
             className: "wss-preset" + (active ? " on" : ""),
+            "aria-pressed": active ? "true" : "false",
             onClick: function () { st.nodeHw = hp.id; render(); },
           }, [
             el("span", { className: "wss-badge" + (active ? " wss-badge-ok" : ""), text: hp.badge }),

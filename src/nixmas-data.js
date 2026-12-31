@@ -11,22 +11,22 @@ export const NIXMAS_LAUNCH = {
   ends_at: "2027-01-01T18:00:00Z",
   project_slug: "openaw",
   category: "Launch",
-  title: "HomeOS ($0 Free) Official Launch — Base Desktop, Family Apps & Local Agent",
-  subtitle: "Official Jan 1 Launch: Free Local-First Desktop, Family Apps & Your Local Aither Agent",
-  description: "HomeOS ($0 Free) launches local-first on Jan 1, 2027 — combining immutable awnix Linux, private family apps, and your own local Aither agent on AitherZeal 35B v2 & AitherBits 4B v2.",
-  location_url: "https://www.openaw.org/nixmas",
+  title: "HomeOS ($0 Free) Public Beta Access + 10-Headed Hydra Preview (UprizeOS)",
+  subtitle: "Nixmas Finale: HomeOS Beta Access ($0 Free) + Completed 10-Headed Hydra Preview for Upcoming UprizeOS",
+  description: "25 Days of Nixmas closes with Public Beta Access to HomeOS ($0 Free, local-first desktop + openAW/a30.sh search + Aither Android v1.9.48) plus the completed 10-Headed OccupySaaS Hydra preview (Datawell, Whisperwell, Greetwell, SignXLine) for upcoming UprizeOS (not yet released).",
+  location_url: "https://home.aitherium.com",
   pricing: {
     homeos: {
-      name: "HomeOS",
-      tier: "Free",
+      name: "HomeOS (Beta Access)",
+      tier: "Free · Beta Access",
       price: "$0",
-      summary: "Immutable awnix base desktop + family-focused apps & tools + your local Aither agent powered by AitherZeal 35B v2 & AitherBits 4B v2. Local-first, zero cloud lock-in."
+      summary: "Public Beta Access: immutable awnix base desktop + openAW & a30.sh unified search + family apps + Aither Android v1.9.48 + local Aither agent. Local-first, zero cloud lock-in."
     },
     included_apps: [
-      { id: "family_hub", name: "HomeOS Family Hub", price: "Included", cadence: "local-first", summary: "Shared family calendar, private household inbox, reminders, family tasks, and home devices." },
-      { id: "safe_learning", name: "Classroom & Child-Safe Mode", price: "Included", cadence: "local-first", summary: "Built-in AI tutor with child-safe lockdown boundaries and parent approval cards." },
-      { id: "local_agent", name: "Local Aither Agent", price: "Included", cadence: "local-first", summary: "Your household AI companion running on open weights with approval gates and signed receipts." },
-      { id: "aionyn_vault", name: "Aionyn Passkeys & Vault", price: "Included", cadence: "local-first", summary: "Private family accounts, household boundaries, and an encrypted local vault on your own hardware." }
+      { id: "family_hub", name: "HomeOS Family Hub (Beta)", price: "Included", cadence: "local-first", summary: "Shared family calendar, private household inbox, reminders, family tasks, and Headscale mesh devices." },
+      { id: "a30_search", name: "openAW + a30.sh Unified Search", price: "Included", cadence: "local-first", summary: "Live cited web research plus private search across your own spaces, files, memory, and mesh peers." },
+      { id: "local_agent", name: "Local Aither Agent + Android v1.9.48", price: "Included", cadence: "local-first", summary: "Household AI companion on open weights with approval gates, live Pixel Fairy alerts, and signed receipts." },
+      { id: "hydra_preview", name: "10-Headed Hydra (UprizeOS Preview)", price: "Preview · Not Released", cadence: "not for prod", summary: "OccupySaaS Well Series (Datawell, Whisperwell, Greetwell) + SignXLine 2nd preview complete the 10-head suite ahead of UprizeOS." }
     ]
   }
 };
@@ -880,22 +880,22 @@ export const NIXMAS_DAYS = [
     starts_at: "2026-12-31T16:00:00Z",
     ends_at: "2026-12-31T17:00:00Z",
     project_slug: "openaw",
-    category: "Finale · Sovereign Mixtape",
-    bonus_badge: "NYE AUDIO DROP · VOL. 1",
+    category: "Finale · HomeOS Beta + Hydra",
+    bonus_badge: "FINALE · 10-HEADED HYDRA PREVIEW",
     bonus_status: "bonus",
-    bonus_title: "AITHERIUM: Genesis in Ternary — The Sovereign Mixtape Vol. 1",
-    bonus_summary: "16:09 continuous club DJ set (6 studio tracks + 4 Aither Chatterbox drops, 122–130 BPM) spanning awnix, AitherOS, AitherZeal-35B, awdk, awsh, Fusion, openAW & Genesis.",
+    bonus_title: "OccupySaaS Well Series Completes 10-Headed Hydra (UprizeOS Preview)",
+    bonus_summary: "Datawell (Databricks), Whisperwell (Slack/Zulip), Greetwell (Intercom) + SignXLine 2nd preview finish all 10 heads for upcoming UprizeOS (not yet released; preview only).",
     bonus_highlights: [
-      "6 mastered 320k tracks — Genesis Protocol, Ternary Blood, One Shell, Fusion, Open World",
-      "Obsidian Web Player — chapter scrubber, single switcher, lyrics & Web Audio visualizer",
-      "Direct 320 kbps MP3 download with embedded Obsidian vinyl × ternary silicon cover art"
+      "Datawell (Databricks 1:1) · Whisperwell (Slack/Zulip) · Greetwell (Intercom) — preview",
+      "Bonus: SignXLine 2nd preview + Genesis in Ternary 16:09 sovereign mixtape",
+      "UprizeOS is not yet released — preview containers are not for production"
     ],
-    bonus_url: "https://nixmas-mixtape.a30.run/media/player.html",
-    bonus_cta: "Launch Obsidian Mixtape Player",
-    teaser: "New Year's Eve countdown + 'Genesis in Ternary' 16-minute continuous sovereign club DJ mixtape.",
-    title: "NYE Countdown: HomeOS ($0 Free) + Genesis in Ternary Mixtape",
-    description: "The 90s year-in-review finale + full 16:09 sovereign DJ mixtape ('Genesis in Ternary') counting down to HomeOS ($0 Free) on Jan 1, 2027.",
-    deliverable: "90s Launch Eve Finale + Full 16:09 Sovereign DJ Mixtape (MP3)",
+    bonus_url: "https://github.com/occupysaas",
+    bonus_cta: "Explore OccupySaaS Hydra",
+    teaser: "Nixmas finale: HomeOS ($0 Free) Beta Access + 10-Headed Hydra preview for upcoming UprizeOS.",
+    title: "Nixmas Finale: HomeOS ($0 Free) Beta + 10-Headed Hydra Preview",
+    description: "25 Days of Nixmas closes with HomeOS ($0 Free) Public Beta Access, the 10-Headed Hydra Well Series preview for upcoming UprizeOS (not yet released), and the Genesis in Ternary mixtape.",
+    deliverable: "HomeOS Beta Access + 10-Headed Hydra Preview + 16:09 Mixtape",
     audio_preview: {
       badge: "NYE SOVEREIGN MIXTAPE · VOL. 1",
       title: "AITHERIUM: Genesis in Ternary (Full 16:09 DJ Mix)",
@@ -906,18 +906,21 @@ export const NIXMAS_DAYS = [
       download_label: "Download 320k MP3"
     },
     media_url: "https://www.openaw.org/nixmas/day/25",
-    location_url: "https://nixmas-mixtape.a30.run/media/player.html",
-    cta_label: "Launch Obsidian Mixtape Player",
+    location_url: "https://home.aitherium.com",
+    cta_label: "Enter HomeOS Beta Access",
     specs: [
-      "6 Tracks · 16:09 Continuous DJ Mix",
-      "Camelot 8A -> 9A -> 10A -> 9A",
-      "Chatterbox-Turbo Aither Drops",
-      "320 kbps MP3 + Obsidian Player"
+      "HomeOS ($0 Free) Beta Access",
+      "10-Headed Hydra (UprizeOS Preview)",
+      "Datawell · Whisperwell · Greetwell",
+      "SignXLine 2nd Preview + Mixtape"
     ],
     links: [
+      { label: "HomeOS Public Beta Access (home.aitherium.com)", url: "https://home.aitherium.com" },
+      { label: "Datawell Preview (Databricks 1:1)", url: "https://github.com/occupysaas/datawell/releases" },
+      { label: "Whisperwell Preview (Slack/Zulip Fork)", url: "https://github.com/occupysaas/whisperwell/releases" },
+      { label: "Greetwell Preview (Intercom)", url: "https://github.com/occupysaas/greetwell/releases" },
+      { label: "SignXLine 2nd Preview (eSignature)", url: "https://github.com/occupysaas/signxline/releases" },
       { label: "Launch Interactive Obsidian Mixtape Player", url: "https://nixmas-mixtape.a30.run/media/player.html" },
-      { label: "Download Full 16:09 Continuous Mixtape (320k MP3)", url: "https://nixmas-mixtape.a30.run/media/AITHERIUM_Genesis_In_Ternary_Full_Mixtape.mp3" },
-      { label: "Stream Track 02 — Ternary Blood Single (MP3)", url: "https://nixmas-mixtape.a30.run/media/02_ternary_blood.mp3" },
       { label: "25 Days of Nixmas Calendar", url: "https://www.openaw.org/nixmas" }
     ]
   }

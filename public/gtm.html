@@ -26,6 +26,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"openAW Headless GTM Infrastructure","applicationCategory":"BusinessApplication","operatingSystem":"Web, Linux, macOS, Windows","url":"https://a30.sh/workforce","image":"https://www.openaw.org/og.png","description":"Composable Customer Graph, Typed Custom Objects, Declarative Event Workflows, HMAC Webhooks, Decision Card Gates, and Streamable HTTP MCP (/mcp).","publisher":{"@type":"Organization","name":"Aitherium","url":"https://aitherium.com/"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -260,10 +261,11 @@
     </a>
     <nav class="topnav" aria-label="Primary">
       <a href="#demo">Live Demo</a>
-      <a href="/gtm" class="active">Headless GTM</a>
+      <a href="#building-blocks" class="active">Headless GTM</a>
       <a href="/enterprise">Enterprise Self-Host</a>
-      <a href="/pro">Solo Pro ($20/mo)</a>
-      <a href="/business">Business Desk</a>
+      <a href="/developers">API Docs</a>
+      <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a>
+      <a href="https://aitherium.com/business/" target="_blank" rel="noopener noreferrer">Business Desk ↗</a>
       <a href="#licensing">Editions &amp; Licensing</a>
       <a class="btn btn-primary" style="padding:7px 13px;font-size:12.5px" href="#enterprise-scoping">Contact Enterprise Sales</a>
     </nav>
@@ -282,7 +284,7 @@
       <div class="cta-row">
         <a class="btn btn-primary" href="#demo">Run Interactive Production Demo →</a>
         <a class="btn btn-ghost" href="#enterprise-scoping">Scope Enterprise / RevOps Deployment</a>
-        <a class="btn btn-ghost" href="/pro#ladder">Sovereign Agent ($49/mo) &amp; Pro Plans</a>
+        <a class="btn btn-ghost" href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass &amp; Pro Plans ↗</a>
         <a class="btn btn-ghost" href="#licensing">Editions &amp; Licensing</a>
       </div>
 
@@ -315,19 +317,19 @@
 
       <div class="demo-shell">
         <div class="demo-steps" role="tablist" aria-label="Production demo steps">
-          <button class="demo-step-btn active" data-demo-step="1" type="button">
+          <button class="demo-step-btn active" role="tab" aria-selected="true" data-demo-step="1" type="button">
             <span class="demo-step-num">Step 01 · ZeroAuthy</span>
             <span class="demo-step-title">OIDC SSO + Role Claims</span>
           </button>
-          <button class="demo-step-btn" data-demo-step="2" type="button">
+          <button class="demo-step-btn" role="tab" aria-selected="false" data-demo-step="2" type="button">
             <span class="demo-step-num">Step 02 · SalesCompel</span>
             <span class="demo-step-title">Deal Sync + SQL Workflow</span>
           </button>
-          <button class="demo-step-btn" data-demo-step="3" type="button">
+          <button class="demo-step-btn" role="tab" aria-selected="false" data-demo-step="3" type="button">
             <span class="demo-step-num">Step 03 · SignXLine</span>
             <span class="demo-step-title">e-Sign → Auto Closed-Won</span>
           </button>
-          <button class="demo-step-btn" data-demo-step="4" type="button">
+          <button class="demo-step-btn" role="tab" aria-selected="false" data-demo-step="4" type="button">
             <span class="demo-step-num">Step 04 · openAW GTM</span>
             <span class="demo-step-title">Client Space + Decision Gate</span>
           </button>
@@ -428,11 +430,11 @@
 
       <div class="code-panel">
         <div class="tab-bar">
-          <div class="tabs" role="tablist">
-            <button class="tab-btn active" data-tab="claude" type="button">Claude Code / Cursor / MCP</button>
-            <button class="tab-btn" data-tab="awdk" type="button">awdk (gtm-infra awpack)</button>
-            <button class="tab-btn" data-tab="workflow" type="button">Create Event Workflow (REST)</button>
-            <button class="tab-btn" data-tab="schema" type="button">Custom Object Schema (REST)</button>
+          <div class="tabs" role="tablist" aria-label="Integration snippets">
+            <button class="tab-btn active" role="tab" aria-selected="true" data-tab="claude" type="button">Claude Code / Cursor / MCP</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="awdk" type="button">awdk (gtm-infra awpack)</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="workflow" type="button">Create Event Workflow (REST)</button>
+            <button class="tab-btn" role="tab" aria-selected="false" data-tab="schema" type="button">Custom Object Schema (REST)</button>
           </div>
           <button class="copy-btn" id="copyCodeBtn" type="button">Copy snippet</button>
         </div>
@@ -497,7 +499,7 @@
         <article class="card">
           <span class="card-tag">HomeOS · Personal / Non-Commercial</span>
           <h3>Free Local Workstation (BSL 1.1 Personal Grant)</h3>
-          <p>Free for individual, personal, non-commercial production use on your own machine (<code>awnix</code> + <code>awdk</code> + <code>awnode</code> + Hearth). Strictly non-commercial — organizational and business production use requires a commercial license.</p>
+          <p>Free for individual, personal, non-commercial production use on your own machine (<code>awnix</code> + <code>awdk</code> + <code>awnode</code> + HomeOS). Strictly non-commercial — organizational and business production use requires a commercial license.</p>
           <div class="pill-list">
             <span class="pill">$0 Personal</span><span class="pill">BSL 1.1 Personal Grant</span><span class="pill">Non-Commercial Only</span>
           </div>
@@ -508,7 +510,7 @@
           <h3>$20/mo Intel &amp; Research · $49/mo Managed Agent + GTM</h3>
           <p><strong>openAW Pro ($20/mo)</strong> delivers live 3h threat &amp; OSINT intel feeds, news wire, AitherSearch (500/mo), Deep Research (50/mo), and 5M tokens/mo API + Hosted MCP. Step up to <strong>Sovereign Agent ($49/mo)</strong> for 1 always-on managed agent, scheduled cycles, and Headless GTM builder API/MCP. Solo &amp; individual builder license.</p>
           <div class="pill-list">
-            <span class="pill">$20/mo Pro</span><span class="pill">$49/mo Agent + GTM</span><span class="pill"><a href="/pro">Self-Serve Checkout →</a></span>
+            <span class="pill">$20/mo Pro</span><span class="pill">$49/mo Agent + GTM</span><span class="pill"><a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Self-Serve Checkout ↗</a></span>
           </div>
         </article>
 
@@ -598,7 +600,7 @@
           <div class="cta-row">
             <button class="btn btn-primary" type="submit">Submit Enterprise Scoping Request →</button>
             <a class="btn btn-ghost" href="mailto:licensing@aitherium.com?subject=Enterprise%20RevOps%20%2F%20UpRizeOS%20%2F%20FAIRIES%20Licensing">Email licensing@aitherium.com Directly</a>
-            <a class="btn btn-ghost" href="/pro">Solo Builder? openAW Pro ($20/mo)</a>
+            <a class="btn btn-ghost" href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Solo Builder? Aither Pass ($20/mo) ↗</a>
           </div>
           <div data-ent-status role="status" aria-live="polite" hidden></div>
         </form>
@@ -613,15 +615,17 @@
     <div style="display:flex;gap:16px;flex-wrap:wrap">
       <a href="#licensing">Licensing</a>
       <a href="/terms.html">Terms</a>
-      <a href="/pro">Solo Pro</a>
-      <a href="/business">Business Desk</a>
+      <a href="/developers">API Docs</a>
+      <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a>
+      <a href="https://aitherium.com/business/" target="_blank" rel="noopener noreferrer">Business Desk ↗</a>
+      <a href="https://a30.sh/workforce" target="_blank" rel="noopener noreferrer">Workforce Hub ↗</a>
       <a href="/api/openapi.json">OpenAPI 3.1</a>
       <a href="mailto:licensing@aitherium.com">licensing@aitherium.com</a>
     </div>
   </div>
 </footer>
 
-<script src="/gtm-panel.js?v=4864d8d0" defer></script>
-<script src="/gtm.js?v=f577550e" defer></script>
+<script src="/gtm-panel.js?v=45d5e092" defer></script>
+<script src="/gtm.js?v=c44da6ab" defer></script>
 </body>
 </html>
