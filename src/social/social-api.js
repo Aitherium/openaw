@@ -1043,7 +1043,7 @@ export function createSocialRoutes(deps) {
       if (visibleSlugs.length > 0) {
         const slugPh = visibleSlugs.map(() => "?").join(",");
         let threadSql = `
-          SELECT t.id, t.title, t.body, t.tags, t.external_url, t.reply_count, t.vote_count,
+          SELECT t.id, t.title, t.body, t.tags, t.external_url, t.external_kind, t.reply_count, t.vote_count,
                  t.created_at, t.author_id,
                  p.slug AS project_slug, p.name AS project_name, p.visibility AS project_visibility,
                  c.key AS channel_key,
@@ -1073,8 +1073,26 @@ export function createSocialRoutes(deps) {
         if (threadSql) {
           threadSql += ` ORDER BY t.created_at DESC LIMIT ?`;
           threadArgs.push(fetchCap);
-          const tRows = await all(env, threadSql, ...threadArgs);
+          let tRows = [];
+          try {
+            tRows = await all(env, threadSql, ...threadArgs);
+          } catch {
+            // Minimal test schemas may omit external_kind
+            tRows = await all(env, threadSql.replace("t.external_kind, ", ""), ...threadArgs);
+          }
+          const isDiscordFeedRow = (row) => {
+            if (!row) return false;
+            if (String(row.external_kind || "").toLowerCase() === "discord") return true;
+            const extUrl = String(row.external_url || "").toLowerCase();
+            if (extUrl.includes("discord.com/channels/") || extUrl.includes("discordapp.com/channels/")) return true;
+            const titleStr = String(row.title || "");
+            const bodyStr = String(row.body || "");
+            if (/discord sync$/i.test(titleStr.trim()) || /^\[\d{4}-\d{2}-\d{2}\]\s*@(?:here|everyone)\b/i.test(titleStr.trim())) return true;
+            if (/discord\.com\/channels\/\d+\/\d+/i.test(bodyStr)) return true;
+            return false;
+          };
           for (const t of tRows) {
+            if (isDiscordFeedRow(t)) continue;
             const votes = Number(t.vote_count || 0);
             const replies = Number(t.reply_count || 0);
             items.push({
@@ -1201,7 +1219,20 @@ export function createSocialRoutes(deps) {
         items.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
       }
 
-      return json({ sort, items: items.slice(0, limit) });
+      // Deduplicate repeated feed entries (same title+body or exact body repost)
+      const seenFeedKeys = new Set();
+      const dedupedItems = [];
+      for (const it of items) {
+        const sig = `${String(it.title || "").trim().toLowerCase().slice(0, 120)}::${String(it.body || "").trim().toLowerCase().slice(0, 180)}`;
+        if (sig !== "::" && seenFeedKeys.has(sig)) continue;
+        seenFeedKeys.add(sig);
+        dedupedItems.push(it);
+      }
+
+      const feedHeaders = !user
+        ? { "cache-control": "public, max-age=30, stale-while-revalidate=120", vary: "Cookie, Authorization" }
+        : { "cache-control": "no-store" };
+      return json({ sort, items: dedupedItems.slice(0, limit) }, 200, feedHeaders);
     }],
 
     ["POST", /^\/api\/feed\/posts$/, async ({ req, env, user }) => {
@@ -2176,6 +2207,7 @@ export function createSocialRoutes(deps) {
       await ensureSocialTables(env);
       const projectFilter = String(url.searchParams.get("project") || "").trim().toLowerCase();
       const sourceFilter = String(url.searchParams.get("source") || "").trim().toLowerCase();
+      const upcomingOnly = String(url.searchParams.get("upcoming") || "").trim().toLowerCase();
       const limit = Math.max(1, Math.min(100, Number(url.searchParams.get("limit")) || 50));
 
       const where = ["u.banned_at IS NULL"];
@@ -2187,6 +2219,10 @@ export function createSocialRoutes(deps) {
       if (sourceFilter) {
         where.push("LOWER(e.source) = ?");
         args.push(sourceFilter);
+      }
+      if (upcomingOnly === "1" || upcomingOnly === "true") {
+        where.push("COALESCE(NULLIF(e.ends_at, ''), e.starts_at) >= ?");
+        args.push(nowIso());
       }
       args.push(limit);
 
@@ -2369,7 +2405,7 @@ export function createSocialRoutes(deps) {
       if (!can("read", { user, membership, project })) {
         fail(404, "not_found", "Project not found");
       }
-      if (!can("lead", { user, membership, project }) && !isSiteAdmin(user, env)) {
+      if (!can("lead", { user, membership, project, env }) && !isSiteAdmin(user, env)) {
         fail(403, "forbidden", "Space leads and admins only");
       }
 
@@ -2412,7 +2448,7 @@ export function createSocialRoutes(deps) {
       if (!can("read", { user, membership, project })) {
         fail(404, "not_found", "Project not found");
       }
-      if (!can("lead", { user, membership, project }) && !isSiteAdmin(user, env)) {
+      if (!can("lead", { user, membership, project, env }) && !isSiteAdmin(user, env)) {
         fail(403, "forbidden", "Space leads and admins only");
       }
 
@@ -2665,7 +2701,7 @@ export async function renderOgPermalink(env, urlInput, deps = {}) {
     { "cache-control": "no-store" }
   );
 
-  const renderPage = ({ title, description, canonicalPath, hashRoute, ogType = "website", extraBody = "" }) => {
+  const renderPage = ({ title, description, canonicalPath, hashRoute, ogType = "website", extraBody = "", noindex = false }) => {
     const canonicalUrl = `${origin}${canonicalPath}`;
     const fullTarget = `${origin}${hashRoute}`;
     const safeJsTarget = JSON.stringify(hashRoute)
@@ -2682,7 +2718,7 @@ export async function renderOgPermalink(env, urlInput, deps = {}) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${esc(canonicalUrl)}">
-<meta property="og:site_name" content="openAW">
+${noindex ? `<meta name="robots" content="noindex, follow">\n` : ""}<meta property="og:site_name" content="openAW">
 <meta property="og:type" content="${esc(ogType)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
@@ -2703,12 +2739,12 @@ export async function renderOgPermalink(env, urlInput, deps = {}) {
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/seo.css">
-<script defer src="/constellation-bar.js?v=20261203h"></script>
+<script defer src="/constellation-bar.js?v=7a11711c"></script>
 <meta http-equiv="refresh" content="0;url=${esc(hashRoute)}">
 <script>window.location.replace(${safeJsTarget});</script>
 </head>
 <body>
-<header class="top"><div class="top-inner"><a class="brand" href="/">openAW<span class="beta">beta</span></a><div class="top-actions"><a class="top-link" href="/discord">Discord</a><a class="top-link" href="/partners">Partners</a><a class="btn" href="${esc(fullTarget)}">Open in openAW</a></div></div></header>
+<header class="top"><div class="top-inner"><a class="brand" href="/">openAW<span class="beta">beta</span></a><div class="top-actions"><a class="top-link" href="/discord">Discord</a><a class="top-link" href="https://developer.aitherium.com/partners" rel="noopener noreferrer">Partners</a><a class="btn" href="${esc(fullTarget)}">Open in openAW</a></div></div></header>
 <main id="main">
 <section class="space-hero">
 <h1>${esc(title)}</h1>
@@ -2787,13 +2823,14 @@ ${extraBody}
     }
     if (!project) return notFoundHtml();
     if (project.visibility !== "public") {
-      // Private Worlds, HomeOS Spaces & Team Spaces redirect into SPA so signed-in members open seamlessly
+      // Private Worlds, HomeOS Spaces & Team Spaces direct to SPA with private=1 flag so signed-out visitors see a clear Sign-In gate instead of silently landing on public openAW
       return renderPage({
         title: `${reqPrefix}/${project.slug} · openAW`,
-        description: "Private openAW space — sign in with Aionyn to open.",
+        description: "Private openAW workspace — sign in with Aionyn to open.",
         canonicalPath: `/${reqPrefix}/${encodeURIComponent(project.slug)}`,
-        hashRoute: `/#p=${encodeURIComponent(project.slug)}`,
+        hashRoute: `/#p=${encodeURIComponent(project.slug)}&private=1`,
         ogType: "website",
+        noindex: true,
       });
     }
     const desc = plainExcerpt(project.description || `${project.name} community Space on openAW.`, 200);
@@ -2805,7 +2842,7 @@ ${extraBody}
   <a class="constellation-chip constellation-chip--accent" href="https://github.com/occupysaas/salescompel" rel="noopener noreferrer">SalesCompel CRM (Apache-2.0)</a>
   <a class="constellation-chip constellation-chip--accent" href="https://github.com/occupysaas/zeroauthy" rel="noopener noreferrer">ZeroAuthy OIDC</a>
   <a class="constellation-chip constellation-chip--accent" href="https://github.com/occupysaas/signxline" rel="noopener noreferrer">SignXLine E-Signature</a>
-  <a class="constellation-chip" href="/partners">Aither Field Partners</a>
+  <a class="constellation-chip" href="https://developer.aitherium.com/partners" rel="noopener noreferrer">Aither Field Partners</a>
   <a class="constellation-chip" href="/p/aitherium-security">Aitherium Security Advisories</a>
   <a class="constellation-chip" href="https://aitherium.com/discord/" rel="noopener noreferrer">Aitherium Collective Discord</a>
   <a class="constellation-chip" href="/start">Start Here</a>
@@ -2820,10 +2857,11 @@ ${extraBody}
     return renderPage({
       title: `${project.name} · openAW`,
       description: desc,
-      canonicalPath: `/${reqPrefix}/${encodeURIComponent(project.slug)}`,
+      canonicalPath: `/p/${encodeURIComponent(project.slug)}`,
       hashRoute: `/#p=${encodeURIComponent(project.slug)}`,
       ogType: "website",
-      extraBody
+      extraBody,
+      noindex: true
     });
   }
 

@@ -116,7 +116,9 @@
     docDraft: { slug: "", title: "", body: "" },
     strataComposerOpen: false,
     strataSaving: false,
+    strataUploading: false,
     strataDraft: { slug: "", title: "", body: "" },
+    uploadedFiles: [],
     // Lockbox token state
     tokenFormOpen: false,
     tokenSaving: false,
@@ -787,7 +789,17 @@
     var d = getData();
     var workspaces = getMergedWorkspaces();
     var docs = getMergedDocs();
-    var mediaFiles = (d.strata && Array.isArray(d.strata.files)) ? d.strata.files : [];
+    var rawMediaFiles = (d.strata && Array.isArray(d.strata.files)) ? d.strata.files : [];
+    var seenFileIds = {};
+    var mediaFiles = [];
+    for (var ui_i = 0; ui_i < ui.uploadedFiles.length; ui_i++) {
+      var uf = ui.uploadedFiles[ui_i];
+      if (uf && uf.id && !seenFileIds[uf.id]) { seenFileIds[uf.id] = true; mediaFiles.push(uf); }
+    }
+    for (var rm_i = 0; rm_i < rawMediaFiles.length; rm_i++) {
+      var rf = rawMediaFiles[rm_i];
+      if (rf && (!rf.id || !seenFileIds[rf.id])) { if (rf.id) seenFileIds[rf.id] = true; mediaFiles.push(rf); }
+    }
     var toks = getTokensList();
     var defaultSlug = ui.strataDraft.slug || (ui.wsFilter !== "all" ? ui.wsFilter : (workspaces[0] ? workspaces[0].slug : ""));
 
@@ -810,12 +822,16 @@
     for (var j = 0; j < mediaFiles.length; j++) {
       var mf = mediaFiles[j];
       if (!matchesFilters(mf.project_slug, [mf.filename, mf.content_type, mf.project_slug, "file"])) continue;
-      var typeTag = String(mf.content_type || "file").split("/")[0].toUpperCase();
+      var extTag = String(mf.filename || "").indexOf(".") !== -1 ? String(mf.filename).split(".").pop().toUpperCase().slice(0, 6) : "";
+      var typeTag = extTag || String(mf.content_type || "file").split("/")[0].toUpperCase();
       rows.push({
         kind: "file",
+        id: mf.id || "",
+        source: mf.source || "one_media",
+        downloadUrl: mf.download_url || mf.url || (mf.source === "workspace_file" ? ("/api/workspaces/" + encodeURIComponent(mf.project_slug || "openaw") + "/files/" + encodeURIComponent(mf.id)) : ("/api/one/media/" + encodeURIComponent(mf.id))),
         key: "file:" + String(mf.id || mf.filename),
         name: mf.filename || mf.id,
-        sub: mf.content_type || "binary",
+        sub: mf.content_type || "file",
         type: typeTag || "FILE",
         wsSlug: mf.project_slug,
         wsName: mf.project_slug,
@@ -847,7 +863,9 @@
     html += '<div><h3 class="fv-panel-title">' + svgIcon("layers") + " Strata Files &amp; Agent Access</h3>";
     html += '<p class="fv-panel-desc">Unified file and document ledger across your workspaces. Toggle which files agents can index; Lockbox secrets stay permanently locked.</p></div>';
     html += '<div class="fv-actions">';
-    html += '<button type="button" class="fv-btn fv-btn-primary fv-btn-sm" data-fv-act="toggle-strata-composer">' + svgIcon(ui.strataComposerOpen ? "x" : "plus", "fv-ic-sm") + (ui.strataComposerOpen ? " Close" : " Quick Note / File") + "</button>";
+    html += '<input type="file" id="fvUploadFile" multiple hidden>';
+    html += '<button type="button" class="fv-btn fv-btn-primary fv-btn-sm" data-fv-act="upload-strata-file"' + (ui.strataUploading || !workspaces.length ? " disabled" : "") + ">" + svgIcon("plus", "fv-ic-sm") + (ui.strataUploading ? " Uploading…" : " Upload File") + "</button>";
+    html += '<button type="button" class="fv-btn fv-btn-sm" data-fv-act="toggle-strata-composer">' + svgIcon(ui.strataComposerOpen ? "x" : "plus", "fv-ic-sm") + (ui.strataComposerOpen ? " Close" : " Quick Note") + "</button>";
     html += '<a class="fv-btn fv-btn-sm" href="/one">' + svgIcon("ext", "fv-ic-sm") + " AitherOne</a>";
     html += "</div></div>";
 
@@ -885,6 +903,8 @@
         html += '<td class="fv-td-name">';
         if (r.kind === "doc") {
           html += '<button type="button" class="fv-card-title-btn" data-fv-act="open-project" data-project="' + esc(r.wsName) + '">' + esc(r.name) + "</button>";
+        } else if (r.kind === "file" && r.downloadUrl) {
+          html += '<a class="fv-card-title-btn" href="' + esc(r.downloadUrl) + '" download="' + esc(r.name) + '" style="text-decoration:none;display:inline-block">' + esc(r.name) + " ↓</a>";
         } else {
           html += '<div class="fv-card-title">' + esc(r.name) + "</div>";
         }
@@ -1256,8 +1276,8 @@
     html += '<div><h3 class="fv-panel-title">' + svgIcon("shield") + " Workspace Agent Apps &amp; Core Roster</h3>";
     html += '<p class="fv-panel-desc">Install and configure sovereign workspace agents with scoped file and tool permissions directly from the openAW Store.</p></div>';
     html += '<div class="fv-actions">';
-    html += '<a class="fv-btn fv-btn-primary fv-btn-sm" href="/store">' + svgIcon("plus", "fv-ic-sm") + " Install / Configure</a>";
-    html += '<a class="fv-btn fv-btn-sm" href="/store#my-apps">Permissions &amp; Activity</a>';
+    html += '<a class="fv-btn fv-btn-primary fv-btn-sm" href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">' + svgIcon("plus", "fv-ic-sm") + " Install / Configure ↗</a>";
+    html += '<a class="fv-btn fv-btn-sm" href="/plugins">Plugins &amp; Connectors</a>';
     html += '<a class="fv-btn fv-btn-ghost fv-btn-sm" href="/discord">Discord Bridges</a>';
     html += "</div></div>";
 
@@ -1271,7 +1291,7 @@
         html += '<div><div class="fv-card-title">' + esc(fiApp.app_slug) + '</div><div class="fv-muted fv-mono">s/' + esc(fiApp.space || "workspace") + (fiApp.installed_at ? " · " + esc(ago(fiApp.installed_at)) : "") + "</div></div>";
         html += '<span class="fv-pill fv-pill-cyan"><span class="fv-dot"></span>' + esc(fiApp.status || "installed") + "</span>";
         html += "</div>";
-        html += '<div class="fv-card-foot"><span class="fv-muted">' + esc(fiApp.space_name || ("s/" + (fiApp.space || "workspace"))) + '</span><a class="fv-btn fv-btn-xs" href="/store#my-apps">Configure ' + svgIcon("arrowRight", "fv-ic-sm") + "</a></div>";
+        html += '<div class="fv-card-foot"><span class="fv-muted">' + esc(fiApp.space_name || ("w/" + (fiApp.space || "workspace"))) + '</span><a class="fv-btn fv-btn-xs" href="/plugins">Configure ' + svgIcon("arrowRight", "fv-ic-sm") + "</a></div>";
         html += "</article>";
       }
       html += "</div>";
@@ -1291,7 +1311,7 @@
       html += '<div class="fv-card-meta">' + esc(ag.desc) + "</div>";
       html += '<div class="fv-card-foot">';
       html += '<span class="fv-muted fv-mono">' + (bindings.length ? esc(bindings.slice(0, 2).join(", ")) : "Unbound") + "</span>";
-      html += '<a class="fv-btn fv-btn-xs' + (isActive ? "" : " fv-btn-primary") + '" href="/store">' + (isActive ? "Configure" : "Install / Configure") + "</a>";
+      html += '<a class="fv-btn fv-btn-xs' + (isActive ? "" : " fv-btn-primary") + '" href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">' + (isActive ? "Configure ↗" : "Install / Configure ↗") + "</a>";
       html += "</div></article>";
     }
     html += "</div>";
@@ -1729,6 +1749,13 @@
         return;
       }
 
+      if (act === "upload-strata-file") {
+        e.preventDefault();
+        var fIn = container.querySelector("#fvUploadFile");
+        if (fIn) fIn.click();
+        return;
+      }
+
       if (act === "toggle-agent-read") {
         e.preventDefault();
         var key = target.getAttribute("data-key");
@@ -2027,6 +2054,39 @@
     container.addEventListener("change", function (e) {
       var t = e.target;
       if (!t) return;
+      if (t.id === "fvUploadFile" && t.files && t.files.length) {
+        var pickedFiles = Array.prototype.slice.call(t.files, 0, 6);
+        t.value = "";
+        var workspaces = getMergedWorkspaces();
+        var targetSlug = (ui.wsFilter !== "all" ? ui.wsFilter : (ui.strataDraft.slug || (workspaces[0] ? workspaces[0].slug : "")));
+        if (!targetSlug) { h.toast("Join or create a workspace first"); return; }
+        ui.strataUploading = true;
+        rerenderBodyOnly();
+        Promise.all(pickedFiles.map(function (file) {
+          if (file.size > 10 * 1024 * 1024) {
+            h.toast(file.name + " exceeds 10 MB limit");
+            return Promise.resolve(null);
+          }
+          var fd = new FormData();
+          fd.append("file", file, file.name || "file");
+          return h.apiFetch("POST", "/api/workspaces/" + encodeURIComponent(targetSlug) + "/files", fd)
+            .then(function (j) {
+              var f = j && j.file;
+              return f ? Object.assign({}, f, { source: "workspace_file" }) : null;
+            })
+            .catch(function (err) { h.errToast(err); return null; });
+        })).then(function (results) {
+          ui.strataUploading = false;
+          var added = results.filter(Boolean);
+          if (added.length) {
+            ui.uploadedFiles = added.concat(ui.uploadedFiles);
+            h.toast("Uploaded " + added.length + (added.length === 1 ? " file" : " files") + " to s/" + targetSlug);
+            if (typeof (ui.ctx && ui.ctx.onRefresh) === "function") ui.ctx.onRefresh();
+          }
+          rerenderBodyOnly();
+        });
+        return;
+      }
       if (t.getAttribute("data-fv-select") === "twins-ws") {
         var nextWs = String(t.value || "").toLowerCase();
         ui.activeTwinsSlug = nextWs;

@@ -412,10 +412,10 @@ function renderPlutusPageHtml(manifest, inviteToken) {
   <meta property="og:description" content="Kalshi earnings fund your core equities. Isolated *.a30.run sandboxes with 0600 BYOK vaults, proportional micro-live risk caps, and 1-click kill switch.">
   <meta property="og:image" content="https://www.openaw.org/og.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/copilot.css?v=20261212a">
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261207a">
-  <script defer src="/constellation-bar.js?v=20261205a"></script>
-  <script defer src="/openaw-themes.js?v=20261207a"></script>
+  <link rel="stylesheet" href="/copilot.css?v=734bb069">
+  <link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+  <script defer src="/constellation-bar.js?v=7a11711c"></script>
+  <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
   <script defer src="/api/plutus/client.js"></script>
   <style>
     .pl-form-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}

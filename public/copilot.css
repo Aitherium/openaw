@@ -512,3 +512,9 @@ html, body { overflow-x: clip; max-width: 100%; }
   .cp-hero-ctas, .cp-nav { flex-wrap: wrap; }
   pre, code, .cp-cmd { max-width: 100%; overflow-x: auto; word-break: break-word; }
 }
+
+/* WCAG 2 AA: underline inline prose links so links are distinguishable without relying on color alone */
+p a:not(.cp-btn), li a:not(.cp-btn), td a:not(.cp-btn), .cp-foot a:not(.cp-btn) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -24,16 +24,30 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
 
-      - name: Verify public hygiene & license headers
+      - name: Install runtime dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify public hygiene, syntax & license headers
         run: |
           set -euo pipefail
           test ! -e wrangler.toml
           test ! -e .dev.vars
+          test ! -e .env.enterprise
           test -f LICENSE
+          test -f README.md
+          test -f SECURITY.md
+          test -f CONTRIBUTING.md
           test -f wrangler.example.toml
+          test -f Dockerfile.enterprise
+          test -f docker-compose.enterprise.yml
+          test -f Caddyfile.enterprise
+          test -f .env.enterprise.example
           grep -q "SPDX-License-Identifier: Apache-2.0" public/constellation-bar.js
           python3 -c "import sqlite3; print('sqlite3', sqlite3.sqlite_version)"
+          python3 -m py_compile scripts/sync-catalog.py tools/build-og-assets.py
+          bash -n scripts/deploy-preview.sh
 
       - name: Run real-SQLite D1 test suite
         run: npm test

@@ -32,6 +32,7 @@ const PUBLIC_DIR = path.resolve(__dirname, "..", "public");
 export const WS_MAGIC_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_WS_FRAME_BYTES = 1024 * 1024; // 1 MiB
 const MAX_BLOB_BYTES = 25 * 1024 * 1024; // 25 MiB
+const MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024; // 10 MiB
 const BLOB_ID_RE = /^blob_[a-f0-9]{16,40}$/;
 
 const CORE_SCHEMA_SQL = `
@@ -726,9 +727,29 @@ function rejectUpgrade(socket, statusCode, reason) {
   } catch {}
 }
 
+function isSelfHostSiteAdmin(user, env) {
+  if (!user || user.banned_at || !user.login) return false;
+  const configured = env && env.SITE_ADMIN_LOGINS != null ? String(env.SITE_ADMIN_LOGINS).trim() : "";
+  if (!configured) return false;
+  const login = String(user.login).toLowerCase();
+  return configured
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(login);
+}
+
+function resolveForwardedProto(headers, fallback = "http") {
+  const raw = String((headers && headers["x-forwarded-proto"]) || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  return raw === "https" || raw === "http" ? raw : fallback;
+}
+
 // --- Local Blob Attachment Handler (/api/enterprise/blobs) ---
 
-async function handleEnterpriseBlobsRequest(nodeReq, nodeRes, parsed, db, blobsDir) {
+async function handleEnterpriseBlobsRequest(nodeReq, nodeRes, parsed, db, blobsDir, env = {}) {
   const method = (nodeReq.method || "GET").toUpperCase();
   const user = await resolveSelfHostUser(nodeReq.headers, db);
   if (!user) {
@@ -747,14 +768,23 @@ async function handleEnterpriseBlobsRequest(nodeReq, nodeRes, parsed, db, blobsD
 
   const pathname = parsed.pathname.replace(/\/+$/, "");
 
-  // GET /api/enterprise/blobs — list uploaded blobs
+  // GET /api/enterprise/blobs — list uploaded blobs (scoped to caller unless site admin)
   if (pathname === "/api/enterprise/blobs" && (method === "GET" || method === "HEAD")) {
-    const res = await db
-      .prepare(
-        `SELECT id, filename, content_type, byte_size, sha256, uploader_id, created_at
-         FROM enterprise_blobs ORDER BY created_at DESC LIMIT 100`
-      )
-      .all();
+    const isAdmin = isSelfHostSiteAdmin(user, env);
+    const res = isAdmin
+      ? await db
+          .prepare(
+            `SELECT id, filename, content_type, byte_size, sha256, uploader_id, created_at
+             FROM enterprise_blobs ORDER BY created_at DESC LIMIT 100`
+          )
+          .all()
+      : await db
+          .prepare(
+            `SELECT id, filename, content_type, byte_size, sha256, uploader_id, created_at
+             FROM enterprise_blobs WHERE uploader_id = ? ORDER BY created_at DESC LIMIT 100`
+          )
+          .bind(user.id)
+          .all();
     const blobs = (res.results || []).map((row) => ({
       ...row,
       url: `/api/enterprise/blobs/${row.id}`,
@@ -877,7 +907,13 @@ async function handleEnterpriseBlobsRequest(nodeReq, nodeRes, parsed, db, blobsD
   // GET / HEAD / DELETE /api/enterprise/blobs/:blobId
   const blobMatch = /^\/api\/enterprise\/blobs\/([^/]+)$/.exec(pathname);
   if (blobMatch) {
-    const blobId = decodeURIComponent(blobMatch[1]);
+    let blobId;
+    try {
+      blobId = decodeURIComponent(blobMatch[1]);
+    } catch {
+      writeJsonResponse(nodeRes, 400, { error: { code: "invalid", message: "Invalid blob ID encoding" } });
+      return;
+    }
     if (!BLOB_ID_RE.test(blobId)) {
       writeJsonResponse(nodeRes, 400, { error: { code: "invalid", message: "Invalid blob ID" } });
       return;
@@ -894,6 +930,27 @@ async function handleEnterpriseBlobsRequest(nodeReq, nodeRes, parsed, db, blobsD
     }
 
     if (method === "GET" || method === "HEAD") {
+      const canRead =
+        row.uploader_id === user.id ||
+        isSelfHostSiteAdmin(user, env) ||
+        Boolean(
+          row.uploader_id &&
+            (await db
+              .prepare(
+                `SELECT 1 AS ok
+                 FROM memberships m1
+                 JOIN memberships m2 ON m1.project_id = m2.project_id
+                 WHERE m1.user_id = ? AND m2.user_id = ?
+                   AND m1.banned_at IS NULL AND m2.banned_at IS NULL
+                 LIMIT 1`
+              )
+              .bind(user.id, row.uploader_id)
+              .first())
+        );
+      if (!canRead) {
+        writeJsonResponse(nodeRes, 404, { error: { code: "not_found", message: "Blob not found" } });
+        return;
+      }
       const bytes = readFileSync(targetPath);
       const safeName = sanitizeFilename(row.filename);
       nodeRes.writeHead(200, {
@@ -912,6 +969,12 @@ async function handleEnterpriseBlobsRequest(nodeReq, nodeRes, parsed, db, blobsD
       if (user.viaToken && !user.scopes.includes("write")) {
         writeJsonResponse(nodeRes, 403, {
           error: { code: "insufficient_scope", message: "Write scope required to delete blobs" },
+        });
+        return;
+      }
+      if (row.uploader_id !== user.id && !isSelfHostSiteAdmin(user, env)) {
+        writeJsonResponse(nodeRes, 403, {
+          error: { code: "forbidden", message: "Only the uploader or a site administrator can delete this blob" },
         });
         return;
       }
@@ -962,16 +1025,37 @@ export async function startSelfHostServer(opts = {}) {
     OPENAW_PRIVATE_INSTANCE: privateInstance ? "1" : "0",
     OPENAW_ORG_NAME: orgName,
     NOINDEX: privateInstance ? "1" : String(process.env.NOINDEX || "0"),
+    SITE_ADMIN_LOGINS: opts.siteAdminLogins ?? process.env.SITE_ADMIN_LOGINS ?? "",
     ZEROAUTHY_OIDC_ISSUER: opts.zeroAuthyIssuer ?? process.env.ZEROAUTHY_OIDC_ISSUER ?? "",
     ZEROAUTHY_OIDC_CLIENT_ID: process.env.ZEROAUTHY_OIDC_CLIENT_ID || "openaw",
     ZEROAUTHY_OIDC_CLIENT_SECRET: process.env.ZEROAUTHY_OIDC_CLIENT_SECRET || "",
+    AITHERIUM_OIDC_CLIENT_SECRET: process.env.AITHERIUM_OIDC_CLIENT_SECRET || "",
     SESSION_SECRET: process.env.SESSION_SECRET || "",
     GTM_WEBHOOK_SEAL_KEY: process.env.GTM_WEBHOOK_SEAL_KEY || "",
     CRM_WEBHOOK_SEAL_KEY: process.env.CRM_WEBHOOK_SEAL_KEY || "",
     SALESCOMPEL_URL: opts.salescompelUrl ?? process.env.SALESCOMPEL_URL ?? "",
     SIGNXLINE_URL: opts.signxlineUrl ?? process.env.SIGNXLINE_URL ?? "",
     GIDORA_URL: opts.gidoraUrl ?? process.env.GIDORA_URL ?? "",
+    SIGNX_WEBHOOK_SECRET: opts.signxWebhookSecret ?? process.env.SIGNX_WEBHOOK_SECRET ?? "",
+    GIDORA_WEBHOOK_SECRET: opts.gidoraWebhookSecret ?? process.env.GIDORA_WEBHOOK_SECRET ?? "",
+    GITHUB_CLIENT_ID: process.env.GITHUB_CLIENT_ID || "",
+    GITHUB_CLIENT_SECRET: process.env.GITHUB_CLIENT_SECRET || "",
     GITHUB_WEBHOOK_SECRET: opts.githubWebhookSecret ?? process.env.GITHUB_WEBHOOK_SECRET ?? "",
+    MIN_GITHUB_ACCOUNT_DAYS: process.env.MIN_GITHUB_ACCOUNT_DAYS || "7",
+    TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY || "",
+    TURNSTILE_SECRET: process.env.TURNSTILE_SECRET || "",
+    EXA_API_KEY: opts.exaApiKey ?? process.env.EXA_API_KEY ?? "",
+    EXA_BYOK_MASTER_KEY: process.env.EXA_BYOK_MASTER_KEY || "",
+    AITHER_MODEL_LANE: opts.aitherModelLane ?? process.env.AITHER_MODEL_LANE ?? "aitherzeal-35b",
+    AITHER_NEXUS_URL: opts.aitherNexusUrl ?? process.env.AITHER_NEXUS_URL ?? "",
+    AITHER_AUTO_ONTOLOGY_URL: opts.aitherAutoOntologyUrl ?? process.env.AITHER_AUTO_ONTOLOGY_URL ?? "",
+    A30_SH_ORIGIN: process.env.A30_SH_ORIGIN || "",
+    API_ORIGIN: process.env.API_ORIGIN || "",
+    GATEWAY_ORIGIN: process.env.GATEWAY_ORIGIN || "",
+    WEIGHTS_ORIGIN: process.env.WEIGHTS_ORIGIN || "",
+    HEADSCALE_API_URL: process.env.HEADSCALE_API_URL || "",
+    AITHER_BROWSER_EDGE_URL: process.env.AITHER_BROWSER_EDGE_URL || "",
+    PLUTUS_TENANT_ROUTER_ORIGIN: process.env.PLUTUS_TENANT_ROUTER_ORIGIN || "",
     GENESIS_URL: opts.genesisUrl ?? process.env.GENESIS_URL ?? "",
     GENESIS_INTERNAL_TOKEN: opts.genesisInternalToken ?? process.env.GENESIS_INTERNAL_TOKEN ?? "",
     ...(opts.extraEnv && typeof opts.extraEnv === "object" ? opts.extraEnv : {}),
@@ -987,7 +1071,8 @@ export async function startSelfHostServer(opts = {}) {
   const server = http.createServer(async (nodeReq, nodeRes) => {
     try {
       const reqHost = nodeReq.headers.host || `127.0.0.1:${port}`;
-      const fullUrl = `http://${reqHost}${nodeReq.url || "/"}`;
+      const reqProto = resolveForwardedProto(nodeReq.headers, "http");
+      const fullUrl = `${reqProto}://${reqHost}${nodeReq.url || "/"}`;
       const parsed = new URL(fullUrl);
 
       if (parsed.pathname === "/healthz" && (nodeReq.method === "GET" || nodeReq.method === "HEAD")) {
@@ -1011,13 +1096,23 @@ export async function startSelfHostServer(opts = {}) {
       }
 
       if (parsed.pathname === "/api/enterprise/blobs" || parsed.pathname.startsWith("/api/enterprise/blobs/")) {
-        await handleEnterpriseBlobsRequest(nodeReq, nodeRes, parsed, db, blobsDir);
+        await handleEnterpriseBlobsRequest(nodeReq, nodeRes, parsed, db, blobsDir, env);
         return;
       }
 
       const chunks = [];
       if (nodeReq.method !== "GET" && nodeReq.method !== "HEAD") {
-        for await (const chunk of nodeReq) chunks.push(chunk);
+        let totalBytes = 0;
+        for await (const chunk of nodeReq) {
+          totalBytes += chunk.length;
+          if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+            writeJsonResponse(nodeRes, 413, {
+              error: { code: "too_large", message: `Request body exceeds ${MAX_REQUEST_BODY_BYTES} byte limit` },
+            });
+            return;
+          }
+          chunks.push(chunk);
+        }
       }
       const headers = new Headers();
       for (const [k, v] of Object.entries(nodeReq.headers)) {
@@ -1032,18 +1127,52 @@ export async function startSelfHostServer(opts = {}) {
       const webRes = await worker.fetch(webReq, env, ctx);
       const outHeaders = {};
       webRes.headers.forEach((v, k) => {
-        outHeaders[k] = v;
+        if (k.toLowerCase() !== "set-cookie") outHeaders[k] = v;
       });
+      const setCookies = typeof webRes.headers.getSetCookie === "function"
+        ? webRes.headers.getSetCookie()
+        : (webRes.headers.get("set-cookie") ? [webRes.headers.get("set-cookie")] : []);
+      if (setCookies.length === 1) {
+        outHeaders["set-cookie"] = setCookies[0];
+      } else if (setCookies.length > 1) {
+        outHeaders["set-cookie"] = setCookies;
+      }
+
       nodeRes.writeHead(webRes.status, outHeaders);
       if (nodeReq.method === "HEAD" || !webRes.body) {
         nodeRes.end();
       } else {
-        const ab = await webRes.arrayBuffer();
-        nodeRes.end(Buffer.from(ab));
+        const resCt = String(webRes.headers.get("content-type") || "").toLowerCase();
+        if (resCt.includes("text/event-stream")) {
+          if (typeof nodeRes.flushHeaders === "function") nodeRes.flushHeaders();
+          const reader = webRes.body.getReader();
+          const onAbort = () => {
+            reader.cancel().catch(() => {});
+          };
+          nodeReq.on("close", onAbort);
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (nodeRes.destroyed || nodeRes.writableEnded) break;
+              nodeRes.write(Buffer.from(value));
+            }
+          } finally {
+            nodeReq.off("close", onAbort);
+            if (!nodeRes.writableEnded) nodeRes.end();
+          }
+        } else {
+          const ab = await webRes.arrayBuffer();
+          nodeRes.end(Buffer.from(ab));
+        }
       }
     } catch (err) {
-      nodeRes.writeHead(500, { "content-type": "application/json" });
-      nodeRes.end(JSON.stringify({ ok: false, error: "internal_error", message: String((err && err.message) || err) }));
+      if (!nodeRes.headersSent) {
+        nodeRes.writeHead(500, { "content-type": "application/json" });
+        nodeRes.end(JSON.stringify({ ok: false, error: "internal_error", message: String((err && err.message) || err) }));
+      } else if (!nodeRes.writableEnded) {
+        nodeRes.end();
+      }
     }
   });
 
@@ -1051,7 +1180,8 @@ export async function startSelfHostServer(opts = {}) {
   server.on("upgrade", async (nodeReq, socket, head) => {
     try {
       const reqHost = nodeReq.headers.host || `127.0.0.1:${port}`;
-      const parsed = new URL(`http://${reqHost}${nodeReq.url || "/"}`);
+      const reqProto = resolveForwardedProto(nodeReq.headers, "http");
+      const parsed = new URL(`${reqProto}://${reqHost}${nodeReq.url || "/"}`);
       const match = /^\/ws\/channels\/([^/]+)\/?$/.exec(parsed.pathname);
       if (!match) {
         rejectUpgrade(socket, 404, "Not Found");
@@ -1078,7 +1208,13 @@ export async function startSelfHostServer(opts = {}) {
         }
       }
 
-      const channelId = decodeURIComponent(match[1]);
+      let channelId;
+      try {
+        channelId = decodeURIComponent(match[1]);
+      } catch {
+        rejectUpgrade(socket, 400, "Bad Request");
+        return;
+      }
       const channel = await db
         .prepare(`SELECT id, project_id FROM channels WHERE id = ?`)
         .bind(channelId)
@@ -1239,10 +1375,23 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         process.exit(1);
       });
   } else {
-    startSelfHostServer().then(({ port, env }) => {
+    startSelfHostServer().then((instance) => {
+      const { port, env } = instance;
       console.log(
         `[openAW Enterprise] listening on :${port} (org="${env.OPENAW_ORG_NAME}", private=${env.OPENAW_PRIVATE_INSTANCE}, origin=${env.APP_ORIGIN})`
       );
+      let shuttingDown = false;
+      const shutdown = (sig) => {
+        if (shuttingDown) return;
+        shuttingDown = true;
+        console.log(`[openAW Enterprise] received ${sig}, closing SQLite WAL and connections...`);
+        instance.close().then(
+          () => process.exit(0),
+          () => process.exit(1)
+        );
+      };
+      process.on("SIGTERM", () => shutdown("SIGTERM"));
+      process.on("SIGINT", () => shutdown("SIGINT"));
     });
   }
 }

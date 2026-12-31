@@ -795,7 +795,7 @@ test('9. App-Gating for Mesh & Beam (mesh-beam), Terminals (awsh), and AitherOS 
   assert.match(appJs, /space-os-pill/)
   assert.match(appJs, /OS_FOLDED_MAP/)
   assert.match(osJs, /\/api\/store\/installed/)
-  assert.match(osJs, /https:\/\/aitherium\.com\/os\/\?/)
+  assert.match(osJs, /https:\/\/uprize\.aitherium\.com\/\?/)
 })
 
 test('10. In-Browser Remote Desktop & PTY: remote_url SSRF validation, migration, HMAC ticket mint/verify, RBAC 403/revoke, CSP & MCP', async () => {

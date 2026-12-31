@@ -1,0 +1,47 @@
+# =============================================================================
+# Gitleaks Configuration — Aitherium/openaw (Public Self-Hosted Repository)
+# =============================================================================
+# Extends the default gitleaks ruleset with Aitherium/openAW token rules and
+# tightly scoped allowlists for synthetic unit-test fixtures and placeholders.
+# =============================================================================
+
+title = "Aitherium/openaw Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+  id = "aither-api-key"
+  description = "AitherOS live API key (aither_sk_live_*)"
+  regex = '''aither_sk_live_[A-Za-z0-9_\-]{16,}'''
+  tags = ["aither", "api-key"]
+
+[[rules]]
+  id = "aither-scim-token"
+  description = "AitherOS SCIM bearer token (aither_scim_*)"
+  regex = '''aither_scim_[A-Za-z0-9_\-]{16,}'''
+  tags = ["aither", "scim"]
+
+[[rules]]
+  id = "openaw-pat-token"
+  description = "openAW Personal Access Token (oaw_pat_*)"
+  regex = '''oaw_pat_[A-Za-z0-9_\-]{20,}'''
+  tags = ["openaw", "pat"]
+  [rules.allowlist]
+    paths = ['''(^|/)test/''', '''(^|/)docs/''', '''(^|/)README\.md$''']
+    regexes = ['''oaw_pat_your_token_here''', '''oaw_pat_enterprise_''']
+
+[allowlist]
+  description = "Allowlist synthetic test fixtures, non-secret identifiers, and scrubbed placeholders"
+  paths = [
+    '''(^|/)test/.*\.test\.mjs$''',
+    '''(^|/)\.env\.enterprise\.example$''',
+    '''(^|/)wrangler\.example\.toml$''',
+    '''(^|/)docs/''',
+  ]
+  regexes = [
+    '''servidora_w1_it''',
+    '''REPLACE_WITH_''',
+    '''YOUR_[A-Z0-9_]+''',
+    '''00000000-0000-0000-0000-000000000000''',
+  ]

@@ -579,9 +579,10 @@ export function handlePluginsPage(req, env, url) {
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>openAW Plugins, Connectors &amp; awbeam Machine Bridge</title>
+<link rel="canonical" href="${origin}/plugins"/>
 <meta name="description" content="Connect GitHub, Discord, Google, MCP servers, awpack toolpacks, and your own PC via awbeam inside openAW Workspaces."/>
 <style>
-  :root{--bg:#07080B;--surface:#0C0E13;--surface2:#11151E;--line:#1E2532;--text:#E2E8F0;--muted:#94A3B8;--cyan:#22D3EE;--emerald:#10B981;--amber:#F59E0B}
+  :root{--bg:#07080B;--surface:#0C0E13;--surface2:#11151E;--line:#1E2532;--text:#E2E8F0;--muted:#94A3B8;--cyan:#38BDF8;--emerald:#10B981;--amber:#F59E0B}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.5}
   .wrap{max-width:1180px;margin:0 auto;padding:24px 20px 64px}
@@ -590,7 +591,7 @@ export function handlePluginsPage(req, env, url) {
   .sub{margin:6px 0 0;color:var(--muted);font-size:13.5px;max-width:740px}
   .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 18px}
   .tab{background:var(--surface);border:1px solid var(--line);color:var(--muted);padding:7px 14px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer}
-  .tab.active{border-color:rgba(34,211,238,.55);color:var(--cyan);background:rgba(34,211,238,.08)}
+  .tab.active{border-color:rgba(56, 189, 248,.55);color:var(--cyan);background:rgba(56, 189, 248,.08)}
   .search{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
@@ -598,12 +599,12 @@ export function handlePluginsPage(req, env, url) {
   .badge{font-family:'JetBrains Mono',monospace;font-size:11px;padding:2px 7px;border-radius:5px;border:1px solid var(--line);color:var(--muted);background:var(--surface2)}
   .badge.live{border-color:rgba(16,185,129,.45);color:var(--emerald)}
   .badge.personal{border-color:rgba(245,158,11,.45);color:var(--amber)}
-  .badge.apache{border-color:rgba(34,211,238,.45);color:var(--cyan)}
+  .badge.apache{border-color:rgba(56, 189, 248,.45);color:var(--cyan)}
   .card h3{margin:0;font-size:15px}
   .card p{margin:0;font-size:12.5px;color:var(--muted)}
   code{font-family:'JetBrains Mono',monospace;font-size:11.5px;background:var(--surface2);padding:3px 6px;border-radius:5px;border:1px solid var(--line);word-break:break-all}
   .btn{display:inline-flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--line);color:var(--text);text-decoration:none;padding:6px 11px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer}
-  .btn.primary{border-color:rgba(34,211,238,.55);color:var(--cyan)}
+  .btn.primary{border-color:rgba(56, 189, 248,.55);color:var(--cyan)}
   .panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:20px}
 </style>
 </head><body>

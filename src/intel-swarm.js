@@ -4,6 +4,7 @@
 
 import { edgeBase, callEdge } from "./workspace-browser.js";
 import { mintAwbeamSessionTicket } from "./workspace-mesh.js";
+import { callA30Search, isA30SearchEnabled } from "./a30-search-client.js";
 
 const PLACE_RE = /\b(cuba|havana|taiwan|ukraine|kyiv|russia|moscow|china|beijing|iran|tehran|israel|gaza|red sea|hormuz|strait of hormuz|yemen|venezuela|caracas|north korea|pyongyang|south korea|seoul|japan|tokyo|india|pakistan|syria|lebanon|sudan|panama|europe|nato|mexico|canada|arctic|greenland|black sea|south china sea|persian gulf|caribbean|middle east|africa|asia|pentagon|washington)\b/i;
 
@@ -118,7 +119,7 @@ function cleanSnippetMarkdown(raw, maxLen = 360) {
 }
 
 const LANE_META = Object.freeze({
-  aithersearch: { label: "AitherSearch", target: "Live Web + News Index" },
+  aithersearch: { label: "a30.sh + AitherSearch", target: "12-Specialist Live Web + News Index" },
   microsec: { label: "MicroSec STIX 2.1", target: "threat.a30.services · IOC & Advisories" },
   shadowbroker: { label: "ShadowBroker OSINT", target: "aithernet.aitherium.com · Geo / ADS-B / AIS" },
   neurons: { label: "Neurons / Nexus RAG", target: "Sovereign Vector Memory" },
@@ -307,6 +308,9 @@ export async function handleIntelSwarmRoute(req, env, ctx, url, deps = {}) {
     errorResponse,
     requireComputeAuth,
     runSovereignFleetChat,
+    resolveDynamicTemplate,
+    resolveSovereignModelWithLora,
+    renderTemplateSystemPrompt,
     fetchImpl = fetch,
     callEdgeImpl = callEdge,
   } = deps;
@@ -373,11 +377,44 @@ export async function handleIntelSwarmRoute(req, env, ctx, url, deps = {}) {
     };
 
     const runAitherSearch = async () => {
+      const cleanQ = q.replace(/\bGTM\b/gi, "go-to-market");
+      if (isA30SearchEnabled(env)) {
+        try {
+          const a30 = await callA30Search(env, {
+            query: cleanQ,
+            endpoint: "/api/search",
+            mode: "deep",
+            synthesize: false,
+            maxResults: 8,
+            timeoutMs: 7000,
+            fetchImpl,
+          });
+          if (a30 && a30.results && a30.results.length) {
+            const hits = a30.results.slice(0, 6).map((r) => ({
+              title: String(r.title || r.url || "a30.sh").slice(0, 160),
+              url: String(r.url || ""),
+              snippet: cleanSnippetMarkdown(r.snippet || "", 340),
+              provider: r.specialist ? `a30.sh:${r.specialist}` : "a30.sh",
+            }));
+            const domains = [...new Set(hits.map((h) => { try { return new URL(h.url).hostname.replace(/^www\./, ""); } catch { return ""; } }).filter(Boolean))].slice(0, 3);
+            const specs = Array.isArray(a30.specialists_dispatched) && a30.specialists_dispatched.length
+              ? ` via ${a30.specialists_dispatched.slice(0, 3).join(", ")}`
+              : "";
+            await finishLane(
+              "aithersearch",
+              "done",
+              hits.length,
+              `a30.sh · ${hits.length} live sources${specs}${domains.length ? ` (${domains.join(", ")})` : ""}`
+            );
+            return hits;
+          }
+        } catch {}
+      }
       try {
         const res = await fetchImpl(`${asBase}/api/search/query`, {
           method: "POST",
           headers: { ...ua, "content-type": "application/json" },
-          body: JSON.stringify({ query: q.replace(/\bGTM\b/gi, "go-to-market"), max_results: 6, synthesize: false }),
+          body: JSON.stringify({ query: cleanQ, max_results: 6, synthesize: false }),
           signal: AbortSignal.timeout(7000),
         });
         const d = res.ok ? await res.json().catch(() => null) : null;
@@ -548,7 +585,28 @@ export async function handleIntelSwarmRoute(req, env, ctx, url, deps = {}) {
       .slice(0, 12)
       .map((s) => `[${s.index}] (${s.provider}) ${s.title} — ${s.url}\n${s.snippet}`)
       .join("\n\n");
-    const sysPrompt = buildSwarmSystemPrompt(plan.lanes);
+    const reqTemplate = String((body && (body.template_id || body.template)) || "auto").trim();
+    const reqLora = String((body && body.lora) || "auto").trim();
+    const reqModel = String((body && body.model) || "aither-auto").trim();
+    const activeTemplate = typeof resolveDynamicTemplate === "function"
+      ? await resolveDynamicTemplate(env && env.DB, {
+          requestedTemplate: reqTemplate,
+          query: q,
+          mode: "swarm",
+          specialistIds: plan.lanes,
+        }).catch(() => null)
+      : null;
+    const routed = activeTemplate && typeof resolveSovereignModelWithLora === "function"
+      ? resolveSovereignModelWithLora({
+          template: activeTemplate,
+          requestedModel: reqModel,
+          requestedLora: reqLora,
+          env,
+        })
+      : { model: (env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b", lora: "", base_model: (env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b" };
+    const sysPrompt = activeTemplate && typeof renderTemplateSystemPrompt === "function"
+      ? renderTemplateSystemPrompt(activeTemplate, { activeNames: plan.lanes.join(", "), mode: "swarm" })
+      : buildSwarmSystemPrompt(plan.lanes);
     const userPrompt = `Question: ${q}\n\nLive Sovereign Swarm Intelligence:\n${ctxText || "(No external hits — answer directly with clear analytical depth.)"}`;
 
     const synthStart = Date.now();
@@ -556,7 +614,7 @@ export async function handleIntelSwarmRoute(req, env, ctx, url, deps = {}) {
     await emit({
       type: "synthesis_start",
       tier: "tier1:sovereign",
-      model: (env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b",
+      model: routed.model,
       target: "Sovereign GPU Fleet (RTX 5090 / DGX Spark · local)",
       source_count: sources.length,
     });
@@ -581,16 +639,22 @@ export async function handleIntelSwarmRoute(req, env, ctx, url, deps = {}) {
       }
     } else {
       if (typeof runSovereignFleetChat === "function") {
+        const thinkOn = Boolean(activeTemplate && activeTemplate.enable_thinking);
+        const thinkBudget = thinkOn ? Math.min(1024, Number((activeTemplate && activeTemplate.reasoning_budget) || 512)) : 0;
         const sov = await runSovereignFleetChat(env, sysPrompt, userPrompt, {
-          maxTokens: 1300,
-          temperature: 0.3,
+          maxTokens: ((activeTemplate && activeTemplate.max_tokens) || 1300) + thinkBudget,
+          temperature: typeof (activeTemplate && activeTemplate.temperature) === "number" ? activeTemplate.temperature : 0.3,
           timeoutMs: 26000,
-          enableThinking: false,
+          enableThinking: thinkOn,
+          reasoningBudget: thinkBudget,
+          model: routed.model,
+          lora: routed.lora || undefined,
+          templateId: activeTemplate ? activeTemplate.id : undefined,
         });
         if (sov && (sov.answer || sov.text)) {
           synth = {
             answer: String(sov.answer || sov.text).replace(/<think>[\s\S]*?<\/think>/gi, "").trim(),
-            engine: sov.engine || "sovereign:aitherzeal-35b",
+            engine: sov.engine || `sovereign:${routed.model}`,
             tier: "tier1:sovereign",
           };
         }
@@ -621,6 +685,7 @@ export async function handleIntelSwarmRoute(req, env, ctx, url, deps = {}) {
       answer,
       engine,
       tier,
+      ...(activeTemplate ? { template_id: activeTemplate.id, template_name: activeTemplate.name, lora_adapter: routed.lora, base_model: routed.base_model } : {}),
       elapsed_ms: Date.now() - started,
       ttft_ms: ttftMs,
     };

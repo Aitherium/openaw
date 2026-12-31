@@ -424,23 +424,23 @@ export function evaluateConditions(conditions, entity) {
   return true;
 }
 
-function canLead({ user, membership, project, can, isSiteAdmin }) {
+function canLead({ user, membership, project, can, isSiteAdmin, env }) {
   if (!user) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
   if (membership && (membership.role === "owner" || membership.role === "lead")) return true;
-  if (typeof can === "function" && can("lead", { user, membership, project })) return true;
+  if (typeof can === "function" && can("lead", { user, membership, project, env })) return true;
   return false;
 }
 
-function canContribute({ user, membership, project, can, isSiteAdmin }) {
-  if (canLead({ user, membership, project, can, isSiteAdmin })) return true;
+function canContribute({ user, membership, project, can, isSiteAdmin, env }) {
+  if (canLead({ user, membership, project, can, isSiteAdmin, env })) return true;
   if (membership && (membership.role === "contributor" || membership.role === "maintainer")) return true;
   if (typeof can === "function" && can("write", { user, membership, project })) return true;
   return false;
 }
 
-function canMemberRead({ user, membership, project, can, isSiteAdmin }) {
-  if (canContribute({ user, membership, project, can, isSiteAdmin })) return true;
+function canMemberRead({ user, membership, project, can, isSiteAdmin, env }) {
+  if (canContribute({ user, membership, project, can, isSiteAdmin, env })) return true;
   if (membership && !membership.banned_at) return true;
   if (project && project.visibility === "public" && user) return true;
   return false;
@@ -1003,13 +1003,13 @@ export function createGtmRoutes(deps) {
       fail(404, "not_found", "Project not found");
     }
     if (!user) fail(401, "sign_in_required", "Sign in or send Authorization: Bearer oaw_pat_... to access Headless GTM");
-    if (level === "read" && !canMemberRead({ user, membership, project, can, isSiteAdmin })) {
+    if (level === "read" && !canMemberRead({ user, membership, project, can, isSiteAdmin, env })) {
       denyFn("Join this Space to read GTM infrastructure");
     }
-    if (level === "write" && !canContribute({ user, membership, project, can, isSiteAdmin })) {
+    if (level === "write" && !canContribute({ user, membership, project, can, isSiteAdmin, env })) {
       denyFn("Only Space contributors, leads, or owners can mutate GTM records");
     }
-    if (level === "lead" && !canLead({ user, membership, project, can, isSiteAdmin })) {
+    if (level === "lead" && !canLead({ user, membership, project, can, isSiteAdmin, env })) {
       denyFn("Only Space leads or owners can manage GTM schemas and workflows");
     }
     await ensureGtmTables(env);

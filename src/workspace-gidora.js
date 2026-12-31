@@ -454,15 +454,15 @@ function formatIssue(row) {
   };
 }
 
-function canLead({ user, membership, project, can, isSiteAdmin }) {
+function canLead({ user, membership, project, can, isSiteAdmin, env }) {
   if (!user || user.banned_at) return false;
-  if (typeof isSiteAdmin === "function" && isSiteAdmin(user)) return true;
-  if (typeof can === "function" && can("lead", { user, membership, project })) return true;
+  if (typeof isSiteAdmin === "function" && isSiteAdmin(user, env)) return true;
+  if (typeof can === "function" && can("lead", { user, membership, project, env })) return true;
   return Boolean(membership && !membership.banned_at && ["owner", "lead"].includes(membership.role));
 }
 
-function canContribute({ user, membership, project, can, isSiteAdmin }) {
-  if (canLead({ user, membership, project, can, isSiteAdmin })) return true;
+function canContribute({ user, membership, project, can, isSiteAdmin, env }) {
+  if (canLead({ user, membership, project, can, isSiteAdmin, env })) return true;
   return Boolean(membership && !membership.banned_at && membership.role === "contributor");
 }
 
@@ -803,7 +803,7 @@ export function createGidoraRoutes(deps) {
     ["GET", /^\/api\/projects\/([\w-]+)\/integrations\/gidora$/, async ({ env, user }, slug) => {
       if (!user) fail(401, "sign_in_required", "Sign in to inspect Gidora integration settings");
       const { project, membership } = await requireRead(env, user, slug);
-      if (!canLead({ user, membership, project, can, isSiteAdmin })) {
+      if (!canLead({ user, membership, project, can, isSiteAdmin, env })) {
         forbid("Only Space leads or owners can view Gidora integration settings");
       }
       await ensureGidoraTables(env);
@@ -819,7 +819,7 @@ export function createGidoraRoutes(deps) {
     ["PUT", /^\/api\/projects\/([\w-]+)\/integrations\/gidora$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "sign_in_required", "Sign in to configure Gidora integration");
       const { project, membership } = await requireRead(env, user, slug);
-      if (!canLead({ user, membership, project, can, isSiteAdmin })) {
+      if (!canLead({ user, membership, project, can, isSiteAdmin, env })) {
         forbid("Only Space leads or owners can configure Gidora integration");
       }
       await ensureGidoraTables(env);
@@ -969,9 +969,14 @@ export function createGidoraRoutes(deps) {
       return await handleWebhookIntake({ req, env, ctx }, slug);
     }],
 
-    // ----- GET /api/projects/:slug/gidora/issues (private-Space ACL enforced) -----
+    // ----- GET /api/projects/:slug/gidora/issues (authenticated member read with private-Space ACL) -----
     ["GET", /^\/api\/projects\/([\w-]+)\/gidora\/issues$/, async ({ env, user, url }, slug) => {
-      const { project } = await requireRead(env, user, slug);
+      if (!user) fail(401, "sign_in_required", "Sign in to view Gidora workspace issues");
+      const { project, membership } = await requireRead(env, user, slug);
+      const siteAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
+      if (!siteAdmin && (!membership || membership.banned_at)) {
+        denyFn("Join this workspace to view Gidora workspace issues");
+      }
       await ensureGidoraTables(env);
 
       const statusRaw = String(url.searchParams.get("status") || "").trim();
@@ -1030,7 +1035,7 @@ export function createGidoraRoutes(deps) {
     ["POST", /^\/api\/projects\/([\w-]+)\/gidora\/issues$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "sign_in_required", "Sign in to create a Gidora issue");
       const { project, membership } = await requireRead(env, user, slug);
-      if (!canContribute({ user, membership, project, can, isSiteAdmin })) {
+      if (!canContribute({ user, membership, project, can, isSiteAdmin, env })) {
         forbid("Only Space contributors, leads, or owners can create Gidora issues");
       }
       await ensureGidoraTables(env);
@@ -1163,7 +1168,7 @@ export function createGidoraRoutes(deps) {
     ["PATCH", /^\/api\/projects\/([\w-]+)\/gidora\/issues\/([\w-]+)$/, async ({ req, env, user }, slug, issueRef) => {
       if (!user) fail(401, "sign_in_required", "Sign in to update a Gidora issue");
       const { project, membership } = await requireRead(env, user, slug);
-      if (!canContribute({ user, membership, project, can, isSiteAdmin })) {
+      if (!canContribute({ user, membership, project, can, isSiteAdmin, env })) {
         forbid("Only Space contributors, leads, or owners can update Gidora issues");
       }
       await ensureGidoraTables(env);
@@ -1310,7 +1315,7 @@ export function createGidoraRoutes(deps) {
     ["POST", /^\/api\/projects\/([\w-]+)\/gidora\/sync$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "sign_in_required", "Sign in to sync Gidora issues");
       const { project, membership } = await requireRead(env, user, slug);
-      if (!canLead({ user, membership, project, can, isSiteAdmin })) {
+      if (!canLead({ user, membership, project, can, isSiteAdmin, env })) {
         forbid("Only Space leads or owners can sync Gidora issues");
       }
       await ensureGidoraTables(env);

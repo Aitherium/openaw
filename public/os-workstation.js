@@ -72,7 +72,7 @@
       ".oaw-btn-danger{background:var(--danger-soft,var(--accent-soft));color:var(--danger,var(--err));border-color:var(--danger,var(--err))}",
       ".oaw-btn-sm{padding:4px 9px;font-size:11.5px}",
       ".oaw-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-family:var(--mono,'JetBrains Mono',monospace);font-size:10.5px;font-weight:650;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}",
-      ".oaw-pill-ok{background:var(--ok-soft,var(--accent-soft));color:var(--ok,var(--accent));border-color:var(--emerald-line,var(--ok))}",
+      ".oaw-pill-ok{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line,var(--accent))}",
       ".oaw-pill-warn{background:var(--gold-soft,var(--accent-soft));color:var(--gold,var(--amber));border-color:var(--gold-line,var(--gold))}",
       ".oaw-pill-bad{background:var(--danger-soft,var(--accent-soft));color:var(--danger,var(--err));border-color:var(--berry-line,var(--danger))}",
       ".oaw-pill-muted{background:var(--surface-2,var(--side));color:var(--muted);border-color:var(--line)}",
@@ -106,21 +106,23 @@
       ".oaw-ansi-magenta{color:var(--accent-2,var(--accent))}",
       ".oaw-ansi-cyan{color:var(--accent)}",
       ".oaw-ansi-white{color:var(--ink)}",
-      /* AitherOS Online Workspace OS Shell (Living Desktop + Folded Workspace Apps) */
-      ".oaw-os{display:flex;flex-direction:column;height:calc(100dvh - 118px);min-height:520px;background:var(--paper,var(--bg));border-top:1px solid var(--line);position:relative}",
-      "body.oaw3-gask-on #main .oaw-os:not(.is-fs){height:calc(100dvh - 186px);min-height:420px}",
+      /* AitherOS Online Workspace OS Shell (Unified awnix Linux 7 + All Workspace Apps) */
+      "body.oaw-os-active .space-crumb,body.oaw-os-active .space-banner,body.oaw-os-active .space-tabs{display:none !important}",
+      "body.oaw-os-active #main{padding-bottom:0 !important;overflow:hidden !important}",
+      "body.oaw-os-active .oaw-os:not(.is-fs){height:calc(100dvh - var(--banner,0px) - var(--aither-cbar-h,0px)) !important;min-height:0 !important;border-top:0 !important}",
+      ".oaw-os{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;background:var(--paper,var(--bg));border-top:1px solid var(--line);position:relative}",
+      "body.oaw3-gask-on:not(.oaw-os-active) #main .oaw-os:not(.is-fs){height:calc(100dvh - 186px);min-height:0}",
       ".oaw-os.is-embedded{height:100% !important;min-height:0 !important;border-top:0}",
-      ".oaw-os.is-narrow .oaw-os-topbar{padding:6px 8px;gap:5px}",
-      ".oaw-os.is-narrow .oaw-os-brand{gap:5px;flex-wrap:wrap;min-width:0;max-width:100%}",
+      ".oaw-os.is-narrow .oaw-os-topbar{padding:5px 8px;gap:5px}",
+      ".oaw-os.is-narrow .oaw-os-brand{gap:5px;flex-wrap:nowrap;min-width:0;max-width:100%}",
       ".oaw-os.is-narrow .oaw-os-brand-lbl,.oaw-os.is-narrow .oaw-os-dot,.oaw-os.is-narrow .oaw-mb-status,.oaw-os.is-narrow .oaw-os-wide-only{display:none !important}",
       ".oaw-os.is-narrow .oaw-mb-seg{max-width:100%;overflow:hidden}",
       ".oaw-os.is-narrow .oaw-mb-seg button{white-space:nowrap;padding:3px 8px;font-size:11px}",
-      ".oaw-os.is-narrow .oaw-os-body{position:relative}",
-      ".oaw-os.is-narrow .oaw-os-rail:not([hidden]){position:absolute;top:0;bottom:0;left:0;width:min(240px,82%);z-index:35;box-shadow:14px 0 36px rgba(0,0,0,.62)}",
       ".oaw-os.is-narrow .oaw-os-stage{min-width:0;flex:1}",
       ".oaw-os.is-fs{position:fixed;inset:0;z-index:9990;height:100dvh;min-height:100dvh;border-top:0}",
-      ".oaw-os-topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 14px;background:var(--sheet,var(--surface));border-bottom:1px solid var(--line);flex:none}",
-      ".oaw-os-brand{display:flex;align-items:center;gap:8px;font-weight:750;font-size:13px;color:var(--ink)}",
+      ".oaw-os-topbar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:4px 8px;background:var(--sheet,var(--surface));border-bottom:1px solid var(--line);flex:none}",
+      ".oaw-os-topbar::-webkit-scrollbar{display:none}",
+      ".oaw-os-brand{display:flex;align-items:center;gap:7px;font-weight:750;font-size:13px;color:var(--ink)}",
       ".oaw-os-dot{width:8px;height:8px;border-radius:999px;background:var(--ok,var(--accent))}",
       ".oaw-os-chans{display:flex;align-items:center;gap:4px;flex-wrap:wrap}",
       ".oaw-os-ch{appearance:none;border:1px solid transparent;background:transparent;color:var(--muted);padding:4px 9px;border-radius:7px;font-size:11.5px;font-weight:600;cursor:pointer}",
@@ -129,14 +131,16 @@
       ".oaw-os-switcher{display:inline-flex;align-items:center;gap:3px;padding:2px;border-radius:999px;background:var(--paper,var(--bg));border:1px solid var(--line)}",
       ".oaw-os-mode{appearance:none;border:0;background:transparent;color:var(--muted);padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:650;cursor:pointer;transition:background .12s,color .12s}",
       ".oaw-os-mode.is-on{background:var(--active,var(--accent-soft));color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}",
-      ".oaw-os-body{flex:1;display:flex;min-height:0;overflow:hidden}",
-      ".oaw-os-rail{width:214px;flex:none;display:flex;flex-direction:column;gap:4px;padding:10px 8px;background:var(--side,var(--sheet));border-right:1px solid var(--line);overflow-y:auto}",
-      "@media(max-width:860px){.oaw-os-body{flex-direction:column}.oaw-os-rail{width:100%;flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--line);padding:6px 8px}}",
-      ".oaw-os-rail-sec{font:700 10.5px var(--mono,'JetBrains Mono',monospace);text-transform:uppercase;letter-spacing:.08em;color:var(--ink-2,var(--muted));padding:10px 8px 4px}",
-      "@media(max-width:860px){.oaw-os-rail-sec{display:none}}",
-      ".oaw-os-appbtn{appearance:none;border:1px solid transparent;background:transparent;color:var(--ink-2,var(--ink));padding:7px 9px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;text-align:left;white-space:nowrap;width:100%;overflow:hidden}",
+      ".oaw-os-body{flex:1;display:flex;min-height:0;overflow:hidden;position:relative}",
+      ".oaw-os-rail-scrim{position:absolute;inset:0;z-index:35;background:rgba(0,0,0,.38);backdrop-filter:blur(1px)}",
+      ".oaw-os-rail{position:absolute;top:0;bottom:0;left:0;width:min(256px,86%);z-index:40;display:flex;flex-direction:column;padding:0;background:var(--side,var(--sheet));border-right:1px solid var(--line);overflow:hidden;box-shadow:14px 0 36px rgba(0,0,0,.52)}",
+      ".oaw-os-rail-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;color:var(--ink)}",
+      ".oaw-os-rail-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:6px 8px 12px;display:flex;flex-direction:column;gap:2px}",
+      ".oaw-os-rail-foot{flex:0 0 auto;padding:8px;border-top:1px solid var(--line);background:var(--side,var(--sheet));display:grid;gap:6px}",
+      ".oaw-os-rail-switch{width:100%;justify-content:center;white-space:normal !important;word-break:break-word;text-align:center;font-size:11.5px;line-height:1.3;padding:7px 8px}",
+      ".oaw-os-rail-sec{font:700 10px var(--mono,'JetBrains Mono',monospace);text-transform:uppercase;letter-spacing:.08em;color:var(--ink-2,var(--muted));padding:9px 8px 3px}",
+      ".oaw-os-appbtn{appearance:none;border:1px solid transparent;background:transparent;color:var(--ink-2,var(--ink));padding:6px 8px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;text-align:left;white-space:nowrap;width:100%;overflow:hidden;flex:none}",
       ".oaw-os-appbtn>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}",
-      "@media(max-width:860px){.oaw-os-appbtn{width:auto;flex:none}}",
       ".oaw-os-appbtn:hover{color:var(--ink);background:var(--hover)}",
       ".oaw-os-appbtn.is-on{background:var(--active,var(--accent-soft));color:var(--ink);border-color:var(--accent)}",
       ".oaw-os-appic{font-family:var(--mono,'JetBrains Mono',monospace);font-size:11px;width:22px;height:22px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:var(--surface-2,var(--sheet));border:1px solid var(--line);color:var(--ink);flex:none}",
@@ -147,8 +151,8 @@
       ".oaw-os-appic.t-info{color:var(--info,var(--accent));border-color:var(--info,var(--accent));background:var(--info-soft,var(--surface-2))}",
       ".oaw-os-appbtn.is-on .oaw-os-appic{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}",
       ".oaw-os-appbadge{margin-left:auto;font:700 10px var(--mono,'JetBrains Mono',monospace);padding:2px 6px;border-radius:999px;background:var(--surface-2,var(--side));color:var(--ink-2,var(--muted));border:1px solid var(--line)}",
-      ".oaw-os-stage{flex:1;min-width:0;min-height:0;overflow:auto;position:relative;background:var(--paper,var(--bg))}",
-      ".oaw-os-frame{width:100%;height:100%;min-height:540px;border:0;display:block;background:var(--paper,var(--bg))}",
+      ".oaw-os-stage{flex:1;min-width:0;min-height:0;overflow:hidden;position:relative;display:flex;flex-direction:column;background:var(--paper,var(--bg))}",
+      ".oaw-os-frame{width:100%;height:100%;flex:1;min-height:0;border:0;display:block;background:var(--paper,var(--bg))}",
       ".oaw-os-extras{padding:0 20px 36px;display:grid;gap:22px;max-width:1280px;margin:0 auto}",
       ".oaw-os-exsec{background:var(--sheet,var(--surface));border:1px solid var(--line);border-radius:14px;padding:18px 20px}",
       ".oaw-os-exhead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}",
@@ -162,35 +166,37 @@
       ".oaw-os-excard-desc{font-size:12.5px;line-height:1.45;color:var(--muted)}",
       /* OS Menubar */
       ".oaw-mb-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:10px;background:var(--paper,var(--bg));border:1px solid var(--line)}",
-      ".oaw-mb-seg button{appearance:none;border:0;background:transparent;color:var(--muted);padding:5px 11px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}",
+      ".oaw-mb-seg button{appearance:none;border:0;background:transparent;color:var(--muted);padding:3px 9px;border-radius:7px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}",
       ".oaw-mb-seg button.is-on{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}",
-      ".oaw-mb-seg button.is-on.is-private{background:var(--ok-soft,var(--accent-soft));color:var(--ok,var(--accent));box-shadow:inset 0 0 0 1px var(--ok,var(--accent))}",
+      ".oaw-mb-seg button.is-on.is-private{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}",
       ".oaw-mb-status{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font:650 11px var(--mono,'JetBrains Mono',monospace);background:var(--surface-2,var(--side));color:var(--ink-2,var(--muted));border:1px solid var(--line);white-space:nowrap}",
       ".oaw-mb-dot{width:7px;height:7px;border-radius:999px;background:var(--muted)}",
       ".oaw-mb-dot.is-ok{background:var(--ok,var(--accent))}",
       ".oaw-mb-dot.is-warn{background:var(--gold,var(--amber))}",
       /* Window Manager */
-      ".oaw-wm{display:flex;flex-direction:column;height:100%;min-height:560px;background:var(--paper,var(--bg))}",
-      ".oaw-wm-area{flex:1;min-height:0;display:grid;gap:8px;padding:8px;grid-auto-rows:minmax(0,1fr);overflow:hidden}",
+      ".oaw-wm{display:flex;flex-direction:column;flex:1;height:100%;min-height:0;overflow:hidden;background:var(--paper,var(--bg))}",
+      ".oaw-wm-area{flex:1;min-height:0;display:grid;gap:5px;padding:4px;grid-auto-rows:minmax(0,1fr);overflow:hidden}",
       ".oaw-wm-area.c1{grid-template-columns:minmax(0,1fr)}",
       ".oaw-wm-area.c2{grid-template-columns:repeat(2,minmax(0,1fr))}",
       ".oaw-wm-area.c3{grid-template-columns:repeat(3,minmax(0,1fr))}",
-      "@media(max-width:980px){.oaw-wm-area.c2,.oaw-wm-area.c3{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(420px,auto);overflow:auto}}",
+      "@media(max-width:980px){.oaw-wm-area.c2,.oaw-wm-area.c3{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(360px,auto);overflow:auto}}",
       ".oaw-wm-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);font-size:13px;text-align:center}",
-      ".oaw-win{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--sheet,var(--surface));border:1px solid var(--line);border-radius:11px;overflow:hidden}",
+      ".oaw-win{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--sheet,var(--surface));border:1px solid var(--line);border-radius:10px;overflow:hidden}",
       ".oaw-win[hidden]{display:none !important}",
       ".oaw-win.is-focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}",
-      ".oaw-win-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 6px 11px;background:var(--surface-2,var(--side));border-bottom:1px solid var(--line);cursor:default;user-select:none}",
-      ".oaw-win-title{display:flex;align-items:center;gap:7px;min-width:0;font-size:12.5px;font-weight:700;color:var(--ink)}",
+      ".oaw-win-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px 4px 10px;background:var(--surface-2,var(--side));border-bottom:1px solid var(--line);cursor:default;user-select:none;flex:none}",
+      ".oaw-win-title{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px;font-weight:700;color:var(--ink)}",
       ".oaw-win-title span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".oaw-win-ctl{display:flex;align-items:center;gap:4px;flex:none}",
-      ".oaw-win-ctl button{appearance:none;width:24px;height:22px;border-radius:6px;border:1px solid var(--line);background:var(--paper,var(--bg));color:var(--muted);font-size:12px;line-height:1;cursor:pointer}",
+      ".oaw-win-ctl button{appearance:none;width:23px;height:21px;border-radius:6px;border:1px solid var(--line);background:var(--paper,var(--bg));color:var(--muted);font-size:12px;line-height:1;cursor:pointer}",
       ".oaw-win-ctl button:hover{color:var(--ink);border-color:var(--accent)}",
       ".oaw-win-ctl button.is-close:hover{color:var(--danger,var(--err));border-color:var(--danger,var(--err))}",
-      ".oaw-win-body{flex:1;min-height:0;overflow:auto;position:relative}",
-      ".oaw-wm-dock{flex:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px 10px;background:var(--sheet,var(--surface));border-top:1px solid var(--line)}",
-      ".oaw-wm-dock-lbl{font:700 10px var(--mono,'JetBrains Mono',monospace);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:4px}",
-      ".oaw-wm-dockbtn{appearance:none;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper,var(--bg));color:var(--ink-2,var(--ink));font-size:11.5px;font-weight:650;cursor:pointer}",
+      ".oaw-win-body{flex:1;min-height:0;overflow:auto;position:relative;display:flex;flex-direction:column}",
+      ".oaw-win-body.is-frame{overflow:hidden}",
+      ".oaw-wm-dock{flex:none;display:flex;align-items:center;gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:4px 8px;background:var(--sheet,var(--surface));border-top:1px solid var(--line)}",
+      ".oaw-wm-dock::-webkit-scrollbar{display:none}",
+      ".oaw-wm-dock-lbl{font:700 10px var(--mono,'JetBrains Mono',monospace);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:4px;white-space:nowrap;flex:none}",
+      ".oaw-wm-dockbtn{appearance:none;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:7px;border:1px solid var(--line);background:var(--paper,var(--bg));color:var(--ink-2,var(--ink));font-size:11.5px;font-weight:650;cursor:pointer;white-space:nowrap;flex:none}",
       ".oaw-wm-dockbtn.is-on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}",
       ".oaw-wm-dockbtn.is-min{opacity:.6;border-style:dashed}",
       /* Shared panel primitives */
@@ -224,7 +230,8 @@
       ".oaw-br-tab-x{opacity:.7;padding:0 2px}",
       ".oaw-br-tab-x:hover{opacity:1;color:var(--danger,var(--err))}",
       ".oaw-br-nav{display:flex;align-items:center;gap:6px;padding:7px 8px;background:var(--sheet,var(--surface));border-bottom:1px solid var(--line)}",
-      ".oaw-br-nav .oaw-in{flex:1;font-family:var(--mono,'JetBrains Mono',monospace)}",
+      ".oaw-br-nav .oaw-in{flex:1;min-width:0;font-family:var(--mono,'JetBrains Mono',monospace)}",
+      "@media(max-width:760px){.oaw-mb-seg[aria-label=\"Window layout\"]{display:none}.oaw-wm{min-height:0;height:100%}.oaw-wm-area{padding:6px}.oaw-os-rail{-webkit-overflow-scrolling:touch;scrollbar-width:none}.oaw-os-rail::-webkit-scrollbar{display:none}.oaw-os-appbtn{min-height:38px}.oaw-br{min-height:320px}.oaw-br-nav{flex-wrap:wrap;gap:6px}.oaw-br-nav .oaw-in{flex:1 1 100%;order:10;min-height:40px;font-size:16px !important}.oaw-br-nav .oaw-btn{min-height:38px}.oaw-wm-dock{padding-bottom:calc(52px + env(safe-area-inset-bottom))}}",
       ".oaw-br-star.is-on{color:var(--gold,var(--amber));border-color:var(--gold-line,var(--gold))}",
       ".oaw-br-bms{display:flex;align-items:center;gap:5px;padding:5px 8px;border-bottom:1px solid var(--line);background:var(--sheet,var(--surface));overflow-x:auto;min-height:32px}",
       ".oaw-br-bm{appearance:none;display:inline-flex;align-items:center;gap:5px;max-width:180px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--paper,var(--bg));color:var(--ink-2,var(--ink));font-size:11px;cursor:pointer;white-space:nowrap}",
@@ -1319,12 +1326,112 @@
 
   // ── 2. Real AitherOS Online Living Desktop (__os__) ─────────────────────────
   var _hostBridgeBound = false;
+  function isTrustedHostOrigin(origin) {
+    if (!origin) return false;
+    return origin === "https://uprize.aitherium.com" ||
+      origin === "https://aitherium.com" ||
+      origin === "https://www.aitherium.com" ||
+      origin === "https://app.aitherium.com" ||
+      /^http:\/\/127\.0\.0\.1(?::\d+)?$/i.test(origin);
+  }
+
+  function normalizeUprizeTier(raw, fallbackMode) {
+    var t = String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (t === "homeos" || t === "home" || t === "personal" || t === "private") return "homeos";
+    if (t === "uprizeos" || t === "uprize") return "uprizeos";
+    if (t === "fairies" || t === "swarm" || t === "cluster") return "fairies";
+    if (t === "aitheros" || t === "company" || t === "work") return "aitheros";
+    if (t === "zen") return "zen";
+    return fallbackMode === "personal" ? "homeos" : "aitheros";
+  }
+  function labelForUprizeTier(tier) {
+    var t = normalizeUprizeTier(tier);
+    if (t === "homeos") return "HomeOS";
+    if (t === "uprizeos") return "UprizeOS";
+    if (t === "fairies") return "FAIRIES";
+    if (t === "zen") return "Zen";
+    return "AitherOS";
+  }
+  function themeForUprizeTier(tier, docEl) {
+    var t = normalizeUprizeTier(tier);
+    var scheme = (docEl && (docEl.getAttribute("data-scheme") || (docEl.getAttribute("data-theme") === "light" ? "light" : ""))) || "";
+    var surface = (docEl && docEl.getAttribute("data-surface")) || "";
+    var accent = (docEl && docEl.getAttribute("data-accent")) || "";
+    if (scheme === "light" || surface === "papyrus" || surface === "white") return "daylight";
+    if (accent === "gold") return "obsidian";
+    if (accent === "nixmas" || accent === "frost" || accent === "hearth" || accent === "platinum" || accent === "aither") {
+      return accent;
+    }
+    if (t === "homeos") return "hearth";
+    if (t === "uprizeos" || t === "fairies") return "aither";
+    var cur = (docEl && docEl.getAttribute("data-theme")) || "";
+    if (!cur || /hearth/i.test(cur) || cur === "dark" || cur === "aither") return "aither";
+    return cur;
+  }
+
+  function broadcastThemeToOsFrames() {
+    var docEl = typeof document !== "undefined" ? document.documentElement : null;
+    var scheme = (docEl && (docEl.getAttribute("data-scheme") || (docEl.getAttribute("data-theme") === "light" ? "light" : "dark"))) || "dark";
+    var surface = (docEl && docEl.getAttribute("data-surface")) || "obsidian";
+    var rawAccent = (docEl && docEl.getAttribute("data-accent")) || "aither";
+    var frames = typeof document !== "undefined" ? document.querySelectorAll("iframe.oaw-os-frame") : [];
+    for (var i = 0; i < frames.length; i++) {
+      var fr = frames[i];
+      if (!fr || !fr.contentWindow) continue;
+      var src = String(fr.getAttribute("src") || fr.src || "");
+      if (src.indexOf("https://uprize.aitherium.com") !== 0) continue;
+      var tier = normalizeUprizeTier(fr.getAttribute("data-os-tier") || "aitheros");
+      var osTheme = themeForUprizeTier(tier, docEl);
+      try {
+        fr.contentWindow.postMessage({
+          type: "openaw:theme",
+          tier: tier,
+          theme: osTheme,
+          mode: osTheme === "daylight" ? "light" : scheme,
+          surface: surface,
+          accent: rawAccent,
+        }, "https://uprize.aitherium.com");
+      } catch (_) {}
+    }
+  }
+
   function bindAitherHostBridge() {
     if (_hostBridgeBound) return;
     _hostBridgeBound = true;
+    window.addEventListener("openaw:themechange", function () { broadcastThemeToOsFrames(); });
+    if (typeof MutationObserver !== "undefined" && typeof document !== "undefined" && document.documentElement) {
+      try {
+        var themeMo = new MutationObserver(function () { broadcastThemeToOsFrames(); });
+        themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-surface", "data-accent", "data-scheme"] });
+      } catch (_) {}
+    }
     window.addEventListener("message", function (ev) {
       if (!ev || !ev.data || typeof ev.data !== "object") return;
-      if (ev.origin !== "https://aitherium.com" && ev.origin !== "https://www.aitherium.com") return;
+      if (!isTrustedHostOrigin(ev.origin)) return;
+      if (ev.data.type === "uprize:tier_changed" || ev.data.type === "uprize:tier") {
+        var nextTier = normalizeUprizeTier(ev.data.tier);
+        try {
+          window.dispatchEvent(new CustomEvent("openaw:uprize-tier-changed", {
+            detail: { tier: nextTier, source: ev.source || null }
+          }));
+        } catch (_) {}
+        return;
+      }
+      if (ev.data.type === "uprize:theme" && ev.data.theme) {
+        var rawTh = String(ev.data.theme).trim().toLowerCase();
+        if (window.OpenAWThemes) {
+          try {
+            if (rawTh === "daylight" || rawTh === "light") {
+              if (typeof window.OpenAWThemes.setSurface === "function") window.OpenAWThemes.setSurface("papyrus");
+            } else {
+              if (typeof window.OpenAWThemes.setSurface === "function") window.OpenAWThemes.setSurface("obsidian");
+              var mappedAcc = rawTh === "obsidian" ? "gold" : rawTh;
+              if (typeof window.OpenAWThemes.setAccent === "function") window.OpenAWThemes.setAccent(mappedAcc);
+            }
+          } catch (_) {}
+        }
+        return;
+      }
       if (ev.data.type === "os-hello" || ev.data.type === "os-ready") {
         try {
           ev.source && ev.source.postMessage({
@@ -1336,6 +1443,371 @@
             version: "openaw-2026.12",
           }, ev.origin);
         } catch (_) {}
+        return;
+      }
+      if (ev.data.type === "openaw:open_workspace_tab") {
+        var reqTab = String(ev.data.tab || "").trim();
+        var reqTitle = typeof ev.data.title === "string" ? ev.data.title.slice(0, 120) : "";
+        var reqPrompt = typeof ev.data.prompt === "string" ? ev.data.prompt.slice(0, 2000) : "";
+        var ALLOWED_HOST_TABS = {
+          "Workspace": 1, "Linux OS": 1, "Build": 1, "Files": 1, "Docs": 1, "Tasks": 1,
+          "Artifact": 1, "Apps": 1, "OpenAWFeed": 1, "AitherOne": 1, "Blogs": 1,
+          "Studio": 1, "People": 1, "Connectors": 1,
+          "ws:__dev__": 1, "ws:__agents__": 1, "ws:__swarms__": 1, "ws:__docs__": 1,
+          "ws:__tasks__": 1, "ws:__gidora__": 1, "ws:__crm__": 1, "ws:__room__": 1,
+          "ws:__mesh__": 1, "ws:__hydra_ops__": 1, "ws:__servidora__": 1,
+          "ws:__sophidora__": 1, "ws:__whisperwell__": 1, "ws:__serenehr__": 1,
+          "ws:__greetwell__": 1, "ws:__datawell__": 1, "ws:__uprize_roles__": 1,
+          "ws:mail": 1
+        };
+        if (!ALLOWED_HOST_TABS[reqTab]) return;
+        if (window.OpenAW3Pane && typeof window.OpenAW3Pane.openTabById === "function") {
+          window.OpenAW3Pane.openTabById(reqTab, { title: reqTitle, prompt: reqPrompt });
+        } else if (window.OpenAW3Pane && typeof window.OpenAW3Pane.openTab === "function") {
+          window.OpenAW3Pane.openTab(reqTab);
+        }
+        return;
+      }
+      if (ev.data.type === "openaw:workspace_fetch") {
+        var fetchReqId = String(ev.data.requestId || "");
+        var rawPath = typeof ev.data.path === "string" ? ev.data.path.trim() : "";
+        var pathOnly = rawPath.split("?")[0].split("#")[0];
+        var safePathOk = Boolean(
+          rawPath &&
+          rawPath.charAt(0) === "/" &&
+          rawPath.indexOf("//") !== 0 &&
+          rawPath.indexOf("\\") === -1 &&
+          !/\.\./.test(rawPath) &&
+          !/%(?:2e|2f|5c|00)/i.test(pathOnly) &&
+          !/[\r\n\0]/.test(rawPath) &&
+          !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawPath) &&
+          (
+            pathOnly.indexOf("/api/projects/") === 0 ||
+            pathOnly.indexOf("/api/workspaces/") === 0 ||
+            pathOnly.indexOf("/api/uprize/") === 0 ||
+            pathOnly === "/api/my/rooms" ||
+            pathOnly.indexOf("/api/my/rooms/") === 0 ||
+            pathOnly === "/api/my/fleet" ||
+            pathOnly.indexOf("/api/my/fleet/") === 0 ||
+            pathOnly.indexOf("/api/agent-portal/") === 0 ||
+            pathOnly.indexOf("/api/store/") === 0
+          )
+        );
+        var fetchSource = ev.source;
+        var fetchOrigin = ev.origin;
+        if (!fetchSource || !safePathOk) {
+          try {
+            fetchSource && fetchSource.postMessage({
+              type: "openaw:workspace_fetch_result",
+              requestId: fetchReqId,
+              ok: false,
+              status: 400,
+              error: "Invalid workspace API path",
+            }, fetchOrigin);
+          } catch (_) {}
+          return;
+        }
+        var rawMethod = String(ev.data.method || "GET").trim().toUpperCase();
+        var safeMethod = (rawMethod === "GET" || rawMethod === "POST" || rawMethod === "PUT" || rawMethod === "PATCH" || rawMethod === "DELETE") ? rawMethod : "GET";
+        var fetchHeaders = {};
+        if (safeMethod !== "GET") {
+          fetchHeaders["X-OpenAW-CSRF"] = "1";
+        }
+        if (ev.data.headers && typeof ev.data.headers === "object") {
+          Object.keys(ev.data.headers).forEach(function (hk) {
+            var low = String(hk || "").toLowerCase();
+            if (low === "content-type" || low === "accept") {
+              fetchHeaders[hk] = String(ev.data.headers[hk] || "");
+            }
+          });
+        }
+        var fetchOpts = { method: safeMethod, credentials: "include", headers: fetchHeaders };
+        if (safeMethod !== "GET" && ev.data.body !== undefined && ev.data.body !== null) {
+          if (typeof ev.data.body === "string") {
+            fetchOpts.body = ev.data.body;
+          } else {
+            fetchOpts.body = JSON.stringify(ev.data.body);
+            if (!fetchHeaders["Content-Type"] && !fetchHeaders["content-type"]) {
+              fetchHeaders["Content-Type"] = "application/json";
+            }
+          }
+        }
+        (async function () {
+          try {
+            var fRes = await fetch(rawPath, fetchOpts);
+            var parsed = null;
+            var ct = String((fRes.headers && fRes.headers.get && fRes.headers.get("content-type")) || "").toLowerCase();
+            if (ct.indexOf("application/json") !== -1) {
+              parsed = await fRes.json().catch(function () { return null; });
+            } else {
+              var txt = await fRes.text().catch(function () { return ""; });
+              try { parsed = JSON.parse(txt); } catch (_) { parsed = { text: txt }; }
+            }
+            fetchSource.postMessage({
+              type: "openaw:workspace_fetch_result",
+              requestId: fetchReqId,
+              ok: Boolean(fRes.ok),
+              status: Number(fRes.status || 0),
+              data: parsed,
+            }, fetchOrigin);
+          } catch (fetchErr) {
+            try {
+              fetchSource.postMessage({
+                type: "openaw:workspace_fetch_result",
+                requestId: fetchReqId,
+                ok: false,
+                status: 0,
+                error: String((fetchErr && fetchErr.message) || fetchErr || "Workspace fetch failed"),
+              }, fetchOrigin);
+            } catch (_) {}
+          }
+        })();
+        return;
+      }
+      if (ev.data.type === "openaw:ai_generate") {
+        var reqId = String(ev.data.requestId || "");
+        var promptText = String(ev.data.prompt || "").trim();
+        var currentSpec = ev.data.currentSpec !== undefined ? ev.data.currentSpec : null;
+        var needWebSearch = ev.data.needWebSearch !== false;
+        var agentMode = Boolean(ev.data.agentMode);
+        var verbName = String(ev.data.verb || ev.data.mode || "").trim().toLowerCase();
+        var rawTopic = String(ev.data.searchQuery || "").trim();
+        var cleanTopic = (rawTopic || promptText)
+          .replace(/^(?:summarize|compare|provide|give|recommend|answer|create|find|search|check)\b[^:]{0,90}:\s*/i, "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 220) || promptText.slice(0, 220);
+        var slugMatch = (typeof window !== "undefined" && window.location && window.location.pathname)
+          ? window.location.pathname.match(/^\/(?:w|s|p|h)\/([^/?#]+)/i)
+          : null;
+        var wsSlug = String(ev.data.workspaceSlug || (slugMatch && slugMatch[1]) || "openaw").trim().toLowerCase();
+        var replyTarget = ev.source;
+        var replyOrigin = ev.origin;
+        if (!replyTarget || !promptText) {
+          try {
+            replyTarget && replyTarget.postMessage({
+              type: "openaw:ai_result",
+              requestId: reqId,
+              ok: false,
+              error: "Missing prompt",
+            }, replyOrigin);
+          } catch (_) {}
+          return;
+        }
+        (async function () {
+          try {
+            var wantWeb = needWebSearch || /\b(latest|today|this week|current|news|breakthrough|update|recent|price|compare|weather|stock|version|release|2025|2026|2027|search|lookup|digest|brief|headline|trending)\b/i.test(promptText);
+            var isRealtimeRefusal = function (t) {
+              return /\b(?:cannot|can't|unable to|don't have access to|do not have access to)\s+(?:provide|access|browse|retrieve|give)?\s*(?:real-?time|live|current|up-to-date)\b/i.test(String(t || ""));
+            };
+            var runLiveSearch = async function (qStr) {
+              var sr = await fetch("/api/search", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                  "content-type": "application/json",
+                  "x-openaw-csrf": "1",
+                },
+                body: JSON.stringify({ query: qStr, max_results: 6, synthesize: true }),
+              }).catch(function () { return null; });
+              if (sr && sr.ok) return sr.json().catch(function () { return null; });
+              return null;
+            };
+
+            // Real Agent Mode: live web grounding + autonomous multi-twin A2A execution (with Deep Research fallback)
+            if (agentMode) {
+              var webDoc = wantWeb ? await runLiveSearch(cleanTopic) : null;
+              var webSources = (webDoc && Array.isArray(webDoc.results)) ? webDoc.results : [];
+              var webCtx = webSources.length
+                ? ("\n\nLive verified web sources (use these for current facts and cite them):\n" + webSources.slice(0, 6).map(function (r, idx) {
+                    return "[" + (idx + 1) + "] " + (r.title || r.url || "Source") + " (" + (r.url || "") + ")\n" + String(r.snippet || "").slice(0, 260);
+                  }).join("\n\n"))
+                : "";
+              var isCodeVerb = verbName === "create" || verbName === "fix" || /\b(write|build|code|script|api|fix|debug|refactor|app)\b/i.test(promptText);
+              var isResearchVerb = verbName === "news" || verbName === "research" || verbName === "shop" || verbName === "finance" || verbName === "read" || verbName === "watch" || /\b(research|compare|analyze|audit|news|headline|report|breakthrough)\b/i.test(promptText);
+              var targetAgent = isCodeVerb ? "demiurge" : (isResearchVerb ? "lyra" : "aither");
+              var a2aRes = await fetch("/api/workspaces/" + encodeURIComponent(wsSlug) + "/a2a/tasks", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                  "content-type": "application/json",
+                  "x-openaw-csrf": "1",
+                },
+                body: JSON.stringify({
+                  title: cleanTopic.slice(0, 150),
+                  input_text: "Execute this task end-to-end with concrete, actionable findings grounded in the live sources below (hand off to a peer twin for verification when useful):\n\n" + promptText + webCtx,
+                  from_agent: "homeos-agent",
+                  to_agent: targetAgent,
+                  auto_run: true,
+                  allow_chain: true,
+                  max_hops: 2,
+                  post_to_feed: false,
+                }),
+              }).catch(function () { return null; });
+              var a2aData = a2aRes ? await a2aRes.json().catch(function () { return null; }) : null;
+              if (a2aRes && a2aRes.ok && a2aData && (a2aData.task || Array.isArray(a2aData.chain))) {
+                var chain = Array.isArray(a2aData.chain) && a2aData.chain.length ? a2aData.chain : [a2aData.task];
+                var steps = [];
+                var hops = [];
+                var bestBody = "";
+                for (var ci = 0; ci < chain.length; ci++) {
+                  var item = chain[ci] || {};
+                  var who = "@" + String(item.to_agent || targetAgent).replace(/^@/, "");
+                  hops.push(who);
+                  var outTxt = String(item.output_text || item.result_summary || item.output || "").trim();
+                  if (!outTxt && item.output_artifact && typeof item.output_artifact === "object") {
+                    outTxt = String(item.output_artifact.summary || item.output_artifact.deliverable || item.output_artifact.response || "").trim();
+                  }
+                  steps.push({
+                    hop: ci + 1,
+                    agent: who,
+                    status: item.status || "completed",
+                    runtime: String(item.evidence || "").replace(/^a2a_live:/, "").replace(/:a2a_[a-z0-9_]+$/i, ""),
+                    title: item.title || cleanTopic.slice(0, 80),
+                    output: outTxt || "Completed step.",
+                  });
+                  if (ci === 0 && outTxt) bestBody = outTxt;
+                }
+                var finalAns = (!bestBody || isRealtimeRefusal(bestBody)) && webDoc && webDoc.answer
+                  ? String(webDoc.answer)
+                  : (bestBody || (steps[0] && steps[0].output) || "");
+                replyTarget.postMessage({
+                  type: "openaw:ai_result",
+                  requestId: reqId,
+                  ok: true,
+                  agentMode: true,
+                  text: finalAns,
+                  answer: finalAns,
+                  sources: webSources,
+                  results: webSources,
+                  items: webSources.slice(0, 6).map(function (r) {
+                    return { title: r.title || r.url || "Source", url: r.url || "", summary: r.snippet || "" };
+                  }),
+                  agentSteps: steps,
+                  hops: hops,
+                  model: "Agent Mode · w/" + wsSlug + " (" + hops.join(" -> ") + ")",
+                  spec: null,
+                }, replyOrigin);
+                return;
+              }
+              // Fallback when signed out or workspace twins unavailable: real multi-source Deep Research
+              var resRes = await fetch("/api/research", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                  "content-type": "application/json",
+                  "x-openaw-csrf": "1",
+                },
+                body: JSON.stringify({ query: cleanTopic, depth: "quick" }),
+              }).catch(function () { return null; });
+              var resData = resRes && resRes.ok ? await resRes.json().catch(function () { return null; }) : null;
+              var resAns = String((resData && (resData.answer || resData.synthesis || resData.summary || resData.report)) || (webDoc && webDoc.answer) || "").trim();
+              var resSrcs = (resData && Array.isArray(resData.results) && resData.results.length)
+                ? resData.results
+                : ((resData && Array.isArray(resData.sources) && resData.sources.length) ? resData.sources : webSources);
+              if (resAns || resSrcs.length) {
+                replyTarget.postMessage({
+                  type: "openaw:ai_result",
+                  requestId: reqId,
+                  ok: true,
+                  agentMode: true,
+                  text: resAns,
+                  answer: resAns,
+                  sources: resSrcs,
+                  results: resSrcs,
+                  items: resSrcs.slice(0, 6).map(function (r) {
+                    return { title: r.title || r.url || "Source", url: r.url || "", summary: r.snippet || "" };
+                  }),
+                  agentSteps: [{
+                    hop: 1,
+                    agent: "@" + targetAgent,
+                    status: "completed",
+                    runtime: "openaw:deep-research",
+                    title: cleanTopic.slice(0, 80),
+                    output: resAns || ("Collected " + resSrcs.length + " live sources."),
+                  }],
+                  hops: ["@" + targetAgent],
+                  model: "Agent Research · openAW",
+                  spec: null,
+                }, replyOrigin);
+                return;
+              }
+            }
+
+            var askPayload = {
+              prompt: promptText,
+              searchQuery: cleanTopic,
+              workspace_slug: wsSlug,
+              use_byo_connectors: true,
+              currentSpec: currentSpec,
+              needWebSearch: wantWeb,
+            };
+            var askRes = await fetch("/api/ask", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: {
+                "content-type": "application/json",
+                "x-openaw-csrf": "1",
+              },
+              body: JSON.stringify(askPayload),
+            });
+            var data = await askRes.json().catch(function () { return null; });
+            var askText = String((data && (data.text || data.answer)) || "").trim();
+            var askSources = (data && Array.isArray(data.sources)) ? data.sources : [];
+            if (!askRes.ok || !data || data.ok === false || (wantWeb && (askSources.length === 0 || isRealtimeRefusal(askText)))) {
+              var fallbackSearch = wantWeb ? await runLiveSearch(cleanTopic) : null;
+              if (fallbackSearch && (fallbackSearch.answer || (fallbackSearch.results && fallbackSearch.results.length))) {
+                var fbAns = String(fallbackSearch.answer || (!isRealtimeRefusal(askText) ? askText : "") || "").trim();
+                var fbSrcs = Array.isArray(fallbackSearch.results) ? fallbackSearch.results : [];
+                replyTarget.postMessage({
+                  type: "openaw:ai_result",
+                  requestId: reqId,
+                  ok: true,
+                  text: fbAns,
+                  answer: fbAns,
+                  sources: fbSrcs,
+                  results: fbSrcs,
+                  items: fbSrcs.slice(0, 6).map(function (r) {
+                    return { title: r.title || r.url || "Source", url: r.url || "", summary: r.snippet || "" };
+                  }),
+                  model: fallbackSearch.engine || "aithersearch",
+                  spec: null,
+                }, replyOrigin);
+                return;
+              }
+              if (!askRes.ok || !data || data.ok === false) {
+                replyTarget.postMessage({
+                  type: "openaw:ai_result",
+                  requestId: reqId,
+                  ok: false,
+                  error: (data && data.error && data.error.message) || ("openAW AI HTTP " + askRes.status),
+                }, replyOrigin);
+                return;
+              }
+            }
+            replyTarget.postMessage({
+              type: "openaw:ai_result",
+              requestId: reqId,
+              ok: true,
+              text: askText,
+              answer: askText,
+              sources: askSources,
+              results: askSources,
+              items: Array.isArray(data.items) ? data.items : [],
+              model: data.engine || "openAW",
+              spec: data.spec !== undefined ? data.spec : null,
+            }, replyOrigin);
+          } catch (err) {
+            try {
+              replyTarget.postMessage({
+                type: "openaw:ai_result",
+                requestId: reqId,
+                ok: false,
+                error: (err && err.message) ? err.message : "openAW AI bridge failed",
+              }, replyOrigin);
+            } catch (_) {}
+          }
+        })();
       }
     });
   }
@@ -1362,6 +1834,7 @@
       { id: "strata", icon: "▤", label: "AitherStrata", badge: "Files", tone: "t-gold" },
       { id: "agents", icon: "◎", label: "Agents & MCP", tone: "t-ok" },
       { id: "swarms", icon: "⚡", label: "Swarms & Compute", tone: "t-gold" },
+      { id: "workloads", icon: "⚙", label: "Workloads & Routines", badge: "Ops", tone: "t-gold" },
       { id: "dev", icon: "⌘", label: "Dev & Repos", tone: "t-sec" },
     ];
     // App-gated Workspace apps: appear in "Installed in s/<slug>" when installed, or 1-click installable via Gate Card / Apps & Store
@@ -1403,23 +1876,62 @@
         summary: "Headless GTM, SalesCompel CRM (deals, contacts, outreach), eSign, and revenue operations running live inside this Workspace.",
       },
     ];
-    var COMPANY_ONLY_APPS = { store: 1, mail: 1, studio: 1, strata: 1, agents: 1, swarms: 1, dev: 1, room: 1, gtm: 1, custom: 1 };
+    var COMPANY_ONLY_APPS = { room: 1, workloads: 1, gtm: 1, dev: 1 };
     var MODE_KEY = "oaw-os-mode-v1";
+    var TIER_KEY = "oaw-os-tier-v1";
     var savedMode = "";
+    var savedTier = "";
+    var urlTierParam = "";
     try { savedMode = (window.localStorage && window.localStorage.getItem(MODE_KEY)) || ""; } catch (_) {}
-    var initialMode = o.initialApp && COMPANY_ONLY_APPS[o.initialApp]
-      ? "company"
-      : (o.initialMode === "company" || o.initialMode === "personal" ? o.initialMode : (savedMode === "company" ? "company" : "personal"));
+    try { savedTier = (window.localStorage && window.localStorage.getItem(TIER_KEY)) || ""; } catch (_) {}
+    try {
+      var uqs = new URLSearchParams((window.location && window.location.search) || "");
+      urlTierParam = String(uqs.get("os") || uqs.get("tier") || "").trim();
+    } catch (_) {}
+    var initialMode = (urlTierParam && /homeos|home|personal|private/i.test(urlTierParam))
+      ? "personal"
+      : (o.initialApp && COMPANY_ONLY_APPS[o.initialApp]
+          ? "company"
+          : (o.initialMode === "company" || o.initialMode === "personal" ? o.initialMode : (savedMode === "personal" ? "personal" : "company")));
+    var COMPANY_WORK_SLUGS = { occupysaas: 1, garg: 1, "garg-ops": 1, salescompel: 1, servidora: 1, sophidora: 1, whisperwell: 1, serenehr: 1, zeroauthy: 1 };
+    function defaultTierForWorkspace(wsSlug, modeFallback) {
+      if (modeFallback === "personal") return "homeos";
+      var slLow = String(wsSlug || "").toLowerCase();
+      var kindLow = String(o.workspaceKind || "").toLowerCase();
+      if (COMPANY_WORK_SLUGS[slLow] || kindLow === "company" || (o.workspaceVisibility === "private" && kindLow === "team")) {
+        return "uprizeos";
+      }
+      if (!slLow || slLow === "openaw" || slLow === "home" || slLow === "homeos") {
+        return "homeos";
+      }
+      return "aitheros";
+    }
+    var explicitTier = o.initialTier || urlTierParam;
+    var initialTier = explicitTier
+      ? normalizeUprizeTier(explicitTier, initialMode)
+      : (savedTier && initialMode === "personal" && savedTier === "homeos"
+          ? "homeos"
+          : defaultTierForWorkspace(slug || "openaw", initialMode));
     var initNarrow = Boolean(o.embedded) || (container.clientWidth > 0 && container.clientWidth < 880) || (typeof window !== "undefined" && window.innerWidth < 1100);
+    var reqApp = o.initialApp || "workstation";
+    var initWin = o.initialWindow || "";
+    if (reqApp === "desktop" || reqApp === "awnix_linux" || reqApp === "awnix") {
+      reqApp = "workstation";
+      if (!initWin) initWin = "awnix";
+    } else if (WS_WINDOW_DEFS[reqApp]) {
+      initWin = reqApp;
+      reqApp = "workstation";
+    }
     var state = {
       activeSlug: slug || "openaw",
       projectName: o.projectName || slug || "openaw",
       signedIn: Boolean(o.signedIn),
-      activeApp: o.initialApp || "workstation",
-      mode: initialMode,
+      activeApp: reqApp,
+      mode: initialTier === "homeos" ? "personal" : "company",
+      osTier: initialTier,
       meshStats: null,
       launchOsApp: "",
-      pendingWindow: null,
+      pendingWindow: initWin ? { kind: initWin, extra: null } : null,
       wsLayout: initNarrow ? "1up" : "split",
       narrow: initNarrow,
       userToggledRail: false,
@@ -1427,7 +1939,7 @@
       fullscreen: false,
       loadingApps: true,
       installingSlug: "",
-      railCollapsed: initNarrow,
+      railCollapsed: true,
       projects: [],
       installedStoreApps: [],
       installedSlugs: {},
@@ -1463,8 +1975,11 @@
     }
 
     function openWorkstationWindow(kind, extra) {
+      state.railCollapsed = true;
       if (state.activeApp === "workstation" && wsHandle) {
         wsHandle.openWindow(kind, extra);
+        renderTopbar();
+        renderRail();
         return;
       }
       state.pendingWindow = { kind: kind, extra: extra || null };
@@ -1494,17 +2009,45 @@
       return entityPrefixOf(cur || { slug: state.activeSlug }) + "/" + state.activeSlug;
     }
 
+    function osSurfacePathForTier(tier) {
+      var t = normalizeUprizeTier(tier);
+      return (t === "homeos" || t === "aitheros") ? "/hearth/" : "/";
+    }
+
     function buildOsUrl() {
       var qs = new URLSearchParams();
-      qs.set("channel", state.channel || "welcome");
-      qs.set("mode", state.mode || "company");
-      if (state.mode === "company" && state.activeSlug) {
-        qs.set("project", state.activeSlug);
-        qs.set("workspace", state.activeSlug);
+      var docEl = typeof document !== "undefined" ? document.documentElement : null;
+      var activeTier = normalizeUprizeTier(state.osTier, state.mode);
+      var osTheme = themeForUprizeTier(activeTier, docEl);
+      var accent = (docEl && docEl.getAttribute("data-accent")) || "aither";
+      var osAccent = osTheme === "hearth" ? "hearth" : (accent === "hearth" ? "aither" : accent);
+      if (activeTier === "homeos") {
+        qs.set("shell", "hearth");
+        qs.set("embed", "1");
+        if (o.embedded !== false) { qs.set("hide_prompt", "1"); qs.set("no_ask", "1"); }
+        if (state.launchOsApp) qs.set("app", state.launchOsApp);
+        return "https://uprize.aitherium.com/hearth/?" + qs.toString();
       }
+      if (activeTier === "aitheros") {
+        qs.set("shell", "aitheros");
+        qs.set("embed", "1");
+        if (o.embedded !== false) { qs.set("hide_prompt", "1"); qs.set("no_ask", "1"); }
+        if (state.activeSlug) qs.set("workspace", state.activeSlug);
+        if (state.launchOsApp) qs.set("app", state.launchOsApp);
+        return "https://uprize.aitherium.com/hearth/?" + qs.toString();
+      }
+      qs.set("tier", activeTier);
+      qs.set("theme", osTheme);
+      if (state.activeSlug) {
+        qs.set("workspace", state.activeSlug);
+        qs.set("project", state.activeSlug);
+      }
+      qs.set("mode", "company");
       if (state.launchOsApp) qs.set("app", state.launchOsApp);
+      qs.set("accent", osAccent);
       qs.set("embed", "1");
-      return "https://aitherium.com/os/?" + qs.toString();
+      if (o.embedded !== false) { qs.set("hide_prompt", "1"); qs.set("no_ask", "1"); }
+      return "https://uprize.aitherium.com/?" + qs.toString();
     }
 
     function isGatedInstalled(g) {
@@ -1585,17 +2128,288 @@
       }
     }
 
+    if (o.embedded !== false && !o.legacyWorkstation) {
+      var embRoot = el("div", { className: "oaw-os is-embedded" });
+      var embBar = el("div", { className: "oaw-os-topbar", style: "padding:4px 8px;gap:6px;flex-wrap:nowrap;overflow:hidden" });
+      var embStage = el("div", { className: "oaw-os-stage" });
+      embRoot.appendChild(embBar);
+      embRoot.appendChild(embStage);
+      container.innerHTML = "";
+      container.appendChild(embRoot);
+
+      var embView = (o.initialApp === "awnix" || o.initialApp === "awnix_linux") ? "awnix" : "aitheros";
+      var embOsFrame = null;
+      var embLinuxFrame = null;
+
+      function syncUprizeFrameState(frameEl) {
+        if (!frameEl || !frameEl.contentWindow) return;
+        var docEl = typeof document !== "undefined" ? document.documentElement : null;
+        var activeTier = normalizeUprizeTier(state.osTier, state.mode);
+        var osTheme = themeForUprizeTier(activeTier, docEl);
+        var scheme = (docEl && (docEl.getAttribute("data-scheme") || (docEl.getAttribute("data-theme") === "light" ? "light" : "dark"))) || "dark";
+        var surface = (docEl && docEl.getAttribute("data-surface")) || "obsidian";
+        var rawAccent = (docEl && docEl.getAttribute("data-accent")) || "aither";
+        var osAccent = osTheme === "hearth" ? "hearth" : (rawAccent === "hearth" ? "aither" : rawAccent);
+        frameEl.setAttribute("data-os-tier", activeTier);
+        try {
+          frameEl.contentWindow.postMessage({
+            type: "openaw:tier",
+            tier: activeTier,
+            shell: activeTier === "homeos" ? "hearth" : activeTier === "aitheros" ? "aitheros" : activeTier,
+            mode: activeTier === "homeos" ? "personal" : "company",
+            workspace: state.activeSlug || "openaw"
+          }, "https://uprize.aitherium.com");
+          frameEl.contentWindow.postMessage({
+            type: "openaw:theme",
+            tier: activeTier,
+            theme: osTheme,
+            mode: osTheme === "hearth" ? "dark" : scheme,
+            surface: osTheme === "hearth" ? "obsidian" : surface,
+            accent: osAccent
+          }, "https://uprize.aitherium.com");
+          frameEl.contentWindow.postMessage({
+            type: "openaw:embed_config",
+            hidePrompt: true,
+            hostHasAskBar: true
+          }, "https://uprize.aitherium.com");
+        } catch (_) {}
+      }
+
+      function onTierChangedEv(cev) {
+        var det = cev && cev.detail;
+        if (!det || !det.tier) return;
+        if (det.source && embOsFrame && embOsFrame.contentWindow && det.source !== embOsFrame.contentWindow) return;
+        if (Date.now() - (state.lastUserTierSwitchAt || 0) < 1500) return;
+        var nextTier = normalizeUprizeTier(det.tier, state.mode);
+        if (state.osTier === nextTier) return;
+        state.osTier = nextTier;
+        state.mode = nextTier === "homeos" ? "personal" : "company";
+        try { if (window.localStorage) window.localStorage.setItem(MODE_KEY, state.mode); } catch (_) {}
+        try { if (window.localStorage) window.localStorage.setItem(TIER_KEY, nextTier); } catch (_) {}
+        if (embOsFrame) embOsFrame.setAttribute("data-os-tier", nextTier);
+        renderEmbBar();
+      }
+      if (typeof window !== "undefined") {
+        window.addEventListener("openaw:uprize-tier-changed", onTierChangedEv);
+      }
+
+      function ensureEmbFrames() {
+        var activeTierNow = normalizeUprizeTier(state.osTier, state.mode);
+        var curSurface = osSurfacePathForTier(activeTierNow);
+        var osUrl = buildOsUrl();
+        var curWsKey = String(state.activeSlug || "openaw");
+        var didNavigate = false;
+        if (!embOsFrame) {
+          var osFrameAttrs = {
+            className: "oaw-os-frame",
+            style: "flex:1;width:100%;height:100%;min-height:0;border:0;background:var(--paper,var(--bg))",
+            title: "AitherOS Living Desktop",
+            src: osUrl,
+            allow: "clipboard-read; clipboard-write; microphone; camera; display-capture; fullscreen",
+            referrerpolicy: "strict-origin-when-cross-origin",
+            credentialless: "",
+          };
+          embOsFrame = el("iframe", osFrameAttrs);
+          embOsFrame.setAttribute("data-os-ws", curWsKey);
+          embOsFrame.setAttribute("data-os-surface", curSurface);
+          embOsFrame.setAttribute("data-src", osUrl);
+          embOsFrame.addEventListener("load", function () { syncUprizeFrameState(embOsFrame); });
+          embStage.appendChild(embOsFrame);
+          didNavigate = true;
+        } else if (embOsFrame.getAttribute("data-os-ws") !== curWsKey || embOsFrame.getAttribute("data-os-surface") !== curSurface) {
+          embOsFrame.setAttribute("data-os-ws", curWsKey);
+          embOsFrame.setAttribute("data-os-surface", curSurface);
+          embOsFrame.setAttribute("data-src", osUrl);
+          embOsFrame.src = osUrl;
+          didNavigate = true;
+        }
+        if (!didNavigate) syncUprizeFrameState(embOsFrame);
+
+        if (embView === "awnix" && !embLinuxFrame) {
+          var linuxUrl = "/linux?workspace=" + encodeURIComponent(state.activeSlug || "openaw") + "&embed=desktop";
+          embLinuxFrame = el("iframe", {
+            className: "oaw-os-frame oaw-awnix-frame",
+            style: "flex:1;width:100%;height:100%;min-height:0;border:0;background:var(--paper,var(--bg))",
+            title: "awnix Linux 7 + awzeal",
+            src: linuxUrl,
+            allow: "cross-origin-isolated; clipboard-read; clipboard-write; fullscreen",
+            referrerpolicy: "strict-origin-when-cross-origin",
+          });
+          embStage.appendChild(embLinuxFrame);
+        }
+        if (embOsFrame) embOsFrame.style.display = embView === "aitheros" ? "block" : "none";
+        if (embLinuxFrame) embLinuxFrame.style.display = embView === "awnix" ? "block" : "none";
+      }
+
+      function selectOsTier(nextTier) {
+        var t = normalizeUprizeTier(nextTier, state.mode);
+        var cur = normalizeUprizeTier(state.osTier, state.mode);
+        state.lastUserTierSwitchAt = Date.now();
+        if (cur === t && embView === "aitheros" && embOsFrame) return;
+        state.osTier = t;
+        state.mode = t === "homeos" ? "personal" : "company";
+        embView = "aitheros";
+        try { if (window.localStorage) window.localStorage.setItem(MODE_KEY, state.mode); } catch (_) {}
+        try { if (window.localStorage) window.localStorage.setItem(TIER_KEY, t); } catch (_) {}
+        renderEmbBar();
+        ensureEmbFrames();
+      }
+
+      function renderEmbBar() {
+        embBar.innerHTML = "";
+        var curTier = normalizeUprizeTier(state.osTier, state.mode);
+        var etag = curEntityTag();
+        var sTag = etag;
+        embBar.appendChild(el("div", { style: "display:flex;align-items:center;gap:5px;min-width:0;max-width:68%;flex:0 1 auto;overflow:hidden" }, [
+          el("div", { className: "oaw-mb-seg", role: "tablist", "aria-label": "OS tier switcher", style: "flex:none" }, [
+            el("button", {
+              type: "button",
+              role: "tab",
+              "aria-selected": curTier === "homeos" ? "true" : "false",
+              className: "is-private" + (curTier === "homeos" ? " is-on" : ""),
+              text: "Home",
+              title: "HomeOS · Warm Personal Space",
+              style: "padding:3px 7px;flex:none",
+              onClick: function () { selectOsTier("homeos"); },
+            }),
+            el("button", {
+              type: "button",
+              role: "tab",
+              "aria-selected": curTier === "aitheros" ? "true" : "false",
+              className: curTier === "aitheros" ? "is-on" : "",
+              text: "Dev",
+              title: "AitherOS · Clean Developer & Platform OS (" + etag + ")",
+              style: "padding:3px 7px;flex:none",
+              onClick: function () { selectOsTier("aitheros"); },
+            }),
+            el("button", {
+              type: "button",
+              role: "tab",
+              "aria-selected": curTier === "uprizeos" ? "true" : "false",
+              className: curTier === "uprizeos" ? "is-on" : "",
+              text: "Work",
+              title: "UprizeOS · OccupySaaS 10-Headed Hydra (" + etag + ")",
+              style: "padding:3px 7px;flex:none",
+              onClick: function () { selectOsTier("uprizeos"); },
+            }),
+            el("button", {
+              type: "button",
+              role: "tab",
+              "aria-selected": curTier === "fairies" ? "true" : "false",
+              className: curTier === "fairies" ? "is-on" : "",
+              text: "FAIRIES",
+              title: "FAIRIES · Tier 4 Spatial OS (1M particles + Planet Earth + a30.sh)",
+              style: "padding:3px 7px;flex:none",
+              onClick: function () { selectOsTier("fairies"); },
+            }),
+          ]),
+          el("button", {
+            type: "button",
+            className: "oaw-btn oaw-btn-sm",
+            text: sTag,
+            title: "Open " + sTag + " Space Feed & channels in main pane (" + etag + ")",
+            style: "flex:0 1 auto;max-width:116px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 7px;font-size:11px;font-family:var(--mono,'JetBrains Mono',monospace)",
+            onClick: function () {
+              if (typeof o.onOpenSpaceFeed === "function") o.onOpenSpaceFeed(state.activeSlug);
+            },
+          }),
+        ]));
+        embBar.appendChild(el("div", { style: "display:flex;align-items:center;gap:5px;flex:none;margin-left:auto" }, [
+          el("div", { className: "oaw-mb-seg", role: "tablist", "aria-label": "OS view", style: "flex:none" }, [
+            el("button", {
+              type: "button",
+              role: "tab",
+              "aria-selected": embView === "aitheros" ? "true" : "false",
+              className: embView === "aitheros" ? "is-on" : "",
+              text: labelForUprizeTier(state.osTier || (state.mode === "personal" ? "homeos" : "aitheros")),
+              style: "padding:3px 8px",
+              onClick: function () { embView = "aitheros"; renderEmbBar(); ensureEmbFrames(); },
+            }),
+            el("button", {
+              type: "button",
+              role: "tab",
+              "aria-selected": embView === "awnix" ? "true" : "false",
+              className: embView === "awnix" ? "is-on" : "",
+              text: ">_ awnix",
+              style: "padding:3px 8px",
+              onClick: function () { embView = "awnix"; renderEmbBar(); ensureEmbFrames(); },
+            }),
+          ]),
+          el("a", {
+            className: "oaw-btn oaw-btn-sm",
+            href: embView === "awnix" ? ("/linux?workspace=" + encodeURIComponent(state.activeSlug || "openaw")) : buildOsUrl(),
+            target: "_blank",
+            rel: "noopener noreferrer",
+            text: "↗",
+            style: "flex:none;padding:4px 8px",
+            title: embView === "awnix" ? "Open awnix Linux 7 in full tab" : "Open AitherOS in full tab",
+          }),
+        ]));
+      }
+
+      renderEmbBar();
+      ensureEmbFrames();
+      return {
+        openWindow: function (kind) {
+          embView = (kind === "awnix" || kind === "awnix_linux") ? "awnix" : "aitheros";
+          if (kind && kind !== "aitheros" && kind !== "awnix" && kind !== "awnix_linux") {
+            state.launchOsApp = kind;
+          }
+          renderEmbBar();
+          ensureEmbFrames();
+        },
+        openApp: function (appId) {
+          embView = (appId === "awnix" || appId === "awnix_linux") ? "awnix" : "aitheros";
+          renderEmbBar();
+          ensureEmbFrames();
+        },
+        setMode: function (m) {
+          if (m !== "personal" && m !== "company") return;
+          state.mode = m;
+          state.osTier = m === "personal" ? "homeos" : (state.osTier === "homeos" ? "aitheros" : state.osTier);
+          renderEmbBar();
+          ensureEmbFrames();
+        },
+        destroy: function () {
+          if (typeof window !== "undefined") window.removeEventListener("openaw:uprize-tier-changed", onTierChangedEv);
+          try { if (embOsFrame) embOsFrame.src = "about:blank"; } catch (_) {}
+          try { if (embLinuxFrame) embLinuxFrame.src = "about:blank"; } catch (_) {}
+        },
+      };
+    }
+
     var root = el("div", { className: "oaw-os" + (o.embedded ? " is-embedded" : "") + (state.narrow ? " is-narrow" : "") });
     var topbar = el("div", { className: "oaw-os-topbar" });
     var body = el("div", { className: "oaw-os-body" });
-    var rail = el("aside", { className: "oaw-os-rail", "aria-label": "Workspace Apps in AitherOS Online" });
+    var railScrim = el("div", {
+      className: "oaw-os-rail-scrim",
+      hidden: true,
+      onClick: function () { state.railCollapsed = true; renderTopbar(); renderRail(); },
+    });
+    var rail = el("aside", { className: "oaw-os-rail", "aria-label": "Apps in AitherOS Online" });
     var stage = el("div", { className: "oaw-os-stage" });
+    body.appendChild(railScrim);
     body.appendChild(rail);
     body.appendChild(stage);
     root.appendChild(topbar);
     root.appendChild(body);
     container.innerHTML = "";
     container.appendChild(root);
+
+    if (!o.embedded && typeof document !== "undefined" && document.body) {
+      document.body.classList.add("oaw-os-active");
+      if (typeof MutationObserver !== "undefined") {
+        var focusMo = new MutationObserver(function () {
+          if (!root.isConnected) {
+            if (!document.querySelector(".oaw-os:not(.is-embedded)")) {
+              document.body.classList.remove("oaw-os-active");
+            }
+            focusMo.disconnect();
+          }
+        });
+        focusMo.observe(document.body, { childList: true, subtree: true });
+      }
+    }
 
     if (typeof ResizeObserver !== "undefined") {
       try {
@@ -1606,9 +2420,9 @@
           if (nextNarrow !== state.narrow) {
             state.narrow = nextNarrow;
             root.classList.toggle("is-narrow", nextNarrow);
-            if (!state.userToggledRail) state.railCollapsed = nextNarrow;
+            if (!state.userToggledRail) state.railCollapsed = true;
             if (wsHandle && typeof wsHandle.setLayout === "function") {
-              var nextLay = nextNarrow ? "1up" : "split";
+              var nextLay = (o.embedded || nextNarrow) ? "1up" : "split";
               state.wsLayout = nextLay;
               wsHandle.setLayout(nextLay);
             }
@@ -1621,10 +2435,22 @@
     }
 
     function openApp(appId, customApp) {
+      if (appId === "desktop" || appId === "aitheros") {
+        openWorkstationWindow("aitheros");
+        return;
+      }
+      if (appId === "awnix_linux" || appId === "awnix") {
+        openWorkstationWindow("awnix");
+        return;
+      }
+      if (WS_WINDOW_DEFS[appId] && !customApp) {
+        openWorkstationWindow(appId);
+        return;
+      }
       state.activeApp = appId;
       state.customApp = customApp || null;
       if (appId !== "desktop") state.launchOsApp = "";
-      if (state.narrow) state.railCollapsed = true;
+      state.railCollapsed = true;
       renderTopbar();
       renderRail();
       mountActiveApp();
@@ -1704,21 +2530,34 @@
         return;
       }
       if (app === "workstation") {
-        var wsHost = el("div", { style: "height:100%;min-height:" + (o.embedded ? "0" : "560px") });
+        var wsHost = el("div", { style: "flex:1;height:100%;min-height:0;display:flex;flex-direction:column" });
         stage.appendChild(wsHost);
         wsHandle = mountWorkstation(wsHost, {
           mode: state.mode,
           slug: sSlug,
           projectName: state.projectName,
-          defaultLayout: state.narrow ? "1up" : "split",
+          embedded: Boolean(o.embedded),
+          defaultLayout: (o.embedded || state.narrow) ? "1up" : "split",
           signedIn: Boolean(o.signedIn),
           isLead: Boolean(o.isLead),
+          canWrite: Boolean(o.canWrite || o.isLead),
           onToast: o.onToast,
+          onSignIn: o.onSignIn,
+          mountStrataApp: o.mountStrataApp,
+          mountAppsStore: o.mountAppsStore,
+          mountStudioBuilder: o.mountStudioBuilder,
+          onStartBuild: o.onStartBuild,
+          onLaunchBuiltApp: o.onLaunchBuiltApp,
+          onDeleteBuiltApp: o.onDeleteBuiltApp,
+          getBuiltApps: o.getBuiltApps,
+          getEcosystemApps: o.getEcosystemApps,
+          onOpenEcosystemApp: o.onOpenEcosystemApp,
+          onOpenTokens: o.onOpenTokens,
           onLayoutChange: function (l) {
             if (state.wsLayout !== l) { state.wsLayout = l; renderTopbar(); }
           },
           onOpenSpaceTab: function (ch) {
-            if (ch === "__mesh__") { openApp("mesh"); return; }
+            if (ch === "__mesh__") { openWorkstationWindow("vault"); return; }
             if (o.onBackToCollab) o.onBackToCollab(ch);
           },
         });
@@ -1756,6 +2595,29 @@
         }
         return;
       }
+      if (app === "awnix_linux") {
+        var linuxSrc = "/linux?workspace=" + encodeURIComponent(state.activeSlug || "openaw") + "&embed=desktop";
+        var linuxWrap = el("div", { style: "display:flex;flex-direction:column;height:100%;min-height:580px" }, [
+          el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:7px 14px;background:var(--surface-2,var(--sheet));border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)" }, [
+            el("span", { text: "Real Linux 7.3.4+ aarch64 kernel (awnix Browser Edition kwroot EROFS + awzeal WebGPU/WASM) running locally in this browser tab." }),
+            el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;align-items:center" }, [
+              el("button", { type: "button", className: "oaw-btn oaw-btn-sm", text: "AitherOS Web Desktop", onClick: function () { openApp("desktop"); } }),
+              el("a", { className: "oaw-btn oaw-btn-pri oaw-btn-sm", href: linuxSrc, target: "_blank", rel: "noopener noreferrer", text: "Open Fullscreen ↗" }),
+            ]),
+          ]),
+          el("iframe", {
+            className: "oaw-os-frame",
+            style: "flex:1;min-height:0;background:var(--paper,var(--bg))",
+            title: "awnix Linux 7 + awzeal",
+            src: linuxSrc,
+            allow: "cross-origin-isolated; clipboard-read; clipboard-write; fullscreen",
+            referrerpolicy: "strict-origin-when-cross-origin",
+          }),
+        ]);
+        stage.appendChild(linuxWrap);
+        renderTopbar();
+        return;
+      }
       if (app === "desktop") {
         // Scope default Live Desktop strictly to devices belonging to this workspace/tenant —
         // never surface a customer node (e.g. garg-desktop) inside w/aitherium!
@@ -1783,13 +2645,19 @@
         })) : null;
         var osWrap = el("div", { style: "display:flex;flex-direction:column;height:100%;min-height:580px" }, [
           el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:7px 14px;background:var(--surface-2,var(--sheet));border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)" }, [
-            el("span", { text: "Hosted web preview (aitherium.com/os) — or launch a live in-browser awbeam remote desktop on any authorized a30.link node." }),
+            el("span", { text: "Hosted web preview (uprize.aitherium.com) — or boot real Linux 7 (awnix + awzeal) in-browser or launch awbeam remote desktop." }),
             el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;align-items:center" }, [
+              el("button", {
+                type: "button",
+                className: "oaw-btn oaw-btn-pri oaw-btn-sm",
+                text: "▶ Boot Real Linux 7 (awnix)",
+                onClick: function () { openApp("awnix_linux"); },
+              }),
               nodePicker,
               firstRemote ? el("button", {
                 type: "button",
                 className: "oaw-btn oaw-btn-pri oaw-btn-sm",
-                text: "▶ Launch Live Desktop: " + (firstRemote.display_name || firstRemote.hostname),
+                text: "▶ Launch Live awnix Desktop: " + (firstRemote.display_name || firstRemote.hostname),
                 onClick: function () {
                   state.activeRemoteDevice = state.activeRemoteDevice && scopedRemotes.indexOf(state.activeRemoteDevice) >= 0 ? state.activeRemoteDevice : firstRemote;
                   state.activeRemoteKind = "desktop";
@@ -1814,6 +2682,7 @@
             style: "flex:1;min-height:540px",
             title: "AitherOS Online Living Desktop",
             src: buildOsUrl(),
+            credentialless: "",
             allow: "clipboard-read; clipboard-write; microphone; camera; display-capture; fullscreen",
             referrerpolicy: "strict-origin-when-cross-origin",
           }),
@@ -1843,6 +2712,58 @@
           return;
         }
         var targetUrl = ca.url || ca.launch_url || "";
+        // Route native openAW / OccupySaaS apps & /#c=__...__ hash routes directly to native windows
+        // instead of framing self (which hits X-Frame-Options: DENY -> red broken iframe icon).
+        var nativeWinMap = {
+          gidora: "tasks",
+          signxline: "docs",
+          lyrawiki: "docs",
+          aitherbrowser: "browser",
+          aithernexus: "nexus",
+          aithersense: "sense",
+          aitherchat: "ai",
+          aitheraeon: "aeon",
+          awsh: "term",
+          "mesh-beam": "beam",
+          "company-rooms": "room",
+          "xr-whiteboard": "room",
+          "virtual-stage": "room",
+          "auto-ontology": "swarms",
+          aitherone: "one",
+          "aither-mail": "mail",
+          "aither-studio": "studio",
+          "aither-strata": "strata",
+          awnix: "awnix",
+        };
+        var hashChMatch = /^\/?#c=(__[a-z0-9_]+__)/i.exec(targetUrl);
+        var hashCh = hashChMatch ? hashChMatch[1].toLowerCase() : "";
+        var hashWinMap = {
+          __tasks__: "tasks",
+          __docs__: "docs",
+          __wiki__: "docs",
+          __browser__: "browser",
+          __nexus__: "nexus",
+          __sense__: "sense",
+          __chat__: "ai",
+          __aeon__: "aeon",
+          __terminals__: "term",
+          __mesh__: "beam",
+          __room__: "room",
+          __swarms__: "swarms",
+          __agents__: "agents",
+          __dev__: "repos",
+        };
+        var mappedWin = nativeWinMap[caSlug] || (hashCh && hashWinMap[hashCh]) || "";
+        if (mappedWin) {
+          state.customApp = null;
+          openWorkstationWindow(mappedWin);
+          return;
+        }
+        if (hashCh && typeof o.onBackToCollab === "function") {
+          state.customApp = null;
+          o.onBackToCollab(hashCh);
+          return;
+        }
         if (
           caSlug.indexOf("relay") >= 0 ||
           caName.indexOf("aitherrelay") >= 0 ||
@@ -1871,18 +2792,43 @@
           stage.appendChild(relayWrap);
           return;
         }
-        var isDownloadOnly = /\.apk(\?|$)|\/android(\?|$)|github\.com\/.*\/releases/i.test(targetUrl);
-        if (isDownloadOnly) {
+        // Only frame origins permitted by CSP frame-src + cooperative framing headers;
+        // auto-append embed=1 for same-origin openAW pages so worker strips X-Frame-Options.
+        var resolvedEmbedUrl = "";
+        var canSafelyFrame = false;
+        if (targetUrl && !/\.apk(\?|$)|\/android(\?|$)|github\.com\/.*\/releases/i.test(targetUrl)) {
+          try {
+            var parsedU = new URL(targetUrl, window.location.origin);
+            var isSameOrig = parsedU.origin === window.location.origin;
+            var isAllowedExt = /^https:\/\/(aitherium\.com|studio\.aitherium\.com|arc\.aitherium\.com|index\.aitherium\.com)$/i.test(parsedU.origin);
+            if (isSameOrig && parsedU.pathname !== "/" && !parsedU.hash.startsWith("#c=")) {
+              if (!parsedU.searchParams.has("embed")) parsedU.searchParams.set("embed", "1");
+              resolvedEmbedUrl = parsedU.pathname + parsedU.search + parsedU.hash;
+              canSafelyFrame = true;
+            } else if (isAllowedExt) {
+              resolvedEmbedUrl = parsedU.href;
+              canSafelyFrame = true;
+            }
+          } catch (_) {}
+        }
+        if (!canSafelyFrame) {
           stage.appendChild(el("div", { className: "oaw-os-extras", style: "padding-top:24px" }, [
             el("section", { className: "oaw-os-exsec", style: "max-width:680px;margin:0 auto;width:100%" }, [
               el("div", { className: "oaw-os-exhead" }, [
                 el("h3", { text: ca.name || ca.slug }),
-                el("span", { className: "oaw-os-appbadge", text: "Native Client Download" }),
+                el("span", { className: "oaw-os-appbadge", text: targetUrl ? "External / Protected Origin" : "Installed App" }),
               ]),
-              el("p", { className: "oaw-os-excard-desc", style: "margin:0 0 14px", text: ca.description || "Signed native mobile/desktop package for your Workspace." }),
+              el("p", { className: "oaw-os-excard-desc", style: "margin:0 0 10px", text: ca.description || ("Installed in " + curEntityTag() + ". Open directly in AitherBrowser (no iframe limits) or launch in a dedicated tab.") }),
+              targetUrl ? el("div", { style: "font-family:var(--mono,monospace);font-size:11.5px;color:var(--muted);padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper,var(--bg));margin-bottom:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", text: targetUrl }) : null,
               el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [
-                el("a", { className: "oaw-btn oaw-btn-pri", href: targetUrl, target: "_blank", rel: "noopener noreferrer", text: "Download / Open Release ↗" }),
-                el("button", { type: "button", className: "oaw-btn", text: "Open All Apps & Store", onClick: function () { openApp("store"); } }),
+                targetUrl ? el("button", {
+                  type: "button",
+                  className: "oaw-btn oaw-btn-pri",
+                  text: "◎ Open in AitherBrowser",
+                  onClick: function () { openWorkstationWindow("browser", { url: targetUrl }); },
+                }) : null,
+                targetUrl ? el("a", { className: "oaw-btn", href: targetUrl, target: "_blank", rel: "noopener noreferrer", text: "Open in New Tab ↗" }) : null,
+                el("button", { type: "button", className: "oaw-btn", text: "Apps & Store", onClick: function () { openApp("store"); } }),
               ]),
             ]),
           ]));
@@ -1896,14 +2842,14 @@
             ]),
             targetUrl ? el("a", { className: "oaw-btn oaw-btn-sm", href: targetUrl, target: "_blank", rel: "noopener noreferrer", text: "Pop out ↗" }) : null,
           ]),
-          targetUrl ? el("iframe", {
+          el("iframe", {
             className: "oaw-os-frame",
             style: "flex:1;min-height:540px",
             title: ca.name || ca.slug || "Workspace App",
-            src: targetUrl,
+            src: resolvedEmbedUrl,
             allow: "clipboard-read; clipboard-write; microphone; camera; display-capture; fullscreen",
             referrerpolicy: "strict-origin-when-cross-origin",
-          }) : el("div", { style: "padding:24px;color:var(--muted)", text: ca.description || ("Installed in " + curEntityTag() + ".") }),
+          }),
         ]);
         stage.appendChild(wrap);
         return;
@@ -2082,9 +3028,10 @@
         if (studioSub === "canvas") {
           studioWrap.appendChild(el("iframe", {
             className: "oaw-os-frame",
-            style: "flex:1;min-height:540px",
+            style: "flex:1;min-height:0",
             title: "AitherStudio (studio.aitherium.com)",
             src: "https://studio.aitherium.com/studio?mode=media&workspace=" + encodeURIComponent(sSlug) + "&embed=1",
+            credentialless: "",
             allow: "clipboard-read; clipboard-write; microphone; camera; display-capture; fullscreen",
             referrerpolicy: "strict-origin-when-cross-origin",
           }));
@@ -2219,6 +3166,18 @@
         }
         return;
       }
+      if (app === "workloads") {
+        if (window.OpenAWWorkloadsPanel && typeof window.OpenAWWorkloadsPanel.mount === "function") {
+          window.OpenAWWorkloadsPanel.mount(stage, {
+            signedIn: Boolean(o.signedIn),
+            onSignIn: o.onSignIn,
+            onToast: o.onToast,
+          });
+        } else {
+          stage.appendChild(el("div", { style: "padding:24px;color:var(--muted)", text: "Loading Workloads & Routines…" }));
+        }
+        return;
+      }
       if (app === "dev" || app === "mesh") {
         if (window.OpenAWDevPanel && typeof window.OpenAWDevPanel.mount === "function") {
           window.OpenAWDevPanel.mount(stage, sSlug, { initialTab: app === "mesh" ? "mesh" : "repos" });
@@ -2247,10 +3206,12 @@
 
     function renderRail() {
       rail.style.display = state.railCollapsed ? "none" : "";
+      railScrim.hidden = Boolean(state.railCollapsed);
       if (state.railCollapsed) return;
       rail.innerHTML = "";
       var etag = curEntityTag();
       var isPersonal = state.mode === "personal";
+      var openList = (wsHandle && typeof wsHandle.getOpen === "function") ? wsHandle.getOpen() : [];
       var railBtn = function (isOn, icon, label, badge, onClick, tone) {
         return el("button", { type: "button", className: "oaw-os-appbtn" + (isOn ? " is-on" : ""), onClick: onClick }, [
           el("span", { className: "oaw-os-appic" + (tone ? " " + tone : ""), text: icon }),
@@ -2259,12 +3220,23 @@
         ]);
       };
 
-      rail.appendChild(el("div", { className: "oaw-os-rail-sec", text: isPersonal ? "AitherOS Online · Private" : "AitherOS Online · " + etag }));
-      rail.appendChild(railBtn(state.activeApp === "desktop", "⊞", "AitherOS Desktop", "OS", function () { openApp("desktop"); }, "t-pri"));
-      rail.appendChild(railBtn(state.activeApp === "workstation", "▦", "Tiling Workstation", "WM", function () { openApp("workstation"); }, "t-ok"));
+      rail.appendChild(el("div", { className: "oaw-os-rail-head" }, [
+        el("span", { text: isPersonal ? "AitherOS Apps · Private" : "AitherOS Apps · " + etag }),
+        el("button", {
+          type: "button",
+          className: "oaw-btn oaw-btn-sm",
+          text: "✕",
+          "aria-label": "Close apps launcher",
+          onClick: function () { state.railCollapsed = true; renderTopbar(); renderRail(); },
+        }),
+      ]));
+
+      var scrollBox = el("div", { className: "oaw-os-rail-scroll" });
+      scrollBox.appendChild(el("div", { className: "oaw-os-rail-sec", text: "In-Browser OS Kernel" }));
+      scrollBox.appendChild(railBtn(openList.indexOf("awnix") >= 0, ">_", "awnix Linux 7 + awzeal", "OS", function () { openWorkstationWindow("awnix"); }, "t-ok"));
 
       if (isPersonal) {
-        rail.appendChild(el("div", { className: "oaw-os-rail-sec", text: "Private Apps" }));
+        scrollBox.appendChild(el("div", { className: "oaw-os-rail-sec", text: "Core Apps" }));
         [
           ["browser", "◎", "AitherBrowser"],
           ["nexus", "◈", "AitherNexus"],
@@ -2274,98 +3246,99 @@
           ["term", "$_", "awsh Terminal"],
           ["sense", "◉", "AitherSense"],
           ["aeon", "❖", "AitherAeon"],
+          ["vault", "⬡", "Vault & Mesh"],
         ].forEach(function (it) {
-          rail.appendChild(railBtn(false, it[1], it[2], null, function () { openWorkstationWindow(it[0]); }));
+          scrollBox.appendChild(railBtn(openList.indexOf(it[0]) >= 0, it[1], it[2], null, function () { openWorkstationWindow(it[0]); }));
         });
-        if (state.remoteDevices.length) {
-          rail.appendChild(el("div", { className: "oaw-os-rail-sec", text: "Live Remote PCs (" + state.remoteDevices.length + ")" }));
-          state.remoteDevices.forEach(function (rd) {
-            var isCur = state.activeApp === "remote_beam" && state.activeRemoteDevice && state.activeRemoteDevice.id === rd.id;
-            rail.appendChild(railBtn(isCur, "▣", rd.display_name || rd.hostname, rd.access_role === "viewer" ? "View" : "Live", function () {
-              openWorkstationWindow("beam", { device: rd });
-            }, "t-ok"));
-          });
-        }
-        rail.appendChild(el("div", { style: "margin-top:auto;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:6px" }, [
-          el("div", { style: "font-size:11px;color:var(--muted);line-height:1.4;padding:0 4px", text: "Private mode: scoped to your account only. Company Space windows are hidden." }),
-          el("button", { type: "button", className: "oaw-btn", style: "width:100%;justify-content:center", text: "Switch to Company Space · " + etag, onClick: function () { setMode("company"); } }),
-        ]));
-        return;
+      } else {
+        scrollBox.appendChild(el("div", { className: "oaw-os-rail-sec", text: "Workspace Windows · " + etag }));
+        [
+          ["room", "▷", "Company Room"],
+          ["tasks", "☑", "Tasks"],
+          ["docs", "≡", "Docs & Wiki"],
+          ["repos", "⌘", "Repos & PRs"],
+          ["tunnels", "⇄", "Tunnels & Previews"],
+          ["browser", "◎", "AitherBrowser"],
+          ["nexus", "◈", "AitherNexus"],
+          ["ai", "✦", "AitherChat"],
+        ].forEach(function (it) {
+          scrollBox.appendChild(railBtn(openList.indexOf(it[0]) >= 0, it[1], it[2], null, function () { openWorkstationWindow(it[0]); }));
+        });
       }
 
-      rail.appendChild(el("div", { className: "oaw-os-rail-sec", text: "Workspace Windows · " + etag }));
+      scrollBox.appendChild(el("div", { className: "oaw-os-rail-sec", text: "10-Headed Hydra Business Suite" }));
       [
-        ["room", "▷", "Company Room"],
-        ["tasks", "☑", "Tasks"],
-        ["docs", "≡", "Docs & Wiki"],
-        ["repos", "⌘", "Repos & PRs"],
-        ["tunnels", "⇄", "Tunnels & Previews"],
-        ["browser", "◎", "AitherBrowser"],
-        ["nexus", "◈", "AitherNexus"],
+        ["salescompel", "💼", "SalesCompel", "CRM", "t-pri"],
+        ["signxline", "✍", "SignXLine", "eSign", "t-gold"],
+        ["greetwell", "💬", "Greetwell", "Support", "t-info"],
+        ["gidora", "⬡", "Gidora", "Issues", "t-sec"],
+        ["sophidora", "▤", "Sophidora", "Wiki", "t-sec"],
+        ["servidora", "⚙", "Servidora", "ITSM", "t-ok"],
+        ["datawell", "📊", "DataWell", "Telemetry", "t-gold"],
+        ["serenehr", "◎", "SereneHR", "People", "t-info"],
+        ["whisperwell", "◈", "Whisperwell", "Chat", "t-pri"],
+        ["zeroauthy", "🛡", "ZeroAuthy", "IAM", "t-ok"],
       ].forEach(function (it) {
-        rail.appendChild(railBtn(false, it[1], it[2], null, function () { openWorkstationWindow(it[0]); }));
+        scrollBox.appendChild(railBtn(openList.indexOf(it[0]) >= 0, it[1], it[2], it[3], function () { openWorkstationWindow(it[0]); }, it[4]));
       });
 
-      rail.appendChild(el("div", { className: "oaw-os-rail-sec", text: "Suite & Infra" }));
+      scrollBox.appendChild(el("div", { className: "oaw-os-rail-sec", text: "Suite & Infra" }));
       [
+        ["one", "◧", "AitherOne", "t-pri"],
         ["mail", "✉", "AitherMail", "t-info"],
         ["studio", "✦", "AitherStudio", "t-sec"],
-        ["one", "◧", "AitherOne", "t-pri"],
         ["strata", "▤", "AitherStrata", "t-gold"],
         ["agents", "◎", "Agents & MCP", "t-ok"],
         ["swarms", "⚡", "Swarms & Compute", "t-gold"],
-        ["mesh", "▣", "awbeam & Mesh", null],
-        ["terminals", "$_", "awsh Terminals", null],
+        ["store", "⊞", "Apps & Store", "t-pri"],
       ].forEach(function (it) {
-        rail.appendChild(railBtn(state.activeApp === it[0], it[1], it[2], null, function () { openApp(it[0]); }, it[3]));
+        scrollBox.appendChild(railBtn(openList.indexOf(it[0]) >= 0, it[1], it[2], null, function () { openWorkstationWindow(it[0]); }, it[3]));
       });
 
       if (state.remoteDevices.length) {
-        rail.appendChild(el("div", { className: "oaw-os-rail-sec", text: "Live Remote PCs (" + state.remoteDevices.length + ")" }));
+        scrollBox.appendChild(el("div", { className: "oaw-os-rail-sec", text: "Live Remote PCs (" + state.remoteDevices.length + ")" }));
         state.remoteDevices.forEach(function (rd) {
-          var isCur = state.activeApp === "remote_beam" && state.activeRemoteDevice && state.activeRemoteDevice.id === rd.id;
-          rail.appendChild(railBtn(isCur, "▣", rd.display_name || rd.hostname, rd.access_role === "viewer" ? "View" : "Live", function () {
+          scrollBox.appendChild(railBtn(false, "▣", rd.display_name || rd.hostname, rd.access_role === "viewer" ? "View" : "Live", function () {
             openWorkstationWindow("beam", { device: rd });
           }, "t-ok"));
         });
       }
 
-      var seenSlugs = {
-        awsh: true, "aitheros-online": true, "aitheros-living-desktop": true, "aitheros-desktop": true,
-        "living-desktop": true, "aither-strata": true, "aither-studio": true, "aither-mail": true,
-        "aitherone": true, "mesh-beam": true, "company-rooms": true, "xr-whiteboard": true,
-        "virtual-stage": true, "gtm-revops": true, salescompel: true, "salescompel-crm": true,
-      };
-      var extraInstalled = [];
-      state.installedStoreApps.forEach(function (ins) {
-        var sl = String(ins.app_slug || "").toLowerCase();
-        if (!sl || seenSlugs[sl] || ins.status === "removed" || ins.status === "cancelled") return;
-        seenSlugs[sl] = true;
-        extraInstalled.push({ slug: sl, name: ins.app_name || sl, icon: (sl.slice(0, 2) || "AP").toUpperCase(), kind: "store", launch_url: ins.launch_url || "" });
-      });
-      state.workspaceApps.forEach(function (wa) {
-        var sl = String(wa.slug || wa.id || "").toLowerCase();
-        if (!sl || seenSlugs[sl]) return;
-        seenSlugs[sl] = true;
-        extraInstalled.push({ slug: sl, name: wa.name || sl, icon: (wa.icon || sl.slice(0, 2) || "AP").slice(0, 2), kind: "ws", url: wa.url || "", description: wa.description || "" });
-      });
-      if (extraInstalled.length) {
-        rail.appendChild(el("div", { className: "oaw-os-rail-sec", text: "More Installed (" + extraInstalled.length + ")" }));
-        extraInstalled.forEach(function (ea) {
-          var isCur = state.activeApp === "custom" && state.customApp && state.customApp.slug === ea.slug;
-          rail.appendChild(railBtn(isCur, ea.icon, ea.name, null, function () { openApp("custom", ea); }));
+      if (!isPersonal) {
+        var seenSlugs = {
+          awsh: true, "aitheros-online": true, "aitheros-living-desktop": true, "aitheros-desktop": true,
+          "living-desktop": true, "aither-strata": true, "aither-studio": true, "aither-mail": true,
+          "aitherone": true, "mesh-beam": true, "company-rooms": true, "xr-whiteboard": true,
+          "virtual-stage": true, "gtm-revops": true, salescompel: true, "salescompel-crm": true,
+        };
+        var extraInstalled = [];
+        state.installedStoreApps.forEach(function (ins) {
+          var sl = String(ins.app_slug || "").toLowerCase();
+          if (!sl || seenSlugs[sl] || ins.status === "removed" || ins.status === "cancelled") return;
+          seenSlugs[sl] = true;
+          extraInstalled.push({ slug: sl, name: ins.app_name || sl, icon: (sl.slice(0, 2) || "AP").toUpperCase(), kind: "store", launch_url: ins.launch_url || "" });
         });
+        state.workspaceApps.forEach(function (wa) {
+          var sl = String(wa.slug || wa.id || "").toLowerCase();
+          if (!sl || seenSlugs[sl]) return;
+          seenSlugs[sl] = true;
+          extraInstalled.push({ slug: sl, name: wa.name || sl, icon: (wa.icon || sl.slice(0, 2) || "AP").slice(0, 2), kind: "ws", url: wa.url || "", description: wa.description || "" });
+        });
+        if (extraInstalled.length) {
+          scrollBox.appendChild(el("div", { className: "oaw-os-rail-sec", text: "More Installed (" + extraInstalled.length + ")" }));
+          extraInstalled.forEach(function (ea) {
+            scrollBox.appendChild(railBtn(state.activeApp === "custom" && state.customApp && state.customApp.slug === ea.slug, ea.icon, ea.name, null, function () { openApp("custom", ea); }));
+          });
+        }
       }
 
-      rail.appendChild(el("div", { style: "margin-top:auto;padding-top:8px;border-top:1px solid var(--line)" }, [
-        el("button", {
-          type: "button",
-          className: "oaw-btn oaw-btn-pri",
-          style: "width:100%;justify-content:center",
-          text: "+ Workspace Apps (" + state.storeCatalogCount + ")",
-          onClick: function () { openApp("store"); },
-        }),
-      ]));
+      var footBox = el("div", { className: "oaw-os-rail-foot" }, [
+        isPersonal
+          ? el("button", { type: "button", className: "oaw-btn oaw-os-rail-switch", text: "Switch to Company Space · " + etag, onClick: function () { setMode("company"); } })
+          : el("button", { type: "button", className: "oaw-btn oaw-btn-pri oaw-os-rail-switch", text: "+ Workspace Apps (" + state.storeCatalogCount + ")", onClick: function () { openWorkstationWindow("store"); } }),
+      ]);
+      rail.appendChild(scrollBox);
+      rail.appendChild(footBox);
     }
 
     function renderTopbar() {
@@ -2412,29 +3385,27 @@
         wsSwitcher = el("span", { style: "font-family:var(--mono,'JetBrains Mono',monospace);font-size:11px;color:var(--muted)", text: etag });
       }
 
-      topbar.appendChild(el("div", { className: "oaw-os-brand" }, [
+      topbar.appendChild(el("div", { className: "oaw-os-brand", style: "flex-wrap:nowrap;white-space:nowrap;flex:none" }, [
         el("button", {
           type: "button",
           className: "oaw-btn oaw-btn-sm",
-          text: state.railCollapsed ? "☰ Apps" : (state.narrow ? "✕ Apps" : "✕ Hide Menu"),
-          title: state.railCollapsed ? "Show installed apps menu" : "Collapse inner apps menu for full width",
+          text: state.railCollapsed ? "☰ Apps" : "✕ Apps",
+          title: state.railCollapsed ? "Show apps sidebar" : "Hide apps sidebar",
           onClick: function () { state.userToggledRail = true; state.railCollapsed = !state.railCollapsed; renderTopbar(); renderRail(); },
         }),
-        o.onBackToCollab ? el("button", {
+        (!o.embedded && o.onBackToCollab) ? el("button", {
           type: "button",
           className: "oaw-btn oaw-btn-sm oaw-os-wide-only",
           text: "← " + etag,
           onClick: function () { o.onBackToCollab("updates"); },
         }) : null,
-        el("span", { className: "oaw-os-dot" }),
-        el("span", { className: "oaw-os-brand-lbl", text: "AitherOS Online" }),
         el("div", { className: "oaw-mb-seg", role: "tablist", "aria-label": "Workstation context" }, [
           el("button", {
             type: "button",
             role: "tab",
             "aria-selected": state.mode === "personal" ? "true" : "false",
             className: "is-private" + (state.mode === "personal" ? " is-on" : ""),
-            text: state.narrow ? "Personal" : "Personal Workstation · Private",
+            text: "Home",
             onClick: function () { setMode("personal"); },
           }),
           el("button", {
@@ -2442,19 +3413,20 @@
             role: "tab",
             "aria-selected": state.mode === "company" ? "true" : "false",
             className: state.mode === "company" ? "is-on" : "",
-            text: state.narrow ? ("Company · " + etag) : ("Company Space · " + etag),
+            text: etag,
             onClick: function () { setMode("company"); },
           }),
         ]),
-        (state.mode === "company" && !state.narrow) ? wsSwitcher : null,
+        (state.mode === "company" && !state.narrow && !o.embedded) ? wsSwitcher : null,
       ]));
 
       var ms = state.meshStats;
-      var statusPill = el("span", { className: "oaw-mb-status", title: "Live Mesh & GPU status" }, [
+      var statusFull = ms
+        ? ("Mesh " + ms.online + "/" + ms.total + " online · " + ms.live + " live" + (ms.gpu ? " · GPU " + ms.gpu : ""))
+        : "Mesh status…";
+      var statusPill = el("span", { className: "oaw-mb-status", title: statusFull }, [
         el("span", { className: "oaw-mb-dot" + (ms ? (ms.live ? " is-ok" : " is-warn") : "") }),
-        ms
-          ? ("Mesh " + ms.online + "/" + ms.total + " online · " + ms.live + " live" + (ms.gpu ? " · GPU " + ms.gpu : ""))
-          : "Mesh status…",
+        ms ? (ms.online + "/" + ms.total + " mesh") : "Mesh…",
       ]);
       var wsActive = state.activeApp === "workstation";
       var layoutSeg = wsActive ? el("div", { className: "oaw-mb-seg", role: "group", "aria-label": "Window layout" }, [["1up", "1-Up"], ["split", "Split"], ["grid", "Grid"]].map(function (pair) {
@@ -2472,45 +3444,44 @@
       var launchKinds = workstationKinds(state.mode);
       var launcher = el("select", {
         className: "oaw-term-sel",
-        style: "width:auto;max-width:210px;padding:4px 8px;font-size:11.5px",
+        style: "width:auto;max-width:124px;padding:3px 7px;font-size:11.5px",
         "aria-label": "Quick app launcher",
         onChange: function () {
           var k = launcher.value;
           launcher.value = "";
           if (k) openWorkstationWindow(k);
         },
-      }, [el("option", { value: "", text: "+ Open window…" })].concat(launchKinds.map(function (k) {
+      }, [el("option", { value: "", text: "+ Window…" })].concat(launchKinds.map(function (k) {
         return el("option", { value: k, text: WS_WINDOW_DEFS[k].icon + "  " + WS_WINDOW_DEFS[k].title });
       })));
 
-      topbar.appendChild(el("div", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap" }, [
+      topbar.appendChild(el("div", { style: "display:flex;gap:5px;align-items:center;flex-wrap:nowrap;flex:none" }, [
+        !o.embedded ? el("button", {
+          type: "button",
+          className: "oaw-btn oaw-btn-sm",
+          title: "Focus real in-browser awnix Linux 7 + awzeal kernel",
+          onClick: function () { openWorkstationWindow("awnix"); },
+        }, [
+          el("span", { className: "oaw-mb-dot is-ok" }),
+          "awnix",
+        ]) : null,
         statusPill,
         layoutSeg,
         launcher,
-        el("button", {
+        !o.embedded ? el("button", {
           type: "button",
           className: "oaw-btn oaw-btn-sm oaw-os-wide-only",
-          text: "● awcopilot",
-          title: "Open awcopilot & Messenger side panel",
-          onClick: function () {
-            if (window.OpenAW3Pane && typeof window.OpenAW3Pane.openTab === "function") {
-              window.OpenAW3Pane.openTab("awcopilot");
-            }
-          },
-        }),
-        el("button", {
-          type: "button",
-          className: "oaw-btn oaw-btn-sm oaw-os-wide-only",
-          text: state.fullscreen ? "Exit Fullscreen" : "Fullscreen",
+          text: state.fullscreen ? "Exit" : "Fullscreen",
           onClick: function () { state.fullscreen = !state.fullscreen; renderTopbar(); },
-        }),
-        el("a", {
+        }) : null,
+        !o.embedded ? el("a", {
           className: "oaw-btn oaw-btn-sm oaw-os-wide-only",
-          href: buildOsUrl(),
+          href: "/linux?workspace=" + encodeURIComponent(state.activeSlug || "openaw"),
           target: "_blank",
           rel: "noopener noreferrer",
-          text: "Pop out ↗",
-        }),
+          text: "↗",
+          title: "Pop out awnix Linux 7 in full tab",
+        }) : null,
       ]));
     }
 
@@ -2518,6 +3489,12 @@
     renderRail();
     mountActiveApp();
     loadWorkspaceData();
+    return {
+      openWindow: openWorkstationWindow,
+      openApp: openApp,
+      setMode: setMode,
+      destroy: destroyOsRemoteHandle,
+    };
   }
 
   // ── 3. Shared helpers for Personal Workstation windows ──────────────────────
@@ -4739,6 +5716,8 @@
 
   // ── 10. Workstation Window Manager ──────────────────────────────────────────
   var WS_WINDOW_DEFS = {
+    aitheros: { title: "AitherOS", icon: "◈", frame: true },
+    awnix: { title: "awnix", icon: ">_", frame: true },
     browser: { title: "AitherBrowser", icon: "◎" },
     nexus: { title: "AitherNexus", icon: "◈" },
     sense: { title: "AitherSense", icon: "◉" },
@@ -4748,14 +5727,32 @@
     notes: { title: "Private Notes", icon: "✎" },
     ai: { title: "AitherChat", icon: "✦" },
     vault: { title: "Vault & Mesh Control", icon: "⬡" },
+    one: { title: "AitherOne", icon: "◧", frame: true },
+    mail: { title: "AitherMail", icon: "✉" },
+    studio: { title: "AitherStudio", icon: "✦", frame: true },
+    strata: { title: "AitherStrata", icon: "▤" },
+    agents: { title: "Agents & MCP", icon: "◎" },
+    swarms: { title: "Swarms & Compute", icon: "⚡" },
+    store: { title: "Apps & Store", icon: "⊞" },
     room: { title: "Company Room", icon: "▷", company: true },
     repos: { title: "Repos & PRs", icon: "⌘", company: true },
     tunnels: { title: "Tunnels & Previews", icon: "⇄", company: true },
     tasks: { title: "Tasks", icon: "☑", company: true },
     docs: { title: "Docs", icon: "≡", company: true },
+    salescompel: { title: "SalesCompel", icon: "💼", frame: true, hydra: true },
+    signxline: { title: "SignXLine", icon: "✍", frame: true, hydra: true },
+    greetwell: { title: "Greetwell", icon: "💬", frame: true, hydra: true },
+    gidora: { title: "Gidora", icon: "⬡", frame: true, hydra: true },
+    sophidora: { title: "Sophidora", icon: "▤", frame: true, hydra: true },
+    servidora: { title: "Servidora", icon: "⚙", frame: true, hydra: true },
+    datawell: { title: "DataWell", icon: "📊", frame: true, hydra: true },
+    serenehr: { title: "SereneHR", icon: "◎", frame: true, hydra: true },
+    whisperwell: { title: "Whisperwell", icon: "◈", frame: true, hydra: true },
+    zeroauthy: { title: "ZeroAuthy", icon: "🛡", frame: true, hydra: true },
   };
-  var WS_PERSONAL_KINDS = ["browser", "nexus", "sense", "aeon", "beam", "term", "notes", "ai", "vault"];
-  var WS_COMPANY_KINDS = ["room", "repos", "tunnels", "tasks", "docs"];
+  var WS_HYDRA_KINDS = ["salescompel", "signxline", "greetwell", "gidora", "sophidora", "servidora", "datawell", "serenehr", "whisperwell", "zeroauthy"];
+  var WS_PERSONAL_KINDS = ["aitheros", "awnix", "browser", "nexus", "ai", "notes", "one", "mail", "studio", "strata", "agents", "swarms", "store", "beam", "term", "sense", "aeon", "vault"];
+  var WS_COMPANY_KINDS = ["room", "tasks", "docs", "repos", "tunnels"].concat(WS_HYDRA_KINDS);
 
   function workstationKinds(mode) {
     return mode === "company" ? WS_PERSONAL_KINDS.concat(WS_COMPANY_KINDS) : WS_PERSONAL_KINDS.slice();
@@ -4774,17 +5771,19 @@
     var wm = loadLayout();
 
     function loadLayout() {
+      var defLay = o.defaultLayout || "1up";
       var def = mode === "personal"
-        ? { open: ["notes", "ai", "browser"], minimized: {}, maximized: "", layout: "split", focus: "browser" }
-        : { open: ["tasks", "browser", "room"], minimized: {}, maximized: "", layout: "split", focus: "tasks" };
+        ? { open: ["aitheros", "awnix", "browser"], minimized: {}, maximized: "", layout: defLay, focus: "aitheros", v: 4 }
+        : { open: ["aitheros", "awnix", "room", "tasks"], minimized: {}, maximized: "", layout: defLay, focus: "aitheros", v: 4 };
       try {
         var raw = window.localStorage && window.localStorage.getItem(storeKey);
         if (!raw) return def;
         var parsed = JSON.parse(raw);
-        if (!parsed || !Array.isArray(parsed.open)) return def;
+        if (!parsed || !Array.isArray(parsed.open) || parsed.v !== 4) return def;
         parsed.open = parsed.open.filter(function (k) { return allowed.indexOf(k) >= 0; });
+        if (!parsed.open.length) parsed.open = def.open.slice();
         parsed.minimized = parsed.minimized && typeof parsed.minimized === "object" ? parsed.minimized : {};
-        if (["1up", "split", "grid"].indexOf(parsed.layout) < 0) parsed.layout = "split";
+        if (["1up", "split", "grid"].indexOf(parsed.layout) < 0) parsed.layout = defLay;
         if (parsed.open.indexOf(parsed.focus) < 0) parsed.focus = parsed.open[parsed.open.length - 1] || "";
         if (parsed.open.indexOf(parsed.maximized) < 0) parsed.maximized = "";
         return parsed;
@@ -4795,7 +5794,7 @@
 
     function saveLayout() {
       try {
-        if (window.localStorage) window.localStorage.setItem(storeKey, JSON.stringify({ open: wm.open, minimized: wm.minimized, maximized: wm.maximized, layout: wm.layout, focus: wm.focus }));
+        if (window.localStorage) window.localStorage.setItem(storeKey, JSON.stringify({ open: wm.open, minimized: wm.minimized, maximized: wm.maximized, layout: wm.layout, focus: wm.focus, v: 4 }));
       } catch (_) {}
       if (typeof o.onLayoutChange === "function") o.onLayoutChange(wm.layout);
     }
@@ -4814,6 +5813,106 @@
 
     function mountContent(kind, body, extra) {
       var ex = extra || {};
+      if (kind === "aitheros" || (WS_WINDOW_DEFS[kind] && WS_WINDOW_DEFS[kind].hydra)) {
+        body.classList.add("is-frame");
+        var qs = new URLSearchParams();
+        var docEl2 = typeof document !== "undefined" ? document.documentElement : null;
+        var isHydra = Boolean(WS_WINDOW_DEFS[kind] && WS_WINDOW_DEFS[kind].hydra);
+        var tier2 = isHydra ? "uprizeos" : (mode === "personal" ? "homeos" : "aitheros");
+        var theme2 = themeForUprizeTier(tier2, docEl2);
+        var accent2 = (docEl2 && docEl2.getAttribute("data-accent")) || "aither";
+        qs.set("embed", "1");
+        qs.set("mode", isHydra ? "hydra" : (mode === "personal" ? "personal" : "company"));
+        qs.set("tier", tier2);
+        if (slug) {
+          qs.set("project", slug);
+          qs.set("workspace", slug);
+          qs.set("slug", slug);
+        }
+        if (isHydra) qs.set("app", kind);
+        qs.set("theme", theme2);
+        qs.set("accent", theme2 === "hearth" ? "hearth" : (accent2 === "hearth" ? "aither" : accent2));
+        var osUrl = "https://uprize.aitherium.com/?" + qs.toString();
+        var ofr = el("iframe", {
+          className: "oaw-os-frame",
+          style: "flex:1;width:100%;height:100%;min-height:0;border:0;background:var(--paper,var(--bg))",
+          title: isHydra ? ("UprizeOS · " + WS_WINDOW_DEFS[kind].title) : "AitherOS Living Desktop",
+          src: osUrl,
+          credentialless: "",
+          allow: "clipboard-read; clipboard-write; microphone; camera; display-capture; fullscreen",
+          referrerpolicy: "strict-origin-when-cross-origin",
+        });
+        body.appendChild(ofr);
+        return { destroy: function () { try { ofr.src = "about:blank"; } catch (_) {} } };
+      }
+      if (kind === "awnix") {
+        body.classList.add("is-frame");
+        var linuxUrl = "/linux?workspace=" + encodeURIComponent(slug || "openaw") + "&embed=desktop";
+        var lfr = el("iframe", {
+          className: "oaw-os-frame oaw-awnix-frame",
+          style: "flex:1;width:100%;height:100%;min-height:0;border:0;background:var(--paper,var(--bg))",
+          title: "awnix Linux 7 + awzeal",
+          src: linuxUrl,
+          allow: "cross-origin-isolated; clipboard-read; clipboard-write; fullscreen",
+          referrerpolicy: "strict-origin-when-cross-origin",
+        });
+        body.appendChild(lfr);
+        return { destroy: function () { try { lfr.src = "about:blank"; } catch (_) {} } };
+      }
+      if (kind === "one") {
+        body.classList.add("is-frame");
+        body.appendChild(el("iframe", {
+          className: "oaw-os-frame",
+          style: "flex:1;width:100%;height:100%;min-height:0;border:0",
+          title: "AitherOne — Docs, Sheets, Slides & Blog CMS",
+          src: "/one?workspace=" + encodeURIComponent(slug || "openaw") + "&embed=1",
+          allow: "clipboard-read; clipboard-write; fullscreen",
+        }));
+        return null;
+      }
+      if (kind === "mail") {
+        if (window.OpenAWWorkspaceMail && typeof window.OpenAWWorkspaceMail.mount === "function") {
+          window.OpenAWWorkspaceMail.mount(body, { slug: slug || "openaw", projectName: o.projectName || slug, signedIn: Boolean(o.signedIn), isLead: Boolean(o.isLead), onSignIn: o.onSignIn, onToast: o.onToast });
+        } else body.appendChild(el("div", { className: "oaw-note", text: "AitherMail is loading…" }));
+        return null;
+      }
+      if (kind === "studio") {
+        body.classList.add("is-frame");
+        body.appendChild(el("iframe", {
+          className: "oaw-os-frame",
+          style: "flex:1;width:100%;height:100%;min-height:0;border:0",
+          title: "AitherStudio",
+          src: "https://studio.aitherium.com/studio?mode=media&workspace=" + encodeURIComponent(slug || "openaw") + "&embed=1",
+          credentialless: "",
+          allow: "clipboard-read; clipboard-write; microphone; camera; display-capture; fullscreen",
+          referrerpolicy: "strict-origin-when-cross-origin",
+        }));
+        return null;
+      }
+      if (kind === "strata") {
+        if (typeof o.mountStrataApp === "function") {
+          o.mountStrataApp(body, "strata");
+        } else body.appendChild(el("div", { className: "oaw-note", text: "AitherStrata Vault is loading…" }));
+        return null;
+      }
+      if (kind === "agents") {
+        if (window.OpenAWWorkspaceHub && typeof window.OpenAWWorkspaceHub.mountAgentsMcp === "function") {
+          window.OpenAWWorkspaceHub.mountAgentsMcp(body, { slug: slug || "openaw", projectName: o.projectName || slug, signedIn: Boolean(o.signedIn), isLead: Boolean(o.isLead), initialSubtab: "agents", onSignIn: o.onSignIn, onOpenApps: function () { openWindow("store"); } });
+        } else body.appendChild(el("div", { className: "oaw-note", text: "Agents & MCP is loading…" }));
+        return null;
+      }
+      if (kind === "swarms") {
+        if (window.OpenAWWorkspaceSwarms && typeof window.OpenAWWorkspaceSwarms.mountSwarmsCompute === "function") {
+          window.OpenAWWorkspaceSwarms.mountSwarmsCompute(body, { slug: slug || "openaw", projectName: o.projectName || slug, signedIn: Boolean(o.signedIn), isLead: Boolean(o.isLead), initialSubtab: "swarms", onOpenApps: function () { openWindow("store"); } });
+        } else body.appendChild(el("div", { className: "oaw-note", text: "Swarms & Compute is loading…" }));
+        return null;
+      }
+      if (kind === "store") {
+        if (typeof o.mountAppsStore === "function") {
+          o.mountAppsStore(body, slug || "openaw");
+        } else body.appendChild(el("div", { className: "oaw-note", text: "Workspace Apps & Store is loading…" }));
+        return null;
+      }
       if (kind === "browser") return mountBrowser(body, { scope: scope, onToast: o.onToast });
       if (kind === "nexus") return mountNexus(body, { scope: scope, initialCollection: ex.collection || "", onToast: o.onToast });
       if (kind === "sense") return mountSense(body, { scope: scope, onToast: o.onToast });
@@ -4940,10 +6039,13 @@
         rec.maxBtn.title = wm.maximized === k ? "Restore" : "Maximize";
       });
       if (!shown.length) {
-        area.appendChild(el("div", { className: "oaw-wm-empty" }, [
-          el("div", { text: wm.open.length ? "All windows are minimized — restore one from the dock." : "No windows open." }),
-          el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;justify-content:center" }, allowed.map(function (k) {
-            return el("button", { type: "button", className: "oaw-btn oaw-btn-sm", text: WS_WINDOW_DEFS[k].icon + " " + WS_WINDOW_DEFS[k].title, onClick: function () { openWindow(k); } });
+        var primaryKeys = (mode === "personal" ? ["browser", "ai", "term", "notes"] : ["browser", "room", "tasks", "docs"]).filter(function (k) { return allowed.indexOf(k) >= 0; });
+        if (!primaryKeys.length) primaryKeys = allowed.slice(0, 4);
+        area.appendChild(el("div", { className: "oaw-wm-empty", style: "padding:24px" }, [
+          el("div", { style: "font-size:14px;font-weight:650;color:var(--ink)", text: wm.open.length ? "All windows are minimized" : "Ready when you are" }),
+          el("div", { style: "font-size:12px;color:var(--muted);margin-bottom:6px", text: "Pick a window to launch, or use + Window… in the bar above." }),
+          el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:460px" }, primaryKeys.map(function (k) {
+            return el("button", { type: "button", className: "oaw-btn", text: WS_WINDOW_DEFS[k].icon + "  " + WS_WINDOW_DEFS[k].title, onClick: function () { openWindow(k); } });
           })),
         ]));
       }
@@ -4952,7 +6054,9 @@
 
     function renderDock() {
       dock.innerHTML = "";
-      dock.appendChild(el("span", { className: "oaw-wm-dock-lbl", text: mode === "personal" ? "Personal · Private" : "Company · s/" + slug }));
+      if (!o.embedded) {
+        dock.appendChild(el("span", { className: "oaw-wm-dock-lbl", text: mode === "personal" ? "Personal · Private" : "Company · s/" + slug }));
+      }
       wm.open.forEach(function (k) {
         var def = WS_WINDOW_DEFS[k];
         dock.appendChild(el("button", {

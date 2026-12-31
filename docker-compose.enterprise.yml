@@ -355,6 +355,8 @@ services:
       GIDORA_URL: ${GIDORA_PUBLIC_URL:-https://gidora.enterprise.localhost}
       SIGNX_WEBHOOK_SECRET: ${SIGNX_WEBHOOK_SECRET:-}
       GIDORA_WEBHOOK_SECRET: ${GIDORA_WEBHOOK_SECRET:-}
+      SITE_ADMIN_LOGINS: ${SITE_ADMIN_LOGINS:-}
+      EXA_API_KEY: ${EXA_API_KEY:-}
       AITHER_MODEL_LANE: ${AITHER_MODEL_LANE:-aitherzeal-35b}
       AITHER_NEXUS_URL: ${AITHER_NEXUS_URL:-http://aitheros-nexus:8014}
       AITHER_AUTO_ONTOLOGY_URL: ${AITHER_AUTO_ONTOLOGY_URL:-http://auto-ontology:3400}
@@ -416,11 +418,11 @@ services:
     image: ${AITHER_NEXUS_IMAGE:-ghcr.io/aitherium/aitheros-nexus:latest}
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
     environment:
       PORT: "8014"
-      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/postgres?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/postgres?sslmode=${POSTGRES_SSLMODE:-disable}
       AITHER_TENANT_SLUG: ${SALESCOMPEL_TENANT:-default}
       AITHER_MODEL_LANE: ${AITHER_MODEL_LANE:-aitherzeal-35b}
     volumes:
@@ -433,12 +435,12 @@ services:
     image: ${AUTO_ONTOLOGY_IMAGE:-ghcr.io/aitherium/auto-ontology:latest}
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      postgres-init:
+        condition: service_completed_successfully
     environment:
       PORT: "3400"
       MCP_PORT: "3403"
-      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/postgres?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/postgres?sslmode=${POSTGRES_SSLMODE:-disable}
       ONTOLOGY_TENANT: ${SALESCOMPEL_TENANT:-default}
     volumes:
       - auto_ontology_data:/data

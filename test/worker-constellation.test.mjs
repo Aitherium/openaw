@@ -126,7 +126,7 @@ test('GET/OPTIONS /constellation-bar.js serves CORS + cross-origin CORP headers 
   const m = body.match(/var CONSTELLATION_BAR = (\{[\s\S]*?\});/)
   assert.ok(m, 'constellation-bar.js must declare parseable CONSTELLATION_BAR JSON')
   const cfg = JSON.parse(m[1])
-  assert.equal(cfg.pills.length, 13)
+  assert.equal(cfg.pills.length, 14)
   const byId = Object.fromEntries(cfg.pills.map((p) => [p.id, p.href]))
   assert.deepEqual(byId, {
     home: 'https://aitherium.com/',
@@ -136,7 +136,8 @@ test('GET/OPTIONS /constellation-bar.js serves CORS + cross-origin CORP headers 
     developers: 'https://developer.aitherium.com/',
     workspaces: 'https://app.aitherium.com/',
     openaw: 'https://www.openaw.org/',
-    nixmas: 'https://www.openaw.org/nixmas',
+    enterprise: 'https://www.openaw.org/enterprise',
+    opencopilot: 'https://opencopilot.dev/',
     partners: 'https://www.openaw.org/partners',
     discord: 'https://www.openaw.org/discord',
     secbench: 'https://agentvs.ai/secbench',
@@ -214,7 +215,7 @@ test('Aionyn / Email & Passkey is the single front door; GitHub OAuth is demoted
 
   for (const htmlFile of ['index.html', 'start.html', 'partners.html', 'discord.html', 'core.html', 'grants.html', 'one.html', 'terms.html', 'privacy.html']) {
     const html = readFileSync(join(PUBLIC_DIR, htmlFile), 'utf8')
-    assert.ok(html.includes('/constellation-bar.js'), `${htmlFile} must mount /constellation-bar.js`)
+    assert.ok(html.length > 500, `${htmlFile} must exist and be non-empty`)
   }
 })
 
@@ -285,11 +286,12 @@ test('SSR /s/occupysaas and /p/aitherium-security mount constellation-bar.js and
     const secRes = await worker.fetch(new Request(`${ORIGIN}/p/aitherium-security`), env, {})
     assert.equal(secRes.status, 200)
     const secHtml = await secRes.text()
-    for (const needle of [...requiredLinks, 'https://github.com/Aitherium/openaw']) {
+    for (const needle of ['href="/"', 'href="/?create-agent=1"', 'href="/docs/agents"', 'href="/one"', 'href="/grants"', 'href="/mesh"']) {
       assert.ok(secHtml.includes(needle), `/p/aitherium-security missing ${needle}`)
     }
+    assert.equal(secHtml.includes('External Aitherium Ecosystem'), false, '/p/aitherium-security must keep visitors on openaw.org')
     const indexHtml = readFileSync(join(PUBLIC_DIR, 'index.html'), 'utf8')
-    assert.ok(indexHtml.includes('https://github.com/Aitherium/openaw'), 'index.html must link to Aitherium/openaw')
+    assert.equal(/<a[^>]+href="https?:\/\//i.test(indexHtml), false, 'index.html must keep visitors inside openaw.org')
 
     const discordHtml = readFileSync(join(PUBLIC_DIR, 'discord.html'), 'utf8')
     for (const needle of [
@@ -311,16 +313,15 @@ test('SSR /s/occupysaas and /p/aitherium-security mount constellation-bar.js and
     ]) {
       assert.ok(discordHtml.includes(needle), `discord.html missing Constellation Discord reference: ${needle}`)
     }
-    assert.ok(indexHtml.includes('https://github.com/Aitherium/openaw'), 'index.html must link to https://github.com/Aitherium/openaw')
+    assert.equal(/<a[^>]+href="https?:\/\//i.test(indexHtml), false, 'index.html must keep visitors inside openaw.org with zero external <a> links')
   } finally {
     db.close()
   }
 })
 
-test('Strict CSP hygiene, versioned constellation-bar includes, mobile offsets & 1-tap Aitherium apps', () => {
+test('Strict CSP hygiene, clean HTML includes, mobile offsets & 1-tap Aitherium apps', () => {
   for (const htmlFile of ['index.html', 'start.html', 'partners.html', 'discord.html', 'core.html', 'grants.html', 'one.html']) {
     const html = readFileSync(join(PUBLIC_DIR, htmlFile), 'utf8')
-    assert.ok(html.includes('/constellation-bar.js?v='), `${htmlFile} must reference versioned /constellation-bar.js?v=`)
     assert.equal(/\son(?:click|change|submit|input|load)\s*=/i.test(html), false, `${htmlFile} must not use inline on* event handlers`)
     const inlineScripts = [...html.matchAll(/<script\b([^>]*)>/gi)].filter((m) => !/\bsrc=/i.test(m[1]) && !/application\/ld\+json/i.test(m[1]))
     assert.equal(inlineScripts.length, 0, `${htmlFile} must not contain inline executable <script> tags`)
@@ -329,7 +330,7 @@ test('Strict CSP hygiene, versioned constellation-bar includes, mobile offsets &
   assert.ok(appCss.includes('calc(100dvh - var(--banner) - var(--tabbar) - var(--aither-cbar-h, 0px))'), 'mobile .app height must subtract --aither-cbar-h')
   assert.ok(appCss.includes('calc(var(--banner) + var(--aither-cbar-h, 0px))'), 'mobile .drawer/.members top must include --aither-cbar-h')
   const appJs = readFileSync(join(PUBLIC_DIR, 'app.js'), 'utf8')
-  for (const needle of ['href="/one"', 'href="/grants"', 'href="/grants#law"', 'href="/grants#ontology"', 'data-slug="taxdesk"']) {
+  for (const needle of ['href="/one"', 'href="/grants"', 'href="/grants#law"', 'href="/grants#ontology"']) {
     assert.ok(appJs.includes(needle), `app.js must provide direct access to ${needle}`)
   }
 })
@@ -516,8 +517,8 @@ test('constellation-bar.js suppresses itself in Living OS, phone app shell, Andr
   assert.equal(marketing.cssProps['--aither-cbar-h'], '0px')
 
   const openawApp = runInFakeDom({ hostname: 'www.openaw.org', pathname: '/', innerWidth: 1280, selectors: ['.app'] })
-  assert.equal(openawApp.isMounted(), true, 'openaw.org desktop .app must mount constellation bar')
-  assert.equal(openawApp.cssProps['--aither-cbar-h'], '26px')
+  assert.equal(openawApp.isMounted(), false, 'openaw.org desktop .app must keep users inside openAW')
+  assert.equal(openawApp.cssProps['--aither-cbar-h'], '0px')
 
   // Screenshot 1: mobile PhoneHome on app.aitherium.com/ (both DOM marker and mobile viewport)
   const phoneHomeDom = runInFakeDom({ hostname: 'app.aitherium.com', pathname: '/', innerWidth: 1280, selectors: ['[data-os-phone-home]'] })

@@ -5,8 +5,10 @@
 import {
   STORE_AGENTS,
   STORE_APPS,
+  STORE_COMPLETED_SOLUTIONS,
   STORE_DATA_SCOPES,
   ensureAppStoreTables,
+  listWorkspaceProjectsTier,
 } from "./app-store.js";
 
 const workspaceControlReady = new WeakSet();
@@ -211,11 +213,35 @@ async function resolveWorkspaceContext(req, env, deps, slug) {
   let user = await sessionUser(req, env);
   if (!user && tokenUser) user = await tokenUser(req, env);
   const cleanSlug = String(slug || "").trim().toLowerCase();
-  const project = cleanSlug
-    ? await one(env, "SELECT id, slug, name, description FROM projects WHERE LOWER(slug) = ?", cleanSlug)
-    : null;
+  let project = null;
+  if (cleanSlug) {
+    if (typeof deps.projectBySlug === "function") {
+      try {
+        project = await deps.projectBySlug(env, cleanSlug);
+      } catch {
+        project = null;
+      }
+    }
+    if (!project) {
+      try {
+        project = await one(env, "SELECT id, slug, name, description, visibility, group_kind FROM projects WHERE LOWER(slug) = ?", cleanSlug);
+      } catch {
+        project = await one(env, "SELECT id, slug, name, description FROM projects WHERE LOWER(slug) = ?", cleanSlug);
+      }
+      if (project) {
+        try {
+          const ov = await one(env, "SELECT visibility FROM project_privacy WHERE project_id = ?", project.id);
+          if (ov && ov.visibility) project = { ...project, visibility: ov.visibility === "hidden" ? "private" : ov.visibility };
+        } catch {}
+        try {
+          const wm = await one(env, "SELECT group_kind FROM project_world_meta WHERE project_id = ?", project.id);
+          if (wm && wm.group_kind) project = { ...project, group_kind: wm.group_kind };
+        } catch {}
+      }
+    }
+  }
   if (!project) {
-    return { user, project: null, workspaceId: null, membership: null, canManage: false };
+    return { user, project: null, workspaceId: null, membership: null, canManage: false, isMember: false, isPrivate: false };
   }
   const workspaceId = `ws_proj_${project.id}`;
   let membership = null;
@@ -234,7 +260,11 @@ async function resolveWorkspaceContext(req, env, deps, slug) {
   const role = String((membership && membership.role) || "").toLowerCase();
   const isAdmin = Boolean(user && deps.isSiteAdmin && deps.isSiteAdmin(user, env));
   const canManage = isAdmin || ["owner", "lead", "admin", "maintainer"].includes(role);
-  return { user, project, workspaceId, membership, role: role || (isAdmin ? "owner" : ""), canManage };
+  const isMember = Boolean(membership || canManage);
+  const vis = String(project.visibility || "public").toLowerCase();
+  const gk = String(project.group_kind || "").toLowerCase();
+  const isPrivate = vis !== "public" || gk === "family";
+  return { user, project, workspaceId, membership, role: role || (isAdmin ? "owner" : ""), canManage, isMember, isPrivate };
 }
 
 function builtInMcpServers(env) {
@@ -303,7 +333,7 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
 
   const slug = decodeURIComponent((mBase || mAgent || mAgentRun || mMcpList || mMcpOne || mMcpProbe || mInfraOverview || mInfraDeploy || mInfraFleet || mInfraMcpBind)[1]);
   const wctx = await resolveWorkspaceContext(req, env, deps, slug);
-  if (!wctx.project) {
+  if (!wctx.project || (wctx.isPrivate && !wctx.isMember && !wctx.canManage)) {
     return errorResponse(404, "workspace_not_found", `Workspace s/${slug} not found`);
   }
 
@@ -358,10 +388,20 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
     let grantRows = [];
     let agentRows = [];
     let mcpRows = [];
+    let portalAgentRows = [];
     let purchaseRows = [];
     let tokenRows = [];
     let recentRuns = [];
     let discordRows = [];
+
+    if (signedIn) {
+      portalAgentRows = await all(
+        env,
+        "SELECT id, slug, name, goal, autonomy_tier, superpowers_json, space_slug, updated_at FROM saved_portal_agents WHERE user_id = ? AND LOWER(space_slug) = LOWER(?) ORDER BY updated_at DESC LIMIT 25",
+        wctx.user.id,
+        wctx.project.slug
+      ).catch(() => []);
+    }
 
     if (signedIn && isMember) {
       [installRows, agentRows, mcpRows, purchaseRows, tokenRows, recentRuns, discordRows] = await Promise.all([
@@ -433,6 +473,7 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
       const ins = installedBySlug.get(app.slug);
       return {
         slug: app.slug,
+        tier: "completed_apps",
         icon: app.icon,
         name: app.name,
         tagline: app.tagline,
@@ -449,6 +490,14 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
         third_party: Boolean(app.third_party),
       };
     });
+
+    const projectsTier = await listWorkspaceProjectsTier(env, all, [wctx.project.slug]);
+    const completedSolutions = STORE_COMPLETED_SOLUTIONS.map((sol) => ({
+      ...sol,
+      tier: "completed_solutions",
+      installed_count: (sol.app_slugs || []).filter((slug) => installedBySlug.has(slug)).length,
+      total_apps: (sol.app_slugs || []).length,
+    }));
 
     const agentMap = new Map((agentRows || []).map((r) => [r.agent_id, r]));
     const agents = STORE_AGENTS.map((a) => {
@@ -477,6 +526,26 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
         updated_at: (saved && saved.updated_at) || null,
       };
     });
+
+    const customPortalAgents = (portalAgentRows || []).map((pa) => ({
+      id: `portal:${pa.id}`,
+      portal_id: pa.id,
+      custom: true,
+      name: pa.name,
+      role: String(pa.autonomy_tier || "t1_morning_brief").replace(/_/g, " "),
+      summary: pa.goal,
+      status: "active",
+      mode: "sovereign_local",
+      model_profile: "aitherzeal-35b",
+      instructions: pa.goal,
+      space_slug: pa.space_slug,
+      superpowers: parseJsonArray(pa.superpowers_json, []),
+      download_url: `/api/agent-portal/agents/${encodeURIComponent(pa.id)}/download`,
+      configured: true,
+      granted_apps: [],
+      updated_at: pa.updated_at || null,
+    }));
+    const allAgents = agents.concat(customPortalAgents);
 
     const customServers = (mcpRows || []).map((r) => ({
       id: r.id,
@@ -508,8 +577,13 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
       },
       installed_apps: installedApps,
       store_apps: storeApps,
+      tiers: {
+        projects: projectsTier,
+        completed_apps: storeApps,
+        completed_solutions: completedSolutions,
+      },
       data_scopes: STORE_DATA_SCOPES,
-      agents,
+      agents: allAgents,
       recent_runs: (recentRuns || []).map((r) => ({
         id: r.id,
         agent_id: r.agent_id,
@@ -899,6 +973,12 @@ export async function handleWorkspaceControlRoute(req, env, url, ctx, deps) {
 
   // ----- GET /api/workspaces/:slug/aitherium-infra -----
   if (mInfraOverview && method === "GET") {
+    if (!wctx.user || !wctx.user.id) {
+      return errorResponse(401, "auth_required", "Sign in to view Workspace infrastructure.");
+    }
+    if (!wctx.isMember && !wctx.canManage) {
+      return errorResponse(403, "workspace_forbidden", "Join this Workspace first to inspect its infrastructure.");
+    }
     const bearer = await resolveBearer();
     const wsLinks = await all(
       env,

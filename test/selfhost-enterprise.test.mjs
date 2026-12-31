@@ -349,6 +349,37 @@ test('openAW Enterprise self-hosted server: private gate, real 2-client WebSocke
     assert.equal(uploaded.blob.filename, 'soc2-report.txt')
     assert.ok(existsSync(path.join(dataDir, 'blobs', uploaded.blob.id)))
 
+    // BOLA/IDOR guard: outsider not sharing any Space gets 404 on GET/HEAD; engPat (same Space) can download but cannot list or delete
+    const outGet = await fetch(`${srv1.baseUrl}${uploaded.blob.url}`, {
+      headers: { authorization: `Bearer ${outsiderPat}` },
+    })
+    assert.equal(outGet.status, 404, 'Outsider sharing no Space with uploader must receive 404 fail-closed')
+
+    const badEnc = await fetch(`${srv1.baseUrl}/api/enterprise/blobs/%E0%A4%A`, {
+      headers: { authorization: `Bearer ${ceoPat}` },
+    })
+    assert.equal(badEnc.status, 400, 'Malformed percent-encoding in blob ID must return 400 (never 500 URIError)')
+
+    const engList = await fetch(`${srv1.baseUrl}/api/enterprise/blobs`, {
+      headers: { authorization: `Bearer ${engPat}` },
+    })
+    assert.equal(engList.status, 200)
+    assert.equal((await engList.json()).blobs.length, 0, 'Non-uploader must not enumerate another user’s blobs')
+
+    const ceoList = await fetch(`${srv1.baseUrl}/api/enterprise/blobs`, {
+      headers: { authorization: `Bearer ${ceoPat}` },
+    })
+    assert.equal(ceoList.status, 200)
+    assert.equal((await ceoList.json()).blobs.length, 1, 'Uploader must see their own uploaded blob')
+
+    const engDel = await fetch(`${srv1.baseUrl}${uploaded.blob.url}`, {
+      method: 'DELETE',
+      headers: { authorization: `Bearer ${engPat}` },
+    })
+    assert.equal(engDel.status, 403, 'Non-uploader must receive 403 when trying to delete another user’s blob')
+    assert.equal((await engDel.json()).error.code, 'forbidden')
+    assert.ok(existsSync(path.join(dataDir, 'blobs', uploaded.blob.id)))
+
     const dlRes = await fetch(`${srv1.baseUrl}${uploaded.blob.url}`, {
       headers: { authorization: `Bearer ${engPat}` },
     })
@@ -356,6 +387,15 @@ test('openAW Enterprise self-hosted server: private gate, real 2-client WebSocke
     assert.equal(dlRes.headers.get('x-content-type-options'), 'nosniff')
     assert.match(dlRes.headers.get('content-disposition') || '', /attachment;\s*filename="soc2-report\.txt"/)
     assert.equal(await dlRes.text(), samplePayload.toString('utf8'))
+
+    // Oversized proxied POST body rejected with 413 too_large (>10 MiB)
+    const oversizedRes = await fetch(`${srv1.baseUrl}/api/enterprise/inquiries`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${ceoPat}` },
+      body: 'x'.repeat(10 * 1024 * 1024 + 64),
+    })
+    assert.equal(oversizedRes.status, 413, 'Proxied request body >10 MiB must return 413 too_large')
+    assert.equal((await oversizedRes.json()).error.code, 'too_large')
 
     const delRes = await fetch(`${srv1.baseUrl}${uploaded.blob.url}`, {
       method: 'DELETE',
@@ -504,3 +544,78 @@ test('Public POST /api/enterprise/inquiries validation, D1 persistence, audit_lo
     rmSync(dataDir, { recursive: true, force: true })
   }
 })
+
+test('Self-hosted runtime forwards enterprise env vars, respects X-Forwarded-Proto, and packaging templates stay Day-1 clean', async () => {
+  const root = path.resolve(__dirname, '..')
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'openaw-ent-contract-'))
+  let srv = null
+  try {
+    srv = await startSelfHostServer({
+      host: '127.0.0.1',
+      port: 0,
+      dataDir,
+      privateInstance: false,
+      siteAdminLogins: 'opsadmin',
+      signxWebhookSecret: 'test-signx-secret',
+      gidoraWebhookSecret: 'test-gidora-secret',
+      aitherModelLane: 'aitherzeal-35b',
+      aitherNexusUrl: 'http://aitheros-nexus:8014',
+      aitherAutoOntologyUrl: 'http://auto-ontology:3400',
+      exaApiKey: 'test-exa-key-1234',
+    })
+    assert.equal(srv.env.SITE_ADMIN_LOGINS, 'opsadmin')
+    assert.equal(srv.env.SIGNX_WEBHOOK_SECRET, 'test-signx-secret')
+    assert.equal(srv.env.GIDORA_WEBHOOK_SECRET, 'test-gidora-secret')
+    assert.equal(srv.env.AITHER_MODEL_LANE, 'aitherzeal-35b')
+    assert.equal(srv.env.AITHER_NEXUS_URL, 'http://aitheros-nexus:8014')
+    assert.equal(srv.env.AITHER_AUTO_ONTOLOGY_URL, 'http://auto-ontology:3400')
+    assert.equal(srv.env.EXA_API_KEY, 'test-exa-key-1234')
+
+    // Behind Caddy reverse proxy with X-Forwarded-Proto: https
+    const fwdRes = await fetch(`${srv.baseUrl}/api/enterprise/status`, {
+      headers: { 'x-forwarded-proto': 'https', host: 'hub.enterprise.localhost' },
+    })
+    assert.equal(fwdRes.status, 200)
+    assert.equal((await fwdRes.json()).ok, true)
+
+    // Packaging & onboarding contracts
+    const dockerfile = readFileSync(path.join(root, 'Dockerfile.enterprise'), 'utf8')
+    assert.ok(dockerfile.includes('package-lock.json'), 'Dockerfile.enterprise must copy package-lock.json')
+    assert.ok(dockerfile.includes('npm ci --omit=dev'), 'Dockerfile.enterprise must install production npm deps (exa-js)')
+    assert.ok(dockerfile.includes('USER openaw'), 'Dockerfile.enterprise must drop root privileges')
+
+    const envExample = readFileSync(path.join(root, '.env.enterprise.example'), 'utf8')
+    assert.ok(envExample.includes('/auth/zeroauthy/callback'), '.env.enterprise.example must document canonical /auth/zeroauthy/callback')
+    assert.equal(envExample.includes('/auth/oidc/callback'), false, '.env.enterprise.example must not document broken /auth/oidc/callback')
+    assert.ok(envExample.includes('SITE_ADMIN_LOGINS='), '.env.enterprise.example must document SITE_ADMIN_LOGINS')
+
+    const compose = readFileSync(path.join(root, 'docker-compose.enterprise.yml'), 'utf8')
+    assert.equal(compose.includes('@postgres:5432/postgres?sslmode=disable'), false, 'company-brain services must honor POSTGRES_HOST/PORT/SSLMODE for external Postgres')
+    assert.ok(compose.includes('SITE_ADMIN_LOGINS:'), 'docker-compose.enterprise.yml must forward SITE_ADMIN_LOGINS')
+
+    const caddy = readFileSync(path.join(root, 'Caddyfile.enterprise'), 'utf8')
+    assert.ok(caddy.includes('flush_interval -1'), 'Caddyfile.enterprise must disable buffering for SSE streams')
+
+    const gitignore = readFileSync(path.join(root, '.gitignore'), 'utf8')
+    for (const pat of ['wrangler.toml', '.dev.vars', '.env.enterprise', '*.sqlite']) {
+      assert.ok(gitignore.includes(pat), `.gitignore must exclude ${pat}`)
+    }
+
+    // Zero retired local model references in user-facing runtime & catalog files
+    for (const rel of [
+      'src/workspace-business.js',
+      'src/workspace-chat-service.js',
+      'public/core.html',
+      'public/workspace-3pane.js',
+      'public/data/shop-catalog.json',
+      'public/data/bricks-catalog.json',
+    ]) {
+      const content = readFileSync(path.join(root, rel), 'utf8')
+      assert.equal(/deepseek-v4-flash|aitherapex-284b|AitherApex 284B|AitherApex-284B|AitherZeal 35B v2\.2/i.test(content), false, `${rel} must not advertise retired local models`)
+    }
+  } finally {
+    if (srv) await srv.close()
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+

@@ -146,11 +146,11 @@ function makeAssetsEnv(extra = {}) {
   };
 }
 
-test("GET /business redirects 301 off openaw.org to https://aitherium.com/", async () => {
+test("GET /business redirects 301 off openaw.org to https://aitherium.com/business/", async () => {
   for (const p of ["/business", "/business/", "/business.html"]) {
     const res = await worker.fetch(new Request(`${ORIGIN}${p}`), makeAssetsEnv());
     assert.equal(res.status, 301, `${p} must redirect 301`);
-    assert.equal(res.headers.get("location"), "https://aitherium.com/");
+    assert.equal(res.headers.get("location"), "https://aitherium.com/business/");
   }
 });
 
@@ -186,13 +186,13 @@ test("Direct business sync helpers remain intact for self-hosted library callers
 
 test("openAW start.html Track 02, one.html, business.html, and copilot.html embed verified UI screenshots & sandbox security", () => {
   const startHtml = fs.readFileSync(path.join(PUBLIC_DIR, "start.html"), "utf8");
-  assert.match(startHtml, /href="\/business"/);
+  assert.match(startHtml, /href="https:\/\/aitherium\.com\/business\/"/);
   assert.match(startHtml, /href="\/one"/);
   assert.match(startHtml, /Download AitherDesk Business/);
   assert.match(startHtml, /Switch from Claude/);
 
   const oneHtml = fs.readFileSync(path.join(PUBLIC_DIR, "one.html"), "utf8");
-  assert.match(oneHtml, /href="\/business"/);
+  assert.match(oneHtml, /href="https:\/\/aitherium\.com\/business\/"/);
   assert.match(oneHtml, /workforce\.aitherium\.com/);
 
   const bizHtml = fs.readFileSync(path.join(PUBLIC_DIR, "business.html"), "utf8");

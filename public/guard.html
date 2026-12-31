@@ -25,8 +25,8 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="48x48" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p" />
-  <script src="/openaw-themes.js?v=20261227p" defer></script>
+  <link rel="stylesheet" href="/openaw-themes.css?v=832b2484" />
+  <script src="/openaw-themes.js?v=9d4cb6e1" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -125,14 +125,14 @@
     </div>
 
     <h2>1. Drop-In 4-Line GitHub Action (PR Diff + Native SARIF)</h2>
-    <pre><code>- uses: Aitherium/opencopilot@v0.4.2
+    <pre tabindex="0"><code>- uses: Aitherium/opencopilot@v0.4.2
   with:
     mode: diff
     fail-on: high
     sarif-file: opencopilot-guard.sarif</code></pre>
 
     <h2>2. Run Locally (with Optional Local GPU Semantic Triage)</h2>
-    <pre><code># 1-command unified stack installer (or uv/pip standalone):
+    <pre tabindex="0"><code># 1-command unified stack installer (or uv/pip standalone):
 curl -fsSL https://a30.sh/opencopilot | sh
 uv tool install --upgrade openaw-copilot  # v0.4.2 (MITNC-1.0, zero external deps)
 pip install openaw-copilot                # or direct PyPI install
@@ -148,7 +148,7 @@ opencopilot guard --diff origin/main...HEAD \
   --llm-url http://127.0.0.1:8150/v1 --llm-model aitherzeal-35b</code></pre>
 
     <h2>3. Local Real-Time AI Firewall &amp; Redactor (<code>opencopilot.shield</code>)</h2>
-    <pre><code>from opencopilot.shield import scan_prompt, redact_secrets, guard_tool_call
+    <pre tabindex="0"><code>from opencopilot.shield import scan_prompt, redact_secrets, guard_tool_call
 
 verdict = scan_prompt(user_input)           # blocks prompt injection, jailbreaks, bidi smuggling (&lt;2ms)
 clean   = redact_secrets(outgoing_prompt)   # strips AWS/GitHub/LLM keys, JWTs, PEMs, emails, SSNs

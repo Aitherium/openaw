@@ -343,8 +343,12 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
       outHeaders.set("x-content-type-options", "nosniff");
       // Prevent user workers from setting cookies on openaw.org apex/www
       outHeaders.delete("set-cookie");
-      // Allow same-origin sandboxed preview inside openaw.org Build App cards & inline JS/CSS inside isolated user Workers
+      // Allow same-origin sandboxed preview inside openaw.org Build App cards & inline JS/CSS inside isolated user Workers.
+      // COEP: credentialless + CORP: cross-origin are required so Chromium permits embedding inside
+      // openaw.org's COEP: credentialless parent document (awnix SharedArrayBuffer isolation).
       outHeaders.delete("x-frame-options");
+      outHeaders.set("cross-origin-embedder-policy", "credentialless");
+      outHeaders.set("cross-origin-resource-policy", "cross-origin");
       if (!outHeaders.has("content-security-policy")) {
         outHeaders.set(
           "content-security-policy",
@@ -555,15 +559,63 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
         now,
         now
       );
+      // Best-effort sync into Space App Registry (project_apps) when schema is present
+      try {
+        const proj = await env.DB.prepare(
+          "SELECT id, COALESCE(tenant_id, '') AS tenant_id FROM projects WHERE LOWER(slug) = LOWER(?) LIMIT 1"
+        ).bind(wsSlug).first();
+        if (proj && proj.id) {
+          const existingApp = await env.DB.prepare(
+            "SELECT id FROM project_apps WHERE project_id = ? AND slug = ? LIMIT 1"
+          ).bind(proj.id, scriptName).first();
+          const launchUrl = `/wfp/${scriptName}/`;
+          const icon = String(appTitle || scriptName).replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "AP";
+          const cfg = JSON.stringify({ engine: usedEngine, tier: "projects", namespace: nsName, workspace_slug: wsSlug });
+          if (existingApp && existingApp.id) {
+            await env.DB.prepare(
+              "UPDATE project_apps SET name = ?, description = ?, url = ?, badge = 'Project', icon = ?, config_json = ?, updated_at = ? WHERE id = ?"
+            ).bind(appTitle, prompt.slice(0, 280), launchUrl, icon, cfg, now, existingApp.id).run();
+          } else {
+            const appRowId = `app_wfp_${scriptName}`.slice(0, 64);
+            await env.DB.prepare(
+              `INSERT INTO project_apps
+               (id, project_id, kind, slug, name, description, url, badge, icon, scope, subproject_slug, tenant_id, workspace_slug, owner_user_id, config_json, pinned, position, created_at, updated_at)
+               VALUES (?, ?, 'app', ?, ?, ?, ?, 'Project', ?, 'world', '', ?, ?, ?, ?, 1, 20, ?, ?)`
+            ).bind(
+              appRowId,
+              proj.id,
+              scriptName,
+              appTitle,
+              prompt.slice(0, 280),
+              launchUrl,
+              icon,
+              proj.tenant_id || "",
+              wsSlug,
+              String(buildUser.id || actor),
+              cfg,
+              now,
+              now
+            ).run();
+          }
+        }
+      } catch {}
     }
 
     const baseOrigin = String((env && env.APP_ORIGIN) || url.origin).replace(/\/+$/, "");
+    const launchFullUrl = `${baseOrigin}/wfp/${scriptName}/`;
     return json(
       {
         ok: true,
         iterative_edit: Boolean(existingRow),
         engine: usedEngine,
         diff: diffStats,
+        catalog_entry: {
+          tier: "projects",
+          slug: scriptName,
+          name: appTitle,
+          launch_url: launchFullUrl,
+          deploy_to_os_supported: true,
+        },
         worker: {
           script_name: scriptName,
           workspace_slug: wsSlug,
@@ -573,7 +625,7 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
           namespace: nsName,
           created_by: actor,
           updated_at: now,
-          url: `${baseOrigin}/wfp/${scriptName}/`,
+          url: launchFullUrl,
         },
       },
       existingRow ? 200 : 201

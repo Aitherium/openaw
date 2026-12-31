@@ -25,9 +25,9 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/one.css?v=20261228ac">
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
-  <script defer src="/openaw-themes.js?v=20261227p"></script>
+  <link rel="stylesheet" href="/one.css?v=e3b3ba1a">
+  <link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+  <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
@@ -39,20 +39,20 @@
       <span class="one-title">AitherOne</span>
       <span class="one-badge">Office Suite · Free</span>
       <div class="one-cross-links one-desk-only">
-        <a href="/store" class="one-cross one-cross-accent">App Store</a>
+        <a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer" class="one-cross one-cross-accent">AitherShop ↗</a>
         <a href="/blogs" class="one-cross">Blog Studio</a>
         <a href="/grants" class="one-cross">GrantDesk</a>
         <a href="/grants#law" class="one-cross">Global Law</a>
         <a href="/#app=taxdesk" class="one-cross">TaxDesk</a>
-        <a href="/business" class="one-cross">Business Desk &amp; AI Staff</a>
+        <a href="https://aitherium.com/business/" target="_blank" rel="noopener noreferrer" class="one-cross">Business Desk ↗</a>
         <a href="https://app.aitherium.com/workspace/one" target="_blank" rel="noopener noreferrer" class="one-cross">Self-hosted AitherOS ↗</a>
       </div>
       <details class="one-apps-menu">
         <summary class="one-cross" aria-label="Aitherium Apps">Apps ▾</summary>
         <div class="one-apps-pop" role="menu">
-          <a href="/store">openAW App Store</a>
-          <a href="/business">Aither Business Desk</a>
-          <a href="/business#migrate">Switch from Claude</a>
+          <a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
+          <a href="https://aitherium.com/business/" target="_blank" rel="noopener noreferrer">Aither Business Desk ↗</a>
+          <a href="/workforce">Workforce &amp; BusinessPilot</a>
           <a href="/blogs">Dual-Blog Studio</a>
           <a href="/grants">GrantDesk</a>
           <a href="/grants#law">Global Law</a>
@@ -69,8 +69,9 @@
       <button class="one-tab" role="tab" aria-selected="false" data-tab="sheets" type="button">Sheets</button>
       <button class="one-tab" role="tab" aria-selected="false" data-tab="slides" type="button">Slides</button>
       <button class="one-tab" role="tab" aria-selected="false" data-tab="databases" type="button">Tables</button>
+      <button class="one-tab" role="tab" aria-selected="false" data-tab="blogs" type="button">Blog CMS</button>
       <button class="one-tab" role="tab" aria-selected="false" data-tab="proposals" type="button">Agent Proposals</button>
-      <button class="one-tab" role="tab" aria-selected="false" data-tab="graph" type="button">Suite &amp; CMS</button>
+      <button class="one-tab" role="tab" aria-selected="false" data-tab="graph" type="button">Suite &amp; MCP</button>
     </nav>
   </header>
 
@@ -467,6 +468,116 @@
       </div>
     </section>
 
+    <!-- Tab 5b: Inline Blog CMS (Full Dual-Blog Studio inside AitherOne) -->
+    <section class="one-panel" id="panel-blogs">
+      <div class="one-grid-docs">
+        <div class="one-card">
+          <div class="one-row-between">
+            <h2>Blog CMS</h2>
+            <span class="one-pill one-pill-ok" id="blog-counts-badge">Loading…</span>
+          </div>
+          <p class="one-muted">Manage publications, drafts, Engineering vs. Journal tracks, media uploads, and live publishing right inside AitherOne.</p>
+
+          <div class="one-row" style="margin-bottom:8px">
+            <select id="sel-blog-site" aria-label="Blog Publication">
+              <option value="aitherium">aitherium</option>
+            </select>
+            <button type="button" id="btn-blog-new-site-toggle" class="one-btn-ghost">+ Publication</button>
+          </div>
+
+          <form id="form-blog-new-site" class="one-col" hidden style="margin-bottom:10px;padding:10px;border:1px solid rgba(56,189,248,0.28);border-radius:8px">
+            <input id="inp-blog-site-slug" type="text" placeholder="Publication slug (e.g. my-team)" required aria-label="Publication slug">
+            <input id="inp-blog-site-name" type="text" placeholder="Publication title (e.g. Team Engineering Blog)" required aria-label="Publication title">
+            <div class="one-btn-group">
+              <button type="submit" class="one-btn-ok">Create Publication</button>
+              <button type="button" id="btn-blog-new-site-cancel" class="one-btn-ghost">Cancel</button>
+            </div>
+          </form>
+
+          <div class="one-btn-group" style="margin-bottom:8px;flex-wrap:wrap">
+            <button type="button" id="btn-blog-new" class="one-btn-ok">+ New Post</button>
+            <button type="button" id="btn-blog-sync" class="one-btn-ghost">Sync RSS</button>
+            <a id="lnk-blog-reader" class="one-btn-link" href="/b/aitherium" target="_blank" rel="noopener noreferrer">Reader ↗</a>
+            <a id="lnk-blog-studio" class="one-btn-link" href="/blogs?site=aitherium" target="_blank" rel="noopener noreferrer">Full Studio ↗</a>
+          </div>
+
+          <div class="one-row" style="margin-bottom:8px">
+            <input id="inp-blog-search" type="search" placeholder="Filter posts by title, tag, or slug…" aria-label="Filter blog posts">
+          </div>
+
+          <div class="one-btn-group" style="margin-bottom:10px;flex-wrap:wrap" role="group" aria-label="Blog filters">
+            <button type="button" class="one-tb-btn active" data-blog-filter="all">All</button>
+            <button type="button" class="one-tb-btn" data-blog-filter="engineering">Engineering</button>
+            <button type="button" class="one-tb-btn" data-blog-filter="journal">Journal</button>
+            <button type="button" class="one-tb-btn" data-blog-filter="draft">Drafts</button>
+            <button type="button" class="one-tb-btn" data-blog-filter="published">Published</button>
+          </div>
+
+          <div id="out-blog-list" class="one-feed"></div>
+        </div>
+
+        <div class="one-card">
+          <div class="one-row-between">
+            <h2 id="blog-editor-heading">Blog Post Editor</h2>
+            <div class="one-btn-group">
+              <div class="one-seg" role="group" aria-label="Blog editor view mode">
+                <button type="button" id="btn-blog-mode-edit" class="one-seg-btn active" data-blog-mode="edit">Edit</button>
+                <button type="button" id="btn-blog-mode-split" class="one-seg-btn" data-blog-mode="split">Split</button>
+                <button type="button" id="btn-blog-mode-preview" class="one-seg-btn" data-blog-mode="preview">Preview</button>
+              </div>
+              <label class="one-btn-link one-file-btn" title="Upload PNG/JPEG/WebP/GIF to publication CDN and insert into post">
+                🖼 Upload Image
+                <input type="file" id="inp-blog-media" accept="image/png,image/jpeg,image/webp,image/gif" hidden aria-label="Upload blog image">
+              </label>
+              <a id="lnk-blog-post-live" class="one-btn-link" href="#" target="_blank" rel="noopener noreferrer" hidden>View Live ↗</a>
+              <button type="button" id="btn-blog-delete" class="one-btn-bad" hidden>Delete</button>
+            </div>
+          </div>
+          <p id="blog-editor-meta" class="one-muted">Select an existing post on the left or click <strong>+ New Post</strong> to draft and publish directly from AitherOne.</p>
+
+          <form id="form-blog-save" class="one-col">
+            <div class="one-row">
+              <input id="inp-blog-title" type="text" placeholder="Post title" required aria-label="Blog post title">
+              <input id="inp-blog-slug" type="text" placeholder="post-slug (auto from title if blank)" aria-label="Blog post slug">
+            </div>
+
+            <div class="one-row">
+              <select id="sel-blog-track" aria-label="Track">
+                <option value="engineering">Engineering Track</option>
+                <option value="journal">Journal Track (Substack)</option>
+              </select>
+              <select id="sel-blog-status" aria-label="Status">
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+                <option value="scheduled">Scheduled</option>
+              </select>
+              <input id="inp-blog-author" type="text" placeholder="Author (optional)" aria-label="Author">
+            </div>
+
+            <div class="one-row">
+              <input id="inp-blog-tags" type="text" placeholder="Tags (comma-separated, e.g. benchmarks, awzeal, release)" aria-label="Tags">
+              <input id="inp-blog-cover" type="text" placeholder="Cover image URL (auto-filled on image upload)" aria-label="Cover image URL">
+            </div>
+
+            <input id="inp-blog-excerpt" type="text" placeholder="Short summary / SEO excerpt" aria-label="Post excerpt">
+
+            <div id="blog-editor-stage" class="one-doc-stage mode-edit">
+              <textarea id="inp-blog-md" rows="16" placeholder="# Post Headline&#10;&#10;Write Markdown here… Use Upload Image above to host charts/screenshots on your publication CDN." aria-label="Blog post Markdown"></textarea>
+              <div id="blog-preview-box" class="one-preview" hidden></div>
+            </div>
+
+            <div class="one-row-between">
+              <span id="blog-save-meta" class="one-muted-mono"></span>
+              <div class="one-btn-group">
+                <button type="button" id="btn-blog-save-draft" class="one-btn-ghost">Save Draft</button>
+                <button type="submit" id="btn-blog-publish" class="one-btn-ok">Save &amp; Publish</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
     <!-- Tab 6: Suite Map, Blog CMS & MCP -->
     <section class="one-panel" id="panel-graph">
       <div class="one-grid-2">
@@ -487,8 +598,8 @@
               <div class="one-item-meta">6 visual layouts, uploaded slide media, slide reordering, Presenter Mode with speaker timer &amp; next-slide preview, native .pptx export &amp; HTML/PDF</div>
             </div>
             <div class="one-item">
-              <div class="one-item-title"><a href="/blogs">Dual-Blog Studio (Vera + Hera CMS)</a> <span class="one-pill one-pill-ok" id="blog-suite-pill">Live</span></div>
-              <div class="one-item-meta">Split Engineering (/blog/engineering/rss.xml) vs. Journal + Substack (/blog/journal/rss.xml) publishing studio</div>
+              <div class="one-item-title"><a href="#blogs" data-tab="blogs">Inline Blog CMS (Dual-Blog Studio)</a> <span class="one-pill one-pill-ok" id="blog-suite-pill">Live</span></div>
+              <div class="one-item-meta">Manage posts, drafts, Engineering vs. Journal tracks, media uploads &amp; live publishing directly inside AitherOne · <a href="/blogs" target="_blank" rel="noopener noreferrer">Standalone /blogs ↗</a></div>
             </div>
             <div class="one-item">
               <div class="one-item-title"><a href="https://app.aitherium.com/workspace/one?tab=mail" target="_blank" rel="noopener noreferrer">Self-hosted AitherMail, Calendar &amp; CRM ↗</a> <span class="one-pill">AitherOS Veil</span></div>
@@ -559,15 +670,16 @@
     <details class="one-mob-more">
       <summary class="one-mob-item"><b>⋯</b><span>More</span></summary>
       <div class="one-mob-pop" role="menu">
+        <button type="button" data-tab="blogs">Blog CMS</button>
         <button type="button" data-tab="databases">Tables / Databases</button>
         <button type="button" data-tab="graph">Suite &amp; MCP</button>
-        <a href="/blogs">Dual-Blog Studio</a>
+        <a href="/blogs">Standalone Blog Studio ↗</a>
         <a href="/grants">GrantDesk</a>
         <a href="/">openAW Home</a>
       </div>
     </details>
   </nav>
 
-  <script src="/one.js?v=20261207c" defer></script>
+  <script src="/one.js?v=3383c796" defer></script>
 </body>
 </html>

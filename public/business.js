@@ -18,7 +18,7 @@
     },
     workstation: {
       badge: "Team Office Box Speed",
-      model: "AitherZeal 35B (18.5 GB) / AitherApex 284B",
+      model: "AitherZeal 35B v3 (18.5 GB) / Bonsai 2.5 27B",
       desc: "Serves 2–50 staff on your office LAN behind ZeroAuthy SSO with shared AitherOne Docs, SalesCompel CRM, and Company Brain — zero per-seat SaaS tax.",
       runtime: "awzeal-core / awnix",
       cost: "$0 inference",
@@ -80,6 +80,11 @@
     const links = {
       "ws-openaw-one": "/one?project=" + encodeURIComponent(slug),
       "cta-open-aitherone": "/one?project=" + encodeURIComponent(slug),
+      "ws-servidora": "/#p=" + encodeURIComponent(slug) + "&c=__servidora__",
+      "ws-sophidora": "/#p=" + encodeURIComponent(slug) + "&c=__sophidora__",
+      "ws-whisperwell": "/#p=" + encodeURIComponent(slug) + "&c=__whisperwell__",
+      "ws-serenehr": "/#p=" + encodeURIComponent(slug) + "&c=__serenehr__",
+      "ws-hydra-ops": "/#p=" + encodeURIComponent(slug) + "&c=__hydra_ops__",
       "ws-veil-desk": "https://app.aitherium.com/?app=awcopilot&flavor=business&workspace=" + encodeURIComponent(slug),
       "ws-veil-one": "https://app.aitherium.com/workspace/one?workspace=" + encodeURIComponent(slug),
       "ws-workforce": "https://workforce.aitherium.com/?workspace=" + encodeURIComponent(slug),

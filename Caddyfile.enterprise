@@ -21,6 +21,7 @@
 	import security_headers
 	encode zstd gzip
 	reverse_proxy openaw-enterprise:8787 {
+		flush_interval -1
 		header_up Host {http.request.host}
 		header_up X-Forwarded-Proto {http.request.scheme}
 		header_up X-Forwarded-Host {http.request.host}

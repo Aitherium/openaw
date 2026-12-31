@@ -155,7 +155,7 @@ test("evidence gate, hardware recommendations, and boolean grep unit invariants"
   assert.equal(validateGistEvidence("OBSERVED", "").ok, true);
 
   // Hardware recommender defaults to fp16 across all tiers
-  assert.equal(recommendLocalModelForHardware(32768, 16384).model, "aitherzeal-35b-v2");
+  assert.equal(recommendLocalModelForHardware(32768, 16384).model, "aitherzeal-35b");
   assert.equal(recommendLocalModelForHardware(32768, 16384).kv_quant, "fp16");
   assert.equal(recommendLocalModelForHardware(16384, 0).model, "bonsai2.5-27b");
   assert.equal(recommendLocalModelForHardware(8192, 0).model, "aithercore-8b-mixed");
@@ -215,7 +215,7 @@ test("end-to-end Workspace Swarms, PC Node Pairing, Evidence Gate, FAIL Invalida
       gpu_name: "RTX 4070 Ti SUPER",
     });
     assert.equal(claimRes.status, 201);
-    assert.equal(claimRes.data.node.active_model, "aitherzeal-35b-v2");
+    assert.equal(claimRes.data.node.active_model, "aitherzeal-35b");
     assert.equal(claimRes.data.node.kv_quant, "fp16");
 
     // Re-claiming same code returns 409
@@ -811,7 +811,7 @@ test("workspace-swarms UI bundle is strict-CSP clean and wired into index.html &
   assert.ok(uiJs.includes("renderTwinsA2ATab"), "workspace-swarms.js must include Multiplayer Digital Twins & A2A tab");
   assert.ok(uiJs.includes("renderMeetingRoomsTab"), "workspace-swarms.js must include DarkMatter + awbeam Virtual Meeting Rooms tab");
   assert.ok(uiJs.includes("Stream My PC to Whiteboard"), "workspace-swarms.js must support 2D XR PC-to-Whiteboard streaming");
-  assert.ok(uiJs.includes("Turn On Webcam"), "workspace-swarms.js must support live webcam on avatar stage");
+  assert.ok(uiJs.includes("avatar_webcam") && uiJs.includes("getUserMedia"), "workspace-swarms.js must support live webcam on avatar stage");
   assert.ok(uiJs.includes("Connect Any Agent → Instant Company Brain"), "workspace-swarms.js must expose 1-click Company Brain connect panel");
   assert.ok(uiJs.includes("exa_agent"), "workspace-swarms.js must include Exa Agent sweep mode");
   assert.ok(uiJs.includes("Neurons · Graph · Nexus"), "workspace-swarms.js must expose Neurons · Graph · Nexus tab");

@@ -1,26 +1,91 @@
 # openAW (`openaw.org`)
 
-**Open Access World** — the sovereign community platform, Model Context Protocol (MCP) registry, Aither Field Partners hub, and OccupySaaS commons built by [Aitherium](https://aitherium.com/).
+**Open Access World** — the sovereign community platform, collaborative workspace suite, Model Context Protocol (MCP) registry, and OccupySaaS commons built by [Aitherium](https://aitherium.com/).
 
 - **Live:** <https://www.openaw.org>
+- **Self-Hosting Runbook:** [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md)
 - **Developer Docs & API Reference:** <https://www.openaw.org/developers> · [docs/DEVELOPERS.md](docs/DEVELOPERS.md) · [OpenAPI 3.1](https://www.openaw.org/api/openapi.json) · [MCP Discovery](https://www.openaw.org/.well-known/mcp.json)
 - **License:** Dual-licensed under [GNU AGPL-3.0](LICENSE) (with an explicit [Apache-2.0 embed carve-out](#constellation-bar-apache-20-embed-carve-out) on `public/constellation-bar.js`) and an Aitherium, LLC [Commercial Enterprise License](#commercial-enterprise-license) for private self-hosted deployments
-- **Ecosystem:** [Aitherium](https://aitherium.com/) · [AitherOS](https://developer.aitherium.com/) · [AitherZero](https://github.com/Aitherium/AitherZero) · [awpack](https://github.com/Aitherium/awpack) · [Aitherium Foundation](https://aitherium.org/)
+- **Ecosystem:** [Aitherium](https://aitherium.com/) · [a30.sh](https://a30.sh/) · [Eusyra](https://eusyra.com/) · [AitherOS](https://developer.aitherium.com/) · [awpack](https://github.com/Aitherium/awpack) · [Aitherium Foundation](https://aitherium.org/)
+
+---
+
+## 60-Second Local Quickstart (Node 22, Zero Cloud Accounts)
+
+Run the full `openAW` web app, REST API, RFC 6455 WebSocket rooms, persistent SQLite WAL database, and `/mcp` server directly on your machine in under 60 seconds:
+
+```bash
+git clone https://github.com/Aitherium/openaw.git
+cd openaw
+npm ci
+npm run start:local
+```
+
+Then open **<http://127.0.0.1:8787>** and verify health:
+
+```bash
+curl -fsS http://127.0.0.1:8787/healthz
+```
+
+- Stores persistent SQLite WAL data and local blobs in `./.openaw-data/` (gitignored).
+- Uses Node 22's built-in `node:sqlite` (zero native compilation; falls back to Python 3 `sqlite3` on Node 20).
+- To lock down the server as a fail-closed corporate intranet requiring ZeroAuthy OIDC SSO or scoped `oaw_pat_*` Bearer tokens, run `npm start` (defaults to `OPENAW_PRIVATE_INSTANCE=1`).
+- Set `SITE_ADMIN_LOGINS=alice,bob` to grant site-admin privileges on your self-hosted instance — self-hosted deployments never grant hardcoded vendor admin logins.
+
+---
+
+## Self-Hosted Enterprise Stack (Docker Compose + Caddy TLS + OccupySaaS)
+
+Deploy the complete private sovereign stack (**openAW** + **Caddy automatic HTTPS** + **ZeroAuthy 1.0 OIDC SSO** + **SalesCompel CRM** + **SignXLine e-Sign** + **Gidora Jira-compatible Tracker**):
+
+### Option A — Interactive 2-Command Wizard (`awdk`)
+
+```bash
+brew tap aitherium/tap && brew install awdk   # or: pip install awdk
+adk enterprise init                           # generates 0600 .env.enterprise (embedded or BYO Postgres)
+adk enterprise up
+```
+
+### Option B — Manual Docker Compose
+
+```bash
+cp .env.enterprise.example .env.enterprise
+chmod 600 .env.enterprise
+# Fill REPLACE_WITH_* secrets in .env.enterprise (use `openssl rand -hex 32` / `openssl rand -base64 32`)
+
+# Embedded PostgreSQL 17:
+docker compose -f docker-compose.enterprise.yml --env-file .env.enterprise --profile embedded-db up -d
+
+# Bring-Your-Own external PostgreSQL (set POSTGRES_MODE=external, POSTGRES_HOST, POSTGRES_SSLMODE=require):
+docker compose -f docker-compose.enterprise.yml --env-file .env.enterprise up -d
+
+# Optional Sovereign Company Brain (AitherNexus + Auto Ontology, works with embedded OR external Postgres):
+docker compose -f docker-compose.enterprise.yml --env-file .env.enterprise --profile embedded-db --profile company-brain up -d
+```
+
+- Register ZeroAuthy OIDC callback URL: `https://<OPENAW_DOMAIN>/auth/zeroauthy/callback`
+- Take atomic live SQLite backups anytime (`VACUUM INTO`, zero downtime):
+
+  ```bash
+  OPENAW_DATA_DIR=/data npm run backup -- /backups/openaw-$(date +%F).sqlite
+  ```
+
+See [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) for full VPC, external PostgreSQL, ZeroAuthy SSO, backup/restore, and troubleshooting guidance.
 
 ---
 
 ## Architecture
 
-`openAW` runs as a single edge-native Cloudflare Worker backed by SQLite D1, Durable Objects, static asset serving, OIDC identity, and a native Streamable HTTP MCP server:
+`openAW` runs identically as a standalone Node 22 self-hosted server (`src/selfhost-server.mjs`) or as an edge-native Cloudflare Worker (`src/worker.js`) backed by SQLite D1, Durable Objects, static asset serving, OIDC identity, and a native Streamable HTTP MCP server:
 
 | Layer | Implementation |
 | :--- | :--- |
-| **Edge Runtime** | Cloudflare Workers (`src/worker.js`) with `[assets]` (`public/`) and `run_worker_first = true` |
-| **Relational Store** | Cloudflare D1 (SQLite) for Spaces, Projects, Channels, Threads, Docs, Tasks, Milestones, Opportunities, Events, Partners, and Discord Guild rosters |
-| **Real-Time Rooms & Flux** | Durable Objects (`ChannelRoom`) + bounded AitherFlux SSE streams (`src/workspace-realtime.js`) |
-| **Identity & Auth** | Aionyn Vault / AitherIdentity / ZeroAuthy OIDC + PKCE (`POST /auth/aitherium/start`), RFC 8628 device-flow Bearer tokens, scoped `oaw_` Personal Access Tokens, and optional GitHub linking in Settings for repository sync |
-| **Agent & Tool Interface** | Streamable HTTP MCP endpoint (`/mcp`) + discovery (`/.well-known/mcp.json`, `/api/openapi.json`) exposing workspace docs, tasks, GrantDesk, Global Law, Field Partners kit, and Discord agent roster tools |
-| **Workspaces & Apps** | AitherOne notebooks/databases (`src/workspace-aitherone.js`), nested Workspace Docs (`src/workspace-docs.js`), Tasks & Milestones (`src/workspace-tasks.js`), GrantDesk & Global Law (`src/workspace-grantdesk.js`), and Social/Community API (`src/social/social-api.js`) |
+| **Runtime** | Standalone Node 22 (`src/selfhost-server.mjs`) OR Cloudflare Workers (`src/worker.js`) with `[assets]` (`public/`) |
+| **Relational Store** | Persistent SQLite WAL (`node:sqlite`) self-hosted OR Cloudflare D1 (SQLite) at the edge |
+| **Real-Time Rooms & Flux** | Built-in RFC 6455 WebSocket broker (`selfhost-server.mjs`) / Durable Objects (`ChannelRoom`) + unbuffered AitherFlux SSE streams |
+| **Identity & Auth** | ZeroAuthy OIDC + PKCE (`/auth/zeroauthy/start`, `/auth/zeroauthy/callback`), Aionyn / AitherIdentity OIDC (`/auth/aitherium/start`), RFC 8628 device-flow Bearer tokens, scoped `oaw_pat_*` Personal Access Tokens, and optional GitHub linking |
+| **Agent & Tool Interface** | Streamable HTTP MCP endpoint (`/mcp`) + discovery (`/.well-known/mcp.json`, `/api/openapi.json`) exposing workspace docs, tasks, GrantDesk, Global Law, Connectors, Decisions, Agent Portal, and Hydra ops tools |
+| **Workspaces & Apps** | AitherOne Office (`src/workspace-aitherone.js`), Docs (`src/workspace-docs.js`), Tasks (`src/workspace-tasks.js`), Swarms (`src/workspace-swarms.js`), BYO Connectors (`src/workspace-connectors.js`), Action Mailbox (`src/workspace-decisions.js`), OccupySaaS bridges (ZeroAuthy, SalesCompel, SignXLine, Gidora, Servidora, Sophidora, SereneHR, Greetwell, Datawell), and Social/Community API (`src/social/social-api.js`) |
 | **Constellation Bar** | Zero-dependency Obsidian Shadow-DOM switcher (`public/constellation-bar.js`) embedded across Aitherium & openAW surfaces |
 
 ### Directory Layout
@@ -28,19 +93,24 @@
 ```text
 .
 ├── src/
-│   ├── worker.js                 # Cloudflare Worker router, SSR pages, REST API, /mcp, OIDC
+│   ├── selfhost-server.mjs       # Standalone Node 22 self-hosted runtime (WAL SQLite, RFC 6455 WS, blobs, backups)
+│   ├── worker.js                 # Worker router, SSR pages, REST API, /mcp, OIDC, private-instance gate
 │   ├── social/social-api.js      # Home feed, profiles, DMs, opportunities, events, OG permalinks
-│   ├── workspace-aitherone.js    # AitherOne notebooks, proposals, databases
-│   ├── workspace-docs.js         # Nested workspace docs, revisions, GitHub raw sync
-│   ├── workspace-grantdesk.js    # GrantDesk, Global Law immutable edge cache, Auto Ontology YAML
-│   ├── workspace-realtime.js     # AitherFlux SSE, presence, typing, AitherRelay bindings
-│   └── workspace-tasks.js        # Tasks, sub-checklists, milestones, GitHub Issues/PR sync
-├── public/                       # Static SPA, standalone pages (/one, /grants, /partners, /discord, /core, /start), catalogs, logos
+│   └── workspace-*.js            # AitherOne, Docs, Tasks, Swarms, Connectors, Decisions, OccupySaaS bridges
+├── public/                       # Static SPA, standalone pages (/developers, /enterprise, /one, /workforce, /start), catalogs, logos
+├── docs/
+│   ├── SELF-HOSTING.md           # Day-1 local, Docker Compose Enterprise & Cloudflare Workers runbook
+│   └── DEVELOPERS.md             # REST API, Worlds/Spaces/Projects, App publishing & MCP guide
 ├── scripts/
 │   ├── sync-catalog.py           # Catalog & constellation-bar.js generator
 │   └── deploy-preview.sh         # Preview deployment helper
-├── test/                         # 100+ real-SQLite D1 integration & security tests (node:test)
+├── test/                         # 90+ real-SQLite D1 integration, self-host & security tests (node:test)
+├── Dockerfile.enterprise         # Production container image for openAW Enterprise (Node 22 + npm ci)
+├── docker-compose.enterprise.yml # Turnkey sovereign stack (Caddy + openAW + ZeroAuthy + SalesCompel + SignXLine + Gidora)
+├── Caddyfile.enterprise          # Automatic HTTPS/TLS reverse proxy with unbuffered SSE streaming
+├── .env.enterprise.example       # Scrubbed Enterprise environment template
 ├── wrangler.example.toml         # Scrubbed Cloudflare Workers configuration template
+├── .gitleaks.toml                # Secret-hygiene scanner rules
 ├── LICENSE                       # Verbatim GNU AGPL-3.0
 ├── CONTRIBUTING.md
 └── SECURITY.md
@@ -50,50 +120,56 @@
 
 ## Local Testing (Real SQLite D1 Suite)
 
-The test suite runs directly against `src/worker.js` using Node's built-in test runner (`node:test`) and an in-memory Python 3 `sqlite3` bridge implementing the Cloudflare D1 prepared-statement contract — **zero npm dependencies and zero cloud credentials required**.
+The test suite runs directly against `src/worker.js` and `src/selfhost-server.mjs` using Node's built-in test runner (`node:test`) with real SQLite (`node:sqlite` + Python 3 `sqlite3` bridge) — **zero cloud credentials required**.
 
 ### Prerequisites
 
-- **Node.js 20+** (Node 22 recommended; CI runs Node 22)
+- **Node.js 22+** (CI runs Node 22; Node 20+ supported with Python 3 fallback)
 - **Python 3** with standard-library `sqlite3`
 
 ### Run the Full Suite
 
 ```bash
+npm ci
 npm test
 ```
 
-All suites (`test/*.test.mjs`) run offline in a few seconds, covering SSR permalinks, XSS/ReDoS neutralization, OIDC/PKCE & RFC 8628 Bearer auth, private Space ACL isolation, Workspace Docs/Tasks/AitherOne/GrantDesk/Realtime, Discord roster & approval workflows, Field Partners applications, and Streamable HTTP `/mcp` tool contracts.
+All suites (`test/*.test.mjs`) run offline, covering self-hosted Enterprise mode (private gate, live RFC 6455 WebSocket broadcast, scoped blobs, `VACUUM INTO` backups, T5-C2-01 site-admin isolation), SSR permalinks, XSS/ReDoS neutralization, OIDC/PKCE & RFC 8628 Bearer auth, private Space ACL isolation, Workspace Docs/Tasks/AitherOne/Swarms/Connectors/Decisions, and Streamable HTTP `/mcp` tool contracts.
 
 ---
 
 ## Self-Hosting on Cloudflare Workers
 
-1. **Create your local config** (never commit `wrangler.toml`):
+1. **Install dependencies and create your local config** (never commit `wrangler.toml`):
 
    ```bash
+   npm ci
    cp wrangler.example.toml wrangler.toml
    ```
 
-2. **Provision a Cloudflare D1 database** and paste the resulting `database_id` into `wrangler.toml`:
+2. **Provision Cloudflare D1 databases** and paste each resulting `database_id` into `wrangler.toml`:
 
    ```bash
    npx wrangler d1 create openaw
+   npx wrangler d1 create a30link
    ```
 
 3. **Configure domains & vars** in `wrangler.toml`:
    - Set `routes` and `APP_ORIGIN` to your custom domain.
-   - Set `API_ORIGIN`, `GATEWAY_ORIGIN`, `WEIGHTS_ORIGIN`, `GITHUB_CLIENT_ID`, and `TURNSTILE_SITE_KEY` for your environment.
+   - Set `SITE_ADMIN_LOGINS` to your comma-separated admin username(s).
+   - Set optional `ZEROAUTHY_OIDC_ISSUER`, `GITHUB_CLIENT_ID`, `TURNSTILE_SITE_KEY`, and edge origin vars for your environment.
 
 4. **Set Worker secrets** via Wrangler (never in `wrangler.toml` or `.env`):
 
    ```bash
    npx wrangler secret put SESSION_SECRET
    npx wrangler secret put AITHERIUM_OIDC_CLIENT_SECRET
+   npx wrangler secret put ZEROAUTHY_OIDC_CLIENT_SECRET
    npx wrangler secret put TURNSTILE_SECRET
-   # Optional (for GitHub repo linking & webhooks):
+   # Optional (for GitHub repo linking, webhooks, and Exa agentic search):
    npx wrangler secret put GITHUB_CLIENT_SECRET
    npx wrangler secret put GITHUB_WEBHOOK_SECRET
+   npx wrangler secret put EXA_API_KEY
    ```
 
 5. **Run local dev or deploy:**

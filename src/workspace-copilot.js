@@ -25,7 +25,7 @@ export const COPILOT_PRESETS = {
   sovereign: {
     id: "sovereign",
     label: "Sovereign ($0/task)",
-    description: "100% local GPU execution on AitherZeal-35B v2 via awzeal-d & AitherRouter (:8150). Zero cloud egress, zero per-token spend, Ignis verification built in.",
+    description: "100% local GPU execution on AitherZeal-35B v3 via awzeal-d & AitherRouter (:8150). Zero cloud egress, zero per-token spend, Ignis verification built in.",
     estimated_cost_usd: 0.0,
     max_task_cost_usd: 0.0,
     tier1_scout: "aitherzeal-35b",
@@ -39,7 +39,7 @@ export const COPILOT_PRESETS = {
   balanced: {
     id: "balanced",
     label: "Balanced (~$0.63/task)",
-    description: "Local AitherZeal-35B v2 on local GPU / unified-memory workstation for scouting, P3 MCTS planning & Ignis verification; optional BYOK fast builder & conditional frontier closer only if Ignis rejects.",
+    description: "Local AitherZeal-35B v3 on local GPU / unified-memory workstation for scouting, P3 MCTS planning & Ignis verification; optional BYOK fast builder & conditional frontier closer only if Ignis rejects.",
     estimated_cost_usd: 0.63,
     max_task_cost_usd: 1.0,
     tier1_scout: "aitherzeal-35b",
@@ -112,7 +112,7 @@ export const COPILOT_BENCHMARKS = {
   note: "Measured single-agent batch=1 decode on real local silicon (discrete workstation GPU awzeal-d v1.0.0 + unified-memory ARM64 workstation awzeal-qwen4-v2) plus live verifiable Harbor trajectories at live.agentvs.ai/bench/.",
   swe_atlas_qna: [
     {
-      system: "AitherZeal-35B v2 (1-bit PTQ1_0-MoTE · 8.81 GiB)",
+      system: "AitherZeal-35B v3 (1-bit PTQ1_0-MoTE · 8.81 GiB)",
       score_pct: 73.19,
       score_label: "73.19% (345/345)",
       avg_cost_usd: 0.0,
@@ -131,7 +131,7 @@ export const COPILOT_BENCHMARKS = {
       savings_vs_copilot_x: 5.5,
       status: "live_harbor",
       receipt_url: "https://live.agentvs.ai/bench/",
-      detail: "SWE-Atlas-QnA live trajectories: 66.7% full-pass, 89.4% rubrics — local AitherZeal-35B v2 + Ignis verifier"
+      detail: "SWE-Atlas-QnA live trajectories: 66.7% full-pass, 89.4% rubrics — local AitherZeal-35B v3 + Ignis verifier"
     },
     {
       system: "Qwen4-35B-A3B Q4_K_M (21.17 GiB baseline)",
@@ -175,7 +175,7 @@ export const COPILOT_BENCHMARKS = {
       installer: "curl -fsSL https://a30.sh/awzeal | sh"
     },
     unified_memory_workstation: {
-      artifact: "AitherZeal-35B-v2-PTQ1_0-MoTE.gguf",
+      artifact: "AitherZeal-35B-v3-PTQ1_0-MoTE-body.gguf",
       gpu_mem_gib: 8.81,
       batch1_tps_range: "60.0–121.1",
       ttft_ms_range: "217–349",
@@ -240,10 +240,10 @@ export function buildCopilotManifest(origin, env) {
       rust_core_url: "https://awzeal.a30.run/"
     },
     spine: [
-      { role: "Lyra", stage: "1 · Scout", model: "AitherZeal-35B v2 (local $0)", purpose: "Fast repo & symbol reconnaissance with 131K–1M context on awzeal-d" },
-      { role: "Atlas", stage: "2 · Architect", model: "AitherZeal-35B v2 · MCTS ($0)", purpose: "P3 MCTS world-model planning, edge-case checklist & reversible checkpoints" },
-      { role: "Demiurge", stage: "3 · Builder", model: "AitherZeal-35B v2 / BYOK Fast", purpose: "Multi-file implementation & patching inside isolated awgit worktrees" },
-      { role: "Ignis", stage: "4 · Auditor", model: "AitherZeal-35B v2 (local $0)", purpose: "Live adversarial verification, pytest/SARIF checks & rubric scoring" },
+      { role: "Lyra", stage: "1 · Scout", model: "AitherZeal-35B v3 (local $0)", purpose: "Fast repo & symbol reconnaissance with 131K–1M context on awzeal-d" },
+      { role: "Atlas", stage: "2 · Architect", model: "AitherZeal-35B v3 · MCTS ($0)", purpose: "P3 MCTS world-model planning, edge-case checklist & reversible checkpoints" },
+      { role: "Demiurge", stage: "3 · Builder", model: "AitherZeal-35B v3 / BYOK Fast", purpose: "Multi-file implementation & patching inside isolated awgit worktrees" },
+      { role: "Ignis", stage: "4 · Auditor", model: "AitherZeal-35B v3 (local $0)", purpose: "Live adversarial verification, pytest/SARIF checks & rubric scoring" },
       { role: "Aither", stage: "5 · Closer", model: "Sovereign Local / BYOK + HITL", purpose: "Optional BYOK frontier closer & Tier-4 awdesk Decision Cards if Ignis rejects" }
     ],
     presets: Object.values(COPILOT_PRESETS),
@@ -548,7 +548,9 @@ export function generateClientConfig({ client = "awdk", preset = "sovereign", ro
           `# 2. Optional BYOK key in encrypted AitherSecrets (zero-GPU byok-starter or hybrid balanced/max)`,
           ...(p.requires_byok
             ? [`adk byok status  # or: adk secret set AITHER_BYOK_API_KEY --stdin`]
-            : [`# Sovereign preset needs zero cloud keys — 100% local GPU`]),
+            : router === "aitherium"
+              ? [`# Hosted Aitherium Cloud Router (api.aitherium.com) — authenticate with adk login (uses Aitherium Cloud, not local GPU)`]
+              : [`# Sovereign preset needs zero cloud keys — 100% local GPU`]),
           ``,
           `# 3. Point FusionCenter at awrouter (${p.label}; :8150 auto-negotiates http:// and https://)`,
           `export AWROUTER_URL="${routerRootUrl}"`,

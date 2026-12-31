@@ -345,7 +345,7 @@ export function createDevRoutes(deps) {
       if (!membership || membership.banned_at) deny(`Join ${project.name} first`);
     } else if (minRole === "lead") {
       if (!user) fail(401, "auth_required", "Sign in required");
-      if (!can("lead", { user, membership, project })) deny("Leads only");
+      if (!can("lead", { user, membership, project, env })) deny("Leads only");
     }
     return { project, membership };
   }
@@ -778,9 +778,9 @@ export function createDevRoutes(deps) {
         .wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
         .card{background:#0C0E13;border:1px solid rgba(255,255,255,.11);border-radius:14px;padding:18px 20px}
         .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-        .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font:600 11.5px ui-monospace,monospace;background:rgba(0,229,255,.12);color:#00E5FF;border:1px solid rgba(0,229,255,.35)}
+        .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font:600 11.5px ui-monospace,monospace;background:rgba(56, 189, 248,.12);color:#38BDF8;border:1px solid rgba(56, 189, 248,.35)}
         .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:9px;text-decoration:none;font:600 13px Inter,sans-serif;color:#E2E8F0;border:1px solid rgba(255,255,255,.16);background:#131722}
-        .btn.pri{background:#00E5FF;color:#05090D;border-color:#00E5FF}
+        .btn.pri{background:#38BDF8;color:#05090D;border-color:#38BDF8}
         pre{margin:8px 0 0;background:#05070A;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:12px;overflow:auto;font:12px ui-monospace,monospace;color:#CBD5E1}
         .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
         .kv{background:#090B10;border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px}
@@ -790,7 +790,7 @@ export function createDevRoutes(deps) {
         <div class="card"><div class="row"><div><div class="pill">● ${escHtml(row.status || "ready")} · ${escHtml(row.runtime_lane || "tunnel+awrun")}</div><h1 style="margin:10px 0 4px;font-size:22px">${escHtml(wsSlug)}</h1><div style="color:#94A3B8;font-size:13px">Scoped Dev Workspace for <b>${escHtml(project.name || project.slug)}</b> (w/${escHtml(project.slug)})</div></div>
         <div class="row"><a class="btn pri" href="${escHtml(termUrl)}">$_ Open Live Shell</a><a class="btn" href="${escHtml(spaceUrl)}">← Back to Space</a></div></div>
         <div class="grid">
-          <div class="kv"><span>Repository</span><b>${ghUrl ? `<a style="color:#00E5FF;text-decoration:none" href="${escHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">${escHtml(repoName)} ↗</a>` : escHtml(repoName)}</b></div>
+          <div class="kv"><span>Repository</span><b>${ghUrl ? `<a style="color:#38BDF8;text-decoration:none" href="${escHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">${escHtml(repoName)} ↗</a>` : escHtml(repoName)}</b></div>
           <div class="kv"><span>Branch</span><b>${escHtml(row.branch || "main")}</b></div>
           <div class="kv"><span>Owner</span><b>@${escHtml(row.owner_login || "member")}</b></div>
           <div class="kv"><span>Runtime Lane</span><b>${escHtml(row.runtime_lane || "tunnel+awrun")}</b></div>
@@ -809,7 +809,7 @@ export function createDevRoutes(deps) {
       await ensureDevTables(env);
       const row = await one(env, "SELECT * FROM project_dev_workspaces WHERE id = ? AND project_id = ?", wsId, project.id);
       if (!row) fail(404, "not_found", "Dev workspace not found");
-      if (row.owner_user_id !== user.id && !can("lead", { user, membership, project })) {
+      if (row.owner_user_id !== user.id && !can("lead", { user, membership, project, env })) {
         deny("Only the workspace owner or a Space lead can tear down this dev workspace");
       }
       await run(env, "UPDATE project_dev_workspaces SET status = 'torn_down', updated_at = ? WHERE id = ?", nowIso(), wsId);

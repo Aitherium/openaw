@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en" data-theme="aither" data-surface="obsidian" data-accent="platinum" data-scheme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Personal Agents Guide &amp; Portable Blueprint Docs · openAW</title>
+  <meta name="description" content="Documentation for openAW personal agents: create agents interactively in chat, understand T0/T1/T2 autonomy tiers and receipts, inspect the portable .aither-agent.json schema, and run on Android, Desktop, or awdk.">
+  <link rel="canonical" href="https://www.openaw.org/docs/agents">
+  <meta name="robots" content="index, follow">
+  <meta property="og:site_name" content="openAW — Open Access World">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Personal Agents Guide &amp; Portable Blueprint Docs · openAW">
+  <meta property="og:description" content="Build your personal AI agent interactively inside the openAW chat. Reference docs for T0/T1/T2 autonomy tiers, superpowers, portable .aither-agent.json blueprints, and REST APIs.">
+  <meta property="og:url" content="https://www.openaw.org/docs/agents">
+  <meta property="og:image" content="https://www.openaw.org/og.png">
+  <meta property="og:image:secure_url" content="https://www.openaw.org/og.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Personal Agents Guide &amp; Portable Blueprint Docs · openAW">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Personal Agents Guide &amp; Portable Blueprint Docs · openAW">
+  <meta name="twitter:description" content="Build your personal AI agent interactively inside the openAW chat. Reference docs for T0/T1/T2 autonomy tiers, superpowers, and portable .aither-agent.json blueprints.">
+  <meta name="twitter:image" content="https://www.openaw.org/og.png">
+  <meta name="twitter:image:alt" content="Personal Agents Guide &amp; Portable Blueprint Docs · openAW">
+  <meta name="theme-color" content="#07080B">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+  <link rel="stylesheet" href="/agent-portal.css?v=f4c2343d">
+  <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
+  <script defer src="/agent-portal.js?v=e53b1120"></script>
+</head>
+<body>
+  <a class="ap-skip" href="#ap-how-it-works">Skip to documentation</a>
+
+  <header class="ap-topbar">
+    <div class="ap-wrap ap-topbar-in">
+      <div class="ap-brand-row">
+        <a class="ap-brand" href="/">
+          <img src="/logos/openaw.svg" alt="" width="24" height="24">
+          <span>openAW</span>
+          <span class="ap-badge">Agent Docs</span>
+        </a>
+      </div>
+      <nav class="ap-nav" aria-label="Documentation sections">
+        <a href="/#p=openaw&amp;c=__docs__">s/openaw Docs</a>
+        <a href="/developers">API Docs</a>
+        <a href="#ap-how-it-works">How It Works</a>
+        <a href="#ap-tiers">Autonomy Tiers</a>
+        <a href="#ap-schema">Schema &amp; API</a>
+        <a class="ap-btn ap-btn-primary ap-btn-sm" href="/?create-agent=1">✦ Create in Chat →</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="ap-wrap ap-main">
+    <!-- Hero -->
+    <section class="ap-hero" aria-labelledby="ap-hero-title">
+      <nav aria-label="Space breadcrumb" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--ap-muted)">
+        <a href="/">openAW</a>
+        <span aria-hidden="true">›</span>
+        <a href="/#p=openaw">s/openaw</a>
+        <span aria-hidden="true">›</span>
+        <a href="/#p=openaw&amp;c=__docs__">Docs</a>
+        <span aria-hidden="true">›</span>
+        <span style="color:var(--ap-ink);font-weight:600">Personal Agents</span>
+      </nav>
+      <div class="ap-eyebrow">✦ S/OPENAW DOCS · OPEN PORTABLE FORMAT · ZERO LOCK-IN</div>
+      <h1 id="ap-hero-title">Personal Agents on openAW — Architecture, Safety Tiers &amp; Portable Blueprints</h1>
+      <p class="ap-lead">
+        Creating an agent happens <strong>interactively right inside the openAW chat</strong> — describe what you want off your plate in plain English, refine it conversationally, test it live against real inference, save it to your account, or download your portable <code>.aither-agent.json</code> file. This page documents how openAW agents work under the hood.
+      </p>
+      <div class="ap-hero-ctas">
+        <a class="ap-btn ap-btn-primary" href="/?create-agent=1">✦ Create Your Agent in Chat →</a>
+        <a class="ap-btn" href="/developers">API &amp; MCP Docs</a>
+        <a class="ap-btn ap-btn-ghost" href="/start">Developer Stack Setup →</a>
+      </div>
+      <div class="ap-step-strip" aria-label="Documentation sections">
+        <a class="ap-step-chip" href="#ap-how-it-works"><b>1</b> How Chat Creation Works</a>
+        <a class="ap-step-chip" href="#ap-tiers"><b>2</b> T0 / T1 / T2 Safety</a>
+        <a class="ap-step-chip" href="#ap-starters"><b>3</b> Blueprints &amp; Superpowers</a>
+        <a class="ap-step-chip" href="#ap-schema"><b>4</b> Schema &amp; REST API</a>
+      </div>
+    </section>
+
+    <!-- Section 1: Old Way vs New Way -->
+    <section class="ap-section" id="ap-how-it-works" aria-labelledby="ap-teach-title">
+      <div class="ap-sec-head">
+        <div>
+          <span class="ap-kicker">CONCEPT · WHY IN-CHAT AGENTS</span>
+          <h2 id="ap-teach-title">Old Way vs. New Way</h2>
+          <p class="ap-muted">Instead of filling out static configuration forms or juggling 8 disconnected SaaS tabs, you shape and test your agent right inside the openAW conversation — then export the exact same blueprint to any device.</p>
+        </div>
+        <div class="ap-toggle-pill" role="group" aria-label="Compare Old Way vs New Way">
+          <button type="button" class="ap-seg on" id="apViewBoth" data-compare="both">Side by Side</button>
+          <button type="button" class="ap-seg" id="apViewNew" data-compare="new">New Way Only</button>
+        </div>
+      </div>
+      <div class="ap-compare-grid" id="apCompareGrid"></div>
+    </section>
+
+    <!-- Section 2: Autonomy Tiers & Safety Floor -->
+    <section class="ap-section" id="ap-tiers" aria-labelledby="ap-tiers-title">
+      <div class="ap-sec-head">
+        <div>
+          <span class="ap-kicker">TRUST MODEL · AUTONOMY TIERS</span>
+          <h2 id="ap-tiers-title">T2, T1 &amp; T0 Autonomy Tiers + Hard T2 Safety Floor</h2>
+          <p class="ap-muted">Every openAW agent declares an explicit autonomy tier. Regardless of tier, high-impact actions (<code>external_send</code>, <code>delete_data</code>, <code>security_patch</code>, <code>billing_write</code>) remain locked behind the <strong>Hard T2 Floor</strong> and always require explicit human approval with undoable receipts.</p>
+        </div>
+      </div>
+      <div class="ap-tier-grid" id="apDocsTierGrid"></div>
+    </section>
+
+    <!-- Section 3: Starter Blueprints & Superpowers -->
+    <section class="ap-section" id="ap-starters" aria-labelledby="ap-starters-title">
+      <div class="ap-sec-head">
+        <div>
+          <span class="ap-kicker">CATALOG · STARTER BLUEPRINTS &amp; AWPACK MODULES</span>
+          <h2 id="ap-starters-title">Starter Blueprints &amp; Superpowers Reference</h2>
+          <p class="ap-muted">Click any starter below to open it directly inside the interactive openAW chat builder with its defaults pre-loaded.</p>
+        </div>
+      </div>
+      <div class="ap-template-grid" id="apDocsTemplateGrid" role="list" aria-label="Starter agent blueprints"></div>
+
+      <div class="ap-card ap-form-card" style="margin-top:16px">
+        <div class="ap-label">Superpowers &amp; Mapped <code>awpack</code> Modules</div>
+        <div class="ap-power-grid" id="apDocsPowerGrid"></div>
+      </div>
+    </section>
+
+    <!-- Section 4: Portable Schema & REST API -->
+    <section class="ap-section" id="ap-schema" aria-labelledby="ap-schema-title">
+      <div class="ap-sec-head">
+        <div>
+          <span class="ap-kicker">SPECIFICATION · ZERO LOCK-IN</span>
+          <h2 id="ap-schema-title">Portable Blueprint Schema (<code>aither.agent.portable/v1</code>) &amp; REST API</h2>
+          <p class="ap-muted">Every agent created in chat exports cleanly as a self-contained JSON blueprint that imports into <code>awdk</code>, Aither Desktop (<code>awdesk</code>), and Aither Android.</p>
+        </div>
+        <button type="button" class="ap-btn ap-btn-sm" id="apCopySchemaBtn">Copy Example JSON</button>
+      </div>
+
+      <pre class="ap-code-block"><code id="apSchemaCode"></code></pre>
+
+      <div class="ap-card" style="overflow-x:auto">
+        <table class="ap-api-table">
+          <thead>
+            <tr>
+              <th>Method &amp; Endpoint</th>
+              <th>Auth</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>GET /api/agent-portal/templates</code></td>
+              <td>Public</td>
+              <td>Fetch starter blueprints, autonomy tiers, superpowers, and download metadata.</td>
+            </tr>
+            <tr>
+              <td><code>GET /api/agent-portal/mine</code></td>
+              <td>Session / PAT</td>
+              <td>List the signed-in user's saved agents (strict user-scoped D1 isolation).</td>
+            </tr>
+            <tr>
+              <td><code>POST /api/agent-portal/agents</code></td>
+              <td>Session / PAT + CSRF</td>
+              <td>Persist a customized agent created in chat and return its portable blueprint.</td>
+            </tr>
+            <tr>
+              <td><code>GET /api/agent-portal/agents/:id/download</code></td>
+              <td>Session / PAT</td>
+              <td>Download <code>&lt;slug&gt;.aither-agent.json</code> with <code>nosniff</code> and download counter increment.</td>
+            </tr>
+            <tr>
+              <td><code>DELETE /api/agent-portal/agents/:id</code></td>
+              <td>Session / PAT + CSRF</td>
+              <td>Delete an agent owned by the signed-in user.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 5: Run Everywhere -->
+    <section class="ap-section" id="ap-devices" aria-labelledby="ap-devices-title">
+      <div class="ap-sec-head">
+        <div>
+          <span class="ap-kicker">PORTABILITY · PHONE, DESKTOP &amp; CLI</span>
+          <h2 id="ap-devices-title">Take Your Agent Anywhere</h2>
+          <p class="ap-muted">Build your agent in chat on <code>openaw.org</code>, then run it locally on your phone, desktop, or terminal with zero cloud lock-in.</p>
+        </div>
+      </div>
+
+      <div class="ap-download-grid">
+        <article class="ap-card ap-dl-card ap-dl-featured">
+          <span class="ap-pill ap-pill-cyan">Interactive Chat</span>
+          <h3>Create &amp; Test Live in Chat</h3>
+          <p class="ap-muted">Describe your goal in plain English, refine autonomy tiers and superpowers interactively, test against live inference, and save or export <code>.aither-agent.json</code> right in the conversation.</p>
+          <div class="ap-dl-actions">
+            <a class="ap-btn ap-btn-primary" href="/?create-agent=1">✦ Open Agent Creator in Chat →</a>
+            <a class="ap-btn" href="/">Back to openAW Home</a>
+          </div>
+        </article>
+
+        <article class="ap-card ap-dl-card">
+          <span class="ap-pill ap-pill-gold">Phone, Desktop &amp; CLI</span>
+          <h3>Import on Android, Desktop or <code>awdk</code></h3>
+          <p class="ap-muted">Import your exported <code>.aither-agent.json</code> file into Aither Android (<code>v1.9.44</code>), Aither Desktop (<code>awdesk</code>), or directly via the <code>awdk</code> CLI:</p>
+          <div class="ap-cmd-row" style="margin-bottom:10px">
+            <code id="apImportCmd">pip install awdk &amp;&amp; adk agent import my-agent.aither-agent.json</code>
+            <button type="button" class="ap-btn ap-btn-sm" id="apCopyCmdBtn">Copy</button>
+          </div>
+          <div class="ap-dl-actions">
+            <a class="ap-btn ap-btn-primary" href="https://github.com/Aitherium/awdk/releases/tag/aither-android-v1.9.44" target="_blank" rel="noopener noreferrer">Aither Android (v1.9.44) ↗</a>
+            <a class="ap-btn" href="https://github.com/Aitherium/awdesk/releases" target="_blank" rel="noopener noreferrer">Aither Desktop (awdesk) ↗</a>
+            <button type="button" class="ap-btn" id="apInstallPwaBtn">Install openAW PWA</button>
+          </div>
+          <p class="ap-pwa-hint" id="apPwaHint" hidden></p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ap-footer">
+    <div class="ap-wrap ap-footer-in">
+      <span>openAW · Open Access World · Free &amp; Open-Source</span>
+      <nav aria-label="Footer">
+        <a href="/">Home</a>
+        <a href="/?create-agent=1">Create Agent in Chat</a>
+        <a href="/developers">API Docs</a>
+        <a href="/start">Start Here</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/privacy.html">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

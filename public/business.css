@@ -121,7 +121,7 @@ a:hover { text-decoration: underline; }
   border: 1px solid transparent;
   cursor: pointer;
 }
-.biz-btn-sm { padding: 0.45rem 0.8rem; font-size: 0.8rem; background: rgba(34, 211, 238, 0.14); color: #cffafe !important; border-color: rgba(34, 211, 238, 0.35); }
+.biz-btn-sm { padding: 0.45rem 0.8rem; font-size: 0.8rem; background: rgba(56, 189, 248, 0.14); color: #E0F2FE !important; border-color: rgba(56, 189, 248, 0.35); }
 .biz-btn-primary { background: var(--accent, #38BDF8); color: var(--on-accent, #05090D); }
 .biz-btn-primary:hover { background: #8FD4E8; text-decoration: none; }
 .biz-btn-secondary { background: rgba(255, 255, 255, 0.08); color: #fff; border-color: var(--border); }
@@ -210,7 +210,7 @@ a:hover { text-decoration: underline; }
 .biz-card p { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--muted); }
 .biz-price { font-size: 1.1rem !important; font-weight: 700; color: var(--emerald) !important; }
 .biz-card-select { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
-.biz-card-select.active { border-color: rgba(34, 211, 238, 0.7); background: rgba(34, 211, 238, 0.08); }
+.biz-card-select.active { border-color: rgba(56, 189, 248, 0.7); background: rgba(56, 189, 248, 0.08); }
 
 .biz-badge {
   display: inline-block;
@@ -228,8 +228,8 @@ a:hover { text-decoration: underline; }
   margin-top: 1.2rem;
   padding: 0.95rem 1.1rem;
   border-radius: 12px;
-  background: rgba(34, 211, 238, 0.06);
-  border: 1px solid rgba(34, 211, 238, 0.25);
+  background: rgba(56, 189, 248, 0.06);
+  border: 1px solid rgba(56, 189, 248, 0.25);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -256,7 +256,7 @@ a:hover { text-decoration: underline; }
   font-weight: 600;
   cursor: pointer;
 }
-.biz-hw-tab.active { border-color: var(--cyan); background: rgba(34, 211, 238, 0.12); color: #fff; }
+.biz-hw-tab.active { border-color: var(--cyan); background: rgba(56, 189, 248, 0.12); color: #fff; }
 
 .biz-hw-result {
   margin-top: 1rem;
@@ -292,7 +292,7 @@ a:hover { text-decoration: underline; }
   border-radius: 8px;
   border: 1px solid rgba(56, 189, 248, 0.45);
   background: rgba(56, 189, 248, 0.14);
-  color: var(--gold, #A8FAFF);
+  color: var(--gold, #93C5FD);
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;

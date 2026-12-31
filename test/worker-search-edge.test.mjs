@@ -144,7 +144,7 @@ test("POST /api/search & /api/research fail over to Cloudflare Edge search + awz
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.edge_served, true);
-  assert.equal(body.edge_engine, "awzeal-cloudflare-worker");
+  assert.equal(body.edge_engine, "sovereign:awzeal-edge");
   assert.equal(body.sources.length, 1);
   assert.match(body.synthesis, /awdk/);
 

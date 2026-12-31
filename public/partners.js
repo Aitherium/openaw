@@ -136,7 +136,7 @@ const SCENARIOS = {
     title: 'Invoice #INV-2048 — Duplicate Line Item Flagged',
     summary: 'Local triage parsed Pacific Mechanical Supply PDF and detected a duplicate $2,410.00 compressor labor line before accounting CSV export.',
     alert: 'Anomaly Gate: Duplicate line item removed in staged export ($4,820.00 -> $2,410.00). Click Approve to write local CSV or Reject to hold.',
-    model: 'awzeal / bonsai-27b (127.0.0.1)',
+    model: 'awzeal / bonsai2.5-27b (127.0.0.1)',
     target: '~/.aither/smb/invoicing/approved_ledger.csv',
     latencyMs: 38,
     payload: {
@@ -157,7 +157,7 @@ const SCENARIOS = {
     title: 'Inbound Quote #Q-8814 — Commercial HVAC Retrofit',
     summary: 'Extracted 6 line items and site delivery constraints from an inbound customer PDF email into structured JSON for local ERP intake.',
     alert: 'Order Gate: Confirm SKU pricing ($18,450.00 net-30) and delivery window before writing local ERP order CSV.',
-    model: 'awzeal / bonsai-27b (127.0.0.1)',
+    model: 'awzeal / bonsai2.5-27b (127.0.0.1)',
     target: '~/.aither/smb/order-intake/erp_orders.csv',
     latencyMs: 42,
     payload: {
@@ -178,7 +178,7 @@ const SCENARIOS = {
     title: '14-Day Stale Lead — Northside Facilities Group',
     summary: 'Scheduled awrise sweep identified an unanswered maintenance proposal from 14 days ago and drafted a concise check-in with two local calendar slots.',
     alert: 'Outbound Gate: Nothing sends without your click. Review draft message and calendar slots before queueing outbound email.',
-    model: 'awzeal / bonsai-27b (127.0.0.1)',
+    model: 'awzeal / bonsai2.5-27b (127.0.0.1)',
     target: 'local-mail-outbox + SalesCompel CRM',
     latencyMs: 31,
     payload: {

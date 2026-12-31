@@ -18,7 +18,7 @@
   --soc-acc-soft: var(--accent-soft, rgba(138, 87, 0, 0.08));
   --soc-hover: var(--hover, rgba(29, 26, 20, 0.045));
   --soc-active: var(--active, rgba(138, 87, 0, 0.1));
-  --soc-ok: var(--ok, var(--add, #2d7a3e));
+  --soc-ok: var(--ok, var(--add, #38BDF8));
   --soc-err: var(--err, var(--danger, #a3321f));
   --soc-mono: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   --soc-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -917,9 +917,9 @@
   font-size: 10.5px;
   font-weight: 650;
   letter-spacing: 0.04em;
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: var(--accent, #38BDF8);
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
   border-radius: 999px;
   padding: 2px 8px;
 }
@@ -927,7 +927,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #34d399;
+  background: var(--accent, #38BDF8);
   display: inline-block;
   flex: none;
 }
@@ -1018,10 +1018,10 @@
   background: #64748b;
 }
 .oaw-msgr-person-chip.online {
-  border-color: rgba(52, 211, 153, 0.35);
+  border-color: rgba(56, 189, 248, 0.38);
 }
 .oaw-msgr-person-chip.online .oaw-msgr-dot {
-  background: #34d399;
+  background: var(--accent, #38BDF8);
 }
 .oaw-msgr-person-chip:hover {
   border-color: var(--soc-acc, #38bdf8);
@@ -1044,7 +1044,7 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: #34d399;
+  background: var(--accent, #38BDF8);
   border: 2px solid var(--soc-bg, #07080b);
 }
 .oaw-msgr-unread-dot {
@@ -1279,6 +1279,35 @@
   display: grid;
   gap: 5px;
 }
+.oaw-room-item {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+.oaw-room-item .oaw-room-row {
+  flex: 1;
+  min-width: 0;
+}
+.oaw-room-close {
+  appearance: none;
+  flex: none;
+  width: 28px;
+  border-radius: 9px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.14));
+  background: var(--sheet, rgba(255, 255, 255, 0.03));
+  color: var(--muted, #9EB2CE);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+.oaw-room-close:hover {
+  border-color: var(--danger, #F06A76);
+  color: var(--danger, #F06A76);
+  background: var(--danger-soft, rgba(240, 106, 118, 0.14));
+}
 .oaw-room-row {
   appearance: none;
   width: 100%;
@@ -1498,9 +1527,9 @@ body.oaw-in-os-view .oaw-dock-drawer:not(.is-open) {
   color: var(--ink, #EEF4F8);
 }
 .oaw-dock-rt-btn.is-on {
-  border-color: rgba(63, 185, 80, 0.45);
-  background: rgba(63, 185, 80, 0.12);
-  color: #3fb950;
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+  color: var(--accent, #38BDF8);
 }
 .oaw-dock-rt-btn svg {
   width: 11px;

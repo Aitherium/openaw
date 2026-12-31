@@ -1,5 +1,5 @@
 /* openAW Files & Vault — Aitherium Obsidian Studio
- * Palette: Matte Obsidian (#07080B / #0C0E13 / #12161E), Brushed Platinum, Ice Cyan (#38BDF8)
+ * Palette: Matte Obsidian (#07080B / #0C0E13 / #12161E), Brushed Platinum, Electric Blue (#38BDF8)
  * Strict CSP: zero inline styles needed, crisp 1px hairlines, dark thin scrollbars, responsive grids.
  */
 
@@ -45,7 +45,7 @@ html[data-theme="light"] .fv-viewport {
   --fv-ink-2: var(--ink-2, var(--muted, #B4C2CF));
   --fv-ink-3: var(--ink-3, #758697);
   --fv-cyan: var(--accent, #38BDF8);
-  --fv-cyan-hi: #A8FAFF;
+  --fv-cyan-hi: #93C5FD;
   --fv-cyan-soft: var(--accent-soft, rgba(56, 189, 248, 0.14));
   --fv-cyan-ink: var(--accent-ink, #05090D);
   --fv-ok: var(--emerald, #38BDF8);
@@ -85,20 +85,20 @@ html[data-theme="light"] .fv-shell {
   --fv-surface-2: #EEF2F5;
   --fv-surface-hover: #E6EDF2;
   --fv-line: rgba(20, 32, 42, 0.13);
-  --fv-line-strong: rgba(31, 111, 92, 0.34);
+  --fv-line-strong: rgba(2, 132, 199, 0.34);
   --fv-ink: #131B22;
   --fv-ink-2: #4A5A68;
   --fv-ink-3: #6D7E8D;
-  --fv-cyan: #1F6F5C;
-  --fv-cyan-hi: #145345;
-  --fv-cyan-soft: rgba(31, 111, 92, 0.10);
+  --fv-cyan: #0284C7;
+  --fv-cyan-hi: #0369A1;
+  --fv-cyan-soft: rgba(2, 132, 199, 0.10);
   --fv-cyan-ink: #FFFFFF;
-  --fv-ok: #1F6F5C;
-  --fv-ok-soft: rgba(31, 111, 92, 0.10);
+  --fv-ok: #0284C7;
+  --fv-ok-soft: rgba(2, 132, 199, 0.10);
   --fv-warn: #9A5F0A;
   --fv-warn-soft: rgba(154, 95, 10, 0.12);
   --fv-scroll-thumb: rgba(20, 32, 42, 0.24);
-  --fv-scroll-thumb-hover: rgba(31, 111, 92, 0.48);
+  --fv-scroll-thumb-hover: rgba(2, 132, 199, 0.48);
 }
 
 /* Dark thin scrollbars across all scrollable regions */
@@ -343,7 +343,7 @@ html[data-theme="light"] .fv-shell {
   padding: 11px 13px;
   background: var(--fv-surface);
   border: 1px solid var(--fv-line);
-  border-top-color: rgba(168, 250, 255, 0.16);
+  border-top-color: rgba(147, 197, 253, 0.16);
   border-radius: 10px;
   text-align: left;
   color: var(--fv-ink);
@@ -545,7 +545,7 @@ html[data-theme="light"] .fv-shell {
 .fv-panel {
   background: var(--fv-surface);
   border: 1px solid var(--fv-line);
-  border-top-color: rgba(168, 250, 255, 0.16);
+  border-top-color: rgba(147, 197, 253, 0.16);
   border-radius: 12px;
   padding: 16px;
   min-width: 0;

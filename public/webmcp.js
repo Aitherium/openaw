@@ -412,7 +412,7 @@
                 mode: 'business-desk',
                 name: 'Business Desk',
                 command: 'adk pack enable mode-business-desk && awsh mode use business-desk',
-                url: 'https://www.openaw.org/business',
+                url: 'https://aitherium.com/business/',
               },
               {
                 id: 'mode-iris-eusyra-studio',

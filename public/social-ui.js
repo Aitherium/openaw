@@ -329,27 +329,34 @@
       html += '<div class="oaw-soc-tabs" role="tablist" aria-label="Feed sort">';
       for (const [k, label] of sorts) {
         const active = st.sort === k;
-        html += `<button type="button" class="oaw-soc-tab${active ? " on" : ""}" data-sact="feed-sort" data-sort="${esc(k)}" aria-pressed="${active ? "true" : "false"}">${esc(label)}</button>`;
+        html += `<button type="button" role="tab" class="oaw-soc-tab${active ? " on" : ""}" data-sact="feed-sort" data-sort="${esc(k)}" aria-selected="${active ? "true" : "false"}">${esc(label)}</button>`;
       }
       html += "</div>";
       html += `<div class="oaw-soc-bar"><button type="button" class="btn sm" data-sact="feed-refresh" title="Refresh feed">↻ Refresh</button></div>`;
       html += "</div>";
 
-      // Compact status composer
-      html += '<form class="oaw-feed-composer" data-sform="feed-post">';
-      html += `<textarea name="body" rows="2" placeholder="Share a status update, launch note, or link across openAW…" aria-label="Status update">${esc(st.body)}</textarea>`;
-      if (st.showLink) {
-        html += `<input type="url" class="oaw-soc-input" name="link_url" value="${esc(st.linkUrl)}" placeholder="https://… optional link to attach" aria-label="Link URL">`;
+      // Compact status composer (single Sign-In line when signed out)
+      if (!getMe()) {
+        html += '<div class="oaw-feed-composer" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px">';
+        html += '<span style="font-size:13px;color:var(--muted)">Sign in to post updates, reply, or vote on openAW.</span>';
+        html += '<button type="button" class="btn sm primary" data-act="signin">Sign in to post</button>';
+        html += '</div>';
+      } else {
+        html += '<form class="oaw-feed-composer" data-sform="feed-post">';
+        html += `<textarea name="body" rows="2" placeholder="Share a status update, launch note, or link across openAW…" aria-label="Status update">${esc(st.body)}</textarea>`;
+        if (st.showLink) {
+          html += `<input type="url" class="oaw-soc-input" name="link_url" value="${esc(st.linkUrl)}" placeholder="https://… optional link to attach" aria-label="Link URL">`;
+        }
+        html += '<div class="oaw-feed-composer-foot">';
+        html += `<select class="oaw-soc-select" name="visibility" aria-label="Post audience">`;
+        html += `<option value="public"${st.visibility === "public" ? " selected" : ""}>🌐 Public</option>`;
+        html += `<option value="followers"${st.visibility === "followers" ? " selected" : ""}>👥 Followers</option>`;
+        html += "</select>";
+        html += `<button type="button" class="btn sm" data-sact="feed-toggle-link">${st.showLink ? "Hide Link" : "+ Link"}</button>`;
+        html += '<span class="sp"></span>';
+        html += `<button type="submit" class="btn sm primary"${st.posting ? " disabled" : ""}>${st.posting ? "Posting…" : "Post"}</button>`;
+        html += "</div></form>";
       }
-      html += '<div class="oaw-feed-composer-foot">';
-      html += `<select class="oaw-soc-select" name="visibility" aria-label="Post audience">`;
-      html += `<option value="public"${st.visibility === "public" ? " selected" : ""}>🌐 Public</option>`;
-      html += `<option value="followers"${st.visibility === "followers" ? " selected" : ""}>👥 Followers</option>`;
-      html += "</select>";
-      html += `<button type="button" class="btn sm" data-sact="feed-toggle-link">${st.showLink ? "Hide Link" : "+ Link"}</button>`;
-      html += '<span class="sp"></span>';
-      html += `<button type="submit" class="btn sm primary"${st.posting ? " disabled" : ""}>${st.posting ? "Posting…" : "Post"}</button>`;
-      html += "</div></form>";
 
       if (st.error) {
         html += `<div class="oaw-soc-err">${esc(st.error)}</div>`;
@@ -1168,6 +1175,7 @@
       if (msgPollTimer) { clearInterval(msgPollTimer); msgPollTimer = null; }
       if (listPollTimer) { clearInterval(listPollTimer); listPollTimer = null; }
       document.removeEventListener("visibilitychange", onVisibility);
+      global.removeEventListener("openaw:rooms-changed", onRoomsChanged);
     };
     _activeMessengerCleanup = cleanup;
 
@@ -1275,12 +1283,17 @@
         h += '<div class="oaw-msgr-sec-lbl">Company Rooms · In Messenger</div>';
         h += '<div class="oaw-room-list">';
         for (const rm of rows.slice(0, 6)) {
-          const isCurRoom = Boolean(st.activeRoom && st.activeRoom.slug === rm.slug);
+          const isCurRoom = Boolean(st.activeRoom && st.activeRoom.slug === rm.slug && (!rm.roomId || !st.activeRoom.roomId || st.activeRoom.roomId === rm.roomId));
+          h += '<div class="oaw-room-item">';
           h += `<button type="button" class="oaw-room-row${isCurRoom ? " is-on" : ""}" data-mact="open-room" data-slug="${esc(rm.slug)}" data-name="${esc(rm.title)}" data-rid="${esc(rm.roomId)}">`;
           h += `<span class="oaw-room-ic">${roomCamSvg(14)}</span>`;
           h += `<span class="oaw-room-meta"><b>${esc(rm.title)}</b><span>${rm.live ? '<span class="oaw-msgr-dot" style="margin-right:4px;vertical-align:middle"></span>' : ""}${esc(rm.sub)}</span></span>`;
           h += `<span class="oaw-room-cta">${isCurRoom ? "Live" : (rm.live ? "Join" : "Open")}</span>`;
           h += "</button>";
+          if (rm.live && rm.roomId) {
+            h += `<button type="button" class="oaw-room-close" data-mact="close-room" data-slug="${esc(rm.slug)}" data-rid="${esc(rm.roomId)}" data-name="${esc(rm.title)}" title="End &amp; close ${esc(rm.title)}" aria-label="End and close ${esc(rm.title)}">×</button>`;
+          }
+          h += "</div>";
         }
         h += "</div></div>";
       }
@@ -1592,6 +1605,11 @@
             focusedRoom: true,
             initialRoomId: rm.roomId || "",
             startWizard: Boolean(rm.startWizard),
+            onLeaveRoom: () => {
+              st.activeRoom = null;
+              loadMyRooms();
+              renderFull();
+            },
             onOpenSpace: typeof cfg.onOpenRoom === "function"
               ? () => { cleanup(); cfg.onOpenRoom(rm.slug, rm.roomId || ""); }
               : null,
@@ -1624,7 +1642,7 @@
       try {
         const [roomRes, evRes] = await Promise.all([
           apiFetch("GET", "/api/my/rooms").catch(() => null),
-          apiFetch("GET", "/api/events?limit=12").catch(() => null),
+          apiFetch("GET", "/api/events?upcoming=1&limit=12").catch(() => null),
         ]);
         if (!isConnected()) return;
         if (roomRes && Array.isArray(roomRes.rooms)) st.rooms = roomRes.rooms;
@@ -1916,6 +1934,24 @@
           if (typeof cfg.onPeerChange === "function") cfg.onPeerChange(null);
           renderFull();
         }
+      } else if (act === "close-room") {
+        const slug = String(btn.getAttribute("data-slug") || "").toLowerCase();
+        const rid = String(btn.getAttribute("data-rid") || "");
+        const rmName = btn.getAttribute("data-name") || slug;
+        if (slug && rid) {
+          if (!global.confirm(`End "${rmName}" for everyone? This closes the live room.`)) return;
+          apiFetch("POST", `/api/workspaces/${encodeURIComponent(slug)}/rooms/${encodeURIComponent(rid)}/close`, {})
+            .then(() => {
+              st.rooms = (st.rooms || []).filter((r) => String(r.id) !== rid);
+              if (st.activeRoom && (st.activeRoom.roomId === rid || st.activeRoom.slug === slug)) {
+                st.activeRoom = null;
+              }
+              toast(`Closed room "${rmName}"`);
+              loadMyRooms();
+              renderFull();
+            })
+            .catch(errToast);
+        }
       } else if (act === "new-meeting") {
         const targetSlug = String(cfg.spaceSlug || (st.workspaces[0] && st.workspaces[0].slug) || "openaw").toLowerCase();
         const targetName = String(cfg.spaceName || (st.workspaces[0] && st.workspaces[0].name) || targetSlug);
@@ -1961,7 +1997,12 @@
         if (st.activeId) loadMessages(st.activeId, true);
       }
     }
+    function onRoomsChanged() {
+      if (!isConnected()) return;
+      loadMyRooms();
+    }
     document.addEventListener("visibilitychange", onVisibility);
+    global.addEventListener("openaw:rooms-changed", onRoomsChanged);
 
     renderFull();
     loadSpaceMembers();
@@ -2603,7 +2644,7 @@
       try {
         const [rmRes, evRes] = await Promise.all([
           apiFetch("GET", "/api/my/rooms").catch(() => null),
-          apiFetch("GET", "/api/events?limit=10").catch(() => null),
+          apiFetch("GET", "/api/events?upcoming=1&limit=10").catch(() => null),
         ]);
         if (rmRes && Array.isArray(rmRes.rooms)) st.rooms = rmRes.rooms;
         if (evRes && Array.isArray(evRes.events)) st.meetings = evRes.events;
@@ -3743,7 +3784,7 @@
       try {
         const qs = st.scopeSlug ? `?project=${encodeURIComponent(st.scopeSlug)}` : "";
         const [evRes, nixRes] = await Promise.all([
-          apiFetch("GET", `/api/events${qs}`),
+          apiFetch("GET", `/api/events${qs ? (qs + "&upcoming=1") : "?upcoming=1"}`),
           apiFetch("GET", "/api/nixmas").catch(() => null),
         ]);
         if (!alive) return;

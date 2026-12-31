@@ -277,7 +277,7 @@ test("Phase 0: zero broken/stale aitherium.com/shop/<slug> 404 URLs, zero duplic
   }
 
   // Verify curated openAW Store cards: 6-24 apps (including Rooms/Whiteboard/Virtual Stage/Auto Ontology/LyraWiki/AitherStrata/AitherStudio), plain descriptions, explicit price on EVERY card
-  assert.ok(STORE_APPS.length >= 6 && STORE_APPS.length <= 32, `Expected 6-32 curated Store apps, got ${STORE_APPS.length}`);
+  assert.ok(STORE_APPS.length >= 6 && STORE_APPS.length <= 40, `Expected 6-40 curated Store apps, got ${STORE_APPS.length}`);
   const storeSlugs = new Set(STORE_APPS.map((a) => a.slug));
   for (const reqSlug of ["company-rooms", "xr-whiteboard", "virtual-stage", "auto-ontology", "lyrawiki", "aither-strata", "aither-studio"]) {
     assert.ok(storeSlugs.has(reqSlug), `Store catalog must include buyable/subscribable app: ${reqSlug}`);

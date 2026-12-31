@@ -4,6 +4,17 @@ wrangler.toml
 .dev.vars
 .dev.vars.*
 
+# Local / private self-hosted enterprise secrets & runtime state
+.env
+.env.local
+.env.enterprise
+.env.*.local
+!.env.enterprise.example
+.openaw-data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
 # Dependencies & build output
 node_modules/
 dist/
@@ -11,4 +22,5 @@ public/downloads/
 
 # Python cache
 scripts/__pycache__/
+tools/__pycache__/
 *.pyc

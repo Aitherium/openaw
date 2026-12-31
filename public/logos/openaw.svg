@@ -16,9 +16,9 @@
       <stop offset="100%" stop-color="#7F92A4"/>
     </linearGradient>
     <radialGradient id="oaw-cyanGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#DDFDFF"/>
-      <stop offset="45%" stop-color="#6CE0E6"/>
-      <stop offset="100%" stop-color="#2BB5C0" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#EFF6FF"/>
+      <stop offset="45%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0"/>
     </radialGradient>
     <filter id="oaw-glow" x="-120%" y="-120%" width="340%" height="340%">
       <feGaussianBlur stdDeviation="8" result="b"/>
@@ -35,10 +35,10 @@
   <path d="M 122 368 A 158 158 0 1 1 390 368" fill="none" stroke="url(#oaw-platOuter)" stroke-width="26" stroke-linecap="round"/>
   <!-- Inner Tall Portal Arch (Frosted Silver) -->
   <path d="M 190 388 L 190 258 A 66 66 0 0 1 322 258 L 322 388" fill="none" stroke="url(#oaw-silverInner)" stroke-width="24" stroke-linecap="round"/>
-  <!-- Apex Ice-Cyan Beacon -->
+  <!-- Apex Electric-Blue Beacon -->
   <circle cx="256" cy="106" r="24" fill="url(#oaw-cyanGlow)"/>
-  <circle cx="256" cy="106" r="14" fill="#A8FAFF" filter="url(#oaw-glow)"/>
-  <!-- Radiant 4-Point Ice-Cyan Star Core -->
+  <circle cx="256" cy="106" r="14" fill="#93C5FD" filter="url(#oaw-glow)"/>
+  <!-- Radiant 4-Point Electric-Blue Star Core -->
   <circle cx="256" cy="282" r="46" fill="url(#oaw-cyanGlow)"/>
-  <path d="M 256 232 Q 262 276 306 282 Q 262 288 256 332 Q 250 288 206 282 Q 250 276 256 232 Z" fill="#B8FBFF" filter="url(#oaw-glow)"/>
+  <path d="M 256 232 Q 262 276 306 282 Q 262 288 256 332 Q 250 288 206 282 Q 250 276 256 232 Z" fill="#93C5FD" filter="url(#oaw-glow)"/>
 </svg>

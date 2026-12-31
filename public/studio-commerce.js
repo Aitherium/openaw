@@ -1765,7 +1765,7 @@
             '</div>' +
             '<p class="sc-gigs-desc">Launch on openAW Gigs &amp; App Factory — $299–$999 fixed-scope custom apps, agents &amp; awpacks shipped with zero vendor lock-in.</p>' +
           '</div>' +
-          '<a class="btn sm sc-gigs-cta" href="/gigs">Explore Gigs &amp; App Factory →</a>' +
+          '<a class="btn sm sc-gigs-cta" href="https://app.aitherium.com/build" target="_blank" rel="noopener noreferrer">Explore App Factory ↗</a>' +
         '</section>' +
 
         // E. Revenue & Conversion Funnel Dashboard

@@ -28,12 +28,12 @@ test('openaw-themes.css defines all 4 neutral surfaces and 6 dark+light calibrat
       `missing light-calibrated accent selector: ${a}`
     )
   }
-  // Default accent must be Electric Blue (#2E74FF) — zero teal or cyan
-  assert.ok(themeCss.includes('#2E74FF'), 'Electric Blue #2E74FF should be the default accent')
+  // Default accent must be Electric Blue (#38BDF8 dark / #0284C7 light) — zero teal
+  assert.ok(themeCss.includes('#38BDF8'), 'Electric Blue #38BDF8 should be the default dark accent')
+  assert.ok(themeCss.includes('#0284C7'), 'Electric Blue #0284C7 should be the default light accent')
   assert.ok(!themeCss.includes('#4FD8DC'), 'teal #4FD8DC should be removed')
   assert.ok(!themeCss.includes('#5EC9CC'), 'teal #5EC9CC should be removed')
   assert.ok(!themeCss.includes('#0B7A83'), 'teal #0B7A83 should be removed')
-  assert.ok(!themeCss.includes('#38BDF8'), 'cyan #38BDF8 should be removed')
   // Obsidian dark glass must stay pitch-neutral (no muddy #11151E / #192030 / #1F2739 blue wash)
   assert.ok(!themeCss.includes('#11151E'), 'muddy blue #11151E should be removed')
   assert.ok(!themeCss.includes('#192030'), 'muddy blue #192030 should be removed')
@@ -49,9 +49,9 @@ test('openaw-themes.css defines all 4 neutral surfaces and 6 dark+light calibrat
   assert.ok(themeCss.includes('.oaw-snow-canvas'))
 })
 
-test('index.html initializes Aitherium Engineering Dark Glass + Platinum defaults for zero-flash first paint', () => {
+test('index.html initializes Aitherium Engineering Dark Glass + Aither Electric Blue defaults for zero-flash first paint', () => {
   assert.match(indexHtml, /data-surface="obsidian"/)
-  assert.match(indexHtml, /data-accent="platinum"/)
+  assert.match(indexHtml, /data-accent="aither"/)
   assert.match(indexHtml, /data-scheme="dark"/)
 })
 
@@ -104,18 +104,18 @@ test('openaw-themes.js supports independent Surface + Accent switching and legac
   const api = sandbox.window.OpenAWThemes
   assert.ok(api, 'window.OpenAWThemes should be exposed')
   assert.equal(api.getSurface(), 'obsidian')
-  assert.equal(api.getAccent(), 'platinum')
+  assert.equal(api.getAccent(), 'aither')
   assert.equal(attrs['data-surface'], 'obsidian')
-  assert.equal(attrs['data-accent'], 'platinum')
+  assert.equal(attrs['data-accent'], 'aither')
   assert.equal(attrs['data-scheme'], 'dark')
 
-  // Switch surface to papyrus while keeping platinum accent
+  // Switch surface to papyrus while keeping aither accent
   api.setSurface('papyrus')
   assert.equal(api.getSurface(), 'papyrus')
-  assert.equal(api.getAccent(), 'platinum')
+  assert.equal(api.getAccent(), 'aither')
   assert.equal(attrs['data-scheme'], 'light')
   assert.equal(attrs['data-surface'], 'papyrus')
-  assert.equal(attrs['data-accent'], 'platinum')
+  assert.equal(attrs['data-accent'], 'aither')
 
   // Switch accent to hearth without altering papyrus surface
   api.setAccent('hearth')

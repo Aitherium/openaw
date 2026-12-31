@@ -147,8 +147,8 @@ test('Dogfooding flow: Aionyn ?next= invite landing, auto-accept, GitHub import/
     assert.equal(wsRes.status, 201)
     const ws = await wsRes.json()
     assert.equal(ws.workspace.workspace_slug, 'ux-revenge3')
-    assert.equal(ws.workspace.preview_url, 'https://ux-revenge3.a30.run')
-    assert.ok(ws.workspace.tunnel_url.startsWith('https://tunnel.aitherium.com/'))
+    assert.ok(ws.workspace.preview_url.endsWith('/api/projects/openaw-ux/dev/workspaces/ux-revenge3/preview'))
+    assert.ok(ws.workspace.tunnel_url.includes('openaw-ux'))
     assert.ok(ws.cli.tunnel_workspace.includes('ux-revenge3'))
 
     // 8. Contributor triggers PR #17 Preview Container (pr-17-openaw-ux.a30.run)

@@ -303,12 +303,12 @@
   document.getElementById("btn-prefill-example")?.addEventListener("click", () => {
     const form = document.getElementById("device-form");
     if (!form) return;
-    form.hostname.value = "garg-desktop";
-    form.display_name.value = "Jason Framework Desktop";
+    form.hostname.value = "studio-workstation";
+    form.display_name.value = "Primary Workstation";
     form.mesh_ip.value = "100.64.0.10";
     form.device_class.value = "desktop";
-    form.hardware_summary.value = "Ryzen AI Max+ PRO 495 · Radeon 8065S 96 GB Vulkan · 184 GiB RAM";
-    showToast("Prefilled Framework Desktop example — click Save Mesh Device");
+    form.hardware_summary.value = "8-core CPU · 24 GB GPU · 64 GiB RAM";
+    showToast("Prefilled example device — click Save Mesh Device");
   });
 
   document.getElementById("device-form")?.addEventListener("submit", async (ev) => {

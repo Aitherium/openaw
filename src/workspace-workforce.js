@@ -586,8 +586,8 @@ const WORKFORCE_FALLBACK_HTML = `<!doctype html>
   <title>Aitherium Workforce &amp; BusinessPilot — Free Open-Source Tier · openAW</title>
   <meta name="description" content="Free open-source Aitherium Workforce 12-persona AgentPack shelf (workforce/v1) and local-first BusinessPilot Research -> Drafts -> Decision Card operations loop.">
   <link rel="canonical" href="https://www.openaw.org/workforce">
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
-  <script defer src="/openaw-themes.js?v=20261227p"></script>
+  <link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+  <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
 </head>
 <body>
   <main>

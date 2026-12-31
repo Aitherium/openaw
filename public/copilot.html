@@ -25,9 +25,9 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="stylesheet" href="/copilot.css?v=20261212a">
-  <link rel="stylesheet" href="/openaw-themes.css?v=20261227p">
-  <script defer src="/openaw-themes.js?v=20261227p"></script>
+  <link rel="stylesheet" href="/copilot.css?v=f238f703">
+  <link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
+  <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
@@ -70,7 +70,7 @@
             <span class="cp-mono cp-ok">1-COMMAND INSTALL · macOS / Linux / Homebrew</span>
             <span class="cp-mono">Zero GPU needed (BYOK) or $0 Local</span>
           </div>
-          <pre class="cp-pre" style="margin:0;padding:12px 14px">curl -fsSL https://a30.sh/opencopilot | sh
+          <pre tabindex="0" class="cp-pre" style="margin:0;padding:12px 14px">curl -fsSL https://a30.sh/opencopilot | sh
 # or via Homebrew:  brew tap aitherium/tap &amp;&amp; brew install awdk</pre>
         </div>
       </div>
@@ -114,7 +114,7 @@
             <span class="cp-mono cp-ok">ZERO-GPU BYOK STARTER · 1-CLICK CLI</span>
             <span class="cp-mono">preset: byok-starter</span>
           </div>
-          <pre class="cp-pre"># Laptop-ready BYOK frontier setup (Claude / GPT / Gemini / DeepSeek — zero GPU):
+          <pre tabindex="0" class="cp-pre"># Laptop-ready BYOK frontier setup (Claude / GPT / Gemini / DeepSeek — zero GPU):
 uv tool install awsh-tui &amp;&amp; pip install awdk openaw-copilot &amp;&amp; adk quickstart --cloud &amp;&amp; adk byok status &amp;&amp; awsh mode use engineering-team
 
 # Switch Task Engineering operating modes anytime:
@@ -130,7 +130,7 @@ adk mcp deploy --dry-run --json</pre>
             <span class="cp-mono cp-accent">LIVE STREAMABLE HTTP .mcp.json (RFC 9728 OAUTH / BEARER)</span>
             <span class="cp-mono">Claude · ChatGPT · Cursor · Antigravity</span>
           </div>
-          <pre class="cp-pre">{
+          <pre tabindex="0" class="cp-pre">{
   "_auth": "Run `adk login` (AitherIdentity OAuth) or export AITHER_TOKEN",
   "mcpServers": {
     "opencopilot": {
@@ -161,14 +161,14 @@ adk mcp deploy --dry-run --json</pre>
           <h2 id="h-ui-sec">Live Desktop &amp; Business UI (<code>aitheros-ui</code>) + Deterministic Sandbox Security</h2>
           <p class="cp-muted">OpenCopilot is the MITNC-1.0 headless router, guard, and shield engine. The cross-OS graphical shell lives in <a href="https://github.com/Aitherium/aitheros-ui" class="cp-link" target="_blank" rel="noopener">Aitherium/aitheros-ui</a> (Windows, macOS &amp; Linux) — built for non-technical business teams with fail-closed containment limiting probabilistic LLM blast radius.</p>
         </div>
-        <a href="/business" class="cp-pill cp-pill-ok">Explore Business Desk →</a>
+        <a href="https://aitherium.com/business/" target="_blank" rel="noopener noreferrer" class="cp-pill cp-pill-ok">Explore Business Desk ↗</a>
       </div>
       <div class="cp-surface-grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:16px">
         <figure class="cp-code-card" style="margin:0;overflow:hidden">
           <img src="/media/ui/hearth-local-ai.png" alt="Hearth calm desktop shell with 100% Local Only $0 mode and AitherCore hardware auto-sizing" style="display:block;width:100%;height:auto;border-bottom:1px solid rgba(255,255,255,.08)" loading="lazy">
           <figcaption style="padding:12px 14px">
             <strong>Hearth — Non-Technical Local AI Shell ($0)</strong>
-            <p class="cp-muted" style="margin:4px 0 0;font-size:12px">One-click <code>Local Only ($0)</code> privacy lock + automatic AitherCore / AitherZeal / AitherApex hardware sizing.</p>
+            <p class="cp-muted" style="margin:4px 0 0;font-size:12px">One-click <code>Local Only ($0)</code> privacy lock + automatic AitherCore / AitherZeal / Bonsai 2.5 hardware sizing.</p>
           </figcaption>
         </figure>
         <figure class="cp-code-card" style="margin:0;overflow:hidden">
@@ -284,7 +284,7 @@ adk mcp deploy --dry-run --json</pre>
             </tr>
             <tr>
               <td><strong>DGX Spark 345-Task Local Suite</strong></td>
-              <td><strong>AitherZeal-35B v2</strong> (1.75-bit, 8.81 GiB)</td>
+              <td><strong>AitherZeal-35B v3</strong> (1.75-bit, 8.81 GiB)</td>
               <td class="cp-ok"><strong>73.19%</strong></td>
               <td>0</td>
               <td class="cp-ok"><strong>$0.00</strong></td>
@@ -406,23 +406,22 @@ adk mcp deploy --dry-run --json</pre>
 
         <article class="cp-price-card cp-price-featured">
           <div class="cp-price-top">
-            <span class="cp-mono cp-accent">TIER 2 · PRO &amp; TEAM</span>
+            <span class="cp-mono cp-accent">TIER 2 · AITHER PASS &amp; TEAM</span>
             <span class="cp-pill cp-pill-ok">Most Popular</span>
           </div>
-          <h3>openAW Pro + Aither Pass &amp; Team</h3>
+          <h3>Aither Pass &amp; OpenCopilot Team</h3>
           <div class="cp-price-num"><span>$20</span><span class="cp-price-unit">/mo solo · $29/seat team</span></div>
-          <p class="cp-price-desc">One $20/mo solo pass for live threat &amp; OSINT intel feeds, news wire, AitherSearch (500/mo), Deep Research (50/mo), and 5M tokens/mo AitherZeal-35B API + Hosted MCP — or $29/seat Team for org governance.</p>
+          <p class="cp-price-desc">One $20/mo Aither Pass lets you pick any 3 of 6 flagship products in AitherShop (cancel any time), or upgrade to OpenCopilot Team ($29/seat) for shared org memory and PR governance.</p>
           <ul class="cp-price-list">
-            <li><strong>openAW Pro + Aither Pass ($20/mo solo):</strong> 5M tokens/mo <code>AitherZeal-35B</code> API (90 RPM), Hosted MCP Gateway (2,775 tools), 1 Secure MCP Tunnel, 3h Threat Intel + ShadowBroker OSINT, curated news wire, and AitherSearch (500/mo) + Deep Research (50/mo)</li>
-            <li>Scale into <strong>Sovereign Agent ($49/mo)</strong> for 1 managed agent + Headless GTM, or <strong>Autonomous Ops ($149/mo)</strong> for Business Desk + all 5 SMB Field Kit packs</li>
+            <li><strong>Aither Pass ($20/mo solo):</strong> Choose any 3 of 6 products from the Aither Pass pool in AitherShop — mix Aither Hearth, Deep Research Studio, Saga, GrokBot Power Pack, Flight Recorder, and more</li>
+            <li><strong>OpenCopilot Pro ($20/mo standalone) &amp; Managed Aither Router:</strong> hybrid local + cloud routing across Claude Code, Codex, Cursor, and 2,775 MCP tools</li>
             <li><strong>OpenCopilot Team ($29/seat):</strong> shared team <code>awm</code> memory + org-wide <code>awgraph</code> blast radius</li>
             <li>Central <code>opencopilot guard</code> PR policy, SARIF audit logs &amp; clean B2B billing</li>
           </ul>
           <div class="cp-price-actions">
-            <a href="/pro" class="cp-btn cp-btn-primary">Get openAW Pro ($20/mo) →</a>
-            <a href="/store" class="cp-link">App Store →</a>
+            <a href="https://shop.aitherium.com/pass" class="cp-btn cp-btn-primary" target="_blank" rel="noopener noreferrer">Get Aither Pass ($20/mo) ↗</a>
+            <a href="https://shop.aitherium.com/store" class="cp-link" target="_blank" rel="noopener noreferrer">AitherShop ↗</a>
             <a href="/enterprise" class="cp-link">Team Onboarding →</a>
-            <a href="https://shop.aitherium.com/shop/aither-pass" class="cp-link" target="_blank" rel="noopener noreferrer">AitherShop Pass ↗</a>
           </div>
         </article>
 
@@ -443,7 +442,7 @@ adk mcp deploy --dry-run --json</pre>
           </ul>
           <div class="cp-price-actions">
             <a href="/enterprise#enterprise-scoping" class="cp-btn cp-btn-primary">Book 14-Day Pilot →</a>
-            <a href="/partners" class="cp-link">Field Partners →</a>
+            <a href="https://developer.aitherium.com/partners" class="cp-link" target="_blank" rel="noopener noreferrer">Field Partners ↗</a>
           </div>
         </article>
       </div>
@@ -492,7 +491,7 @@ adk mcp deploy --dry-run --json</pre>
           <p class="cp-price-desc">Same <code>@opencopilot</code> GitHub UX, except the Fusion worker executes entirely on your own GitHub self-hosted runner or DGX Spark inside your VPC. Zero bytes of source code ever leave your network.</p>
           <div class="cp-price-actions">
             <a href="/enterprise#enterprise-scoping" class="cp-btn">Scope $5k VPC Pilot →</a>
-            <a href="/partners" class="cp-link">Partners →</a>
+            <a href="https://developer.aitherium.com/partners" class="cp-link" target="_blank" rel="noopener noreferrer">Partners ↗</a>
           </div>
         </article>
       </div>
@@ -570,7 +569,7 @@ adk mcp deploy --dry-run --json</pre>
             <span class="cp-mono">1-Command Unified Stack Install (All Platforms)</span>
             <span class="cp-mono cp-ok">a30.sh/opencopilot · a30.run/opencopilot</span>
           </div>
-          <pre class="cp-pre"># Linux / macOS / WSL2 / DGX Spark (installs uv, awdk, awsh-tui, openaw-copilot, awrouter, aw* bricks):
+          <pre tabindex="0" class="cp-pre"># Linux / macOS / WSL2 / DGX Spark (installs uv, awdk, awsh-tui, openaw-copilot, awrouter, aw* bricks):
 curl -fsSL https://a30.sh/opencopilot | sh
 
 # Windows (PowerShell 5.1 / 7):
@@ -590,7 +589,7 @@ curl -fsSL https://a30.sh/awzeal | sh</pre>
             <span class="cp-mono">Unified awsh CLI Dispatchers &amp; Live Verification</span>
             <span class="cp-mono cp-accent">v0.4.2 · awsh 4.6.7</span>
           </div>
-          <pre class="cp-pre"># Unified top-level awsh dispatchers (also callable via npx @aitherium/awsh):
+          <pre tabindex="0" class="cp-pre"># Unified top-level awsh dispatchers (also callable via npx @aitherium/awsh):
 awsh guard . --fail-on high       # SARIF PR &amp; supply-chain security scan (&lt;50ms)
 awsh shield --text "..." --json   # &lt;2ms local AI firewall &amp; secret redactor
 awsh router                       # scheme-aware :8150 probe (https:// or http://)
@@ -620,7 +619,7 @@ Invoke-AitherPlaybook -Name opencopilot-dev</pre>
             <span class="cp-mono">4-Line GitHub Action (PR Diff + Native SARIF 2.1.0)</span>
             <span class="cp-mono cp-ok">opencopilot guard</span>
           </div>
-          <pre class="cp-pre">- uses: Aitherium/opencopilot@v0.4.2
+          <pre tabindex="0" class="cp-pre">- uses: Aitherium/opencopilot@v0.4.2
   with:
     mode: diff
     fail-on: high
@@ -635,7 +634,7 @@ Invoke-AitherPlaybook -Name opencopilot-dev</pre>
             <span class="cp-mono">Local Runtime AI Firewall &amp; Secret Redactor (&lt;2ms)</span>
             <span class="cp-mono cp-accent">opencopilot.shield</span>
           </div>
-          <pre class="cp-pre">from opencopilot.shield import scan_prompt, redact_secrets, guard_tool_call
+          <pre tabindex="0" class="cp-pre">from opencopilot.shield import scan_prompt, redact_secrets, guard_tool_call
 
 verdict = scan_prompt(user_input)           # prompt injection, jailbreak, bidi
 clean   = redact_secrets(outgoing_prompt)   # AWS/GitHub/LLM keys, JWTs, PEMs, PII
@@ -665,7 +664,7 @@ gate    = guard_tool_call("bash", {"cmd": cmd})  # pre-exec policy gate
       <div class="cp-section-head">
         <div>
           <h2 id="h-setup">Wire Into AitherRouter &amp; openAW</h2>
-          <p class="cp-muted">Pick your routing tier (defaults to 100% local Sovereign at <code>$0/task</code>), router target, and coding harness. Zero hardcoded secrets.</p>
+          <p class="cp-muted">Pick your routing tier, router target (Local <code>:8150</code> runs 100% locally on your GPU at <code>$0/task</code>; Aitherium Cloud routes via <code>api.aitherium.com</code>), and coding harness. Zero hardcoded secrets.</p>
         </div>
         <span class="cp-pill cp-pill-ok">Live /api/copilot/config</span>
       </div>
@@ -689,13 +688,13 @@ gate    = guard_tool_call("bash", {"cmd": cmd})  # pre-exec policy gate
           <div class="cp-control-group">
             <label class="cp-label">3. Coding Client / Surface</label>
             <div class="cp-client-grid" role="tablist" aria-label="Coding client">
-              <button type="button" class="cp-client-btn active" data-client="awdk">awdk CLI</button>
-              <button type="button" class="cp-client-btn" data-client="awsh">awsh CLI</button>
-              <button type="button" class="cp-client-btn" data-client="claude_code">Claude Code</button>
-              <button type="button" class="cp-client-btn" data-client="codex">Codex CLI</button>
-              <button type="button" class="cp-client-btn" data-client="cursor">Cursor / Cline</button>
-              <button type="button" class="cp-client-btn" data-client="openaw_mcp">openAW MCP</button>
-              <button type="button" class="cp-client-btn" data-client="discord">Discord Bot</button>
+              <button type="button" role="tab" aria-selected="true" class="cp-client-btn active" data-client="awdk">awdk CLI</button>
+              <button type="button" role="tab" aria-selected="false" class="cp-client-btn" data-client="awsh">awsh CLI</button>
+              <button type="button" role="tab" aria-selected="false" class="cp-client-btn" data-client="claude_code">Claude Code</button>
+              <button type="button" role="tab" aria-selected="false" class="cp-client-btn" data-client="codex">Codex CLI</button>
+              <button type="button" role="tab" aria-selected="false" class="cp-client-btn" data-client="cursor">Cursor / Cline</button>
+              <button type="button" role="tab" aria-selected="false" class="cp-client-btn" data-client="openaw_mcp">openAW MCP</button>
+              <button type="button" role="tab" aria-selected="false" class="cp-client-btn" data-client="discord">Discord Bot</button>
             </div>
           </div>
         </div>
@@ -705,7 +704,7 @@ gate    = guard_tool_call("bash", {"cmd": cmd})  # pre-exec policy gate
             <span id="code-filename" class="cp-mono">shell (awdk + AitherRouter)</span>
             <button type="button" id="btn-copy" class="cp-btn cp-btn-sm">Copy</button>
           </div>
-          <pre id="code-output" class="cp-pre">Loading configuration…</pre>
+          <pre tabindex="0" id="code-output" class="cp-pre">Loading configuration…</pre>
           <div class="cp-code-foot">
             <span class="cp-muted">Endpoint: <code id="code-endpoint">http://127.0.0.1:8150/v1</code></span>
             <a href="https://aitherium.com/router/" target="_blank" rel="noopener noreferrer" class="cp-link">AitherRouter Docs ↗</a>
@@ -786,9 +785,9 @@ gate    = guard_tool_call("bash", {"cmd": cmd})  # pre-exec policy gate
 
   <footer class="cp-footer">
     <span>OpenCopilot v0.4.2 · MITNC-1.0 · Part of the <a href="/">openAW</a>, <a href="https://aitherium.io/" target="_blank" rel="noopener noreferrer">AitherOS ↗</a> (<code>awnix × awsh × awdk</code>), <a href="https://fairies.space/" target="_blank" rel="noopener noreferrer">FAIRIES HPC ↗</a>, <a href="https://aitherium.org/" target="_blank" rel="noopener noreferrer">Foundation ↗</a>, <a href="https://aitherium.com/router/" target="_blank" rel="noopener noreferrer">AitherRouter ↗</a> &amp; <a href="https://awzeal.a30.run/" target="_blank" rel="noopener noreferrer">awzeal ↗</a> ecosystem</span>
-    <span class="cp-mono"><a href="/store">App Store</a> · <a href="/pro">Pro</a> · <a href="#compare-providers">Compare</a> · <a href="/guard">/guard</a> · <a href="/api/copilot/manifest">/api/copilot/manifest</a> · <a href="/mcp">/mcp</a> · <a href="https://aitherium.com/os/" target="_blank" rel="noopener noreferrer">Self-hosted AitherOS ↗</a> · <a href="https://aitherium.com/llms.txt" target="_blank" rel="noopener noreferrer">Aitherium llms.txt ↗</a> · <a href="https://docs.aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium Docs ↗</a> · <a href="https://developer.aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium Developers ↗</a> · <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face ↗</a></span>
+    <span class="cp-mono"><a href="https://shop.aitherium.com/store" target="_blank" rel="noopener noreferrer">AitherShop ↗</a> · <a href="https://shop.aitherium.com/pass" target="_blank" rel="noopener noreferrer">Aither Pass ↗</a> · <a href="#compare-providers">Compare</a> · <a href="/guard">/guard</a> · <a href="/api/copilot/manifest">/api/copilot/manifest</a> · <a href="/mcp">/mcp</a> · <a href="https://aitherium.com/os/" target="_blank" rel="noopener noreferrer">Self-hosted AitherOS ↗</a> · <a href="https://aitherium.com/llms.txt" target="_blank" rel="noopener noreferrer">Aitherium llms.txt ↗</a> · <a href="https://docs.aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium Docs ↗</a> · <a href="https://developer.aitherium.com/" target="_blank" rel="noopener noreferrer">Aitherium Developers ↗</a> · <a href="https://huggingface.co/Aitherium" target="_blank" rel="noopener noreferrer">Hugging Face ↗</a></span>
   </footer>
 
-  <script defer src="/copilot.js?v=20261224a"></script>
+  <script defer src="/copilot.js?v=5f535f7a"></script>
 </body>
 </html>
