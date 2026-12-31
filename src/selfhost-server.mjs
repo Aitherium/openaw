@@ -32,6 +32,7 @@ const PUBLIC_DIR = path.resolve(__dirname, "..", "public");
 export const WS_MAGIC_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_WS_FRAME_BYTES = 1024 * 1024; // 1 MiB
 const MAX_BLOB_BYTES = 25 * 1024 * 1024; // 25 MiB
+const MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024; // 10 MiB
 const BLOB_ID_RE = /^blob_[a-f0-9]{16,40}$/;
 
 const CORE_SCHEMA_SQL = `
@@ -906,7 +907,13 @@ async function handleEnterpriseBlobsRequest(nodeReq, nodeRes, parsed, db, blobsD
   // GET / HEAD / DELETE /api/enterprise/blobs/:blobId
   const blobMatch = /^\/api\/enterprise\/blobs\/([^/]+)$/.exec(pathname);
   if (blobMatch) {
-    const blobId = decodeURIComponent(blobMatch[1]);
+    let blobId;
+    try {
+      blobId = decodeURIComponent(blobMatch[1]);
+    } catch {
+      writeJsonResponse(nodeRes, 400, { error: { code: "invalid", message: "Invalid blob ID encoding" } });
+      return;
+    }
     if (!BLOB_ID_RE.test(blobId)) {
       writeJsonResponse(nodeRes, 400, { error: { code: "invalid", message: "Invalid blob ID" } });
       return;
@@ -923,6 +930,27 @@ async function handleEnterpriseBlobsRequest(nodeReq, nodeRes, parsed, db, blobsD
     }
 
     if (method === "GET" || method === "HEAD") {
+      const canRead =
+        row.uploader_id === user.id ||
+        isSelfHostSiteAdmin(user, env) ||
+        Boolean(
+          row.uploader_id &&
+            (await db
+              .prepare(
+                `SELECT 1 AS ok
+                 FROM memberships m1
+                 JOIN memberships m2 ON m1.project_id = m2.project_id
+                 WHERE m1.user_id = ? AND m2.user_id = ?
+                   AND m1.banned_at IS NULL AND m2.banned_at IS NULL
+                 LIMIT 1`
+              )
+              .bind(user.id, row.uploader_id)
+              .first())
+        );
+      if (!canRead) {
+        writeJsonResponse(nodeRes, 404, { error: { code: "not_found", message: "Blob not found" } });
+        return;
+      }
       const bytes = readFileSync(targetPath);
       const safeName = sanitizeFilename(row.filename);
       nodeRes.writeHead(200, {
@@ -1074,7 +1102,17 @@ export async function startSelfHostServer(opts = {}) {
 
       const chunks = [];
       if (nodeReq.method !== "GET" && nodeReq.method !== "HEAD") {
-        for await (const chunk of nodeReq) chunks.push(chunk);
+        let totalBytes = 0;
+        for await (const chunk of nodeReq) {
+          totalBytes += chunk.length;
+          if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+            writeJsonResponse(nodeRes, 413, {
+              error: { code: "too_large", message: `Request body exceeds ${MAX_REQUEST_BODY_BYTES} byte limit` },
+            });
+            return;
+          }
+          chunks.push(chunk);
+        }
       }
       const headers = new Headers();
       for (const [k, v] of Object.entries(nodeReq.headers)) {
@@ -1170,7 +1208,13 @@ export async function startSelfHostServer(opts = {}) {
         }
       }
 
-      const channelId = decodeURIComponent(match[1]);
+      let channelId;
+      try {
+        channelId = decodeURIComponent(match[1]);
+      } catch {
+        rejectUpgrade(socket, 400, "Bad Request");
+        return;
+      }
       const channel = await db
         .prepare(`SELECT id, project_id FROM channels WHERE id = ?`)
         .bind(channelId)

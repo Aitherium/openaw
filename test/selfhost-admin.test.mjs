@@ -137,6 +137,35 @@ test('T5-C2-01: self-hosted openAW removes hardcoded vendor admin backdoor and h
       const me = await (await req('GET', '/api/me', { env: firstPartyEnv, cookie })).json()
       assert.equal(me.user.is_site_admin, true)
     }
+
+    // 5. POST /api/me/username blocks claiming unclaimed SITE_ADMIN_LOGINS, default vendor admins, or sensitive handles
+    const hijackEnv = { DB: db, APP_ORIGIN: SELFHOST_ORIGIN, SITE_ADMIN_LOGINS: 'alice,unclaimed_ops', ...baseRl }
+    for (const forbiddenHandle of ['unclaimed_ops', 'alice', 'david', 'wizzense', 'jason', 'security', 'billing', 'enterprise']) {
+      const renRes = await req('POST', '/api/me/username', {
+        env: hijackEnv,
+        cookie: 'sess_bob',
+        body: { login: forbiddenHandle },
+      })
+      assert.equal(renRes.status, 400, `bob must not be allowed to claim reserved/admin handle ${forbiddenHandle}`)
+      assert.equal((await renRes.json()).error.code, 'reserved_username')
+    }
+
+    // 6. POST /api/my/lockbox/secrets succeeds via readJson(req) (no body() ReferenceError) and never echoes plaintext
+    const lockboxEnv = { DB: db, APP_ORIGIN: SELFHOST_ORIGIN, SESSION_SECRET: 'test-lockbox-kms-seed-32-chars-min', ...baseRl }
+    const lbPost = await req('POST', '/api/my/lockbox/secrets', {
+      env: lockboxEnv,
+      cookie: 'sess_bob',
+      body: { name: 'OPENAI_API_KEY', value: 'demo-secret-val-9988', scope: 'personal', note: 'unit test' },
+    })
+    assert.equal(lbPost.status, 201)
+    const lbJson = await lbPost.json()
+    assert.equal(lbJson.ok, true)
+    assert.equal(JSON.stringify(lbJson).includes('demo-secret-val-9988'), false)
+    const lbGet = await req('GET', '/api/my/lockbox/secrets', { env: lockboxEnv, cookie: 'sess_bob' })
+    assert.equal(lbGet.status, 200)
+    const lbList = await lbGet.json()
+    assert.equal(lbList.secrets.length, 1)
+    assert.equal(lbList.secrets[0].name, 'OPENAI_API_KEY')
   } finally {
     if (srv) await srv.close()
     rmSync(dataDir, { recursive: true, force: true })

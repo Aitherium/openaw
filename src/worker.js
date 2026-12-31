@@ -3135,7 +3135,7 @@ async function handleApi(req, env, ctx, url, userOverride) {
       return json({ ok: true, secrets: rows });
     }
     if (req.method === "POST" && !mDel) {
-      const b = await body(req);
+      const b = await readJson(req);
       const rawName = String((b && b.name) || "").trim().toUpperCase().replace(/[^A-Z0-9_.-]/g, "_").slice(0, 80);
       const rawVal = String((b && b.value) || "").trim();
       const rawScope = String((b && b.scope) || "personal").trim().slice(0, 80) || "personal";
@@ -3561,8 +3561,15 @@ var ROUTES = [
     const RESERVED_LOGINS = new Set([
       "admin", "administrator", "root", "system", "support", "help", "api", "auth",
       "openaw", "aither", "aitherium", "aitheros", "aionyn", "github", "login", "signup",
-      "settings", "profile", "workspace", "workspaces", "developers", "docs", "feed", "shop", "pass", "me"
+      "settings", "profile", "workspace", "workspaces", "developers", "docs", "feed", "shop", "pass", "me",
+      "security", "billing", "enterprise", "business", "status", "health", "owner", "moderator", "mod",
+      ...SITE_ADMIN_LOGINS
     ]);
+    if (env && env.SITE_ADMIN_LOGINS) {
+      for (const adm of String(env.SITE_ADMIN_LOGINS).split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)) {
+        RESERVED_LOGINS.add(adm);
+      }
+    }
     if (RESERVED_LOGINS.has(raw) && String(user.login || "").toLowerCase() !== raw) {
       fail(400, "reserved_username", "That username is reserved. Please pick another handle.");
     }
@@ -3570,7 +3577,14 @@ var ROUTES = [
     if (taken) {
       fail(409, "username_taken", `Username @${raw} is already taken.`);
     }
-    await run(env, "UPDATE users SET login = ? WHERE id = ?", raw, user.id);
+    try {
+      await run(env, "UPDATE users SET login = ? WHERE id = ?", raw, user.id);
+    } catch (err) {
+      if (/UNIQUE/i.test(String((err && err.message) || err))) {
+        fail(409, "username_taken", `Username @${raw} is already taken.`);
+      }
+      throw err;
+    }
     const updated = await one(env, "SELECT * FROM users WHERE id = ?", user.id);
     await audit(env, { actorId: user.id, action: "user.username_change", detail: { from: user.login, to: raw } });
     return json({ ok: true, user: publicUser(updated || { ...user, login: raw }, env) });

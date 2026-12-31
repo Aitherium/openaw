@@ -349,7 +349,17 @@ test('openAW Enterprise self-hosted server: private gate, real 2-client WebSocke
     assert.equal(uploaded.blob.filename, 'soc2-report.txt')
     assert.ok(existsSync(path.join(dataDir, 'blobs', uploaded.blob.id)))
 
-    // BOLA/IDOR guard: engPat must not enumerate or delete ceoPat's blob
+    // BOLA/IDOR guard: outsider not sharing any Space gets 404 on GET/HEAD; engPat (same Space) can download but cannot list or delete
+    const outGet = await fetch(`${srv1.baseUrl}${uploaded.blob.url}`, {
+      headers: { authorization: `Bearer ${outsiderPat}` },
+    })
+    assert.equal(outGet.status, 404, 'Outsider sharing no Space with uploader must receive 404 fail-closed')
+
+    const badEnc = await fetch(`${srv1.baseUrl}/api/enterprise/blobs/%E0%A4%A`, {
+      headers: { authorization: `Bearer ${ceoPat}` },
+    })
+    assert.equal(badEnc.status, 400, 'Malformed percent-encoding in blob ID must return 400 (never 500 URIError)')
+
     const engList = await fetch(`${srv1.baseUrl}/api/enterprise/blobs`, {
       headers: { authorization: `Bearer ${engPat}` },
     })
@@ -377,6 +387,15 @@ test('openAW Enterprise self-hosted server: private gate, real 2-client WebSocke
     assert.equal(dlRes.headers.get('x-content-type-options'), 'nosniff')
     assert.match(dlRes.headers.get('content-disposition') || '', /attachment;\s*filename="soc2-report\.txt"/)
     assert.equal(await dlRes.text(), samplePayload.toString('utf8'))
+
+    // Oversized proxied POST body rejected with 413 too_large (>10 MiB)
+    const oversizedRes = await fetch(`${srv1.baseUrl}/api/enterprise/inquiries`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${ceoPat}` },
+      body: 'x'.repeat(10 * 1024 * 1024 + 64),
+    })
+    assert.equal(oversizedRes.status, 413, 'Proxied request body >10 MiB must return 413 too_large')
+    assert.equal((await oversizedRes.json()).error.code, 'too_large')
 
     const delRes = await fetch(`${srv1.baseUrl}${uploaded.blob.url}`, {
       method: 'DELETE',
