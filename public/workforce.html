@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="/openaw-themes.css?v=832b2484">
   <link rel="stylesheet" href="/workforce.css?v=3ee2f4a9">
   <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
-  <script defer src="/workforce.js?v=3eae631b"></script>
+  <script defer src="/workforce.js?v=adkhire1"></script>
 </head>
 <body>
   <header class="wf-topbar">
@@ -40,8 +40,10 @@
     </div>
     <nav class="wf-nav" aria-label="Workforce sections">
       <a href="#packs">12 AgentPacks</a>
+      <a href="#provision-room">Provision Room</a>
       <a href="#business-pilot">BusinessPilot Loop</a>
       <a href="#quickstart">Local CLI</a>
+      <a href="/api/mesh/a2a/agents">A2A Directory</a>
       <a href="/api/workforce">JSON API</a>
       <a href="https://github.com/Aitherium/workforce" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </nav>
@@ -157,6 +159,35 @@
         </div>
       </div>
       <div class="wf-cli-grid" id="wf-cli-grid"></div>
+
+      <section class="wf-section" id="provision-room" aria-labelledby="h-provision" style="margin-top:24px">
+        <div class="wf-section-head">
+          <div>
+            <h2 id="h-provision">Provision Company Room &amp; Export Distribution Bundle</h2>
+            <p class="wf-muted">Deploy any <code>workforce/v1</code> preset into an openAW Company Room (<code>openaw.org/p/&lt;slug&gt;</code>) as Local Twins, Managed Cloud Twins, or Hybrid Burst agents with live Google A2A Agent Cards.</p>
+          </div>
+          <a class="wf-btn" id="wf-bundle-link" href="/api/workforce/bundle?preset=all_12&amp;mode=local_twin">GET /api/workforce/bundle</a>
+        </div>
+        <div class="wf-controls" style="margin-bottom:12px">
+          <select class="wf-input" id="wf-preset-select" aria-label="Workforce preset" style="max-width:240px">
+            <option value="all_12">Full 12-Agent Workforce (all_12)</option>
+            <option value="executive_ops">Executive &amp; Research Ops</option>
+            <option value="engineering_team">Engineering &amp; Security Team</option>
+            <option value="growth_studio">Growth &amp; Creative Studio</option>
+            <option value="revenue_desk">Revenue &amp; Finance Desk</option>
+            <option value="security_infra">Security &amp; Infrastructure</option>
+            <option value="starter_3">Starter 3 Templates</option>
+          </select>
+          <select class="wf-input" id="wf-mode-select" aria-label="Execution mode" style="max-width:230px">
+            <option value="managed_cloud_twin">Managed Cloud Twin</option>
+            <option value="local_twin">Local Twin (awdk)</option>
+            <option value="hybrid_burst">Hybrid Burst (awnode)</option>
+          </select>
+          <input class="wf-input" id="wf-room-slug" type="text" value="my-company" placeholder="company-room-slug" aria-label="Company Room slug" style="max-width:210px">
+          <button type="button" class="wf-btn wf-btn-primary" id="wf-copy-provision">Copy Hire Command</button>
+        </div>
+        <pre class="wf-pre" id="wf-provision-cmd">adk hire all --room my-company --mode managed_cloud_twin</pre>
+      </section>
 
       <aside class="wf-hosted-banner" aria-label="Optional hosted execution">
         <div>

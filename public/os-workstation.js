@@ -1901,23 +1901,30 @@
       var uqs = new URLSearchParams((window.location && window.location.search) || "");
       urlTierParam = String(uqs.get("os") || uqs.get("tier") || "").trim();
     } catch (_) {}
-    var initialMode = (urlTierParam && /homeos|home|personal|private/i.test(urlTierParam))
+    var isHomeWorkspace = (String(o.workspaceKind || "").toLowerCase() === "family" ||
+      String(o.workspaceKind || "").toLowerCase() === "home" ||
+      String(o.workspaceKind || "").toLowerCase() === "homeos" ||
+      o.entityPrefix === "h" ||
+      String(o.wsTag || "").toLowerCase().indexOf("h/") === 0);
+    var initialMode = isHomeWorkspace
       ? "personal"
-      : (o.initialApp && COMPANY_ONLY_APPS[o.initialApp]
-          ? "company"
-          : (o.initialMode === "company" || o.initialMode === "personal" ? o.initialMode : (savedMode === "personal" ? "personal" : "company")));
+      : ((urlTierParam && /homeos|home|personal|private/i.test(urlTierParam))
+        ? "personal"
+        : (o.initialApp && COMPANY_ONLY_APPS[o.initialApp]
+            ? "company"
+            : (o.initialMode === "company" || o.initialMode === "personal" ? o.initialMode : (savedMode === "personal" ? "personal" : "company"))));
     var COMPANY_WORK_SLUGS = { occupysaas: 1, garg: 1, "garg-ops": 1, salescompel: 1, servidora: 1, sophidora: 1, whisperwell: 1, serenehr: 1, zeroauthy: 1 };
     function defaultTierForWorkspace(wsSlug, modeFallback) {
       var slLow = String(wsSlug || "").toLowerCase();
       var kindLow = String(o.workspaceKind || "").toLowerCase();
       var tagLow = String(o.wsTag || "").toLowerCase();
+      if (isHomeWorkspace || kindLow === "family" || kindLow === "home" || kindLow === "homeos" || o.entityPrefix === "h" || tagLow.indexOf("h/") === 0) {
+        return "homeos";
+      }
       try {
         var perWs = (window.localStorage && slLow) ? window.localStorage.getItem("openaw.os_tier." + slLow) : "";
         if (perWs) return normalizeUprizeTier(perWs, modeFallback);
       } catch (_) {}
-      if (kindLow === "family" || kindLow === "home" || o.entityPrefix === "h" || tagLow.indexOf("h/") === 0) {
-        return "homeos";
-      }
       if (modeFallback === "personal") return "homeos";
       if (COMPANY_WORK_SLUGS[slLow] || kindLow === "company" || (o.workspaceVisibility === "private" && kindLow === "team")) {
         return "uprizeos";
@@ -1927,7 +1934,7 @@
       }
       return "aitheros";
     }
-    var explicitTier = o.initialTier || urlTierParam;
+    var explicitTier = o.initialTier || (isHomeWorkspace ? "homeos" : "") || urlTierParam;
     var initialTier = explicitTier
       ? normalizeUprizeTier(explicitTier, initialMode)
       : (savedTier && initialMode === "personal" && savedTier === "homeos"
@@ -2296,7 +2303,7 @@
               "aria-selected": curTier === "homeos" ? "true" : "false",
               className: "is-private" + (curTier === "homeos" ? " is-on" : ""),
               text: "Home",
-              title: "HomeOS · Perplexity-Killer Web & System Search (a30.sh) · Hearth · Android · Headscale Mesh · AW Stack",
+              title: "HomeOS · AI Search That Shows Its Sources (a30.sh) · Hearth · Android · Headscale Mesh · AW Stack",
               style: "padding:3px 7px;flex:none",
               onClick: function () { selectOsTier("homeos"); },
             }),
@@ -2432,7 +2439,7 @@
           { min: 1, text: "HomeOS Hub", href: "https://home.aitherium.com/", ext: true },
           { min: 1, text: "Hearth", href: hearthHref, ext: true },
           { min: 1, text: "Headscale Mesh", href: "/mesh?home=" + encodeURIComponent(state.activeSlug || ""), ext: false },
-          { min: 1, text: "Android v1.9.47", href: "https://github.com/Aitherium/awdk/releases/latest", ext: true },
+          { min: 1, text: "Android v1.9.50", href: "https://github.com/Aitherium/awdk/releases/tag/aither-android-v1.9.50", ext: true },
           { min: 2, text: "AitherOS Hub", href: "https://aither.aitherium.com/", ext: true },
           { min: 2, text: "OpenCopilot IDE", href: "https://copilot.aitherium.com/", ext: true },
           { min: 2, text: "AW Stack", href: "/developers", ext: false },
@@ -2466,7 +2473,7 @@
         var qLow = q.toLowerCase();
         var sysCatalog = [
           { min: 1, tier: "homeos", title: "HomeOS · Hearth Personal & Family Hub", desc: "Local-first memory, calendar, todos, Family Shield · home.aitherium.com · adk home", href: "https://home.aitherium.com/" },
-          { min: 1, tier: "homeos", title: "Aither Android v1.9.47 + Hearth & a30.sh Plugins", desc: "Pair over Headscale (hs.aitherium.com) + Tailscale secure mesh", href: "https://github.com/Aitherium/awdk/releases/latest" },
+          { min: 1, tier: "homeos", title: "Aither Android v1.9.50 + Hearth & a30.sh Plugins", desc: "Pair over Headscale (hs.aitherium.com) + Tailscale secure mesh", href: "https://github.com/Aitherium/awdk/releases/tag/aither-android-v1.9.50" },
           { min: 1, tier: "homeos", title: "Secure Mesh (Headscale hs.aitherium.com + Tailscale)", desc: "Enroll PC, DGX Spark & Android devices via /mesh", href: "/mesh" },
           { min: 2, tier: "aitheros", title: "AitherOS · OpenCopilot Web & Local IDE", desc: "aither.aitherium.com + copilot.aitherium.com · Fusion/BYOK coding & PR verification + a30.sh search", href: "https://copilot.aitherium.com/" },
           { min: 2, tier: "aitheros", title: "AW Stack CLI (awdk · awsh · awnode · awtunnel)", desc: "Run: pip install awdk && adk login && adk connect --stack", href: "/developers" },
@@ -3125,7 +3132,7 @@
         }
 
         var apks = [
-          { ab: "Ai", name: "Aither Android", badge: "v1.9.39 ↗", href: "https://a30.run/android", ext: true, desc: "Native Aither companion app for Android phones & Wear OS watches with voice, local mesh, and Decision Cards." },
+          { ab: "Ai", name: "Aither Android", badge: "v1.9.50 ↗", href: "https://a30.run/android", ext: true, desc: "Native Aither companion app for Android phones & Wear OS watches with voice, local mesh, and Decision Cards." },
           { ab: "↓", name: "openAW Android (.apk)", badge: "v0.2.0 ↗", href: "https://github.com/Aitherium/awdk/releases/tag/openaw-android-v0.2.0", ext: true, desc: "Installable openAW mobile app for communities, Workspaces, search, and standalone generated apps." },
           { ab: "⊞", name: "Aionyn · Wesyn · Eusyra APKs", badge: "v0.1.0 ↗", href: "https://github.com/Aitherium/awdk/releases/tag/family-android-v0.1.0", ext: true, desc: "Signed family APKs for the Aionyn social vault, Wesyn library, and Eusyra mobile surfaces." },
           { ab: "✓", name: "SHA-256 & Release Verification", badge: "GitHub ↗", href: "https://github.com/Aitherium/awdk/releases/tag/openaw-android-v0.2.0", ext: true, desc: "Verify every APK checksum and inspect signed release manifests before installing." },

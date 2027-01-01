@@ -1590,3 +1590,56 @@ test('13. /mesh UI HTML/JS/CSS contracts: Planes & Trusts panels, A2A trust drop
     assert.doesNotMatch(meshJs, forbidden, `mesh.js must not contain PII/username ${forbidden}`)
   }
 })
+
+test("A2A live coordination: POST /api/mesh/a2a/tasks/:id/respond + agent_name enrichment + UI launch contracts", async () => {
+  const agRes = await reqJson("/api/mesh/a2a/agents", {
+    method: "POST",
+    token: OWNER_TOK,
+    body: {
+      slug: "aither-tendril-architect",
+      name: "Aither Tendril Architect",
+      description: "Joint Tendril Room 01 reasoning peer.",
+      skills: [{ id: "room-01", name: "Room 01 Analysis" }]
+    }
+  })
+  assert.equal(agRes.status, 201)
+  const agId = agRes.data.agent.id
+
+  const sendRes = await reqJson(`/api/mesh/a2a/agents/${agId}/rpc`, {
+    method: "POST",
+    token: OWNER_TOK,
+    body: {
+      jsonrpc: "2.0",
+      id: "coord-1",
+      method: "tasks/send",
+      params: {
+        message: { role: "user", parts: [{ type: "text", text: "@Compass Room 01 sanity test" }] },
+        metadata: { auto_respond: false }
+      }
+    }
+  })
+  assert.equal(sendRes.status, 200)
+  const tid = sendRes.data.result.id
+  assert.equal(sendRes.data.result.agent_name, "Aither Tendril Architect")
+
+  const unauthResp = await reqJson(`/api/mesh/a2a/tasks/${tid}/respond`, { method: "POST", token: OTHER_TOK, body: {} })
+  assert.equal(unauthResp.status, 403)
+
+  const listRes = await reqJson("/api/mesh/a2a/tasks?role=all", { token: OWNER_TOK })
+  assert.equal(listRes.status, 200)
+  const found = listRes.data.tasks.find((t) => t.id === tid)
+  assert.ok(found)
+  assert.equal(found.agent_name, "Aither Tendril Architect")
+
+  const fs = await import("node:fs")
+  const path = await import("node:path")
+  const pub = path.resolve(import.meta.dirname, "..", "public")
+  const socJs = fs.readFileSync(path.join(pub, "social-ui.js"), "utf8")
+  const wbJs = fs.readFileSync(path.join(pub, "workbench.js"), "utf8")
+  const appCss = fs.readFileSync(path.join(pub, "app.css"), "utf8")
+  assert.match(socJs, /data-mact="a2a-run"/, "Messenger A2A pane must expose Run Agent button")
+  assert.match(socJs, /data-mact="a2a-new-toggle"/, "Messenger A2A rail must expose + Task dispatcher")
+  assert.match(wbJs, /Open Space →/, "Workspaces cards must expose explicit Open Space CTA")
+  assert.match(appCss, /\.modal\{[^}]*z-index:250/, "Modals must sit above left sidebar z-index")
+  assert.match(appCss, /body\.oaw-wb-ready \.oaw-dock-wrap/, "Legacy floating Messaging popup must stay hidden when Workbench is active")
+})

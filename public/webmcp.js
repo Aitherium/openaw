@@ -375,7 +375,7 @@
       {
         name: 'openaw_task_engineering_quickstart',
         description:
-          'Return the structured Task Engineering (2027) 6-step stack onboarding plan (BYOK zero-GPU byok-starter preset, Secure MCP deploy, openaw.org + aitherium.com OIDC workspaces, Android v1.9.39, awcopilot Chrome extension, awdk/awsh/opencopilot.dev harness, and 3 Mode-of-Operation packs). Never returns secrets or tokens.',
+          'Return the structured Task Engineering (2027) 6-step stack onboarding plan (BYOK zero-GPU byok-starter preset, Secure MCP deploy, openaw.org + aitherium.com OIDC workspaces, Android v1.9.50, awcopilot Chrome extension, awdk/awsh/opencopilot.dev harness, and 3 Mode-of-Operation packs). Never returns secrets or tokens.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -449,7 +449,7 @@
               {
                 step: 3,
                 id: 'te-3',
-                title: 'Mobile Android (v1.9.39) & Wear OS',
+                title: 'Mobile Android (v1.9.50) & Wear OS',
                 command: 'https://a30.run/android',
                 url: 'https://a30.run/android',
               },

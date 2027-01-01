@@ -8,6 +8,14 @@
 
 const BREAKING_RE = /\b(today|tonight|yesterday|latest|breaking|news|now|live|current|price|prices|stock|stocks|weather|forecast|score|scores|election|cuba|war|strike|fed|interest rate|inflation|cve-202\d|zero-day|outage|2026|2027|this week|right now)\b/i;
 const EVOLVING_RE = /\b(new|update|updated|release|released|version|v\d+|law|bill|hb\s*\d+|policy|benchmark|compare|vs|roadmap|guidance|tariff|regulation|ohio)\b/i;
+const LIVE_NO_CACHE_RE = /\b(?:what\s+time\s+is\s+it|current\s+time|local\s+time|time\s+right\s+now|time\s+in\s+[a-z]|time\s*zone|time\s+difference|today'?s\s+date|what\s+(?:date|day)\s+is\s+(?:it|today)|right\s+now|today\b|tonight\b|this\s+(?:morning|afternoon|evening)|weather\b|forecast\b|temperature\s+in\b|stock\s+price|share\s+price|stock\s+quote|crypto\s+price|bitcoin\s+price|btc\s+price|eth\s+price|ethereum\s+price|gold\s+price|exchange\s+rate|live\s+score|live\s+scores|game\s+score|match\s+score|score\s+(?:of|for)\s+(?:the\s+)?(?:game|match)|current\s+score|breaking\s+news|live\s+updates?)\b/i;
+const TZ_CONVERT_RE = /\b(?:utc|gmt|est|edt|cst|cdt|mst|mdt|pst|pdt|jst|cet|cest|ist|aest|bst|kst)\s+(?:to|in)\s+(?:utc|gmt|est|edt|cst|cdt|mst|mdt|pst|pdt|jst|cet|cest|ist|aest|bst|kst)\b/i;
+
+export function isTimeSensitiveLiveQuery(rawQuery) {
+  const q = String(rawQuery || "").trim();
+  if (!q) return false;
+  return LIVE_NO_CACHE_RE.test(q) || TZ_CONVERT_RE.test(q);
+}
 
 export const CACHE_TTL_HIGH_SURPRISE_SEC = 10 * 60;      // 10 min (volatile world shock; skip Strata cold archive)
 export const CACHE_TTL_MED_SURPRISE_SEC = 2 * 3600;      // 2 hours (evolving topic; L1+L2+L3 Strata warm + high LoRA priority)

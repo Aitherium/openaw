@@ -499,7 +499,7 @@ test('GET /api/onboarding/task-engineering and public/start.html + copilot.html 
     'id="task-engineering-stack"',
     'adk mcp deploy',
     'https://a30.run/android',
-    'v1.9.39',
+    'v1.9.50',
     'peeojgjhjficedkncdejbfnacooodbak',
     'mode-business-desk',
     'mode-iris-eusyra-studio',

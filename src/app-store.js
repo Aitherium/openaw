@@ -1195,27 +1195,6 @@ export const STORE_COMPLETED_SOLUTIONS = Object.freeze([
       "Enforces Plane 2 Secure Secrets & AI Governance across local/cloud execution",
     ],
   }),
-  Object.freeze({
-    slug: "homeos-personal-suite",
-    tier: "completed_solutions",
-    icon: "HO",
-    name: "HomeOS Personal Suite",
-    tagline: "Private personal AI home base with Sovereign Mail, scheduling, structured notes & local daily ops.",
-    category: "Turnkey Solution",
-    version: "1.0.0",
-    price_cents: 0,
-    price_label: "Free",
-    billing_mode: "free",
-    app_slugs: ["aitherone", "aitherchat", "aither-mail", "business-pilot", "greetwell", "datawell", "uprize-roles"],
-    orchestrator: "HydraOpsOrchestrator + BusinessPilot Daily Loop",
-    sovereign_roles: ["secure-networking", "secure-storage", "secure-secrets"],
-    launch_url: "/#c=__apps__",
-    does: [
-      "Combines AitherOne, AitherChat, AitherMail, Greetwell scheduling, DataWell tables, and BusinessPilot",
-      "Runs daily local-first Research -> Drafts -> Decision Card workflows with zero external telemetry",
-      "Protects personal data via UprizeOS Secure Networking, Secure Storage, and Plane 2 Secure Secrets",
-    ],
-  }),
 ]);
 
 export async function listWorkspaceProjectsTier(env, all, workspaceSlugs = []) {

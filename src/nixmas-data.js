@@ -13,64 +13,64 @@ export const NIXMAS_LAUNCH = {
   category: "Launch",
   title: "HomeOS ($0 Free) Public Beta Access + 10-Headed Hydra Preview (UprizeOS)",
   subtitle: "Nixmas Finale: HomeOS Beta Access ($0 Free) + Completed 10-Headed Hydra Preview for Upcoming UprizeOS",
-  description: "25 Days of Nixmas closes with Public Beta Access to HomeOS ($0 Free, local-first desktop + openAW/a30.sh search + Aither Android v1.9.48) plus the completed 10-Headed OccupySaaS Hydra preview (Datawell, Whisperwell, Greetwell, SignXLine) for upcoming UprizeOS (not yet released).",
+  description: "25 Days of Nixmas closes with Public Beta Access to HomeOS ($0 Free, local-first desktop + openAW/a30.sh search + Aither Android v1.9.50) plus the completed 10-Headed OccupySaaS Hydra preview (Datawell, Whisperwell, Greetwell, SignXLine) for upcoming UprizeOS (not yet released).",
   location_url: "https://home.aitherium.com",
   pricing: {
     homeos: {
       name: "HomeOS (Beta Access)",
       tier: "Free · Beta Access",
       price: "$0",
-      summary: "Public Beta Access: immutable awnix base desktop + openAW & a30.sh unified search + family apps + Aither Android v1.9.48 + local Aither agent. Local-first, zero cloud lock-in."
+      summary: "Public Beta Access: immutable awnix base desktop + openAW & a30.sh unified search + family apps + Aither Android v1.9.50 + local Aither agent. Local-first, zero cloud lock-in."
     },
     included_apps: [
       { id: "family_hub", name: "HomeOS Family Hub (Beta)", price: "Included", cadence: "local-first", summary: "Shared family calendar, private household inbox, reminders, family tasks, and Headscale mesh devices." },
       { id: "a30_search", name: "openAW + a30.sh Unified Search", price: "Included", cadence: "local-first", summary: "Live cited web research plus private search across your own spaces, files, memory, and mesh peers." },
-      { id: "local_agent", name: "Local Aither Agent + Android v1.9.48", price: "Included", cadence: "local-first", summary: "Household AI companion on open weights with approval gates, live Pixel Fairy alerts, and signed receipts." },
+      { id: "local_agent", name: "Local Aither Agent + Android v1.9.50", price: "Included", cadence: "local-first", summary: "Household AI companion on open weights with approval gates, live Pixel Fairy alerts, and signed receipts." },
       { id: "hydra_preview", name: "10-Headed Hydra (UprizeOS Preview)", price: "Preview · Not Released", cadence: "not for prod", summary: "OccupySaaS Well Series (Datawell, Whisperwell, Greetwell) + SignXLine 2nd preview complete the 10-head suite ahead of UprizeOS." }
     ]
   }
 };
 
 export const NIXMAS_FEATURED_DROP = {
-  id: "aitherzeal-35b-v2",
-  badge: "LIVE LAUNCH DROP · DEC 7 · APACHE-2.0",
-  title: "AitherZeal 35B v2 & AitherBits 4B v2",
-  summary: "Open-weight Qwen4-35B-A3B MoE (35B / 3B active) scaling from 1M-token workstations and 12 GB laptops down to a browser WebGPU tab — plus 2.39 GiB AitherBits 4B v2.",
+  id: "aitherzeal-35b-v3",
+  badge: "LIVE LAUNCH MODEL · JAN 1, 2027 · APACHE-2.0",
+  title: "AitherZeal 35B v3 & Bonsai 2.5 27B (Live Fleet)",
+  summary: "Live sovereign local fleet powered by AitherZeal 35B v3 (1M context, native vision + PLE + dflash2 + 8 awseal LoRAs), AitherZeal 35B Engineer Mixed, and Bonsai 2.5 27B — plus browser WebGPU & edge AitherBits 4B.",
   variants: [
     {
-      id: "256e-ternary",
+      id: "aitherzeal-35b-v3",
       tier: "Workstation · 1M Context",
-      name: "AitherZeal 35B v2 (256E Ternary)",
-      footprint: "8.81 GiB GPU",
-      precision: "1.75 bpw routed · PTQ1_0",
-      highlight: "250/345 agentic tasks · 168-179 tok/s lossless MTP · Native Vision",
+      name: "AitherZeal 35B v3 (PTQ1_0-MoTE)",
+      footprint: "RTX 5090 · 1M ctx",
+      precision: "1-bit PTQ1_0-MoTE · PLE + dflash2",
+      highlight: "Live primary local model with native vision, 8 awseal LoRAs & 1M context",
       url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE",
       cta: "Hugging Face"
     },
     {
-      id: "128e-laptop",
-      tier: "12 GB Laptops",
-      name: "AitherZeal 35B v2 128E (Pruned)",
-      footprint: "5.49 GiB GPU",
-      precision: "1.75 bpw · 128 experts",
-      highlight: "55-73 tok/s single-stream (RTX 5070 Laptop) · 228/345 tasks",
+      id: "aitherzeal-35b-engineer-mixed",
+      tier: "DGX Spark · Engineering",
+      name: "AitherZeal 35B Engineer Mixed",
+      footprint: "DGX Spark · 1M ctx",
+      precision: "Mixed precision · 8 LoRAs",
+      highlight: "Dedicated engineering & code-review companion in the load-balanced aither-awzeal-pool",
       url: "https://github.com/Aitherium/aitherkvcache/releases/tag/aitherzeal-35b-v2-128e-ptq1-mote",
       cta: "Release Weights"
     },
     {
-      id: "lb2-webgpu",
-      tier: "Browser WebGPU Tab",
-      name: "AitherZeal 35B v2 Sub-1-Bit (LB2)",
-      footprint: "5.21 GiB GGUF",
-      precision: "0.787 bpw routed · 2.95 GiB experts",
-      highlight: "20.88 tok/s cached-PLE in Chromium · 1.4 KB/tok edge PLE · 100% CUDA parity",
+      id: "bonsai2.5-27b",
+      tier: "Compact Workstation / Spark",
+      name: "Ternary Bonsai 2.5 27B (PQ2_0)",
+      footprint: "DGX Spark / 24 GB GPU",
+      precision: "2-bit ternary PQ2_0",
+      highlight: "Live high-throughput ternary companion model alongside AitherZeal 35B v3",
       url: "https://huggingface.co/Aitherium/AitherZeal-35B-v2-LB2-v2",
       cta: "Hugging Face"
     },
     {
       id: "aitherbits-4b",
       tier: "Phone / CPU-Only Edge",
-      name: "AitherBits 4B v2 (0 PLE)",
+      name: "AitherBits 4B (0 PLE)",
       footprint: "2.39 GiB GGUF",
       precision: "1.75 bpw ternary · Q8_0 attn",
       highlight: "51 tok/s WebGPU · 222 MiB RAM in 31 KB freestanding WASM SIMD128",
@@ -83,7 +83,7 @@ export const NIXMAS_FEATURED_DROP = {
     { label: "Multi-Turn Field Notes & Live 72h Receipts (qwen4-35b.a30.run)", url: "https://qwen4-35b.a30.run/" },
     { label: "1-Bit vs. 4-Bit on DGX Spark (+13.1 pts)", url: "https://blog.aitherium.com/blog/aitherzeal-1bit-vs-qwen4-4bit-dgx-spark-and-fusion-coding" },
     { label: "35B MoE in a Browser Tab (vs. Bonsai)", url: "https://blog.aitherium.com/blog/running-35b-moe-in-browser-webgpu-awzeal-vs-prismml-bonsai" },
-    { label: "Full Capstone Release", url: "https://blog.aitherium.com/blog/aitherzeal-35b-v2-and-aitherbits-4b-capstone-release" }
+    { label: "Dec 7 v2 Capstone Release Archive", url: "https://blog.aitherium.com/blog/aitherzeal-35b-v2-and-aitherbits-4b-capstone-release" }
   ]
 };
 

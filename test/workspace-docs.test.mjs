@@ -355,3 +355,124 @@ test('Workspace Docs GitHub raw sync + 4 MCP doc tools (list_docs, read_doc, ups
     db.close()
   }
 })
+
+
+test('Workspace Docs: GitHub repo import (root + docs/) and automatic mirror backup on save/edit', async () => {
+  const db = createSqliteD1()
+  const origFetch = globalThis.fetch
+  const puts = []
+  try {
+    await seedDb(db)
+    await db.prepare('INSERT INTO projects (id, slug, name, repo_full_name, visibility, join_policy) VALUES (?,?,?,?,?,?)')
+      .bind('p_awz', 'awzeal-core', 'awzeal-core', '', 'public', 'open')
+      .run()
+    await db.prepare('INSERT INTO memberships (project_id, user_id, role) VALUES (?,?,?)')
+      .bind('p_awz', 'u_alice', 'owner')
+      .run()
+    await db.prepare(
+      `CREATE TABLE IF NOT EXISTS project_integrations (
+        project_id TEXT PRIMARY KEY,
+        github_token TEXT,
+        github_installation_id TEXT,
+        workflow_file TEXT NOT NULL DEFAULT 'openaw-awzeal.yml',
+        updated_by TEXT,
+        updated_at TEXT
+      )`
+    ).run()
+    await db.prepare(
+      `INSERT OR REPLACE INTO project_integrations (project_id, github_token, updated_by, updated_at) VALUES (?,?,?,?)`
+    ).bind('p_awz', 'ghp_' + 'testmirrortoken1234567890', 'alice', '2027-01-01T00:00:00.000Z').run()
+
+    globalThis.fetch = async (url, init = {}) => {
+      const u = String(url)
+      if (u.startsWith('https://raw.githubusercontent.com/Aitherium/demo-repo/main/README.md')) {
+        return new Response('# Demo Repo\n\nRoot README imported from GitHub.', { status: 200 })
+      }
+      if (u.startsWith('https://raw.githubusercontent.com/Aitherium/demo-repo/main/docs/onboarding.md')) {
+        return new Response('# Onboarding\n\nImported from docs/ folder.', { status: 200 })
+      }
+      if (u.startsWith('https://api.github.com/repos/Aitherium/demo-repo/contents/docs?ref=main')) {
+        return new Response(JSON.stringify([
+          { type: 'file', name: 'onboarding.md', path: 'docs/onboarding.md', size: 42 },
+        ]), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (u.includes('https://api.github.com/repos/Aitherium/demo-repo/contents/docs/') && (!init.method || init.method === 'GET')) {
+        if (u.includes('spec-doc.md')) {
+          return new Response(JSON.stringify({ sha: 'sha_existing_999' }), { status: 200, headers: { 'content-type': 'application/json' } })
+        }
+        return new Response('Not Found', { status: 404 })
+      }
+      if (u.includes('https://api.github.com/repos/Aitherium/demo-repo/contents/docs/') && init.method === 'PUT') {
+        puts.push({ url: u, body: JSON.parse(init.body) })
+        return new Response(JSON.stringify({
+          content: { html_url: 'https://github.com/Aitherium/demo-repo/blob/main/docs/spec-doc.md' },
+          commit: { html_url: 'https://github.com/Aitherium/demo-repo/commit/abc999' },
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response('Not Found', { status: 404 })
+    }
+
+    const env = { DB: db, ASSETS: { fetch: () => new Response('not found', { status: 404 }) } }
+    const call = (method, path, body) => worker.fetch(new Request(`${ORIGIN}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${TOK_ALICE_RW}`,
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    }), env, CTX)
+
+    // 1. Rejects invalid repo & path traversal docs_dir
+    assert.equal((await call('POST', '/api/projects/awzeal-core/docs/github-mirror', { repo: '../evil', branch: 'main', docs_dir: 'docs' })).status, 400)
+    assert.equal((await call('POST', '/api/projects/awzeal-core/docs/github-mirror', { repo: 'Aitherium/demo-repo', branch: 'main', docs_dir: '../secrets' })).status, 400)
+
+    // 2. Save GitHub mirror config
+    const cfgRes = await call('POST', '/api/projects/awzeal-core/docs/github-mirror', {
+      repo: 'Aitherium/demo-repo', branch: 'main', docs_dir: 'docs', auto_mirror: true,
+    })
+    assert.equal(cfgRes.status, 200)
+    const cfgData = await cfgRes.json()
+    assert.equal(cfgData.mirror.repo, 'Aitherium/demo-repo')
+    assert.equal(cfgData.mirror.auto_mirror, true)
+    assert.equal(cfgData.has_github_token, true)
+
+    // 3. Import root README.md + docs/onboarding.md from GitHub
+    const syncRes = await call('POST', '/api/projects/awzeal-core/docs/sync-github', {})
+    assert.equal(syncRes.status, 200)
+    const syncData = await syncRes.json()
+    assert.equal(syncData.docs_synced, 2)
+    assert.ok(syncData.docs.some((d) => d.slug === 'readme'))
+    assert.ok(syncData.docs.some((d) => d.slug === 'onboarding'))
+
+    // 4. Creating a doc auto-mirrors to GitHub Contents API
+    const createRes = await call('POST', '/api/projects/awzeal-core/docs', {
+      slug: 'spec-doc', title: 'Spec Doc', content_md: '# Spec\n\nAuto-mirrored to GitHub.',
+    })
+    assert.equal(createRes.status, 201)
+    const createData = await createRes.json()
+    assert.equal(createData.github_mirror.mirrored, true)
+    assert.equal(createData.github_mirror.path, 'docs/spec-doc.md')
+    assert.equal(puts.length, 1)
+    assert.equal(puts[0].body.sha, 'sha_existing_999')
+    assert.equal(Buffer.from(puts[0].body.content, 'base64').toString('utf8'), '# Spec\n\nAuto-mirrored to GitHub.')
+
+    // 5. Editing a doc via PATCH auto-mirrors updated content
+    const patchRes = await call('PATCH', '/api/projects/awzeal-core/docs/spec-doc', {
+      title: 'Spec Doc v2', content_md: '# Spec v2\n\nUpdated and mirrored.',
+    })
+    assert.equal(patchRes.status, 200)
+    const patchData = await patchRes.json()
+    assert.equal(patchData.github_mirror.mirrored, true)
+    assert.equal(puts.length, 2)
+
+    // 6. Full manual backup mirrors all workspace docs
+    const mirRes = await call('POST', '/api/projects/awzeal-core/docs/mirror-github', {})
+    assert.equal(mirRes.status, 200)
+    const mirData = await mirRes.json()
+    assert.equal(mirData.mirrored_count, 3)
+    assert.equal(mirData.failed_count, 0)
+  } finally {
+    globalThis.fetch = origFetch
+    db.close()
+  }
+})

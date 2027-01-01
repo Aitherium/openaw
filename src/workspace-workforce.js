@@ -16,9 +16,55 @@ export const WORKFORCE_DEPARTMENTS = Object.freeze([
   Object.freeze({ id: "security", label: "Security & Infra" }),
 ]);
 
+function agyUrlForPack(id, isStarter) {
+  if (id === "iris") return "https://eusyra.com/";
+  if (id === "athena") return "https://app.aitherium.com/microsec";
+  if (id === "vesta") return "https://www.openaw.org/grants";
+  if (isStarter) return "https://app.aitherium.com/agy";
+  return `https://app.aitherium.com/${id}`;
+}
+
+function mcpUrlForPack(id) {
+  if (id === "iris") return "https://eusyra.com/mcp";
+  return "https://www.openaw.org/mcp";
+}
+
+export const WORKFORCE_EXECUTION_MODES = Object.freeze([
+  "local_twin",
+  "managed_cloud_twin",
+  "hybrid_burst",
+]);
+
+export const WORKFORCE_HOSTING_MODES = Object.freeze([
+  Object.freeze({
+    id: "local_twin",
+    label: "Self-Host / Local",
+    hosting: "self_hosted",
+    entitlement_required: false,
+    description: "Open-source workforce/v1 AgentPack running on your own hardware or BYOK runtime via adk hire.",
+  }),
+  Object.freeze({
+    id: "managed_cloud_twin",
+    label: "Managed Cloud Twin",
+    hosting: "managed_plan",
+    entitlement_required: true,
+    activate_url: "https://a30.sh/workforce",
+    description: "Hosted cloud twin managed on AitherOS infrastructure. Requires an active Managed Plan entitlement.",
+  }),
+  Object.freeze({
+    id: "hybrid_burst",
+    label: "Hybrid Burst",
+    hosting: "managed_plan",
+    entitlement_required: true,
+    activate_url: "https://a30.sh/workforce",
+    description: "Local-first twin with managed cloud burst capacity. Requires an active Managed Plan entitlement.",
+  }),
+]);
+
 function makePack(entry) {
   const id = entry.id;
   const isStarter = Boolean(entry.starter);
+  const visibility = entry.visibility || (id === "plutus" ? "private" : "public");
   return Object.freeze({
     id,
     name: entry.name,
@@ -28,12 +74,17 @@ function makePack(entry) {
     principal_class: entry.principal_class || "agent",
     starter: isStarter,
     tier: "free",
+    visibility,
     api_version: "workforce/v1",
     kind: "AgentPack",
     description: entry.description,
     skill: entry.skill,
     capabilities: Object.freeze([...entry.capabilities]),
+    execution_modes: WORKFORCE_EXECUTION_MODES,
     compilers: Object.freeze(["aither-adk", "claude-sdk", "managed-agents"]),
+    agy_url: agyUrlForPack(id, isStarter),
+    mcp_url: mcpUrlForPack(id),
+    a2a_card_url: `https://www.openaw.org/.well-known/a2a/aitherium/${id}/agent.json`,
     safety: Object.freeze({
       default_to_unverified: true,
       case_log_mandatory_for_writes: true,
@@ -43,8 +94,9 @@ function makePack(entry) {
     manifest_path: `.INTEGRATIONS/brain-packs/pack/${id}/agent.yaml`,
     brain_pack_path: `.INTEGRATIONS/brain-packs/pack/${id}/brain_pack.yaml`,
     skill_path: `.INTEGRATIONS/brain-packs/pack/${id}/skills/${entry.skill}`,
+    source_ref: `github:Aitherium/workforce/.INTEGRATIONS/brain-packs/pack/${id}`,
     github_url: `${WORKFORCE_REPO_URL}/tree/main/.INTEGRATIONS/brain-packs/pack/${id}`,
-    install_cmd: `adk pack install github:Aitherium/workforce/.INTEGRATIONS/brain-packs/pack/${id} && adk pack enable ${id}`,
+    install_cmd: `adk hire ${id}`,
   });
 }
 
@@ -223,12 +275,291 @@ export const WORKFORCE_STARTER_PACKS = Object.freeze([
   }),
 ]);
 
+export const WORKFORCE_SPECIALIST_PACKS = Object.freeze([
+  makePack({
+    id: "vesta",
+    name: "Vesta",
+    role: "Grants & Nonprofit Compliance Specialist",
+    department: "revenue",
+    department_label: "Finance & Revenue",
+    visibility: "public",
+    description:
+      "Discovers federal, state, and foundation grants, drafts compliant narratives and budget tables, and tracks post-award compliance deadlines via GrantDesk.",
+    skill: "grant-compliance-desk.md",
+    capabilities: ["LLM_INFERENCE", "MEMORY_READ", "MEMORY_WRITE", "DB_WRITE", "FILE_IO", "NET_HTTP"],
+  }),
+]);
+
 export const ALL_WORKFORCE_PACKS = Object.freeze([
   ...WORKFORCE_CORE_PACKS,
   ...WORKFORCE_STARTER_PACKS,
 ]);
 
-const WORKFORCE_PACKS_BY_ID = new Map(ALL_WORKFORCE_PACKS.map((p) => [p.id, p]));
+const WORKFORCE_PACKS_BY_ID = new Map(
+  [...ALL_WORKFORCE_PACKS, ...WORKFORCE_SPECIALIST_PACKS].map((p) => [p.id, p])
+);
+
+export const WORKFORCE_PRESETS = Object.freeze([
+  Object.freeze({
+    id: "all_12",
+    label: "Full 12-Agent Workforce",
+    description: "All 12 core workforce/v1 personas across Executive, Research, Growth, Revenue, Engineering, and Security.",
+    pack_ids: Object.freeze(WORKFORCE_CORE_PACKS.map((p) => p.id)),
+  }),
+  Object.freeze({
+    id: "starter_3",
+    label: "Starter 3 Templates",
+    description: "Alice (People Ops), Bob (Finance Ops), and Carol (Customer Support) starter templates.",
+    pack_ids: Object.freeze(["alice", "bob", "carol"]),
+  }),
+  Object.freeze({
+    id: "executive_ops",
+    label: "Executive & Research Ops",
+    description: "Atlas (Executive Orchestrator), Lyra (Evidence Research), and Vera (Specs & Release Docs).",
+    pack_ids: Object.freeze(["atlas", "lyra", "vera"]),
+  }),
+  Object.freeze({
+    id: "engineering_team",
+    label: "Engineering & Security Team",
+    description: "Demiurge (Code Architect), Hydra (QA Guardian), Prometheus (Infra/DevOps), and Athena (Security).",
+    pack_ids: Object.freeze(["demiurge", "hydra", "prometheus", "athena"]),
+  }),
+  Object.freeze({
+    id: "growth_studio",
+    label: "Growth & Creative Studio",
+    description: "Hera (GTM & Newsroom), Saga (Storytelling), Iris (Eusyra Creative Studio), and Lyra (Research).",
+    pack_ids: Object.freeze(["hera", "saga", "iris", "lyra"]),
+  }),
+  Object.freeze({
+    id: "revenue_desk",
+    label: "Revenue & Finance Desk",
+    description: "Prospero (Sales Pipeline), Plutus (Owner-Gated CFO Governance), and Atlas (Decision Routing).",
+    pack_ids: Object.freeze(["prospero", "plutus", "atlas"]),
+  }),
+  Object.freeze({
+    id: "security_infra",
+    label: "Security & Infrastructure",
+    description: "Athena (MicroSec SOC Oracle), Prometheus (DevOps Titan), and Hydra (Verification Guardian).",
+    pack_ids: Object.freeze(["athena", "prometheus", "hydra"]),
+  }),
+]);
+
+const WORKFORCE_PRESETS_BY_ID = new Map(WORKFORCE_PRESETS.map((pr) => [pr.id, pr]));
+
+export function hydratePackWithOrigin(pack, origin = "https://www.openaw.org") {
+  const base = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+  return {
+    ...pack,
+    a2a_card_url: `${base}/.well-known/a2a/aitherium/${pack.id}/agent.json`,
+    mcp_url: pack.id === "iris" ? "https://eusyra.com/mcp" : `${base}/mcp`,
+  };
+}
+
+export function getWorkforcePreset(id) {
+  const key = String(id || "").trim().toLowerCase();
+  return WORKFORCE_PRESETS_BY_ID.get(key) || null;
+}
+
+export function normalizeExecutionMode(raw) {
+  const m = String(raw || "local_twin").trim().toLowerCase();
+  return WORKFORCE_EXECUTION_MODES.includes(m) ? m : "local_twin";
+}
+
+export function executionModeToTwinConfig(mode) {
+  const norm = normalizeExecutionMode(mode);
+  if (norm === "managed_cloud_twin") {
+    return { execution_mode: norm, source_runtime: "managed_cloud_twin", mirror_mode: "managed_agent" };
+  }
+  if (norm === "hybrid_burst") {
+    return { execution_mode: norm, source_runtime: "awnode", mirror_mode: "copilot_mirror" };
+  }
+  return { execution_mode: "local_twin", source_runtime: "aither", mirror_mode: "digital_twin" };
+}
+
+export function resolvePacksForProvision({ preset = "", packIds = null, includeStarters = false } = {}) {
+  if (Array.isArray(packIds) && packIds.length > 0) {
+    const out = [];
+    const seen = new Set();
+    for (const raw of packIds) {
+      const p = getWorkforcePack(raw);
+      if (p && !seen.has(p.id)) {
+        seen.add(p.id);
+        out.push(p);
+      }
+    }
+    return { presetId: preset ? String(preset).trim().toLowerCase() : "custom", packs: out };
+  }
+  const chosenPreset = getWorkforcePreset(preset || "all_12") || WORKFORCE_PRESETS_BY_ID.get("all_12");
+  const out = [];
+  const seen = new Set();
+  for (const id of chosenPreset.pack_ids) {
+    const p = getWorkforcePack(id);
+    if (p && !seen.has(p.id)) {
+      seen.add(p.id);
+      out.push(p);
+    }
+  }
+  if (includeStarters) {
+    for (const st of WORKFORCE_STARTER_PACKS) {
+      if (!seen.has(st.id)) {
+        seen.add(st.id);
+        out.push(st);
+      }
+    }
+  }
+  return { presetId: chosenPreset.id, packs: out };
+}
+
+export function buildWorkforceBundle({ preset = "all_12", mode = "local_twin", room = "", packIds = null, origin = "https://www.openaw.org" } = {}) {
+  const base = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+  const cleanRoom = String(room || "").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+  const twinCfg = executionModeToTwinConfig(mode);
+  const { presetId, packs } = resolvePacksForProvision({ preset, packIds });
+  const hydrated = packs.map((p) => hydratePackWithOrigin(p, base));
+  const installCommands = hydrated.map((p) => p.install_cmd);
+  const hireTarget =
+    presetId === "all_12"
+      ? "all"
+      : presetId === "custom"
+        ? hydrated.map((p) => p.id).join(" ")
+        : `--team ${presetId}`;
+  const hireFlags = [
+    cleanRoom ? `--room ${cleanRoom}` : "",
+    twinCfg.execution_mode !== "local_twin" ? `--mode ${twinCfg.execution_mode}` : "",
+  ].filter(Boolean).join(" ");
+  const hireCmd = `adk hire ${hireTarget}${hireFlags ? ` ${hireFlags}` : ""}`;
+  const provisionEndpoint = cleanRoom
+    ? `${base}/api/workspaces/${encodeURIComponent(cleanRoom)}/workforce/provision`
+    : `${base}/api/workspaces/<slug>/workforce/provision`;
+  const isManagedMode = twinCfg.execution_mode === "managed_cloud_twin" || twinCfg.execution_mode === "hybrid_burst";
+  return {
+    ok: true,
+    schema_version: "workforce/v1",
+    kind: "WorkforceBundle",
+    tier: "free",
+    hosting_model: isManagedMode ? "managed_plan" : "self_hosted",
+    entitlement_required: isManagedMode,
+    activate_url: "https://a30.sh/workforce",
+    hosting_modes: WORKFORCE_HOSTING_MODES,
+    non_commercial: true,
+    preset: presetId,
+    execution_mode: twinCfg.execution_mode,
+    twin_runtime: twinCfg.source_runtime,
+    mirror_mode: twinCfg.mirror_mode,
+    room_slug: cleanRoom || null,
+    compilers: ["aither-adk", "claude-sdk", "managed-agents"],
+    total_packs: hydrated.length,
+    packs: hydrated,
+    install_cmd: hireCmd,
+    install_commands: installCommands,
+    cli_quickstart: [
+      "pip install awdk",
+      hireCmd,
+    ],
+    endpoints: {
+      workforce_manifest: `${base}/api/workforce`,
+      mcp_endpoint: `${base}/mcp`,
+      a2a_directory: `${base}/api/mesh/a2a/agents`,
+      room_provision_url: provisionEndpoint,
+      hosted_option_url: HOSTED_TIER_URL,
+    },
+  };
+}
+
+export function buildFirstPartyWorkforceA2aCard(packId, origin = "https://www.openaw.org") {
+  const pack = getWorkforcePack(packId);
+  if (!pack) return null;
+  const base = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+  const hp = hydratePackWithOrigin(pack, base);
+  return {
+    protocolVersion: "0.2.5",
+    name: `${hp.name} — ${hp.role}`,
+    description: hp.description,
+    url: `${base}/api/mesh/a2a/agents`,
+    cardUrl: hp.a2a_card_url,
+    documentationUrl: hp.agy_url,
+    version: "1.0.0",
+    provider: {
+      organization: "Aitherium / openAW",
+      url: base,
+    },
+    capabilities: {
+      streaming: true,
+      pushNotifications: false,
+      stateTransitionHistory: true,
+      decisionCardGated: true,
+    },
+    authentication: {
+      schemes: ["Bearer"],
+      credentials: null,
+    },
+    defaultInputModes: ["text/plain", "application/json"],
+    defaultOutputModes: ["text/plain", "application/json"],
+    skills: [
+      {
+        id: hp.skill.replace(/\.md$/i, ""),
+        name: hp.role,
+        description: hp.description,
+        tags: [hp.id, hp.department, "workforce/v1", "aitherium"],
+        examples: [
+          `Run ${hp.name} (${hp.department_label}) playbook`,
+          `Inspect ${hp.name} AGY workbench at ${hp.agy_url}`,
+        ],
+      },
+    ],
+    "x-openaw": {
+      source: "workforce/v1",
+      pack_id: hp.id,
+      owner_login: "aitherium",
+      department: hp.department,
+      visibility: hp.visibility,
+      agy_url: hp.agy_url,
+      mcp_url: hp.mcp_url,
+      execution_modes: hp.execution_modes,
+      install_cmd: hp.install_cmd,
+    },
+  };
+}
+
+export function listPublicWorkforceA2aAgents(origin = "https://www.openaw.org") {
+  const base = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+  return [...WORKFORCE_CORE_PACKS, ...WORKFORCE_SPECIALIST_PACKS].filter((p) => p.visibility === "public").map((p) => {
+    const hp = hydratePackWithOrigin(p, base);
+    return {
+      id: `wf_${hp.id}`,
+      slug: hp.id,
+      owner_login: "aitherium",
+      name: `${hp.name} — ${hp.role}`,
+      description: hp.description,
+      version: "1.0.0",
+      visibility: "public",
+      status: "active",
+      source: "workforce/v1",
+      department: hp.department,
+      department_label: hp.department_label,
+      agy_url: hp.agy_url,
+      documentation_url: hp.agy_url,
+      mcp_url: hp.mcp_url,
+      card_url: hp.a2a_card_url,
+      rpc_url: `${base}/api/mesh/a2a/agents`,
+      execution_modes: hp.execution_modes,
+      capabilities: {
+        streaming: true,
+        pushNotifications: false,
+        stateTransitionHistory: true,
+        decisionCardGated: true,
+      },
+      skills: [
+        {
+          id: hp.skill.replace(/\.md$/i, ""),
+          name: hp.role,
+          description: hp.description,
+          tags: [hp.id, hp.department, "workforce/v1"],
+        },
+      ],
+    };
+  });
+}
 
 export const BUSINESS_PILOT_FREE = Object.freeze({
   id: "business-pilot-open",
@@ -347,13 +678,13 @@ export const BUSINESS_PILOT_FREE = Object.freeze({
   cli_quickstart: Object.freeze([
     Object.freeze({
       step: 1,
-      label: "Install awdk CLI & clone Workforce packs",
-      cmd: "pip install awdk && git clone https://github.com/Aitherium/workforce.git",
+      label: "Install awdk & hire all 12 Workforce personas",
+      cmd: "pip install awdk && adk hire all",
     }),
     Object.freeze({
       step: 2,
-      label: "Verify all 12 workforce/v1 packs locally",
-      cmd: "cd workforce/.DAO-COMPANY-BRAIN && python3 -m pytest runtime/test_fleet_packs.py",
+      label: "Hire a single specialist or team preset",
+      cmd: "adk hire lyra && adk hire --team engineering_team",
     }),
     Object.freeze({
       step: 3,
@@ -377,12 +708,17 @@ export function buildWorkforceManifest(origin = "https://www.openaw.org") {
     non_commercial: true,
     schema_version: "workforce/v1",
     page_url: `${base}/workforce`,
+    bundle_url: `${base}/api/workforce/bundle`,
+    a2a_directory_url: `${base}/api/mesh/a2a/agents`,
     repo_url: WORKFORCE_REPO_URL,
     total_core_packs: WORKFORCE_CORE_PACKS.length,
     total_starter_packs: WORKFORCE_STARTER_PACKS.length,
+    execution_modes: WORKFORCE_EXECUTION_MODES,
+    presets: WORKFORCE_PRESETS,
     departments: WORKFORCE_DEPARTMENTS,
-    packs: WORKFORCE_CORE_PACKS,
-    starter_packs: WORKFORCE_STARTER_PACKS,
+    packs: WORKFORCE_CORE_PACKS.map((p) => hydratePackWithOrigin(p, base)),
+    specialist_packs: WORKFORCE_SPECIALIST_PACKS.map((p) => hydratePackWithOrigin(p, base)),
+    starter_packs: WORKFORCE_STARTER_PACKS.map((p) => hydratePackWithOrigin(p, base)),
     business_pilot: BUSINESS_PILOT_FREE,
     hosted_option: BUSINESS_PILOT_FREE.hosted_option,
   };
@@ -412,7 +748,7 @@ export function getWorkforcePack(id) {
 export const WORKFORCE_OPENAPI_PATHS = Object.freeze({
   "/api/workforce": {
     get: {
-      summary: "Free open-source Aitherium Workforce 12-persona pack shelf (workforce/v1) and local-first BusinessPilot ops loop manifest",
+      summary: "Free open-source Aitherium Workforce 12-persona pack shelf (workforce/v1), presets, A2A cards, and local-first BusinessPilot ops loop manifest",
       security: [],
     },
   },
@@ -425,6 +761,28 @@ export const WORKFORCE_OPENAPI_PATHS = Object.freeze({
   "/api/workforce/packs/{id}": {
     get: {
       summary: "Fetch a single open-source workforce/v1 AgentPack manifest by persona id (e.g. atlas, lyra, demiurge, hera)",
+      security: [],
+    },
+  },
+  "/api/workforce/bundle": {
+    get: {
+      summary: "Compile a repeatable, distributable workforce/v1 bundle manifest for a preset, execution mode (local_twin, managed_cloud_twin, hybrid_burst), and optional Company Room slug",
+      security: [],
+    },
+  },
+  "/api/workspaces/{slug}/workforce/provision": {
+    post: {
+      summary: "Idempotently provision a workforce/v1 preset or agent subset into a Company Room Workspace as Managed Cloud Twins or Local Twins",
+    },
+  },
+  "/api/workspaces/{slug}/workforce/bundle.json": {
+    get: {
+      summary: "Export a Company Room Workspace's provisioned agent roster as a clonable workforce/v1 bundle",
+    },
+  },
+  "/.well-known/a2a/aitherium/{id}/agent.json": {
+    get: {
+      summary: "Google A2A Agent Card for first-party public workforce/v1 personas (plutus remains owner-private)",
       security: [],
     },
   },
@@ -441,7 +799,7 @@ export const WORKFORCE_MCP_TOOLS = Object.freeze([
     name: "get_workforce_catalog",
     title: "Get openAW Free Workforce Packs & BusinessPilot Loop",
     description:
-      "Return the free open-source Aitherium Workforce 12-persona AgentPack shelf (workforce/v1 from github.com/Aitherium/workforce) plus the local-first zero-noise BusinessPilot Research -> Drafts -> Decision Card loop.",
+      "Return the free open-source Aitherium Workforce 12-persona AgentPack shelf (workforce/v1 from github.com/Aitherium/workforce), presets, A2A cards, and local-first zero-noise BusinessPilot Research -> Drafts -> Decision Card loop.",
     inputSchema: {
       type: "object",
       properties: {
@@ -463,33 +821,120 @@ export const WORKFORCE_MCP_TOOLS = Object.freeze([
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }),
+  Object.freeze({
+    name: "workforce_export_bundle",
+    title: "Export Repeatable Workforce Distribution Bundle",
+    description:
+      "Compile a portable workforce/v1 distribution bundle for a preset (all_12, starter_3, executive_ops, engineering_team, growth_studio, revenue_desk, security_infra) and execution mode (local_twin, managed_cloud_twin, hybrid_burst).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        preset: {
+          type: "string",
+          enum: ["all_12", "starter_3", "executive_ops", "engineering_team", "growth_studio", "revenue_desk", "security_infra"],
+          description: "Workforce preset id (default: all_12)",
+        },
+        mode: {
+          type: "string",
+          enum: ["local_twin", "managed_cloud_twin", "hybrid_burst"],
+          description: "Execution mode (default: local_twin)",
+        },
+        room: {
+          type: "string",
+          description: "Optional Company Room workspace slug",
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }),
+  Object.freeze({
+    name: "workforce_provision_company_room",
+    title: "Provision Workforce Agents into Company Room Workspace",
+    description:
+      "Idempotently provision a workforce/v1 preset or agent subset into an authenticated Company Room Workspace (openaw.org/p/<slug>) as Managed Cloud Twins or Local Twins with live room A2A cards.",
+    inputSchema: {
+      type: "object",
+      required: ["workspace_slug"],
+      properties: {
+        workspace_slug: {
+          type: "string",
+          description: "Target Company Room workspace slug (e.g. eusyra-studio)",
+        },
+        preset: {
+          type: "string",
+          enum: ["all_12", "starter_3", "executive_ops", "engineering_team", "growth_studio", "revenue_desk", "security_infra"],
+          description: "Workforce preset id (default: all_12)",
+        },
+        pack_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional explicit list of persona ids overriding preset",
+        },
+        execution_mode: {
+          type: "string",
+          enum: ["local_twin", "managed_cloud_twin", "hybrid_burst"],
+          description: "Twin execution mode (default: managed_cloud_twin)",
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }),
 ]);
 
-export function handleWorkforceMcpTool(name, args, { env, appOrigin, ToolError }) {
-  if (name !== "get_workforce_catalog") return null;
+export async function handleWorkforceMcpTool(name, args, { env, user, provisionRoom, appOrigin, ToolError }) {
   const base = (typeof appOrigin === "function" ? appOrigin(env) : "") || "https://www.openaw.org";
-  const manifest = buildWorkforceManifest(base);
-  const pid = typeof args?.pack_id === "string" ? args.pack_id.trim().toLowerCase() : "";
-  if (pid) {
-    const pack = getWorkforcePack(pid);
-    if (!pack) throw new ToolError(`Unknown workforce pack_id: ${pid}`);
+  if (name === "get_workforce_catalog") {
+    const manifest = buildWorkforceManifest(base);
+    const pid = typeof args?.pack_id === "string" ? args.pack_id.trim().toLowerCase() : "";
+    if (pid) {
+      const pack = getWorkforcePack(pid);
+      if (!pack) throw new ToolError(`Unknown workforce pack_id: ${pid}`);
+      return {
+        ok: true,
+        tier: "free",
+        non_commercial: true,
+        schema_version: "workforce/v1",
+        pack: hydratePackWithOrigin(pack, base),
+        business_pilot: manifest.business_pilot,
+      };
+    }
+    const dept = typeof args?.department === "string" ? args.department.trim().toLowerCase() : "";
+    const includeStarters = args?.include_starters === true || dept === "starter";
+    const packs = filterWorkforcePacks({ department: dept, includeStarters }).map((p) => hydratePackWithOrigin(p, base));
     return {
-      ok: true,
-      tier: "free",
-      non_commercial: true,
-      schema_version: "workforce/v1",
-      pack,
-      business_pilot: manifest.business_pilot,
+      ...manifest,
+      packs,
+      filtered_count: packs.length,
     };
   }
-  const dept = typeof args?.department === "string" ? args.department.trim().toLowerCase() : "";
-  const includeStarters = args?.include_starters === true || dept === "starter";
-  const packs = filterWorkforcePacks({ department: dept, includeStarters });
-  return {
-    ...manifest,
-    packs,
-    filtered_count: packs.length,
-  };
+  if (name === "workforce_export_bundle") {
+    return buildWorkforceBundle({
+      preset: typeof args?.preset === "string" ? args.preset : "all_12",
+      mode: typeof args?.mode === "string" ? args.mode : "local_twin",
+      room: typeof args?.room === "string" ? args.room : "",
+      origin: base,
+    });
+  }
+  if (name === "workforce_provision_company_room") {
+    if (!user || !user.id) throw new ToolError("Authentication required to provision a Company Room workforce.");
+    const slug = String(args?.workspace_slug || "").trim();
+    if (!slug) throw new ToolError("workspace_slug is required.");
+    if (typeof provisionRoom !== "function") throw new ToolError("Company Room provisioning bridge unavailable.");
+    const res = await provisionRoom(slug, {
+      preset: args?.preset || "all_12",
+      pack_ids: Array.isArray(args?.pack_ids) ? args.pack_ids : undefined,
+      execution_mode: args?.execution_mode || "managed_cloud_twin",
+    });
+    if (!res) throw new ToolError("Provisioning route returned no response.");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new ToolError(data.error ? `${data.error.code || res.status}: ${data.error.message || data.error}` : `HTTP ${res.status}`);
+    }
+    return data;
+  }
+  return null;
 }
 
 const PUBLIC_CACHE_HEADERS = Object.freeze({
@@ -503,6 +948,8 @@ export function isWorkforceApiPath(pathname) {
   return (
     pathname === "/api/workforce" ||
     pathname === "/api/workforce/" ||
+    pathname === "/api/workforce/bundle" ||
+    pathname === "/api/workforce/bundle/" ||
     pathname === "/api/workforce/packs" ||
     pathname === "/api/workforce/packs/" ||
     /^\/api\/workforce\/packs\/[a-z0-9_-]+\/?$/i.test(pathname) ||
@@ -531,6 +978,17 @@ export function handleWorkforceApiRoute(req, env, url, { json, errorResponse, ap
   if (p === "/api/workforce") {
     return send(buildWorkforceManifest(base));
   }
+  if (p === "/api/workforce/bundle") {
+    const preset = url.searchParams.get("preset") || "all_12";
+    const mode = url.searchParams.get("mode") || "local_twin";
+    const room = url.searchParams.get("room") || "";
+    const rawPacks = url.searchParams.get("packs") || "";
+    const packIds = rawPacks ? rawPacks.split(",").map((s) => s.trim()).filter(Boolean) : null;
+    if (preset && preset !== "custom" && !getWorkforcePreset(preset) && !packIds) {
+      return errorResponse(404, "unknown_preset", `Unknown workforce preset: ${preset}`);
+    }
+    return send(buildWorkforceBundle({ preset, mode, room, packIds, origin: base }));
+  }
   if (p === "/api/workforce/packs") {
     const department = url.searchParams.get("department") || "";
     const includeStarters =
@@ -538,7 +996,7 @@ export function handleWorkforceApiRoute(req, env, url, { json, errorResponse, ap
       url.searchParams.get("include_starters") === "true" ||
       department.toLowerCase() === "starter";
     const q = url.searchParams.get("q") || "";
-    const packs = filterWorkforcePacks({ department, includeStarters, q });
+    const packs = filterWorkforcePacks({ department, includeStarters, q }).map((pk) => hydratePackWithOrigin(pk, base));
     return send({
       ok: true,
       tier: "free",
@@ -562,7 +1020,7 @@ export function handleWorkforceApiRoute(req, env, url, { json, errorResponse, ap
       non_commercial: true,
       schema_version: "workforce/v1",
       repo_url: WORKFORCE_REPO_URL,
-      pack,
+      pack: hydratePackWithOrigin(pack, base),
     });
   }
   if (p === "/api/business-pilot" || p === "/api/workforce/business-pilot") {

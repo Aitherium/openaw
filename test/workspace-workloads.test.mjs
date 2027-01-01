@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import test, { after } from "node:test";
 import { fileURLToPath } from "node:url";
 import worker from "../src/worker.js";
+import { OPENAW_BUILD_META } from "../src/build-meta.js";
 import {
   WORKLOAD_ALLOWED_ACTIONS,
   WORKLOAD_WAKE_NAME_RE,
@@ -553,7 +554,8 @@ test("OpenAPI advertises /api/ops/workloads, /api/version has compiled marker, a
   const verRes = await worker.fetch(new Request(`${ORIGIN}/api/version`), env, ctx);
   assert.equal(verRes.status, 200);
   const ver = await verRes.json();
-  assert.equal(ver.build || ver.commit, "openaw-workloads-routines-v1");
+  assert.equal(ver.build || ver.commit, OPENAW_BUILD_META.build || OPENAW_BUILD_META.commit);
+  assert.match(ver.build || "", /^openaw-/, "/api/version build must carry a non-stale openaw-* compiled marker");
 
   const panelJs = readFileSync(join(PUBLIC_DIR, "workloads-panel.js"), "utf8");
   assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(panelJs), false, "workloads-panel.js must have 0 hardcoded hex colors");

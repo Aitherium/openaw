@@ -424,21 +424,12 @@ test("workspace-3pane.js exposes DarkGlass + Connect button & 4-tab modal with z
   assert.ok(uiJs.includes('id="oaw3DockConnectBtn"'), "Missing + Connect button in right workspace pane header");
   assert.ok(uiJs.includes("function openConnectModal"), "Missing openConnectModal function");
   assert.ok(uiJs.includes('id = "oaw3ConnectModal"'), "Missing #oaw3ConnectModal container");
-  assert.ok(uiJs.includes('1. Aither Stack'), "Tab 1 must be 1. Aither Stack");
-  assert.ok(uiJs.includes('2. Coding Agents'), "Tab 2 must be 2. Coding Agents");
-  assert.ok(uiJs.includes('3. Remote MCP'), "Tab 3 must be 3. Remote MCP");
-  assert.ok(uiJs.includes('4. Local mcp.json / awnode'), "Tab 4 must be 4. Local mcp.json / awnode");
-  assert.ok(uiJs.includes('5. External Agents (A2A / ACP)'), "Tab 5 must be 5. External Agents (A2A / ACP)");
-  assert.ok(uiJs.includes('activeTab = validTabs[initialTab] ? initialTab : "stack"'), "Default Connect modal tab must be stack");
-  assert.ok(
-    uiJs.includes('openConnectModal(btn.getAttribute("data-3connecttab") || "stack")'),
-    "[data-3connectmodal] click handler must default to Tab 1 ('stack')"
-  );
-  assert.equal(
-    uiJs.includes('openConnectModal(btn.getAttribute("data-3connecttab") || "agents")'),
-    false,
-    "[data-3connectmodal] click handler must not override default tab to 'agents'"
-  );
+  assert.ok(uiJs.includes('1. Choose'), "Connect wizard must include Step 1: Choose");
+  assert.ok(uiJs.includes('2. Connect'), "Connect wizard must include Step 2: Connect");
+  assert.ok(uiJs.includes('3. Done'), "Connect wizard must include Step 3: Done");
+  assert.ok(uiJs.includes('A Coding Agent'), "Connect wizard must offer A Coding Agent");
+  assert.ok(uiJs.includes('An MCP Server'), "Connect wizard must offer An MCP Server");
+  assert.ok(uiJs.includes('An External Agent (A2A)'), "Connect wizard must offer An External Agent (A2A)");
   assert.ok(uiJs.includes("/connect/info"), "Modal must load /api/workspaces/:slug/connect/info");
   assert.ok(uiJs.includes("/connect/mcp"), "Modal must post to /connect/mcp");
   assert.ok(uiJs.includes("/connect/agent"), "Modal must post to /connect/agent");
@@ -455,4 +446,13 @@ test("workspace-3pane.js exposes DarkGlass + Connect button & 4-tab modal with z
   assert.equal(FORBIDDEN_TEAL_RE.test(modalSlice), false, "Forbidden teal hex in openConnectModal");
   assert.equal(EMOJI_RE.test(modalSlice), false, "Emoji found in openConnectModal");
   assert.equal(/\bWorkOS\b/i.test(modalSlice), false, "WorkOS copy found in openConnectModal");
+
+  // Headline BYOA pillar present across Monitor 1, Monitor 2 Overview/Workspaces, and Plugins Hero
+  const wbJs = fs.readFileSync(path.join(APP_ROOT, "public/workbench.js"), "utf8");
+  const hubJs = fs.readFileSync(path.join(APP_ROOT, "public/workspace-hub.js"), "utf8");
+  assert.ok(uiJs.includes("+ Connect Your Own Agent"), "Monitor 1 capsule missing + Connect Your Own Agent pillar");
+  assert.ok(uiJs.includes("Connect Your Own Agent · w/"), "Connect wizard missing Connect Your Own Agent header");
+  assert.ok(wbJs.includes("wb-byoa-pillar"), "Monitor 2 New Tab missing Connect Your Own Agent pillar card");
+  assert.ok(wbJs.includes('data-wact="connect-agent"'), "Monitor 2 Workspaces cards missing + Agent action");
+  assert.ok(hubJs.includes("Connect Your Own Agent"), "Monitor 2 Plugins hero missing Connect Your Own Agent headline");
 });

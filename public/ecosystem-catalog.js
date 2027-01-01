@@ -3,7 +3,7 @@
 export const ECOSYSTEM_CATALOG = Object.freeze({
   "counts": {
     "packs": 42,
-    "ecosystem": 26,
+    "ecosystem": 28,
     "aionyn_services": 13,
     "constellation_discord": 5,
     "mcp_modules": 357,
@@ -1892,6 +1892,60 @@ export const ECOSYSTEM_CATALOG = Object.freeze({
       "community": "openaw",
       "tier": "application",
       "appCategory": "Network & Commerce"
+    },
+    {
+      "id": "homeos",
+      "name": "HomeOS",
+      "ab": "HO",
+      "category": "Personal OS & Assistant",
+      "status": "Live (beta)",
+      "comingSoon": false,
+      "domainNote": "Local-first personal assistant · /homeos · aitherium.com/homeos · $0 Free beta",
+      "summary": "Local-first personal assistant and private family workspace with local calendar, notes, to-dos, and encrypted mesh — $0 Free public beta.",
+      "url": "https://aitherium.com/homeos",
+      "secondaryUrl": "https://home.aitherium.com/",
+      "secondaryLabel": "HomeOS Beta",
+      "openawRoute": "/?os=homeos#c=__os__",
+      "repoUrl": "https://github.com/Aitherium/AitherOS",
+      "projectSlug": "openaw",
+      "action": "openeco",
+      "appSlug": "homeos",
+      "searchPrompt": "HomeOS local-first personal assistant private family workspace",
+      "researchPrompt": "Local-first personal AI assistant and private home operating system architecture",
+      "crossLinks": [
+        "help"
+      ],
+      "keywords": "homeos home os /homeos local-first personal assistant hearth family private workspace beta calendar notes todo free aitherium.com/homeos",
+      "community": "openaw",
+      "tier": "application",
+      "appCategory": "Desktop, Mobile & OS"
+    },
+    {
+      "id": "help",
+      "name": "Help & Support",
+      "ab": "?",
+      "category": "Help & Documentation",
+      "status": "Live",
+      "comingSoon": false,
+      "domainNote": "openAW Beta Help, limits & contact · /help · support@aitherium.com",
+      "summary": "openAW Beta Help, limits & contact — daily search/research quotas, HomeOS preview setup, Discord bug reports (#homeos-beta), and direct support email.",
+      "url": "/help",
+      "secondaryUrl": "/discord",
+      "secondaryLabel": "Discord Support",
+      "openawRoute": "/help",
+      "repoUrl": "https://github.com/Aitherium/openaw",
+      "projectSlug": "openaw",
+      "action": "openeco",
+      "appSlug": "help",
+      "searchPrompt": "openAW Beta Help limits contact support faq",
+      "researchPrompt": "openAW Beta Help limits contact and privacy guidelines",
+      "crossLinks": [
+        "homeos"
+      ],
+      "keywords": "help support contact about faq limits quota bug report feedback openaw beta email support@aitherium.com /help #homeos-beta",
+      "community": "openaw",
+      "tier": "application",
+      "appCategory": "Search & Research"
     }
   ],
   "aionyn": {

@@ -1,11 +1,11 @@
-/* openAW Obsidian Workspace Engineering & Repos Console — Repos · Issues & PRs · Collaborators · Previews · Mesh
+/* openAW Obsidian Code, Mesh & Infrastructure Console — Wizard-First + Pop-Out Inspectors
  * Strict-CSP safe (zero inline handlers, zero innerHTML, zero hardcoded hex colors), zero-overflow responsive layout.
  * Exposes window.OpenAWDevPanel.mount(container, slug, opts)
  */
 (function () {
   "use strict";
 
-  var STYLE_ID = "openaw-dev-panel-styles-v5";
+  var STYLE_ID = "openaw-dev-panel-styles-v6";
 
   function safeHttpsUrl(raw) {
     var s = String(raw || "").trim();
@@ -47,89 +47,98 @@
   }
 
   function ensureStyles() {
-    ["openaw-dev-panel-styles", "openaw-dev-panel-styles-v2", "openaw-dev-panel-styles-v3", "openaw-dev-panel-styles-v4"].forEach(function (id) {
+    ["openaw-dev-panel-styles", "openaw-dev-panel-styles-v2", "openaw-dev-panel-styles-v3", "openaw-dev-panel-styles-v4", "openaw-dev-panel-styles-v5"].forEach(function (id) {
       var prev = document.getElementById(id);
       if (prev) prev.remove();
     });
     if (document.getElementById(STYLE_ID)) return;
     var css = [
-      ".oaw-eng{box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding:18px 20px 36px;color:var(--ink);font-family:var(--font,Inter,system-ui,-apple-system,sans-serif);overflow-x:hidden}",
-      ".oaw-eng *,.oaw-eng *::before,.oaw-eng *::after{box-sizing:border-box;min-width:0}",
-      ".oaw-eng-hero{background:var(--sheet,var(--surface));border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px;display:flex;flex-direction:column;gap:12px}",
-      ".oaw-eng-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}",
-      ".oaw-eng-kicker{font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--accent);margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-      ".oaw-eng-title{margin:0;font-size:18px;font-weight:750;letter-spacing:-0.02em;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}",
-      ".oaw-eng-sub{margin:4px 0 0;color:var(--muted);font-size:12.5px;line-height:1.45;max-width:78ch}",
-      ".oaw-eng-jumps{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)}",
-      ".oaw-eng-jump{appearance:none;border:1px solid var(--line);background:var(--paper,var(--bg));color:var(--ink);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-decoration:none;white-space:nowrap;transition:border-color .12s,background .12s,color .12s}",
-      ".oaw-eng-jump:hover{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);text-decoration:none}",
-      ".oaw-eng-jump.is-pri{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}",
-      ".oaw-eng-seg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px;border-radius:11px;background:var(--paper,var(--bg));border:1px solid var(--line);margin-bottom:16px}",
-      ".oaw-eng-tab{appearance:none;border:1px solid transparent;background:transparent;color:var(--muted);padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .12s,color .12s,border-color .12s}",
+      ".oaw-eng{box-sizing:border-box;width:100%;max-width:100%;min-width:0;padding:12px 14px 28px;color:var(--ink);font-family:var(--font,Inter,system-ui,-apple-system,sans-serif);overflow-x:hidden}",
+      ".oaw-eng *,.oaw-eng *::before,.oaw-eng *::after,.oaw-eng-modal *,.oaw-eng-modal *::before,.oaw-eng-modal *::after{box-sizing:border-box;min-width:0}",
+      ".oaw-eng-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}",
+      ".oaw-eng-bar-l{display:flex;align-items:center;gap:8px;min-width:0;flex:1;flex-wrap:wrap}",
+      ".oaw-eng-title{margin:0;font-size:15px;font-weight:700;letter-spacing:-0.015em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".oaw-eng-sub{margin:0;color:var(--muted);font-size:12px;line-height:1.45}",
+      ".oaw-eng-seg{display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;padding:3px;border-radius:10px;background:var(--paper,var(--bg));border:1px solid var(--line);margin-bottom:10px}",
+      ".oaw-eng-seg::-webkit-scrollbar{display:none}",
+      ".oaw-eng-tab{appearance:none;border:1px solid transparent;background:transparent;color:var(--muted);padding:6px 10px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;flex:none;transition:background .12s,color .12s,border-color .12s}",
       ".oaw-eng-tab:hover{color:var(--ink);background:var(--hover)}",
-      ".oaw-eng-tab.is-on{background:var(--active,var(--accent-soft));color:var(--accent);border-color:var(--accent)}",
-      ".oaw-eng-ct{font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:10.5px;padding:1px 6px;border-radius:999px;background:var(--surface-2,var(--side));color:var(--muted)}",
+      ".oaw-eng-tab.is-on{background:var(--active,var(--accent-soft));color:var(--ink);border-color:var(--accent-line,var(--accent))}",
+      ".oaw-eng-ct{font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:10.5px;padding:0 5px;border-radius:999px;background:var(--surface-2,var(--side));color:var(--muted)}",
       ".oaw-eng-tab.is-on .oaw-eng-ct{background:var(--accent-soft);color:var(--accent)}",
-      ".oaw-eng-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}",
-      "@media(max-width:860px){.oaw-eng-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}",
-      ".oaw-eng-kpi{background:var(--sheet,var(--surface));border:1px solid var(--line);border-radius:10px;padding:11px 13px}",
-      ".oaw-eng-kpi-l{font-family:var(--mono,'JetBrains Mono',monospace);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);display:block}",
-      ".oaw-eng-kpi-v{font-size:19px;font-weight:750;margin-top:3px;display:block;color:var(--ink)}",
-      ".oaw-eng-kpi-v.is-ok{color:var(--ok,var(--accent));font-family:var(--mono,'JetBrains Mono',monospace);font-size:13px;margin-top:7px}",
-      ".oaw-eng-panel{background:var(--sheet,var(--surface));border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}",
-      ".oaw-eng-phead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}",
-      ".oaw-eng-phead h4{margin:0;font-size:14px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-      ".oaw-eng-subhead{font-family:var(--mono,'JetBrains Mono',monospace);font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:12px 0 8px;display:block}",
-      ".oaw-eng-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-      ".oaw-eng-btn{appearance:none;border:1px solid var(--line);background:var(--surface-2,var(--side));color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}",
+      ".oaw-eng-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:10px}",
+      ".oaw-eng-search{flex:1 1 160px;min-width:120px;background:var(--paper,var(--bg));color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;outline:none}",
+      ".oaw-eng-search:focus{border-color:var(--accent)}",
+      ".oaw-eng-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}",
+      ".oaw-eng-btn{appearance:none;border:1px solid var(--line);background:var(--surface-2,var(--side));color:var(--ink);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-decoration:none;white-space:nowrap;transition:border-color .12s,background .12s}",
       ".oaw-eng-btn:hover{border-color:var(--accent);background:var(--hover);text-decoration:none}",
-      ".oaw-eng-btn:disabled{opacity:.55;cursor:not-allowed}",
+      ".oaw-eng-btn:disabled{opacity:.5;cursor:not-allowed}",
       ".oaw-eng-btn-pri{background:var(--accent);color:var(--accent-ink,var(--on-accent));border-color:var(--accent);font-weight:700}",
-      ".oaw-eng-btn-pri:hover{filter:brightness(1.08);background:var(--accent);color:var(--accent-ink,var(--on-accent))}",
+      ".oaw-eng-btn-pri:hover{filter:brightness(1.07);background:var(--accent);color:var(--accent-ink,var(--on-accent))}",
       ".oaw-eng-btn-ghost{background:transparent;border-color:var(--line);color:var(--muted)}",
       ".oaw-eng-btn-ghost:hover{color:var(--ink);border-color:var(--accent)}",
       ".oaw-eng-btn-danger{background:var(--danger-soft,var(--accent-soft));color:var(--danger,var(--err));border-color:var(--danger,var(--err))}",
-      ".oaw-eng-btn-danger:hover{filter:brightness(1.1)}",
-      ".oaw-eng-btn-sm{padding:5px 9px;font-size:11.5px;border-radius:7px}",
-      ".oaw-eng-drawer{background:var(--paper,var(--bg));border:1px solid var(--accent);border-radius:10px;padding:14px;margin-bottom:14px}",
-      ".oaw-eng-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}",
-      "@media(max-width:740px){.oaw-eng-form{grid-template-columns:minmax(0,1fr)}}",
-      ".oaw-eng-span2{grid-column:1 / -1}",
-      ".oaw-eng-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted)}",
-      ".oaw-eng-input,.oaw-eng-select{width:100%;max-width:100%;background:var(--surface-2,var(--side));color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px}",
-      ".oaw-eng-input:focus,.oaw-eng-select:focus{outline:none;border-color:var(--accent)}",
-      ".oaw-eng-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:7px;margin-top:4px}",
-      ".oaw-eng-check{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:8px;background:var(--sheet,var(--surface));border:1px solid var(--line);cursor:pointer;font-size:12px;color:var(--ink)}",
-      ".oaw-eng-check input{margin-top:2px;accent-color:var(--accent);flex:none}",
-      ".oaw-eng-check small{display:block;font-family:var(--mono,'JetBrains Mono',monospace);font-size:10.5px;color:var(--muted);margin-top:2px}",
-      ".oaw-eng-list{display:flex;flex-direction:column;gap:8px}",
-      ".oaw-eng-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 13px;border-radius:9px;background:var(--paper,var(--bg));border:1px solid var(--line)}",
-      ".oaw-eng-row-main{flex:1 1 220px;min-width:0}",
-      ".oaw-eng-name{font-size:13.5px;font-weight:650;color:var(--ink);display:flex;align-items:center;gap:7px;flex-wrap:wrap;overflow-wrap:anywhere}",
-      ".oaw-eng-name a{color:var(--ink);text-decoration:none}",
-      ".oaw-eng-name a:hover{color:var(--accent);text-decoration:underline}",
-      ".oaw-eng-name a.oaw-eng-pill{color:var(--accent);text-decoration:none}",
-      ".oaw-eng-name a.oaw-eng-pill-ok{color:var(--ok,var(--accent))}",
-      ".oaw-eng-name a.oaw-eng-pill:hover{filter:brightness(1.12);text-decoration:none}",
-      ".oaw-eng-meta{font-family:var(--mono,'JetBrains Mono',monospace);font-size:11.5px;color:var(--muted);margin-top:3px;word-break:break-word}",
-      ".oaw-eng-desc{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45;overflow-wrap:anywhere}",
-      ".oaw-eng-pills{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}",
-      ".oaw-eng-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-family:var(--mono,'JetBrains Mono',monospace);font-size:10.5px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line)}",
+      ".oaw-eng-btn-sm{padding:4px 8px;font-size:11.5px;border-radius:7px}",
+      ".oaw-eng-subhead{font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 6px;display:flex;align-items:center;justify-content:space-between;gap:8px}",
+      ".oaw-eng-table{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:var(--sheet,var(--surface));overflow:hidden}",
+      ".oaw-eng-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 11px;min-height:42px;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;transition:background .1s;text-align:left;width:100%;border-left:0;border-right:0;border-top:0}",
+      ".oaw-eng-item:last-child{border-bottom:0}",
+      ".oaw-eng-item:hover{background:var(--hover)}",
+      ".oaw-eng-item-l{display:flex;align-items:center;gap:8px;min-width:0;flex:1;overflow:hidden}",
+      ".oaw-eng-dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--muted)}",
+      ".oaw-eng-dot.ok{background:var(--ok,var(--accent))}",
+      ".oaw-eng-dot.bad{background:var(--danger,var(--err))}",
+      ".oaw-eng-item-txt{display:flex;flex-direction:column;min-width:0;flex:1;overflow:hidden}",
+      ".oaw-eng-item-name{font-size:12.5px;font-weight:620;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".oaw-eng-item-sub{font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".oaw-eng-item-r{display:flex;align-items:center;gap:6px;flex:none}",
+      ".oaw-eng-pill{display:inline-flex;align-items:center;gap:4px;padding:1.5px 6.5px;border-radius:999px;font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:10.5px;background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-line,var(--line));white-space:nowrap}",
       ".oaw-eng-pill-ok{background:var(--ok-soft,var(--accent-soft));color:var(--ok,var(--accent));border-color:var(--ok,var(--accent))}",
       ".oaw-eng-pill-warn{background:var(--gold-soft,var(--accent-soft));color:var(--gold,var(--warn,var(--accent)));border-color:var(--gold,var(--warn,var(--accent)))}",
       ".oaw-eng-pill-muted{background:var(--surface-2,var(--side));color:var(--muted);border-color:var(--line)}",
       ".oaw-eng-pill-bad{background:var(--danger-soft,var(--accent-soft));color:var(--danger,var(--err));border-color:var(--danger,var(--err))}",
-      ".oaw-eng-filterbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}",
-      ".oaw-eng-repo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:8px;max-height:260px;overflow:auto;margin-top:8px}",
-      ".oaw-eng-repo-card{text-align:left;padding:10px 11px;border-radius:10px;cursor:pointer;border:1.5px solid var(--line);background:var(--paper,var(--bg));display:flex;flex-direction:column;gap:4px;min-width:0}",
-      ".oaw-eng-repo-card:hover,.oaw-eng-repo-card.is-sel{border-color:var(--accent);background:var(--accent-soft,var(--surface-2))}",
-      ".oaw-eng-code{margin:8px 0 0;padding:11px 12px;background:var(--code-bg,var(--paper));border:1px solid var(--line);border-radius:8px;font-family:var(--mono,'JetBrains Mono',monospace);font-size:11.5px;color:var(--ink);overflow-x:auto;white-space:pre-wrap;word-break:break-word;max-width:100%}",
-      ".oaw-eng-notice{margin-bottom:12px;padding:10px 12px;border-radius:9px;font-size:12.5px;background:var(--accent-soft);border:1px solid var(--accent);color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}",
-      ".oaw-eng-notice.is-err{background:var(--danger-soft,var(--accent-soft));border-color:var(--danger,var(--err));color:var(--ink)}",
-      ".oaw-eng-empty{padding:18px 14px;text-align:center;border:1px dashed var(--line);border-radius:9px;color:var(--muted);font-size:12.5px}",
-      ".oaw-eng-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}",
-      "@media(max-width:860px){.oaw-eng-split{grid-template-columns:minmax(0,1fr)}}",
-      "@media(max-width:640px){.oaw-eng{padding:12px 12px 28px}.oaw-eng-hero,.oaw-eng-panel{padding:13px}.oaw-eng-tab{padding:6px 9px;font-size:12px}.oaw-eng-row-main{flex-basis:100%}}",
+      ".oaw-eng-notice{margin-bottom:10px;padding:8px 11px;border-radius:9px;font-size:12px;background:var(--accent-soft);border:1px solid var(--accent);color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}",
+      ".oaw-eng-notice.is-err{background:var(--danger-soft,var(--accent-soft));border-color:var(--danger,var(--err))}",
+      ".oaw-eng-empty{padding:22px 14px;text-align:center;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:12.5px;display:flex;flex-direction:column;align-items:center;gap:8px}",
+      ".oaw-eng-code{margin:6px 0 0;padding:10px 12px;background:var(--code-bg,var(--paper));border:1px solid var(--line);border-radius:8px;font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:11.5px;color:var(--ink);overflow-x:auto;white-space:pre-wrap;word-break:break-word;max-width:100%;max-height:260px;overflow-y:auto}",
+      /* Pop-out Modal Overlay for Setup Wizard + Item Inspectors */
+      ".oaw-eng-scrim{position:fixed;inset:0;z-index:260;background:color-mix(in srgb,var(--bg) 74%,transparent);backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:18px}",
+      ".oaw-eng-modal{width:min(600px,100%);max-height:min(86dvh,760px);display:flex;flex-direction:column;border-radius:14px;background:var(--sheet,var(--surface));border:1px solid var(--line-strong,var(--line));box-shadow:var(--glass-shadow,var(--shadow));color:var(--ink);overflow:hidden}",
+      ".oaw-eng-modal.is-wide{width:min(860px,100%)}",
+      ".oaw-eng-mhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--paper,var(--bg));flex:none}",
+      ".oaw-eng-mtitle{display:flex;align-items:center;gap:8px;min-width:0;flex:1;flex-wrap:wrap}",
+      ".oaw-eng-mtitle h3{margin:0;font-size:14.5px;font-weight:700;color:var(--ink);letter-spacing:-0.01em}",
+      ".oaw-eng-mbody{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}",
+      ".oaw-eng-mfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-top:1px solid var(--line);background:var(--paper,var(--bg));flex:none;flex-wrap:wrap}",
+      ".oaw-eng-wiz-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}",
+      "@media(max-width:560px){.oaw-eng-wiz-grid{grid-template-columns:minmax(0,1fr)}}",
+      ".oaw-eng-wiz-card{appearance:none;text-align:left;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:var(--paper,var(--bg));color:var(--ink);cursor:pointer;display:flex;flex-direction:column;gap:5px;transition:border-color .12s,background .12s,transform .1s}",
+      ".oaw-eng-wiz-card:hover{border-color:var(--accent);background:var(--accent-soft);transform:translateY(-1px)}",
+      ".oaw-eng-wiz-card-t{font-size:13px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:7px}",
+      ".oaw-eng-wiz-card-d{font-size:11.5px;color:var(--muted);line-height:1.4}",
+      ".oaw-eng-kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:11px 12px;border-radius:10px;background:var(--paper,var(--bg));border:1px solid var(--line)}",
+      "@media(max-width:520px){.oaw-eng-kv{grid-template-columns:minmax(0,1fr)}}",
+      ".oaw-eng-kv-k{font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block}",
+      ".oaw-eng-kv-v{font-size:12.5px;font-weight:600;color:var(--ink);word-break:break-word;display:block;margin-top:2px}",
+      ".oaw-eng-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}",
+      "@media(max-width:540px){.oaw-eng-form{grid-template-columns:minmax(0,1fr)}}",
+      ".oaw-eng-span2{grid-column:1 / -1}",
+      ".oaw-eng-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--muted)}",
+      ".oaw-eng-input,.oaw-eng-select{width:100%;max-width:100%;background:var(--paper,var(--bg));color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px;outline:none}",
+      ".oaw-eng-input:focus,.oaw-eng-select:focus{border-color:var(--accent)}",
+      ".oaw-eng-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(210px,100%),1fr));gap:6px;margin-top:2px}",
+      ".oaw-eng-check{display:flex;align-items:flex-start;gap:7px;padding:7px 9px;border-radius:8px;background:var(--paper,var(--bg));border:1px solid var(--line);cursor:pointer;font-size:12px;color:var(--ink)}",
+      ".oaw-eng-check input{margin-top:2px;accent-color:var(--accent);flex:none}",
+      ".oaw-eng-check small{display:block;font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:10px;color:var(--muted);margin-top:1px}",
+      ".oaw-eng-repo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:7px;max-height:240px;overflow-y:auto}",
+      ".oaw-eng-repo-card{text-align:left;padding:9px 10px;border-radius:9px;cursor:pointer;border:1px solid var(--line);background:var(--paper,var(--bg));display:flex;flex-direction:column;gap:3px}",
+      ".oaw-eng-repo-card:hover,.oaw-eng-repo-card.is-sel{border-color:var(--accent);background:var(--accent-soft)}",
+      ".oaw-eng-steps{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}",
+      ".oaw-eng-det{border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:var(--paper,var(--bg))}",
+      ".oaw-eng-det summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)}",
+      ".oaw-eng-warn{padding:9px 11px;border-radius:9px;font-size:12px;line-height:1.45;background:var(--gold-soft,var(--accent-soft));border:1px solid var(--gold,var(--warn,var(--accent)));color:var(--ink)}",
+      ".oaw-eng-cmdrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}",
+      ".oaw-eng-cmdlbl{font-family:var(--mono,'JetBrains Mono',ui-monospace,monospace);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}",
     ].join("\n");
     document.head.appendChild(el("style", { id: STYLE_ID, text: css }));
   }
@@ -162,13 +171,40 @@
     }
   }
 
-  function mount(container, slug, opts) {
-    if (!container || !slug) return;
+  function mount(container, slugArg, optsArg) {
+    if (!container) return;
     ensureStyles();
-    var initialTab = (opts && opts.initialTab) || "repos";
+    var slug = "";
+    var opts = optsArg || {};
+    if (slugArg && typeof slugArg === "object") {
+      opts = slugArg;
+      slug = String(slugArg.slug || "openaw").trim().toLowerCase();
+    } else {
+      slug = String(slugArg || "openaw").trim().toLowerCase();
+    }
+    if (!slug) slug = "openaw";
+
+    var tabAlias = {
+      mesh: "devices",
+      devices: "devices",
+      planes: "meshes",
+      meshes: "meshes",
+      repos: "repos",
+      issues: "repos",
+      tunnels: "tunnels",
+      invites: "access",
+      access: "access",
+    };
+    var rawInit = String((opts && opts.initialTab) || "devices").toLowerCase();
     var onTasksChanged = opts && typeof opts.onTasksChanged === "function" ? opts.onTasksChanged : null;
+
     var state = {
-      tab: initialTab,
+      tab: tabAlias[rawInit] || "devices",
+      repoSub: rawInit === "issues" ? "issues" : "repos",
+      accessSub: "members",
+      deviceFilter: "",
+      deviceOnlineOnly: false,
+      meshFilter: "",
       loading: true,
       dev: null,
       devIssues: [],
@@ -181,36 +217,52 @@
       beamMachines: [],
       meshGrants: [],
       sharedWithMeGrants: [],
-      liveSession: null, // { device, mode: "desktop" | "pty" }
-      editingRemoteUrlDeviceId: "",
       fleetNodes: [],
       wsMembers: [],
       wsInvites: [],
       wsProfiles: [],
       wsSwarmNodes: [],
-      prefillGrantee: "",
       meshPlanes: [],
       nextSuggestedCidr: "100.65.0.0/16",
       meshTrusts: [],
       notice: "",
       noticeErr: false,
       noticeAction: null,
-      openDrawer: "",
-      lastInviteUrl: "",
-      lastPairInfo: null,
+      // Pop-out Modal State: null | { kind: "wizard" | "device" | "beam" | "fleet" | "plane" | "trust" | "grant" | "cli" | "live", ... }
+      modal: null,
       lastShareByGrant: {},
-      aclPreview: null,
-      trustBundlePreview: null,
-      lastProvisionResult: null,
     };
 
     var activeLiveBridgeHandle = null;
+    var modalHost = null;
+
     function destroyLiveBridge() {
       if (activeLiveBridgeHandle && typeof activeLiveBridgeHandle.destroy === "function") {
         activeLiveBridgeHandle.destroy();
       }
       activeLiveBridgeHandle = null;
     }
+
+    function removeModalHost() {
+      destroyLiveBridge();
+      if (modalHost && modalHost.parentNode) {
+        modalHost.parentNode.removeChild(modalHost);
+      }
+      modalHost = null;
+    }
+
+    function closeModal() {
+      state.modal = null;
+      removeModalHost();
+    }
+
+    function onEscKey(ev) {
+      if (ev.key === "Escape" && state.modal) {
+        ev.stopPropagation();
+        closeModal();
+      }
+    }
+    document.addEventListener("keydown", onEscKey);
 
     function setNotice(text, isErr, actionObj) {
       state.notice = text || "";
@@ -236,6 +288,17 @@
         });
       }
       return list;
+    }
+
+    function getCaps() {
+      return (state.meshCfg && state.meshCfg.capabilities) || [
+        { id: "awbeam", label: "awbeam Sovereign Remote Desktop", ports: ["47984-48010", "5900", "9449"], default_on: true },
+        { id: "awtunnel", label: "awtunnel & AitherTunnel", ports: ["22", "8199", "9443"], default_on: true },
+        { id: "local_llm", label: "Local GPU / LLM Inference", ports: ["8199", "8126", "8124"], default_on: true },
+        { id: "ssh", label: "SSH & Remote IDE", ports: ["22"], default_on: true },
+        { id: "console", label: "Device Console & Telemetry", ports: ["9443", "9446"], default_on: false },
+        { id: "strata_raid", label: "Private Mesh File Sync & RAID", ports: ["8138"], default_on: false },
+      ];
     }
 
     async function loadIssues(overrides) {
@@ -306,623 +369,1051 @@
       render();
     }
 
-    function renderMeshTab() {
-      var frag = el("div");
-      var caps = (state.meshCfg && state.meshCfg.capabilities) || [
-        { id: "awbeam", label: "awbeam Sovereign Remote Desktop", ports: ["47984-48010", "5900", "9449"], default_on: true },
-        { id: "awtunnel", label: "awtunnel & AitherTunnel", ports: ["22", "8199", "9443"], default_on: true },
-        { id: "local_llm", label: "Local GPU / LLM Inference", ports: ["8199", "8126", "8124"], default_on: true },
-        { id: "ssh", label: "SSH & Remote IDE", ports: ["22"], default_on: true },
-        { id: "console", label: "Device Console & Telemetry", ports: ["9443", "9446"], default_on: false },
-        { id: "strata_raid", label: "Private Mesh File Sync & RAID", ports: ["8138"], default_on: false },
-      ];
-      var signedIn = Boolean(state.meshCfg && state.meshCfg.authenticated);
+    function openWizard(flow, extra) {
+      var wiz = Object.assign({
+        kind: "wizard",
+        step: flow ? 2 : 1,
+        flow: flow || "", // pair_beam | enroll_device | provision_mesh | add_plane | new_trust | new_grant | add_member | mint_invite | import_repo | create_repo | new_tunnel
+        result: null,
+        err: "",
+        busy: false,
+        // Shared form fields
+        slug: "",
+        name: "",
+        preset: "workstation",
+        cidr: "auto",
+        dns: "",
+        url: "",
+        user: "",
+        ports: "22, 5900, 8199, 9443, 9449, 47984-48010",
+        exp: "",
+        prefillGrantee: "",
+      }, extra || {});
+      state.modal = wiz;
+      renderModal();
+    }
 
-      // KPI Strip
-      var activeGrantsCount = state.meshGrants.filter(function (g) { return g.status === "active"; }).length;
-      var activeTrustsCount = state.meshTrusts.filter(function (t) { return !t.killswitch_active && t.status === "active"; }).length;
-      frag.appendChild(el("div", { className: "oaw-eng-kpis" }, [
-        el("div", { className: "oaw-eng-kpi" }, [
-          el("span", { className: "oaw-eng-kpi-l", text: "Sovereign Planes" }),
-          el("span", { className: "oaw-eng-kpi-v", text: String(state.meshPlanes.length) }),
-        ]),
-        el("div", { className: "oaw-eng-kpi" }, [
-          el("span", { className: "oaw-eng-kpi-l", text: "One-Way Trusts" }),
-          el("span", { className: "oaw-eng-kpi-v", text: activeTrustsCount + " / " + state.meshTrusts.length }),
-        ]),
-        el("div", { className: "oaw-eng-kpi" }, [
-          el("span", { className: "oaw-eng-kpi-l", text: "Mesh & awbeam Nodes" }),
-          el("span", { className: "oaw-eng-kpi-v", text: String(state.meshDevices.length + state.beamMachines.length) }),
-        ]),
-        el("div", { className: "oaw-eng-kpi" }, [
-          el("span", { className: "oaw-eng-kpi-l", text: "Active RBAC Grants" }),
-          el("span", { className: "oaw-eng-kpi-v", text: String(activeGrantsCount) }),
-        ]),
-      ]));
+    function openModal(spec) {
+      state.modal = spec;
+      renderModal();
+    }
 
-      if (!signedIn) {
-        frag.appendChild(el("div", { className: "oaw-eng-panel" }, [
-          el("div", { className: "oaw-eng-phead" }, [
-            el("h4", { text: "Sign in to manage Sovereign Meshes, One-Way Trusts, awbeam & awtunnel RBAC" }),
-            el("a", { className: "oaw-eng-btn oaw-eng-btn-pri", href: "/auth/aitherium/start?next=%2F%23p%3D" + encodeURIComponent(slug) + "%26c%3D__mesh__", text: "Sign in with Aionyn" }),
-          ]),
-          el("p", { className: "oaw-eng-sub", text: "Multi-plane sovereign control planes, stateful one-way trusts, customer kill-switches, awbeam pairing codes, and fail-closed Headscale ACL grants are strictly owner-scoped per Aionyn identity." }),
-        ]));
-        return frag;
+    /* =====================================================================
+     * POP-OUT MODAL RENDERER (Wizard + Device/Trust/Plane/Grant/Live Inspectors)
+     * ===================================================================== */
+    function renderModal() {
+      removeModalHost();
+      if (!state.modal || !container.isConnected) return;
+      var m = state.modal;
+
+      var scrim = el("div", {
+        className: "oaw-eng-scrim",
+        onClick: function (ev) {
+          if (ev.target === scrim) closeModal();
+        },
+      });
+      var box = el("div", {
+        className: "oaw-eng-modal" + (m.kind === "live" || m.kind === "trust" || m.kind === "grant" ? " is-wide" : ""),
+        role: "dialog",
+        "aria-modal": "true",
+      });
+
+      var closeBtn = el("button", {
+        type: "button",
+        className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm",
+        text: "✕",
+        title: "Close (Esc)",
+        onClick: closeModal,
+      });
+
+      if (m.kind === "wizard") {
+        buildWizardModal(box, m, closeBtn);
+      } else if (m.kind === "device") {
+        buildDeviceInspector(box, m, closeBtn);
+      } else if (m.kind === "beam") {
+        buildBeamInspector(box, m, closeBtn);
+      } else if (m.kind === "fleet") {
+        buildFleetInspector(box, m, closeBtn);
+      } else if (m.kind === "plane") {
+        buildPlaneInspector(box, m, closeBtn);
+      } else if (m.kind === "trust") {
+        buildTrustInspector(box, m, closeBtn);
+      } else if (m.kind === "grant") {
+        buildGrantInspector(box, m, closeBtn);
+      } else if (m.kind === "cli") {
+        buildCliInspector(box, closeBtn);
+      } else if (m.kind === "live") {
+        buildLiveSessionModal(box, m, closeBtn);
       }
 
-      // Panel 0: Sovereign Meshes & One-Way Trust (Repeatable Multi-Plane Federation)
-      var sovPanel = el("div", { className: "oaw-eng-panel" });
-      sovPanel.appendChild(el("div", { className: "oaw-eng-phead" }, [
-        el("h4", null, [
-          "Sovereign Meshes & One-Way Trust",
-          el("span", { className: "oaw-eng-pill", text: "Non-Overlapping CIDRs" }),
-          el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "Next CIDR: " + state.nextSuggestedCidr }),
+      scrim.appendChild(box);
+      document.body.appendChild(scrim);
+      modalHost = scrim;
+    }
+
+    function buildLiveSessionModal(box, m, closeBtn) {
+      var dev = m.device;
+      var isPty = m.mode === "pty";
+      box.appendChild(el("div", { className: "oaw-eng-mhead" }, [
+        el("div", { className: "oaw-eng-mtitle" }, [
+          el("h3", { text: (isPty ? "$_ Live Shell · " : "▶ Live Desktop · ") + (dev.display_name || dev.hostname) }),
+          dev.mesh_ip ? el("span", { className: "oaw-eng-pill", text: dev.mesh_ip }) : null,
         ]),
         el("div", { className: "oaw-eng-actions" }, [
           el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-sm",
+            text: isPty ? "▶ Switch to Desktop" : "$_ Switch to Shell",
+            onClick: function () { m.mode = isPty ? "desktop" : "pty"; renderModal(); },
+          }),
+          closeBtn,
+        ]),
+      ]));
+      var stage = el("div", { className: "oaw-eng-mbody" });
+      box.appendChild(stage);
+      if (window.OpenAWRemoteBridge) {
+        activeLiveBridgeHandle = isPty
+          ? window.OpenAWRemoteBridge.mountLiveTerminal(stage, dev, {
+              onClose: closeModal,
+              onOpenDesktop: function (d) { m.device = d; m.mode = "desktop"; renderModal(); },
+            })
+          : window.OpenAWRemoteBridge.mountDesktopViewer(stage, dev, {
+              onClose: closeModal,
+              onOpenShell: function (d) { m.device = d; m.mode = "pty"; renderModal(); },
+            });
+      } else {
+        stage.appendChild(el("div", { className: "oaw-eng-empty", text: "OpenAWRemoteBridge viewer is still loading…" }));
+      }
+    }
+
+    function buildDeviceInspector(box, m, closeBtn) {
+      var d = state.meshDevices.find(function (x) { return x.id === m.id; }) ||
+              state.sharedDevices.find(function (x) { return x.id === m.id; }) || m.device;
+      if (!d) { closeModal(); return; }
+      var isShared = Boolean(m.shared);
+      var urlInput = el("input", {
+        className: "oaw-eng-input",
+        value: d.remote_url || "",
+        placeholder: "https://" + d.hostname + ".a30.link",
+      });
+      box.appendChild(el("div", { className: "oaw-eng-mhead" }, [
+        el("div", { className: "oaw-eng-mtitle" }, [
+          el("h3", { text: d.display_name || d.hostname }),
+          el("span", { className: "oaw-eng-pill " + (d.status === "online" ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: d.status || "online" }),
+          isShared ? el("span", { className: "oaw-eng-pill", text: "Shared · " + (d.access_role || "user") }) : null,
+        ]),
+        closeBtn,
+      ]));
+
+      var body = el("div", { className: "oaw-eng-mbody" }, [
+        el("div", { className: "oaw-eng-kv" }, [
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Hostname" }), el("span", { className: "oaw-eng-kv-v", text: d.hostname || "—" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "AitherMesh IP" }), el("span", { className: "oaw-eng-kv-v", text: d.mesh_ip || "pending" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Class / Node" }), el("span", { className: "oaw-eng-kv-v", text: (d.device_class || "device") + (d.headscale_node_id ? " · node #" + d.headscale_node_id : "") })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Hardware / Origin" }), el("span", { className: "oaw-eng-kv-v", text: d.hardware_summary || (d.granted_by ? "Granted by @" + d.granted_by : "AitherMesh live node") })]),
+        ]),
+        el("div", { className: "oaw-eng-actions" }, [
+          d.remote_url ? el("button", {
             type: "button",
             className: "oaw-eng-btn oaw-eng-btn-pri",
-            text: state.openDrawer === "provision_customer" ? "Close Template" : "⚡ Provision Customer Sovereign Mesh",
-            onClick: function () { state.openDrawer = state.openDrawer === "provision_customer" ? "" : "provision_customer"; render(); },
-          }),
-          el("button", {
+            text: "▶ Launch Live Desktop",
+            onClick: function () { openModal({ kind: "live", device: d, mode: "desktop" }); },
+          }) : null,
+          d.remote_url ? el("button", {
             type: "button",
             className: "oaw-eng-btn",
-            text: state.openDrawer === "add_plane" ? "Close" : "+ Add Sovereign Mesh Plane",
-            onClick: function () { state.openDrawer = state.openDrawer === "add_plane" ? "" : "add_plane"; render(); },
-          }),
-          el("button", {
+            text: "$_ Open Live Shell",
+            onClick: function () { openModal({ kind: "live", device: d, mode: "pty" }); },
+          }) : null,
+          d.mesh_ip ? el("button", {
             type: "button",
             className: "oaw-eng-btn",
-            text: state.openDrawer === "new_trust" ? "Close" : "+ Create One-Way Trust",
-            onClick: function () { state.openDrawer = state.openDrawer === "new_trust" ? "" : "new_trust"; render(); },
-          }),
+            text: "Copy awtunnel CLI",
+            onClick: function () {
+              var cmd = "awtunnel mesh connect " + d.mesh_ip + ":8199 --local-port 8199";
+              copyText(cmd);
+              setNotice("Copied: " + cmd, false);
+            },
+          }) : null,
+          d.mesh_ip ? el("button", {
+            type: "button",
+            className: "oaw-eng-btn",
+            text: "Copy awbeam CLI",
+            onClick: function () {
+              var cmd = "awnix-remote connect " + d.mesh_ip;
+              copyText(cmd);
+              setNotice("Copied: " + cmd, false);
+            },
+          }) : null,
         ]),
-      ]));
-
-      // Drawer A: 2-Step Guided Customer Sovereign Mesh + One-Way Trust Wizard (Sensible Defaults)
-      if (state.openDrawer === "provision_customer") {
-        if (!state.meshWiz) {
-          state.meshWiz = {
-            step: 1,
-            slug: "",
-            name: "",
-            preset: "workstation",
-            cidr: "auto",
-            dns: "",
-            url: "",
-            user: "",
-            ports: "22, 5900, 8199, 9443, 9449, 47984-48010",
-            exp: "",
-          };
-        }
-        var mw = state.meshWiz;
-        var PRESETS = {
-          workstation: { label: "Engineering Workstation", desc: "awbeam desktop + SSH + local LLM (:8199) + CPU rescue (:9449)", ports: "22, 5900, 8199, 9443, 9449, 47984-48010" },
-          fleet: { label: "Full Sovereign Fleet + GPU", desc: "Workstation ports + AitherZeal (:8124/:8126) + Strata RAID (:8138)", ports: "22, 5900, 8124, 8126, 8138, 8199, 9443, 9449, 47984-48010" },
-          minimal: { label: "Minimal SSH & Break-Glass", desc: "Strictly SSH (:22) + CPU Rescue (:9449) only", ports: "22, 9449" },
-        };
-        var cleanWizSlug = String(mw.slug || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
-        var autoName = mw.name.trim() || (cleanWizSlug ? (cleanWizSlug.charAt(0).toUpperCase() + cleanWizSlug.slice(1) + " Sovereign Plane") : "Customer Sovereign Plane");
-        var autoCidr = (!mw.cidr || mw.cidr.trim().toLowerCase() === "auto") ? state.nextSuggestedCidr : mw.cidr.trim();
-        var autoDns = mw.dns.trim() || (cleanWizSlug ? (cleanWizSlug + ".mesh") : "<slug>.mesh");
-        var autoUrl = mw.url.trim() || (cleanWizSlug ? ("https://hs." + cleanWizSlug + ".mesh.aitherium.com") : "https://hs.<slug>.mesh.aitherium.com");
-
-        var wizStepBar = el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px" }, [
-          el("div", { style: "font-weight:700;font-size:13.5px;color:var(--ink)", text: "Sovereign Mesh + One-Way Trust Wizard" }),
-          el("div", { style: "display:flex;align-items:center;gap:8px;font-size:12px" }, [
-            el("span", { className: "oaw-eng-pill " + (mw.step === 1 ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: "1 · Customer & Preset" }),
-            el("span", { style: "color:var(--muted)", text: "—" }),
-            el("span", { className: "oaw-eng-pill " + (mw.step === 2 ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: "2 · Review & Provision" }),
-          ]),
-        ]);
-
-        var wizBody;
-        if (mw.step === 1) {
-          var slugIn = el("input", {
-            className: "oaw-eng-input",
-            value: mw.slug,
-            placeholder: "e.g. garg, acme, northstar",
-            onInput: function () { mw.slug = slugIn.value; },
-          });
-          var userIn = el("input", {
-            className: "oaw-eng-input",
-            value: mw.user,
-            placeholder: "Primary customer @login (optional, e.g. jmorse)",
-            onInput: function () { mw.user = userIn.value; },
-          });
-          var quickPicks = ["garg", "acme", "northstar"].map(function (q) {
-            return el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: q,
-              onClick: function () { mw.slug = q; render(); },
-            });
-          });
-          var presetCards = el("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:8px" }, Object.keys(PRESETS).map(function (pk) {
-            var pr = PRESETS[pk];
-            var on = mw.preset === pk;
-            return el("button", {
-              type: "button",
-              style: "text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer;border:1.5px solid " + (on ? "var(--accent)" : "var(--line)") + ";background:" + (on ? "var(--accent-soft,var(--surface-2))" : "var(--paper)"),
-              onClick: function () { mw.preset = pk; mw.ports = pr.ports; render(); },
-            }, [
-              el("div", { style: "font-weight:700;font-size:12.5px;color:var(--ink)", text: pr.label }),
-              el("div", { style: "font-size:11.5px;color:var(--muted);margin-top:3px", text: pr.desc }),
-            ]);
-          }));
-
-          var advName = el("input", { className: "oaw-eng-input", value: mw.name, placeholder: autoName, onInput: function () { mw.name = advName.value; } });
-          var advCidr = el("input", { className: "oaw-eng-input", value: mw.cidr, placeholder: "auto (" + state.nextSuggestedCidr + ")", onInput: function () { mw.cidr = advCidr.value; } });
-          var advDns = el("input", { className: "oaw-eng-input", value: mw.dns, placeholder: autoDns, onInput: function () { mw.dns = advDns.value; } });
-          var advUrl = el("input", { className: "oaw-eng-input", value: mw.url, placeholder: autoUrl, onInput: function () { mw.url = advUrl.value; } });
-          var advPorts = el("input", { className: "oaw-eng-input", value: mw.ports, onInput: function () { mw.ports = advPorts.value; } });
-          var advExp = el("input", { className: "oaw-eng-input", type: "number", min: "1", max: "8760", value: mw.exp, placeholder: "Persistent (blank)", onInput: function () { mw.exp = advExp.value; } });
-
-          wizBody = el("div", null, [
-            el("div", { className: "oaw-eng-form" }, [
-              el("label", { className: "oaw-eng-field" }, [
-                "Customer / Tenant Slug *",
-                slugIn,
-                el("div", { style: "display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap" }, [
-                  el("span", { style: "font-size:11px;color:var(--muted)", text: "Quick fill:" }),
-                ].concat(quickPicks)),
-              ]),
-              el("label", { className: "oaw-eng-field" }, ["Primary Customer @login (optional)", userIn]),
-            ]),
-            el("div", { style: "margin-top:10px" }, [
-              el("div", { style: "font-size:12px;font-weight:600;color:var(--muted)", text: "Access & Firewall Profile (fail-closed One-Way Trust)" }),
-              presetCards,
-            ]),
-            el("details", { style: "margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--paper)" }, [
-              el("summary", { style: "cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)", text: "Advanced CIDR, Split-DNS & Ports (auto-configured: " + autoCidr + " · " + autoDns + ")" }),
-              el("div", { className: "oaw-eng-form", style: "margin-top:10px" }, [
-                el("label", { className: "oaw-eng-field" }, ["Display Name", advName]),
-                el("label", { className: "oaw-eng-field" }, ["Sovereign CIDR", advCidr]),
-                el("label", { className: "oaw-eng-field" }, ["Split-Horizon DNS", advDns]),
-                el("label", { className: "oaw-eng-field" }, ["Control Plane URL", advUrl]),
-                el("label", { className: "oaw-eng-field" }, ["Allowed Forward Ports", advPorts]),
-                el("label", { className: "oaw-eng-field" }, ["Trust Expiry (hours)", advExp]),
-              ]),
-            ]),
-            el("div", { className: "oaw-eng-actions", style: "margin-top:12px;justify-content:flex-end" }, [
-              el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-pri",
-                text: "Next: Review Defaults →",
-                onClick: function () {
-                  if (!String(mw.slug || "").trim()) { setNotice("Enter a customer/tenant slug first (e.g. garg).", true); return; }
-                  mw.step = 2;
-                  render();
-                },
-              }),
-            ]),
-          ]);
-        } else {
-          wizBody = el("div", null, [
-            el("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;padding:12px;border-radius:10px;background:var(--paper);border:1px solid var(--line);font-size:12px" }, [
-              el("div", null, [el("div", { style: "color:var(--muted)", text: "Customer Plane" }), el("b", { style: "color:var(--ink)", text: autoName })]),
-              el("div", null, [el("div", { style: "color:var(--muted)", text: "Auto-Allocated CIDR" }), el("b", { style: "color:var(--ok)", text: autoCidr })]),
-              el("div", null, [el("div", { style: "color:var(--muted)", text: "Split-Horizon DNS" }), el("b", { style: "color:var(--ink)", text: autoDns })]),
-              el("div", null, [el("div", { style: "color:var(--muted)", text: "Trust Direction" }), el("b", { style: "color:var(--accent)", text: "One-Way (Operator → " + cleanWizSlug + ")" })]),
-              el("div", null, [el("div", { style: "color:var(--muted)", text: "Customer Kill-Switch" }), el("b", { style: "color:var(--ink)", text: "awnix-mesh-trust off" })]),
-              el("div", null, [el("div", { style: "color:var(--muted)", text: "Allowed Ports" }), el("b", { style: "color:var(--ink)", text: mw.ports })]),
-            ]),
-            el("div", { className: "oaw-eng-actions", style: "margin-top:12px;justify-content:space-between" }, [
-              el("button", { type: "button", className: "oaw-eng-btn", text: "← Back", onClick: function () { mw.step = 1; render(); } }),
-              el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-pri",
-                text: "⚡ Provision Sovereign Mesh + One-Way Trust",
-                onClick: async function () {
-                  var ports = String(mw.ports || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-                  var payload = {
-                    customer_slug: cleanWizSlug,
-                    customer_name: mw.name.trim() || undefined,
-                    customer_cidr: mw.cidr.trim() || "auto",
-                    customer_dns_domain: mw.dns.trim() || undefined,
-                    customer_server_url: mw.url.trim() || undefined,
-                    initial_user_login: mw.user.trim() || undefined,
-                    allowed_ports: ports,
-                  };
-                  if (mw.exp) payload.expires_in_hours = Number(mw.exp);
-                  try {
-                    var out = await apiJson("/api/mesh/provision-customer", {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify(payload),
-                    });
-                    state.openDrawer = "";
-                    state.meshWiz = null;
-                    state.lastProvisionResult = out;
-                    state.trustBundlePreview = { trust: out.trust, bundle: out.bundle };
-                    if (out.share_url) copyText(out.share_url);
-                    setNotice("Provisioned sovereign mesh " + out.customer_plane.name + " (" + out.customer_plane.cidr + ") + One-Way Trust & copied /mesh/join link.", false);
-                    load();
-                  } catch (e) { setNotice(e.message, true); }
-                },
-              }),
-            ]),
-          ]);
-        }
-
-        sovPanel.appendChild(el("div", { className: "oaw-eng-drawer" }, [wizStepBar, wizBody]));
-      }
-
-      // Drawer B: + Add Sovereign Mesh Plane
-      if (state.openDrawer === "add_plane") {
-        var plName = el("input", { className: "oaw-eng-input", placeholder: "e.g. Aitherium Operator Plane or Customer Sovereign Plane" });
-        var plUrl = el("input", { className: "oaw-eng-input", placeholder: "https://hs.customer.example" });
-        var plCidr = el("input", { className: "oaw-eng-input", value: state.nextSuggestedCidr, placeholder: "100.65.0.0/16 or auto" });
-        var plDns = el("input", { className: "oaw-eng-input", placeholder: "customer.mesh" });
-        var plRole = el("select", { className: "oaw-eng-select" }, [
-          el("option", { value: "sovereign", text: "Sovereign (Customer-Owned Control Plane)" }),
-          el("option", { value: "operator", text: "Operator (Platform Support Control Plane)" }),
-        ]);
-        sovPanel.appendChild(el("div", { className: "oaw-eng-drawer" }, [
-          el("div", { className: "oaw-eng-form" }, [
-            el("label", { className: "oaw-eng-field" }, ["Plane Name *", plName]),
-            el("label", { className: "oaw-eng-field" }, ["Role", plRole]),
-            el("label", { className: "oaw-eng-field" }, ["Control Plane URL (https://) *", plUrl]),
-            el("label", { className: "oaw-eng-field" }, ["Non-Overlapping CIDR *", plCidr]),
-            el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Split-Horizon DNS Domain *", plDns]),
-            el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-              el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-pri",
-                text: "Save Sovereign Mesh Plane",
-                onClick: async function () {
-                  try {
-                    var out = await apiJson("/api/mesh/planes", {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({
-                        name: plName.value,
-                        server_url: plUrl.value,
-                        cidr: plCidr.value || "auto",
-                        dns_domain: plDns.value,
-                        role: plRole.value,
-                      }),
-                    });
-                    state.openDrawer = "";
-                    setNotice("Saved control plane " + out.plane.name + " (" + out.plane.cidr + ").", false);
-                    load();
-                  } catch (e) { setNotice(e.message, true); }
-                },
-              }),
-              el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-ghost",
-                text: "Fill Operator Hub (100.64.0.0/16)",
-                onClick: function () {
-                  plName.value = "Aitherium Operator Plane";
-                  plUrl.value = "https://hs.aitherium.com";
-                  plCidr.value = "100.64.0.0/16";
-                  plDns.value = "aither.mesh";
-                  plRole.value = "operator";
-                },
-              }),
-            ]),
-          ]),
-        ]));
-      }
-
-      // Drawer C: + Create One-Way Trust
-      if (state.openDrawer === "new_trust") {
-        var trSrc = el("select", { className: "oaw-eng-select" }, state.meshPlanes.map(function (pl) {
-          return el("option", { value: pl.id, text: pl.name + " (" + pl.cidr + " · " + pl.role + ")" });
-        }));
-        var trDst = el("select", { className: "oaw-eng-select" }, state.meshPlanes.map(function (pl) {
-          return el("option", { value: pl.id, text: pl.name + " (" + pl.cidr + " · " + pl.role + ")" });
-        }));
-        if (state.meshPlanes.length >= 2) trDst.value = state.meshPlanes[1].id;
-        var trLabel = el("input", { className: "oaw-eng-input", placeholder: "Operator Support -> Customer Sovereign (One-Way)" });
-        var trPorts = el("input", { className: "oaw-eng-input", value: "22, 5900, 8199, 9443, 9449, 47984-48010" });
-        var trExp = el("input", { className: "oaw-eng-input", type: "number", min: "1", max: "8760", placeholder: "Optional TTL in hours" });
-        sovPanel.appendChild(el("div", { className: "oaw-eng-drawer" }, [
-          state.meshPlanes.length < 2
-            ? el("div", { className: "oaw-eng-empty", text: "Register at least two non-overlapping control planes above (e.g. an Operator plane and a Sovereign customer plane) first." })
-            : el("div", { className: "oaw-eng-form" }, [
-                el("label", { className: "oaw-eng-field" }, ["Source Plane (Initiates Forward Connections)", trSrc]),
-                el("label", { className: "oaw-eng-field" }, ["Target Sovereign Plane (Reverse NEW Dropped)", trDst]),
-                el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Trust Label", trLabel]),
-                el("label", { className: "oaw-eng-field" }, ["Allowed Forward Ports", trPorts]),
-                el("label", { className: "oaw-eng-field" }, ["Expiry (hours, optional)", trExp]),
-                el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-                  el("button", {
-                    type: "button",
-                    className: "oaw-eng-btn oaw-eng-btn-pri",
-                    text: "Create One-Way Trust & Compile nftables",
-                    onClick: async function () {
-                      var ports = trPorts.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-                      var payload = {
-                        source_plane_id: trSrc.value,
-                        target_plane_id: trDst.value,
-                        label: trLabel.value || undefined,
-                        allowed_ports: ports,
-                      };
-                      if (trExp.value) payload.expires_in_hours = Number(trExp.value);
-                      try {
-                        var out = await apiJson("/api/mesh/trusts", {
-                          method: "POST",
-                          headers: { "content-type": "application/json" },
-                          body: JSON.stringify(payload),
-                        });
-                        state.openDrawer = "";
-                        state.trustBundlePreview = { trust: out.trust, bundle: out.bundle };
-                        setNotice("Created fail-closed One-Way Trust — nftables, Split-DNS & kill-switch compiled below.", false);
-                        load();
-                      } catch (e) { setNotice(e.message, true); }
-                    },
-                  }),
-                ]),
-              ]),
-        ]));
-      }
-
-      if (state.lastProvisionResult) {
-        var pr = state.lastProvisionResult;
-        sovPanel.appendChild(el("div", { className: "oaw-eng-drawer" }, [
-          el("div", { className: "oaw-eng-phead" }, [
-            el("h4", null, [
-              "Provisioned Customer Sovereign Mesh",
-              el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: pr.customer_plane.cidr }),
-              el("span", { className: "oaw-eng-pill", text: "*." + pr.customer_plane.dns_domain }),
-            ]),
-            el("div", { className: "oaw-eng-actions" }, [
-              pr.share_url ? el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy /mesh/join Link", onClick: function () { copyText(pr.share_url); setNotice("Copied " + pr.share_url, false); } }) : null,
-              el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "Dismiss", onClick: function () { state.lastProvisionResult = null; render(); } }),
-            ]),
-          ]),
-          el("pre", {
-            className: "oaw-eng-code",
-            text: [
-              "Plane: " + pr.operator_plane.name + " (" + pr.operator_plane.cidr + ") -> " + pr.customer_plane.name + " (" + pr.customer_plane.cidr + ") [ONE-WAY]",
-              "Split-DNS: *." + pr.customer_plane.dns_domain + " -> " + (pr.bundle && pr.bundle.split_dns && pr.bundle.split_dns.bridge_dns_ip),
-              "Kill-Switch: awnix-mesh-trust off",
-              "Join Link: " + (pr.share_url || ""),
-            ].join("\n"),
-          }),
-        ]));
-      }
-
-      // Registered Control Planes List
-      sovPanel.appendChild(el("span", { className: "oaw-eng-subhead", text: "Registered Control Planes (" + state.meshPlanes.length + ")" }));
-      var planeList = el("div", { className: "oaw-eng-list" });
-      if (!state.meshPlanes.length) {
-        planeList.appendChild(el("div", { className: "oaw-eng-empty", text: "No control planes registered yet. Click 'Provision Customer Sovereign Mesh' for 1-click setup or '+ Add Sovereign Mesh Plane'." }));
-      }
-      state.meshPlanes.forEach(function (pl) {
-        planeList.appendChild(el("div", { className: "oaw-eng-row" }, [
-          el("div", { className: "oaw-eng-row-main" }, [
-            el("div", { className: "oaw-eng-name" }, [
-              pl.name,
-              el("span", { className: "oaw-eng-pill " + (pl.role === "operator" ? "oaw-eng-pill-ok" : ""), text: pl.role }),
-              el("span", { className: "oaw-eng-pill", text: pl.cidr }),
-              el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: "*." + pl.dns_domain }),
-            ]),
-            el("div", { className: "oaw-eng-meta", text: pl.server_url + " · status: " + pl.status }),
-          ]),
-          el("div", { className: "oaw-eng-actions" }, [
+        !isShared ? el("div", { className: "oaw-eng-det" }, [
+          el("div", { style: "font-size:11.5px;font-weight:600;color:var(--muted);margin-bottom:6px", text: "In-Browser Remote Bridge URL (https://*.a30.link or https://*.aitherium.com)" }),
+          el("div", { style: "display:flex;gap:8px;align-items:center" }, [
+            urlInput,
             el("button", {
               type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm",
-              text: "Archive",
+              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+              text: "Save URL",
               onClick: async function () {
                 try {
-                  await apiJson("/api/mesh/planes/" + encodeURIComponent(pl.id), { method: "DELETE" });
-                  setNotice("Archived control plane " + pl.name + " (linked trusts kill-switched).", false);
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }),
-          ]),
-        ]));
-      });
-      sovPanel.appendChild(planeList);
-
-      // One-Way Trusts List + Live Kill-Switch
-      sovPanel.appendChild(el("span", { className: "oaw-eng-subhead", text: "One-Way Sovereign Trusts (" + state.meshTrusts.length + ")" }));
-      var trustList = el("div", { className: "oaw-eng-list" });
-      if (!state.meshTrusts.length) {
-        trustList.appendChild(el("div", { className: "oaw-eng-empty", text: "No one-way trusts configured yet. Click '+ Create One-Way Trust' or 'Provision Customer Sovereign Mesh' to link two non-overlapping planes." }));
-      }
-      state.meshTrusts.forEach(function (tr) {
-        var srcTxt = tr.source_plane ? (tr.source_plane.name + " " + tr.source_plane.cidr) : tr.source_plane_id;
-        var dstTxt = tr.target_plane ? (tr.target_plane.name + " " + tr.target_plane.cidr) : tr.target_plane_id;
-        var killed = Boolean(tr.killswitch_active);
-        trustList.appendChild(el("div", { className: "oaw-eng-row" }, [
-          el("div", { className: "oaw-eng-row-main" }, [
-            el("div", { className: "oaw-eng-name" }, [
-              tr.label,
-              el("span", { className: "oaw-eng-pill " + (killed ? "oaw-eng-pill-bad" : "oaw-eng-pill-ok"), text: killed ? "KILL-SWITCH ENGAGED" : "ONE-WAY ACTIVE" }),
-            ]),
-            el("div", { className: "oaw-eng-meta", text: srcTxt + " → " + dstTxt + (tr.expires_at ? (" · expires " + tr.expires_at) : "") }),
-            el("div", { className: "oaw-eng-pills" }, [
-              el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: "ports: " + (tr.allowed_ports || []).join(", ") }),
-              el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: "reverse NEW: DROP" }),
-              el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: "CLI: awnix-mesh-trust off" }),
-            ]),
-          ]),
-          el("div", { className: "oaw-eng-actions" }, [
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "Inspect nftables + Split-DNS Bundle",
-              onClick: async function () {
-                try {
-                  var out = await apiJson("/api/mesh/trusts/" + encodeURIComponent(tr.id) + "/bundle");
-                  state.trustBundlePreview = { trust: out.trust, bundle: out.bundle };
-                  render();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }),
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm " + (killed ? "oaw-eng-btn-pri" : "oaw-eng-btn-danger"),
-              text: killed ? "Trust Kill-Switch: ENGAGED (Restore)" : "Trust Kill-Switch (Engage)",
-              onClick: async function () {
-                try {
-                  var out = await apiJson("/api/mesh/trusts/" + encodeURIComponent(tr.id) + "/killswitch", {
-                    method: "POST",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ active: !killed }),
+                  await apiJson("/api/mesh/devices/" + encodeURIComponent(d.id), {
+                    method: "PATCH",
+                    body: JSON.stringify({ remote_url: urlInput.value.trim() }),
                   });
-                  if (state.trustBundlePreview && state.trustBundlePreview.trust && state.trustBundlePreview.trust.id === tr.id) {
-                    state.trustBundlePreview = { trust: out.trust, bundle: out.bundle };
-                  }
-                  setNotice(out.killswitch_active ? ("Trust Kill-Switch ENGAGED for " + tr.label + " — all cross-plane packets dropped.") : ("Trust Kill-Switch restored for " + tr.label + "."), false);
+                  d.remote_url = urlInput.value.trim();
+                  setNotice("Updated bridge URL for " + d.hostname, false);
                   load();
+                  renderModal();
                 } catch (e) { setNotice(e.message, true); }
               },
             }),
           ]),
-        ]));
-      });
-      sovPanel.appendChild(trustList);
+        ]) : null,
+      ]);
+      box.appendChild(body);
+      box.appendChild(el("div", { className: "oaw-eng-mfoot" }, [
+        !isShared ? el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-danger oaw-eng-btn-sm",
+          text: "Archive Device",
+          onClick: async function () {
+            try {
+              await apiJson("/api/mesh/devices/" + encodeURIComponent(d.id), { method: "DELETE" });
+              closeModal();
+              setNotice("Archived " + d.hostname, false);
+              load();
+            } catch (e) { setNotice(e.message, true); }
+          },
+        }) : el("span", { className: "oaw-eng-sub", text: "Shared via scoped RBAC grant" }),
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Done", onClick: closeModal }),
+      ]));
+    }
 
-      // Inline Inspector: Compiled nftables + Split-DNS + Customer Kill-Switch Bundle
-      if (state.trustBundlePreview && state.trustBundlePreview.bundle) {
-        var b = state.trustBundlePreview.bundle;
-        var ksLines = [
-          "# Customer 1-command emergency kill-switch (run on sovereign gateway):",
-          b.killswitch.command_off,
-          "",
-          "# Re-enable or inspect status:",
-          b.killswitch.command_on,
-          b.killswitch.command_status,
-        ].join("\n");
-        sovPanel.appendChild(el("div", { className: "oaw-eng-drawer", style: "margin-top:12px;margin-bottom:0" }, [
-          el("div", { className: "oaw-eng-phead" }, [
-            el("h4", null, [
-              "One-Way Trust Bundle: " + b.source_plane.cidr + " → " + b.target_plane.cidr,
-              el("span", { className: "oaw-eng-pill " + (b.killswitch_active ? "oaw-eng-pill-bad" : "oaw-eng-pill-ok"), text: b.killswitch_active ? "KILL-SWITCH ACTIVE" : "FAIL-CLOSED ONE-WAY" }),
-            ]),
-            el("div", { className: "oaw-eng-actions" }, [
-              el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy nftables", onClick: function () { copyText(b.nftables); setNotice("Copied stateful nftables rules.", false); } }),
-              el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy Split-DNS", onClick: function () { copyText(b.split_dns.snippet); setNotice("Copied Split-Horizon DNS snippet.", false); } }),
-              el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "Close", onClick: function () { state.trustBundlePreview = null; render(); } }),
-            ]),
-          ]),
-          el("div", { className: "oaw-eng-split" }, [
-            el("div", null, [
-              el("span", { className: "oaw-eng-kpi-l", text: "Stateful nftables Forward-Only Rules" }),
-              el("pre", { className: "oaw-eng-code", text: b.nftables }),
-            ]),
-            el("div", null, [
-              el("span", { className: "oaw-eng-kpi-l", text: "Split-Horizon DNS & Customer Kill-Switch" }),
-              el("pre", { className: "oaw-eng-code", text: b.split_dns.snippet + "\n\n" + ksLines }),
-            ]),
-          ]),
-        ]));
-      }
-      frag.appendChild(sovPanel);
-
-      // Active In-Browser Live Desktop / Live Shell Stage (100% contained inside Workspace)
-      if (state.liveSession && state.liveSession.device) {
-        var livePanel = el("div", { className: "oaw-eng-panel" });
-        var liveStageHost = el("div", null);
-        livePanel.appendChild(liveStageHost);
-        frag.appendChild(livePanel);
-        if (window.OpenAWRemoteBridge) {
-          if (state.liveSession.mode === "pty") {
-            activeLiveBridgeHandle = window.OpenAWRemoteBridge.mountLiveTerminal(liveStageHost, state.liveSession.device, {
-              onClose: function () { state.liveSession = null; render(); },
-              onOpenDesktop: function (dev) { state.liveSession = { device: dev, mode: "desktop" }; render(); },
-            });
-          } else {
-            activeLiveBridgeHandle = window.OpenAWRemoteBridge.mountDesktopViewer(liveStageHost, state.liveSession.device, {
-              onClose: function () { state.liveSession = null; render(); },
-              onOpenShell: function (dev) { state.liveSession = { device: dev, mode: "pty" }; render(); },
-            });
-          }
-        } else {
-          liveStageHost.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading OpenAWRemoteBridge viewer…" }));
-        }
-      }
-
-      // Panel 1: Enrolled Mesh Devices + awbeam Pairing
-      var devPanel = el("div", { className: "oaw-eng-panel" });
-      devPanel.appendChild(el("div", { className: "oaw-eng-phead" }, [
-        el("h4", null, [
-          "Devices & awbeam Machines",
-          el("span", { className: "oaw-eng-pill", text: "hs.aitherium.com" }),
+    function buildBeamInspector(box, m, closeBtn) {
+      var bm = m.machine;
+      var alreadyInMesh = bm.mesh_ip && state.meshDevices.some(function (d) { return d.mesh_ip === bm.mesh_ip; });
+      box.appendChild(el("div", { className: "oaw-eng-mhead" }, [
+        el("div", { className: "oaw-eng-mtitle" }, [
+          el("h3", { text: bm.machine_name }),
+          el("span", { className: "oaw-eng-pill", text: "awbeam · " + (bm.status || "paired") }),
+          bm.sunshine_nvenc ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "NVENC" }) : null,
         ]),
+        closeBtn,
+      ]));
+      box.appendChild(el("div", { className: "oaw-eng-mbody" }, [
+        el("div", { className: "oaw-eng-kv" }, [
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Mesh IP" }), el("span", { className: "oaw-eng-kv-v", text: bm.mesh_ip || "pending" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "OS" }), el("span", { className: "oaw-eng-kv-v", text: bm.os || "linux" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Pairing Code" }), el("span", { className: "oaw-eng-kv-v", text: bm.pairing_code || "—" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Rescue URL" }), el("span", { className: "oaw-eng-kv-v", text: bm.rescue_url || "—" })]),
+        ]),
+        bm.connect_cmd ? el("pre", { className: "oaw-eng-code", text: bm.connect_cmd }) : null,
+      ]));
+      box.appendChild(el("div", { className: "oaw-eng-mfoot" }, [
         el("div", { className: "oaw-eng-actions" }, [
-          (state.meshCfg && state.meshCfg.can_live_sync) ? el("button", {
+          bm.connect_cmd ? el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy Connect CLI", onClick: function () { copyText(bm.connect_cmd); setNotice("Copied awbeam command.", false); } }) : null,
+          !alreadyInMesh && bm.mesh_ip ? el("button", {
             type: "button",
-            className: "oaw-eng-btn",
-            text: "↻ Sync Live Headscale",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: "+ Import to Mesh RBAC",
             onClick: async function () {
               try {
-                var out = await apiJson("/api/mesh/headscale/sync", { method: "POST", body: "{}" });
-                setNotice("Synced " + out.count + " live AitherMesh nodes from hs.aitherium.com.", false);
+                await apiJson("/api/mesh/devices", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    hostname: bm.machine_name,
+                    display_name: bm.machine_name + " (awbeam)",
+                    mesh_ip: bm.mesh_ip,
+                    device_class: "desktop",
+                    hardware_summary: (bm.os || "linux") + (bm.sunshine_nvenc ? " · NVENC awbeam" : " · awbeam"),
+                  }),
+                });
+                closeModal();
+                setNotice("Imported " + bm.machine_name + " into Mesh RBAC.", false);
                 load();
               } catch (e) { setNotice(e.message, true); }
             },
           }) : null,
-          el("button", {
-            type: "button",
-            className: "oaw-eng-btn",
-            text: state.openDrawer === "pair_beam" ? "Close awbeam Pair" : "⚡ Pair awbeam Machine",
-            onClick: function () { state.openDrawer = state.openDrawer === "pair_beam" ? "" : "pair_beam"; render(); },
-          }),
-          el("button", {
-            type: "button",
-            className: "oaw-eng-btn oaw-eng-btn-pri",
-            text: state.openDrawer === "add_device" ? "Close" : "+ Enroll Mesh Device",
-            onClick: function () { state.openDrawer = state.openDrawer === "add_device" ? "" : "add_device"; render(); },
-          }),
+        ]),
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Done", onClick: closeModal }),
+      ]));
+    }
+
+    function buildFleetInspector(box, m, closeBtn) {
+      var fn = m.node;
+      box.appendChild(el("div", { className: "oaw-eng-mhead" }, [
+        el("div", { className: "oaw-eng-mtitle" }, [
+          el("h3", { text: fn.name || fn.hostname }),
+          el("span", { className: "oaw-eng-pill " + (m.attached ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: m.attached ? "attached · s/" + slug : (fn.status || "online") }),
+        ]),
+        closeBtn,
+      ]));
+      box.appendChild(el("div", { className: "oaw-eng-mbody" }, [
+        el("div", { className: "oaw-eng-kv" }, [
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Hostname" }), el("span", { className: "oaw-eng-kv-v", text: fn.hostname || "—" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Mesh IP" }), el("span", { className: "oaw-eng-kv-v", text: fn.mesh_ip || "—" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "GPU / Model" }), el("span", { className: "oaw-eng-kv-v", text: [fn.gpu, fn.default_model].filter(Boolean).join(" · ") || "—" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "OS" }), el("span", { className: "oaw-eng-kv-v", text: fn.os || "—" })]),
         ]),
       ]));
+      box.appendChild(el("div", { className: "oaw-eng-mfoot" }, [
+        !m.attached ? el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+          text: "+ Attach to s/" + slug,
+          onClick: async function () {
+            try {
+              await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/fleet/attach", {
+                method: "POST",
+                body: JSON.stringify({ node_ids: [fn.id] }),
+              });
+              closeModal();
+              setNotice("Attached " + (fn.name || fn.hostname) + " to s/" + slug + ".", false);
+              load();
+            } catch (e) { setNotice(e.message, true); }
+          },
+        }) : el("span", { className: "oaw-eng-sub", text: "Attached to workspace s/" + slug }),
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Done", onClick: closeModal }),
+      ]));
+    }
 
-      // Collapsible: Pair awbeam machine
-      if (state.openDrawer === "pair_beam") {
-        var bmName = el("input", { className: "oaw-eng-input", placeholder: "my-workstation" });
+    function buildPlaneInspector(box, m, closeBtn) {
+      var pl = state.meshPlanes.find(function (x) { return x.id === m.id; }) || m.plane;
+      if (!pl) { closeModal(); return; }
+      box.appendChild(el("div", { className: "oaw-eng-mhead" }, [
+        el("div", { className: "oaw-eng-mtitle" }, [
+          el("h3", { text: pl.name }),
+          el("span", { className: "oaw-eng-pill " + (pl.role === "operator" ? "oaw-eng-pill-ok" : ""), text: pl.role }),
+          el("span", { className: "oaw-eng-pill", text: pl.cidr }),
+        ]),
+        closeBtn,
+      ]));
+      box.appendChild(el("div", { className: "oaw-eng-mbody" }, [
+        el("div", { className: "oaw-eng-kv" }, [
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Control Plane URL" }), el("span", { className: "oaw-eng-kv-v", text: pl.server_url || "—" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Split-Horizon DNS" }), el("span", { className: "oaw-eng-kv-v", text: "*." + (pl.dns_domain || "mesh") })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Non-Overlapping CIDR" }), el("span", { className: "oaw-eng-kv-v", text: pl.cidr || "—" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Status" }), el("span", { className: "oaw-eng-kv-v", text: pl.status || "active" })]),
+        ]),
+      ]));
+      box.appendChild(el("div", { className: "oaw-eng-mfoot" }, [
+        el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-danger oaw-eng-btn-sm",
+          text: "Archive Plane",
+          onClick: async function () {
+            try {
+              await apiJson("/api/mesh/planes/" + encodeURIComponent(pl.id), { method: "DELETE" });
+              closeModal();
+              setNotice("Archived control plane " + pl.name + ".", false);
+              load();
+            } catch (e) { setNotice(e.message, true); }
+          },
+        }),
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Done", onClick: closeModal }),
+      ]));
+    }
+
+    function buildTrustInspector(box, m, closeBtn) {
+      var tr = state.meshTrusts.find(function (x) { return x.id === m.id; }) || m.trust;
+      if (!tr) { closeModal(); return; }
+      var killed = Boolean(tr.killswitch_active);
+      var isMutual = tr.direction === "mutual";
+      var myRole = tr.my_role === "peer" ? "peer" : "owner";
+      var peerHandle = myRole === "peer" ? (tr.owner_login || "owner") : (tr.peer_login || "");
+      var sub = m.sub || "overview";
+      var srcTxt = tr.source_plane ? (tr.source_plane.name + " (" + tr.source_plane.cidr + ")") : tr.source_plane_id;
+      var dstTxt = tr.target_plane ? (tr.target_plane.name + " (" + tr.target_plane.cidr + ")") : tr.target_plane_id;
+      var dirArrow = isMutual ? " ⇄ " : " → ";
+
+      async function runReconcile(applyLive) {
+        m.reconciling = true;
+        m.reconcileErr = "";
+        renderModal();
+        try {
+          var payload = applyLive
+            ? { dry_run: false, apply_live_policy: true }
+            : { dry_run: true };
+          var out = await apiJson("/api/mesh/trusts/" + encodeURIComponent(tr.id) + "/reconcile-policy", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          m.reconcile = out;
+          if (applyLive) {
+            if (out.applied) {
+              setNotice("Live Headscale ACL policy reconciled for " + tr.label + ".", false);
+              await load();
+            } else if (out.blocked_reason === "unpolicied_headscale_guard") {
+              setNotice("Blocked by safety guard: Headscale has no active policy yet.", true);
+            } else {
+              setNotice(out.warning || ("Policy not applied (" + (out.blocked_reason || "dry_run") + ")."), true);
+            }
+          }
+        } catch (e) {
+          m.reconcileErr = e.message || "Failed to reconcile policy.";
+          setNotice(m.reconcileErr, true);
+        }
+        m.reconciling = false;
+        renderModal();
+      }
+
+      function buildReconcileBlock() {
+        var r = m.reconcile;
+        var wrap = el("div", { style: "display:flex;flex-direction:column;gap:8px" });
+        wrap.appendChild(el("div", { className: "oaw-eng-actions" }, [
+          el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-sm",
+            disabled: Boolean(m.reconciling),
+            text: m.reconciling ? "Checking ACL Diff…" : "Preview ACL Diff",
+            onClick: function () { runReconcile(false); },
+          }),
+          el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            disabled: Boolean(m.reconciling),
+            text: "Apply Live Policy",
+            onClick: function () { runReconcile(true); },
+          }),
+        ]));
+        if (m.reconcileErr) {
+          wrap.appendChild(el("div", { className: "oaw-eng-notice is-err" }, [el("span", { text: m.reconcileErr })]));
+        }
+        if (r) {
+          var livePill = el("span", {
+            className: "oaw-eng-pill " + (r.live_policy_present ? "oaw-eng-pill-ok" : "oaw-eng-pill-warn"),
+            text: r.live_policy_present ? "Live Policy Present" : "Unpolicied Headscale",
+          });
+          var appliedPill = el("span", {
+            className: "oaw-eng-pill " + (r.applied ? "oaw-eng-pill-ok" : (r.blocked_reason ? "oaw-eng-pill-bad" : "oaw-eng-pill-muted")),
+            text: r.applied ? "APPLIED LIVE" : (r.blocked_reason ? ("BLOCKED: " + r.blocked_reason) : "DRY-RUN PREVIEW"),
+          });
+          var diff = r.diff_summary || {};
+          var rules = Array.isArray(r.managed_rules) ? r.managed_rules : [];
+          var rulesTxt = rules.length
+            ? rules.map(function (rule) {
+                var srcs = Array.isArray(rule.src) ? rule.src.join(", ") : String(rule.src || "");
+                var dsts = Array.isArray(rule.dst) ? rule.dst.join(", ") : String(rule.dst || "");
+                return (rule.action || "accept") + ": " + srcs + " -> " + dsts;
+              }).join("\n")
+            : "(no active managed tag-to-tag rules — trust may be kill-switched)";
+
+          var det = el("details", { className: "oaw-eng-det", open: true }, [
+            el("summary", { text: "Headscale Tag-to-Tag ACL Diff (" + rules.length + " managed rule" + (rules.length === 1 ? "" : "s") + ")" }),
+            el("div", { className: "oaw-eng-actions", style: "margin-top:8px" }, [
+              livePill,
+              appliedPill,
+              el("span", {
+                className: "oaw-eng-pill oaw-eng-pill-muted",
+                text: "+" + (diff.added_rules || 0) + " / -" + (diff.removed_rules || 0) + " rules · " + (diff.preserved_rule_count || 0) + " preserved",
+              }),
+            ]),
+            r.blocked_reason === "unpolicied_headscale_guard" ? el("div", {
+              className: "oaw-eng-warn",
+              style: "margin-top:8px",
+              text: "Safety Guard: Your Headscale server currently has no active ACL policy. Applying a partial tag-only policy would flip Headscale from default-allow to default-deny and lock out untagged nodes. Configure a baseline Headscale ACL first before applying live policy.",
+            }) : (r.warning ? el("div", { className: "oaw-eng-warn", style: "margin-top:8px", text: r.warning }) : null),
+            el("div", { className: "oaw-eng-cmdrow" }, [
+              el("span", { className: "oaw-eng-cmdlbl", text: "Proposed Tag-to-Tag Rules" }),
+              el("button", {
+                type: "button",
+                className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm",
+                text: "Copy Policy JSON",
+                onClick: function () {
+                  copyText(JSON.stringify(r.proposed_policy || r, null, 2));
+                  setNotice("Copied proposed Headscale ACL policy JSON.", false);
+                },
+              }),
+            ]),
+            el("pre", { className: "oaw-eng-code", text: rulesTxt }),
+          ]);
+          wrap.appendChild(det);
+        }
+        return wrap;
+      }
+
+      box.appendChild(el("div", { className: "oaw-eng-mhead" }, [
+        el("div", { className: "oaw-eng-mtitle" }, [
+          el("h3", { text: tr.label }),
+          el("span", { className: "oaw-eng-pill " + (myRole === "owner" ? "oaw-eng-pill-ok" : "oaw-eng-pill-warn"), text: myRole === "owner" ? "Owner" : "Peer" }),
+          el("span", { className: "oaw-eng-pill", text: isMutual ? "Mutual" : "One-Way" }),
+          el("span", { className: "oaw-eng-pill " + (killed ? "oaw-eng-pill-bad" : "oaw-eng-pill-ok"), text: killed ? "KILL-SWITCH ENGAGED" : "ACTIVE" }),
+        ]),
+        closeBtn,
+      ]));
+
+      var subBar = el("div", { className: "oaw-eng-seg", style: "margin-bottom:4px" }, [
+        { id: "overview", label: "Overview & Policy" },
+        { id: "nftables", label: "nftables Rules" },
+        { id: "dns", label: "Split-DNS & CLI" },
+      ].map(function (stTab) {
+        return el("button", {
+          type: "button",
+          className: "oaw-eng-tab" + (sub === stTab.id ? " is-on" : ""),
+          text: stTab.label,
+          onClick: async function () {
+            m.sub = stTab.id;
+            if ((stTab.id === "nftables" || stTab.id === "dns") && !m.bundle && !m.loadingBundle) {
+              m.loadingBundle = true;
+              renderModal();
+              try {
+                var out = await apiJson("/api/mesh/trusts/" + encodeURIComponent(tr.id) + "/bundle");
+                m.bundle = out.bundle;
+                m.trust = out.trust || tr;
+              } catch (e) { setNotice(e.message, true); }
+              m.loadingBundle = false;
+            }
+            renderModal();
+          },
+        });
+      }));
+
+      var body = el("div", { className: "oaw-eng-mbody" }, [subBar]);
+      if (sub === "overview") {
+        var scopesTxt = Array.isArray(tr.scopes) && tr.scopes.length ? tr.scopes.join(", ") : "custom ports";
+        var ksDetail = killed
+          ? ("ENGAGED" + (tr.killswitched_by ? " by @" + tr.killswitched_by : ""))
+          : "Disengaged (traffic allowed per ACL)";
+        body.appendChild(el("div", { className: "oaw-eng-kv" }, [
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Planes (" + (isMutual ? "Mutual" : "One-Way") + ")" }), el("span", { className: "oaw-eng-kv-v", text: srcTxt + dirArrow + dstTxt })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: myRole === "peer" ? "Invited By (Owner)" : "Peer" }), el("span", { className: "oaw-eng-kv-v", text: peerHandle ? "@" + peerHandle : "Local plane link" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Scopes & Allowed Ports" }), el("span", { className: "oaw-eng-kv-v", text: scopesTxt + " · " + ((tr.allowed_ports || []).join(", ") || "—") })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Kill-Switch / Live Policy" }), el("span", { className: "oaw-eng-kv-v", text: ksDetail + (tr.policy_applied_at ? " · applied " + tr.policy_applied_at : "") })]),
+        ]));
+        body.appendChild(buildReconcileBlock());
+      } else if (m.loadingBundle) {
+        body.appendChild(el("div", { className: "oaw-eng-empty", text: "Compiling stateful nftables & Split-DNS bundle…" }));
+      } else if (m.bundle) {
+        var b = m.bundle;
+        if (sub === "nftables") {
+          body.appendChild(el("div", { className: "oaw-eng-actions" }, [
+            el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy nftables", onClick: function () { copyText(b.nftables); setNotice("Copied stateful nftables rules.", false); } }),
+          ]));
+          body.appendChild(el("pre", { className: "oaw-eng-code", text: b.nftables }));
+        } else {
+          var dnsTxt = (b.split_dns && b.split_dns.snippet ? b.split_dns.snippet + "\n\n" : "") +
+            "# Emergency kill-switch:\n" + (b.killswitch ? [b.killswitch.command_off, b.killswitch.command_on, b.killswitch.command_status].join("\n") : "awnix-mesh-trust off");
+          body.appendChild(el("div", { className: "oaw-eng-actions" }, [
+            el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy Split-DNS & CLI", onClick: function () { copyText(dnsTxt); setNotice("Copied Split-DNS & kill-switch commands.", false); } }),
+          ]));
+          body.appendChild(el("pre", { className: "oaw-eng-code", text: dnsTxt }));
+        }
+      }
+
+      box.appendChild(body);
+      box.appendChild(el("div", { className: "oaw-eng-mfoot" }, [
+        el("div", { className: "oaw-eng-actions" }, [
+          el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-sm " + (killed ? "oaw-eng-btn-pri" : "oaw-eng-btn-danger"),
+            text: killed ? "Restore Trust" : "Engage Kill-Switch",
+            onClick: async function () {
+              try {
+                var out = await apiJson("/api/mesh/trusts/" + encodeURIComponent(tr.id) + "/killswitch", {
+                  method: "POST",
+                  body: JSON.stringify({ active: !killed }),
+                });
+                m.trust = out.trust;
+                m.bundle = out.bundle;
+                if (out.policy_reconcile) m.reconcile = out.policy_reconcile;
+                setNotice(out.killswitch_active ? ("Kill-switch ENGAGED for " + tr.label) : ("Trust restored for " + tr.label), false);
+                await load();
+                renderModal();
+              } catch (e) { setNotice(e.message, true); }
+            },
+          }),
+          el("span", { className: "oaw-eng-sub", text: "Both Owner & Peer can toggle kill-switch." }),
+        ]),
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Done", onClick: closeModal }),
+      ]));
+    }
+
+    function buildGrantInspector(box, m, closeBtn) {
+      var g = state.meshGrants.find(function (x) { return x.id === m.id; }) || m.grant;
+      if (!g) { closeModal(); return; }
+      var devSummary = (g.devices || []).map(function (d) { return d.hostname + (d.mesh_ip ? " (" + d.mesh_ip + ")" : ""); }).join(", ");
+      var shareUrl = state.lastShareByGrant[g.id];
+      var sub = m.sub || "overview";
+
+      box.appendChild(el("div", { className: "oaw-eng-mhead" }, [
+        el("div", { className: "oaw-eng-mtitle" }, [
+          el("h3", { text: g.label }),
+          el("span", { className: "oaw-eng-pill " + (g.status === "active" ? "oaw-eng-pill-ok" : "oaw-eng-pill-bad"), text: g.status }),
+          el("span", { className: "oaw-eng-pill", text: g.acl_tag }),
+        ]),
+        closeBtn,
+      ]));
+
+      var subBar = el("div", { className: "oaw-eng-seg", style: "margin-bottom:4px" }, [
+        { id: "overview", label: "Grant & Share Link" },
+        { id: "acl", label: "Compiled ACL & Commands" },
+      ].map(function (stTab) {
+        return el("button", {
+          type: "button",
+          className: "oaw-eng-tab" + (sub === stTab.id ? " is-on" : ""),
+          text: stTab.label,
+          onClick: async function () {
+            m.sub = stTab.id;
+            if (stTab.id === "acl" && !m.acl && !m.loadingAcl) {
+              m.loadingAcl = true;
+              renderModal();
+              try {
+                var out = await apiJson("/api/mesh/grants/" + encodeURIComponent(g.id) + "/acl");
+                m.acl = out.acl;
+              } catch (e) { setNotice(e.message, true); }
+              m.loadingAcl = false;
+            }
+            renderModal();
+          },
+        });
+      }));
+
+      var body = el("div", { className: "oaw-eng-mbody" }, [subBar]);
+      if (sub === "overview") {
+        body.appendChild(el("div", { className: "oaw-eng-kv" }, [
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Grantee" }), el("span", { className: "oaw-eng-kv-v", text: g.grantee_login ? "@" + g.grantee_login : "link holder" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Allowed Devices" }), el("span", { className: "oaw-eng-kv-v", text: devSummary || "none" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Capabilities" }), el("span", { className: "oaw-eng-kv-v", text: (g.capabilities || []).join(", ") || "—" })]),
+          el("div", null, [el("span", { className: "oaw-eng-kv-k", text: "Allowed Ports" }), el("span", { className: "oaw-eng-kv-v", text: (g.allowed_ports || []).join(", ") || "—" })]),
+        ]));
+        if (g.status === "active") {
+          body.appendChild(el("div", { className: "oaw-eng-actions" }, [
+            el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+              text: "Mint 1-Click Share Link",
+              onClick: async function () {
+                try {
+                  var out = await apiJson("/api/mesh/shares", {
+                    method: "POST",
+                    body: JSON.stringify({ grant_id: g.id, max_uses: 3, expires_in_hours: 72 }),
+                  });
+                  state.lastShareByGrant[g.id] = out.share_url;
+                  copyText(out.share_url);
+                  setNotice("Minted & copied share link.", false);
+                  renderModal();
+                } catch (e) { setNotice(e.message, true); }
+              },
+            }),
+            state.meshCfg && state.meshCfg.can_live_sync ? el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-sm",
+              text: "Apply Live Headscale Tags",
+              onClick: async function () {
+                try {
+                  var out = await apiJson("/api/mesh/grants/" + encodeURIComponent(g.id) + "/apply", { method: "POST", body: "{}" });
+                  setNotice("Applied " + g.acl_tag + " live (" + ((out.headscale && out.headscale.results && out.headscale.results.length) || 0) + " nodes).", false);
+                } catch (e) { setNotice(e.message, true); }
+              },
+            }) : null,
+          ]));
+        }
+        if (shareUrl) {
+          var adkCmd = "adk join " + shareUrl;
+          body.appendChild(el("div", { className: "oaw-eng-cmdrow" }, [
+            el("span", { className: "oaw-eng-cmdlbl", text: "1-Command Onboarding (Recommended)" }),
+            el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "Copy adk join", onClick: function () { copyText(adkCmd); setNotice("Copied: " + adkCmd, false); } }),
+          ]));
+          body.appendChild(el("pre", { className: "oaw-eng-code", text: adkCmd }));
+          body.appendChild(el("div", { className: "oaw-eng-cmdrow" }, [
+            el("span", { className: "oaw-eng-cmdlbl", text: "Browser Share Link (Fallback)" }),
+            el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "Copy Link", onClick: function () { copyText(shareUrl); setNotice("Copied share link.", false); } }),
+          ]));
+          body.appendChild(el("pre", { className: "oaw-eng-code", text: shareUrl }));
+        }
+      } else if (m.loadingAcl) {
+        body.appendChild(el("div", { className: "oaw-eng-empty", text: "Compiling Headscale ACL policy…" }));
+      } else if (m.acl) {
+        var aclJsonStr = JSON.stringify(m.acl.policy, null, 2);
+        var cmdLines = [
+          (m.acl.apply_commands.tag_nodes || []).join("\n"),
+          m.acl.apply_commands.mint_preauth_key,
+          m.acl.apply_commands.client_join,
+        ].filter(Boolean).join("\n\n");
+        body.appendChild(el("div", { className: "oaw-eng-actions" }, [
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy ACL JSON", onClick: function () { copyText(aclJsonStr); setNotice("Copied ACL JSON.", false); } }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy CLI Commands", onClick: function () { copyText(cmdLines); setNotice("Copied CLI commands.", false); } }),
+        ]));
+        body.appendChild(el("pre", { className: "oaw-eng-code", text: cmdLines + "\n\n" + aclJsonStr }));
+      }
+
+      box.appendChild(body);
+      box.appendChild(el("div", { className: "oaw-eng-mfoot" }, [
+        g.status === "active" ? el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-danger oaw-eng-btn-sm",
+          text: "Revoke Grant",
+          onClick: async function () {
+            try {
+              await apiJson("/api/mesh/grants/" + encodeURIComponent(g.id) + "/revoke", { method: "POST", body: "{}" });
+              closeModal();
+              setNotice("Revoked " + g.acl_tag + ".", false);
+              load();
+            } catch (e) { setNotice(e.message, true); }
+          },
+        }) : el("span", { className: "oaw-eng-sub", text: "Grant revoked" }),
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Done", onClick: closeModal }),
+      ]));
+    }
+
+    function buildCliInspector(box, closeBtn) {
+      var data = state.dev || {};
+      var cliText = [
+        "# 1-Command Onboarding (Mesh Share or Two-Sided Trust)",
+        "adk join <openaw-share-or-trust-url>",
+        "",
+        "# Raw Fallback: Join AitherMesh via awtunnel / tailscale",
+        "awtunnel mesh join --server https://hs.aitherium.com --authkey-file ~/.awtunnel/join.key --install",
+        "awtunnel mesh connect 100.64.0.10:8199 --local-port 8199",
+        "",
+        "# AitherTunnel (a30.link) & awrun (*.a30.run)",
+        (data.cli && data.cli.tunnel_workspace) || ("adk tunnel connect --workspace " + slug + "-dev --zone a30.link"),
+        (data.cli && data.cli.awrun_preview) || ("awrun deploy --host pr-1-" + slug + ".a30.run"),
+      ].join("\n");
+      box.appendChild(el("div", { className: "oaw-eng-mhead" }, [
+        el("div", { className: "oaw-eng-mtitle" }, [el("h3", { text: "CLI Integration · awtunnel · awbeam · awrun" })]),
+        closeBtn,
+      ]));
+      box.appendChild(el("div", { className: "oaw-eng-mbody" }, [
+        el("pre", { className: "oaw-eng-code", text: cliText }),
+      ]));
+      box.appendChild(el("div", { className: "oaw-eng-mfoot" }, [
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "Copy Commands", onClick: function () { copyText(cliText); setNotice("Copied CLI commands.", false); } }),
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Done", onClick: closeModal }),
+      ]));
+    }
+
+    /* =====================================================================
+     * MULTI-STEP POP-OUT SETUP WIZARD (Step 1 Pick Goal -> Step 2 Configure -> Step 3 Ready!)
+     * ===================================================================== */
+    function buildWizardModal(box, w, closeBtn) {
+      var flowTitles = {
+        "": "Setup Wizard · w/" + slug,
+        invite_trust: "Invite Person to Trust",
+        pair_beam: "Pair awbeam Machine",
+        enroll_device: "Enroll Mesh Device",
+        provision_mesh: "Provision Sovereign Mesh + Trust",
+        add_plane: "Add Sovereign Mesh Plane",
+        new_trust: "Create One-Way Trust",
+        new_grant: "Scoped Device RBAC Grant",
+        add_member: "Add / Pre-Provision Collaborator",
+        mint_invite: "Mint Aionyn Space Invite",
+        import_repo: "Attach GitHub Repository",
+        create_repo: "Create Private Repository",
+        new_tunnel: "Provision Tunnel or PR Preview",
+      };
+      var stepNum = w.result ? 3 : (w.flow ? 2 : 1);
+
+      box.appendChild(el("div", { className: "oaw-eng-mhead" }, [
+        el("div", { className: "oaw-eng-mtitle" }, [
+          el("h3", { text: flowTitles[w.flow] || "Setup Wizard" }),
+          el("div", { className: "oaw-eng-steps" }, [
+            el("span", { className: "oaw-eng-pill " + (stepNum === 1 ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: "1 · Choose" }),
+            el("span", { className: "oaw-eng-pill " + (stepNum === 2 ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: "2 · Configure" }),
+            el("span", { className: "oaw-eng-pill " + (stepNum === 3 ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: "3 · Done" }),
+          ]),
+        ]),
+        closeBtn,
+      ]));
+
+      var body = el("div", { className: "oaw-eng-mbody" });
+      if (w.err) {
+        body.appendChild(el("div", { className: "oaw-eng-notice is-err" }, [el("span", { text: w.err })]));
+      }
+
+      // STEP 3: Done / Result
+      if (w.result) {
+        body.appendChild(el("div", { style: "font-weight:700;font-size:13.5px;color:var(--ok,var(--accent))", text: "✓ " + (w.result.title || "Configured") }));
+        if (w.result.subtitle) body.appendChild(el("p", { className: "oaw-eng-sub", text: w.result.subtitle }));
+        if (w.result.primaryCmd) {
+          body.appendChild(el("div", { className: "oaw-eng-cmdrow" }, [
+            el("span", { className: "oaw-eng-cmdlbl", text: "1-Command CLI Onboarding (Recommended)" }),
+            el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+              text: "Copy adk join",
+              onClick: function () { copyText(w.result.primaryCmd); setNotice("Copied: " + w.result.primaryCmd, false); },
+            }),
+          ]));
+          body.appendChild(el("pre", { className: "oaw-eng-code", text: w.result.primaryCmd }));
+        }
+        if (w.result.inviteUrl) {
+          body.appendChild(el("div", { className: "oaw-eng-cmdrow" }, [
+            el("span", { className: "oaw-eng-cmdlbl", text: "Invite Link (Send to Peer)" }),
+            el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-sm",
+              text: "Copy Invite Link",
+              onClick: function () { copyText(w.result.inviteUrl); setNotice("Copied invite link.", false); },
+            }),
+          ]));
+          body.appendChild(el("pre", { className: "oaw-eng-code", text: w.result.inviteUrl }));
+        }
+        if (w.result.blurb || w.result.dmGrantee) {
+          var shareBtns = [];
+          if (w.result.dmGrantee) {
+            shareBtns.push(el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+              text: "💬 Open DM with @" + w.result.dmGrantee,
+              onClick: function () {
+                if (w.result.blurb) copyText(w.result.blurb);
+                closeModal();
+                if (window.OpenAWSocial && typeof window.OpenAWSocial.openDmsModal === "function") {
+                  window.OpenAWSocial.openDmsModal(w.result.dmGrantee);
+                  setNotice("Opened DM with @" + w.result.dmGrantee + " (invite blurb copied to clipboard).", false);
+                } else {
+                  window.location.href = "/messages";
+                }
+              },
+            }));
+          }
+          if (w.result.blurb) {
+            shareBtns.push(el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-sm",
+              text: "Copy Ready-to-Send Blurb",
+              onClick: function () { copyText(w.result.blurb); setNotice("Copied ready-to-send invite blurb.", false); },
+            }));
+          }
+          body.appendChild(el("div", { className: "oaw-eng-actions" }, shareBtns));
+        }
+        if (w.result.code) {
+          if (w.result.codeLabel) {
+            body.appendChild(el("div", { className: "oaw-eng-cmdrow" }, [
+              el("span", { className: "oaw-eng-cmdlbl", text: w.result.codeLabel }),
+            ]));
+          }
+          body.appendChild(el("pre", { className: "oaw-eng-code", text: w.result.code }));
+        }
+        box.appendChild(body);
+        box.appendChild(el("div", { className: "oaw-eng-mfoot" }, [
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "← Run Another Wizard", onClick: function () { openWizard(""); } }),
+          el("div", { className: "oaw-eng-actions" }, [
+            w.result.copyValue ? el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy Output", onClick: function () { copyText(w.result.copyValue); setNotice("Copied to clipboard.", false); } }) : null,
+            el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "Done", onClick: closeModal }),
+          ]),
+        ]));
+        return;
+      }
+
+      // STEP 1: Pick Goal
+      if (!w.flow) {
+        body.appendChild(el("p", { className: "oaw-eng-sub", text: "Pick one guided flow. Everything else stays out of your way." }));
+        var cards = [
+          { flow: "invite_trust", t: "🤝 Invite Person to Trust", d: "Generate a /mesh/trust/ link & 1-command adk join for Mutual or One-Way federation." },
+          { flow: "provision_mesh", t: "🛡️ Sovereign Mesh + One-Way Trust", d: "Auto-allocate " + state.nextSuggestedCidr + ", Split-DNS, nftables & kill-switch in 1 step." },
+          { flow: "pair_beam", t: "⚡ Pair awbeam Machine", d: "Mint a 1-command pairing code for 4K desktop & remote shell." },
+          { flow: "enroll_device", t: "💻 Enroll Mesh Device", d: "Register a desktop, laptop, or server with an AitherMesh IP & bridge URL." },
+          { flow: "new_grant", t: "🔑 Scoped Device RBAC Grant", d: "Lock a teammate to specific machines & ports with a 1-click share link." },
+          { flow: "add_member", t: "👤 Add Member / Invite Link", d: "Add a GitHub/openAW collaborator or mint an Aionyn SSO invite." },
+          { flow: "import_repo", t: "📦 Connect or Create GitHub Repo", d: "Browse private & public repos, sync Issues into Tasks, or scaffold new." },
+          { flow: "new_tunnel", t: "🌐 Tunnel Workspace or PR Preview", d: "Spin up an AitherTunnel (a30.link) or awrun (*.a30.run) preview." },
+          { flow: "new_trust", t: "⇄ Link Existing Mesh Planes", d: "Add a standalone control plane or compile a one-way trust between two planes." },
+        ];
+        body.appendChild(el("div", { className: "oaw-eng-wiz-grid" }, cards.map(function (c) {
+          return el("button", {
+            type: "button",
+            className: "oaw-eng-wiz-card",
+            onClick: function () { w.flow = c.flow; w.err = ""; renderModal(); },
+          }, [
+            el("span", { className: "oaw-eng-wiz-card-t", text: c.t }),
+            el("span", { className: "oaw-eng-wiz-card-d", text: c.d }),
+          ]);
+        })));
+        box.appendChild(body);
+        box.appendChild(el("div", { className: "oaw-eng-mfoot" }, [
+          (state.meshCfg && state.meshCfg.can_live_sync) ? el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-sm",
+            text: "↻ Sync Live Headscale Nodes",
+            onClick: async function () {
+              try {
+                var out = await apiJson("/api/mesh/headscale/sync", { method: "POST", body: "{}" });
+                w.result = { title: "Synced " + out.count + " live nodes from hs.aitherium.com" };
+                load();
+                renderModal();
+              } catch (e) { w.err = e.message; renderModal(); }
+            },
+          }) : el("span"),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Close", onClick: closeModal }),
+        ]));
+        return;
+      }
+
+      // STEP 2: Focused Form per Flow
+      var footAction = null;
+      var backBtn = el("button", {
+        type: "button",
+        className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm",
+        text: "← All Flows",
+        onClick: function () { w.flow = ""; w.err = ""; renderModal(); },
+      });
+
+      if (w.flow === "invite_trust") {
+        var TRUST_SCOPES = [
+          { id: "a2a", label: "A2A Agents", ports: "8790, 8182" },
+          { id: "mcp", label: "MCP Tools", ports: "8080, 8488" },
+          { id: "awbeam", label: "awbeam Remote", ports: "5900, 9449, 47984-48010" },
+          { id: "llm", label: "Local LLM", ports: "8124, 8126, 8199" },
+          { id: "ssh", label: "SSH", ports: "22" },
+        ];
+        if (!w.invDir) w.invDir = "mutual";
+        if (!w.invExp) w.invExp = "72";
+        if (!w.invScopes) w.invScopes = { a2a: true, mcp: false, awbeam: false, llm: false, ssh: false };
+        if (w.invPlane === undefined) w.invPlane = "";
+
+        var invPlaneSel = el("select", {
+          className: "oaw-eng-select",
+          onChange: function () { w.invPlane = invPlaneSel.value; },
+        }, [el("option", { value: "", text: "Auto-create / reuse my sovereign plane" })].concat(
+          state.meshPlanes.map(function (pl) {
+            return el("option", { value: pl.id, text: pl.name + " (" + pl.cidr + ")" });
+          })
+        ));
+        invPlaneSel.value = w.invPlane;
+
+        var invDirSel = el("select", {
+          className: "oaw-eng-select",
+          onChange: function () { w.invDir = invDirSel.value; },
+        }, [
+          el("option", { value: "mutual", text: "Mutual — both agents talk" }),
+          el("option", { value: "one_way", text: "One-Way — forward only" }),
+        ]);
+        invDirSel.value = w.invDir;
+
+        var invGrantee = el("input", {
+          className: "oaw-eng-input",
+          value: w.invGrantee || "",
+          placeholder: "@teammate (optional — locks invite to user)",
+          onInput: function () { w.invGrantee = invGrantee.value; },
+        });
+        var invExpSel = el("select", {
+          className: "oaw-eng-select",
+          onChange: function () { w.invExp = invExpSel.value; },
+        }, [
+          el("option", { value: "24", text: "24h" }),
+          el("option", { value: "72", text: "72h (Recommended)" }),
+          el("option", { value: "168", text: "7d" }),
+        ]);
+        invExpSel.value = String(w.invExp);
+
+        var invLabel = el("input", {
+          className: "oaw-eng-input",
+          value: w.invLabel || "",
+          placeholder: "e.g. Sovereign Research Federation (optional)",
+          onInput: function () { w.invLabel = invLabel.value; },
+        });
+
+        body.appendChild(el("div", { className: "oaw-eng-form" }, [
+          el("label", { className: "oaw-eng-field" }, ["Source Plane", invPlaneSel]),
+          el("label", { className: "oaw-eng-field" }, ["Trust Direction", invDirSel]),
+          el("label", { className: "oaw-eng-field" }, ["Peer @grantee (optional)", invGrantee]),
+          el("label", { className: "oaw-eng-field" }, ["Invite Expiry", invExpSel]),
+          el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Trust Label (optional)", invLabel]),
+        ]));
+        body.appendChild(el("div", { className: "oaw-eng-det" }, [
+          el("div", { className: "oaw-eng-cmdlbl", style: "margin-bottom:6px", text: "Allowed Scopes (Closed Allowlist)" }),
+          el("div", { className: "oaw-eng-checks" }, TRUST_SCOPES.map(function (sc) {
+            var cb = el("input", {
+              type: "checkbox",
+              checked: Boolean(w.invScopes[sc.id]),
+              onChange: function () { w.invScopes[sc.id] = cb.checked; },
+            });
+            return el("label", { className: "oaw-eng-check" }, [
+              cb,
+              el("span", null, [sc.label, el("small", { text: "ports: " + sc.ports })]),
+            ]);
+          })),
+        ]));
+        footAction = el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+          disabled: Boolean(w.busy),
+          text: w.busy ? "Generating…" : "Generate Trust Invite Link",
+          onClick: async function () {
+            var pickedScopes = Object.keys(w.invScopes).filter(function (k) { return w.invScopes[k]; });
+            if (!pickedScopes.length) {
+              w.err = "Select at least one scope (e.g. A2A Agents).";
+              renderModal();
+              return;
+            }
+            var cleanGrantee = String(w.invGrantee || "").trim().replace(/^@+/, "");
+            w.busy = true;
+            w.err = "";
+            renderModal();
+            try {
+              var out = await apiJson("/api/mesh/trusts/invite", {
+                method: "POST",
+                body: JSON.stringify({
+                  source_plane_id: w.invPlane || undefined,
+                  direction: w.invDir || "mutual",
+                  scopes: pickedScopes,
+                  grantee_login: cleanGrantee || undefined,
+                  label: String(w.invLabel || "").trim() || undefined,
+                  expires_in_hours: Number(w.invExp || 72),
+                }),
+              });
+              var invUrl = out.invite_url || "";
+              var cliCmd = out.cli_command || (invUrl ? ("adk join " + invUrl) : "");
+              var dirText = (out.invite && out.invite.direction === "one_way") ? "One-Way" : "Mutual";
+              var blurb = "I invited you to a " + dirText + " openAW Sovereign Mesh Trust (" + pickedScopes.join(", ") + ").\n" +
+                "1-command CLI: " + cliCmd + "\n" +
+                "Or accept in browser: " + invUrl;
+              if (cliCmd) copyText(cliCmd);
+              state.tab = "meshes";
+              w.busy = false;
+              w.result = {
+                title: "Trust Invite Link Generated (" + dirText + " · " + pickedScopes.join(", ") + ")",
+                subtitle: "Send the link or 1-command CLI to your peer. Either side can engage the kill-switch anytime.",
+                primaryCmd: cliCmd,
+                inviteUrl: invUrl,
+                dmGrantee: cleanGrantee,
+                blurb: blurb,
+              };
+              load();
+              renderModal();
+            } catch (e) {
+              w.busy = false;
+              w.err = e.message || "Failed to generate trust invite.";
+              renderModal();
+            }
+          },
+        });
+      } else if (w.flow === "pair_beam") {
+        var bmName = el("input", { className: "oaw-eng-input", placeholder: "my-workstation", value: w.bmName || "" });
         var bmOs = el("select", { className: "oaw-eng-select" }, [
           el("option", { value: "linux", text: "Linux / awnix (Hyprland / Wayland)" }),
           el("option", { value: "windows", text: "Windows 11" }),
           el("option", { value: "macos", text: "macOS" }),
         ]);
-        var pairBox = el("div", { className: "oaw-eng-drawer" }, [
-          el("div", { className: "oaw-eng-form" }, [
-            el("label", { className: "oaw-eng-field" }, ["Machine Name", bmName]),
-            el("label", { className: "oaw-eng-field" }, ["OS", bmOs]),
-            el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-              el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-pri",
-                text: "Mint awbeam Pairing Code",
-                onClick: async function () {
-                  try {
-                    var out = await apiJson("/api/devices/pair", {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({ machine_name: bmName.value || "workstation", os: bmOs.value }),
-                    });
-                    state.lastPairInfo = out;
-                    copyText(out.cli_command);
-                    setNotice("awbeam pairing code minted (" + out.pairing_code + ") & CLI command copied.", false);
-                    load();
-                  } catch (e) { setNotice(e.message, true); }
-                },
-              }),
-              el("span", { className: "oaw-eng-meta", text: "Apache-2.0 awbeam control plane · Sunshine/WayVNC + :9449 CPU Rescue" }),
-            ]),
-          ]),
-        ]);
-        if (state.lastPairInfo) {
-          pairBox.appendChild(el("pre", {
-            className: "oaw-eng-code",
-            text: "# Run on target machine to pair with awbeam + awnode:\n" + state.lastPairInfo.cli_command,
-          }));
-        }
-        devPanel.appendChild(pairBox);
-      }
-
-      // Collapsible: Add Mesh Device
-      if (state.openDrawer === "add_device") {
+        body.appendChild(el("div", { className: "oaw-eng-form" }, [
+          el("label", { className: "oaw-eng-field" }, ["Machine Name", bmName]),
+          el("label", { className: "oaw-eng-field" }, ["Operating System", bmOs]),
+        ]));
+        footAction = el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+          text: "Mint Pairing Code →",
+          onClick: async function () {
+            try {
+              var out = await apiJson("/api/devices/pair", {
+                method: "POST",
+                body: JSON.stringify({ machine_name: bmName.value.trim() || "workstation", os: bmOs.value }),
+              });
+              copyText(out.cli_command);
+              w.result = {
+                title: "Pairing code minted (" + out.pairing_code + ")",
+                subtitle: "Run this on the target machine to pair awbeam + awnode (already copied).",
+                code: out.cli_command,
+                copyValue: out.cli_command,
+              };
+              load();
+              renderModal();
+            } catch (e) { w.err = e.message; renderModal(); }
+          },
+        });
+      } else if (w.flow === "enroll_device") {
         var dHost = el("input", { className: "oaw-eng-input", placeholder: "my-workstation" });
         var dName = el("input", { className: "oaw-eng-input", placeholder: "Primary GPU Workstation" });
         var dIp = el("input", { className: "oaw-eng-input", placeholder: "100.64.0.10" });
@@ -931,1553 +1422,1094 @@
           el("option", { value: "laptop", text: "Laptop" }),
           el("option", { value: "workstation", text: "Workstation" }),
           el("option", { value: "server", text: "Server" }),
-          el("option", { value: "appliance", text: "Appliance" }),
         ]);
-        var dHw = el("input", { className: "oaw-eng-input", placeholder: "GPU / RAM / CPU summary (optional)" });
-        var dNodeId = el("input", { className: "oaw-eng-input", placeholder: "Headscale node ID (optional)" });
-        var dRemoteUrl = el("input", { className: "oaw-eng-input", placeholder: "https://garg-desktop.a30.link (optional in-browser bridge)" });
-        var firstFleet = state.fleetNodes[0] || null;
-        devPanel.appendChild(el("div", { className: "oaw-eng-drawer" }, [
-          el("div", { className: "oaw-eng-form" }, [
-            el("label", { className: "oaw-eng-field" }, ["Hostname *", dHost]),
-            el("label", { className: "oaw-eng-field" }, ["Display Name", dName]),
-            el("label", { className: "oaw-eng-field" }, ["AitherMesh IP (100.64.x.x)", dIp]),
-            el("label", { className: "oaw-eng-field" }, ["Class", dCls]),
-            el("label", { className: "oaw-eng-field" }, ["Hardware Summary", dHw]),
-            el("label", { className: "oaw-eng-field" }, ["Headscale Node ID", dNodeId]),
-            el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["In-Browser Remote Bridge URL (https://*.a30.link or https://*.aitherium.com)", dRemoteUrl]),
-            el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-              el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-pri",
-                text: "Save Mesh Device",
-                onClick: async function () {
-                  try {
-                    await apiJson("/api/mesh/devices", {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({
-                        hostname: dHost.value,
-                        display_name: dName.value,
-                        mesh_ip: dIp.value,
-                        device_class: dCls.value,
-                        hardware_summary: dHw.value,
-                        headscale_node_id: dNodeId.value,
-                        remote_url: dRemoteUrl.value,
-                        mesh_server: "https://hs.aitherium.com",
-                      }),
-                    });
-                    state.openDrawer = "";
-                    setNotice("Saved mesh device " + dHost.value, false);
-                    load();
-                  } catch (e) { setNotice(e.message, true); }
-                },
-              }),
-              firstFleet ? el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-ghost",
-                text: "Fill from Fleet (" + (firstFleet.hostname || firstFleet.name || "node") + ")",
-                onClick: function () {
-                  dHost.value = firstFleet.hostname || firstFleet.name || "";
-                  dName.value = firstFleet.name || firstFleet.hostname || "";
-                  dIp.value = firstFleet.mesh_ip || "";
-                  dCls.value = "workstation";
-                  dHw.value = [firstFleet.gpu, firstFleet.default_model].filter(Boolean).join(" · ");
-                },
-              }) : null,
-            ]),
-          ]),
+        var dRemote = el("input", { className: "oaw-eng-input", placeholder: "https://my-box.a30.link (optional)" });
+        var dHw = el("input", { className: "oaw-eng-input", placeholder: "GPU / RAM summary (optional)" });
+        body.appendChild(el("div", { className: "oaw-eng-form" }, [
+          el("label", { className: "oaw-eng-field" }, ["Hostname *", dHost]),
+          el("label", { className: "oaw-eng-field" }, ["Display Name", dName]),
+          el("label", { className: "oaw-eng-field" }, ["AitherMesh IP", dIp]),
+          el("label", { className: "oaw-eng-field" }, ["Class", dCls]),
+          el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["In-Browser Bridge URL (optional)", dRemote]),
+          el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Hardware Summary (optional)", dHw]),
         ]));
-      }
-
-      // Unified list of Owned Mesh Devices + Shared-With-Me Devices + Paired awbeam Machines
-      var devList = el("div", { className: "oaw-eng-list" });
-      if (!state.meshDevices.length && !state.sharedDevices.length && !state.beamMachines.length) {
-        devList.appendChild(el("div", { className: "oaw-eng-empty", text: "No mesh devices or paired awbeam machines yet. Enroll a desktop/laptop above or pair an awbeam machine." }));
-      }
-      state.meshDevices.forEach(function (d) {
-        var rowEl = el("div", { className: "oaw-eng-row" }, [
-          el("div", { className: "oaw-eng-row-main" }, [
-            el("div", { className: "oaw-eng-name" }, [
-              d.display_name || d.hostname,
-              el("span", { className: "oaw-eng-pill " + (d.status === "online" ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: d.status || "online" }),
-              el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: d.device_class }),
-              d.mesh_ip ? el("span", { className: "oaw-eng-pill", text: d.mesh_ip }) : null,
-              d.headscale_node_id ? el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: "node #" + d.headscale_node_id }) : null,
-              d.remote_url ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: d.remote_url.replace(/^https?:\/\//i, "") }) : null,
-            ]),
-            el("div", { className: "oaw-eng-meta", text: d.hostname + (d.hardware_summary ? " · " + d.hardware_summary : "") }),
-          ]),
-          el("div", { className: "oaw-eng-actions" }, [
-            d.remote_url ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
-              text: "▶ Launch Live Desktop",
-              onClick: function () {
-                state.liveSession = { device: d, mode: "desktop" };
-                render();
-              },
-            }) : null,
-            d.remote_url ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "$_ Live Shell",
-              onClick: function () {
-                state.liveSession = { device: d, mode: "pty" };
-                render();
-              },
-            }) : null,
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm",
-              text: d.remote_url ? "Edit Bridge URL" : "+ Set Bridge URL",
-              onClick: function () {
-                state.editingRemoteUrlDeviceId = state.editingRemoteUrlDeviceId === d.id ? "" : d.id;
-                render();
-              },
-            }),
-            d.mesh_ip ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "Copy awtunnel",
-              onClick: function () {
-                var cmd = "awtunnel mesh connect " + d.mesh_ip + ":8199 --local-port 8199";
-                copyText(cmd);
-                setNotice("Copied: " + cmd, false);
-              },
-            }) : null,
-            d.mesh_ip ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "Copy awbeam",
-              onClick: function () {
-                var cmd = "awnix-remote connect " + d.mesh_ip;
-                copyText(cmd);
-                setNotice("Copied: " + cmd, false);
-              },
-            }) : null,
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm",
-              text: "Archive",
-              onClick: async function () {
-                try {
-                  await apiJson("/api/mesh/devices/" + encodeURIComponent(d.id), { method: "DELETE" });
-                  setNotice("Archived " + d.hostname, false);
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }),
-          ]),
-        ]);
-        if (state.editingRemoteUrlDeviceId === d.id) {
-          var urlInput = el("input", {
-            className: "oaw-eng-input",
-            value: d.remote_url || "",
-            placeholder: "https://" + d.hostname + ".a30.link",
-          });
-          rowEl.appendChild(el("div", { style: "flex-basis:100%;display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap" }, [
-            urlInput,
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
-              text: "Save Remote URL",
-              onClick: async function () {
-                try {
-                  await apiJson("/api/mesh/devices/" + encodeURIComponent(d.id), {
-                    method: "PATCH",
-                    body: JSON.stringify({ remote_url: urlInput.value.trim() }),
-                  });
-                  state.editingRemoteUrlDeviceId = "";
-                  setNotice("Updated remote bridge URL for " + d.hostname, false);
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }),
-          ]));
-        }
-        devList.appendChild(rowEl);
-      });
-
-      // Shared devices granted to this user via active RBAC grants (e.g. Jason accessing garg-desktop)
-      state.sharedDevices.forEach(function (sd) {
-        devList.appendChild(el("div", { className: "oaw-eng-row" }, [
-          el("div", { className: "oaw-eng-row-main" }, [
-            el("div", { className: "oaw-eng-name" }, [
-              sd.display_name || sd.hostname,
-              el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "Shared · " + (sd.access_role || "user") }),
-              sd.mesh_ip ? el("span", { className: "oaw-eng-pill", text: sd.mesh_ip }) : null,
-              sd.remote_url ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: sd.remote_url.replace(/^https?:\/\//i, "") }) : null,
-            ]),
-            el("div", { className: "oaw-eng-meta", text: sd.hostname + " · granted by @" + (sd.granted_by || "owner") + (sd.hardware_summary ? " · " + sd.hardware_summary : "") }),
-          ]),
-          el("div", { className: "oaw-eng-actions" }, [
-            sd.remote_url ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
-              text: "▶ Launch Live Desktop",
-              onClick: function () {
-                state.liveSession = { device: sd, mode: "desktop" };
-                render();
-              },
-            }) : null,
-            sd.remote_url ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "$_ Live Shell",
-              onClick: function () {
-                state.liveSession = { device: sd, mode: "pty" };
-                render();
-              },
-            }) : null,
-          ]),
-        ]));
-      });
-
-      state.beamMachines.forEach(function (m) {
-        var alreadyInMesh = m.mesh_ip && state.meshDevices.some(function (d) { return d.mesh_ip === m.mesh_ip; });
-        devList.appendChild(el("div", { className: "oaw-eng-row" }, [
-          el("div", { className: "oaw-eng-row-main" }, [
-            el("div", { className: "oaw-eng-name" }, [
-              m.machine_name,
-              el("span", { className: "oaw-eng-pill", text: "awbeam · " + (m.status || "paired") }),
-              m.sunshine_nvenc ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "NVENC" }) : null,
-              m.mesh_ip ? el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: m.mesh_ip }) : null,
-            ]),
-            el("div", { className: "oaw-eng-meta", text: (m.connect_cmd || ("Pair code: " + m.pairing_code)) + (m.rescue_url ? " · Rescue: " + m.rescue_url : "") }),
-          ]),
-          el("div", { className: "oaw-eng-actions" }, [
-            !alreadyInMesh && m.mesh_ip ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "+ Add to Mesh RBAC",
-              onClick: async function () {
-                try {
-                  await apiJson("/api/mesh/devices", {
-                    method: "POST",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({
-                      hostname: m.machine_name,
-                      display_name: m.machine_name + " (awbeam)",
-                      mesh_ip: m.mesh_ip,
-                      device_class: "desktop",
-                      hardware_summary: m.os + (m.sunshine_nvenc ? " · NVENC awbeam" : " · awbeam"),
-                    }),
-                  });
-                  setNotice("Imported " + m.machine_name + " into Mesh RBAC.", false);
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }) : null,
-            m.connect_cmd ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm",
-              text: "Copy Connect",
-              onClick: function () { copyText(m.connect_cmd); setNotice("Copied: " + m.connect_cmd, false); },
-            }) : null,
-          ]),
-        ]));
-      });
-      devPanel.appendChild(devList);
-      frag.appendChild(devPanel);
-
-      // Panel 1b: Synced AitherOS Fleet linked into this openAW Workspace (s/<slug>)
-      if (state.fleetNodes.length || state.wsSwarmNodes.length) {
-        var attachedNames = {};
-        state.wsSwarmNodes.forEach(function (n) {
-          if (n.name) attachedNames[String(n.name).toLowerCase()] = true;
-          if (n.hostname) attachedNames[String(n.hostname).toLowerCase()] = true;
+        footAction = el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+          text: "Enroll Device →",
+          onClick: async function () {
+            if (!dHost.value.trim()) { w.err = "Enter a hostname."; renderModal(); return; }
+            try {
+              await apiJson("/api/mesh/devices", {
+                method: "POST",
+                body: JSON.stringify({
+                  hostname: dHost.value.trim(),
+                  display_name: dName.value.trim(),
+                  mesh_ip: dIp.value.trim(),
+                  device_class: dCls.value,
+                  hardware_summary: dHw.value.trim(),
+                  remote_url: dRemote.value.trim(),
+                  mesh_server: "https://hs.aitherium.com",
+                }),
+              });
+              state.tab = "devices";
+              w.result = { title: "Enrolled " + dHost.value.trim(), subtitle: "Available immediately in Devices & Mesh RBAC." };
+              load();
+              renderModal();
+            } catch (e) { w.err = e.message; renderModal(); }
+          },
         });
-        var fleetPanel = el("div", { className: "oaw-eng-panel" });
-        fleetPanel.appendChild(el("div", { className: "oaw-eng-phead" }, [
-          el("h4", null, [
-            "Synced AitherOS Fleet → s/" + slug,
-            el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: state.wsSwarmNodes.length + " attached to Space" }),
-          ]),
-          el("div", { className: "oaw-eng-actions" }, [
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
-              text: "Attach All Fleet & Agents to s/" + slug,
-              onClick: async function () {
-                try {
-                  var out = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/fleet/attach", {
-                    method: "POST",
-                    body: JSON.stringify({}),
-                  });
-                  setNotice("Attached " + (out.nodes_attached || 0) + " PCs & " + (out.agents_mirrored || 0) + " agents to s/" + slug + ".", false);
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }),
-          ]),
+      } else if (w.flow === "provision_mesh") {
+        var PRESETS = {
+          workstation: { label: "Workstation", desc: "awbeam + SSH + local LLM + Rescue", ports: "22, 5900, 8199, 9443, 9449, 47984-48010" },
+          fleet: { label: "Full GPU Fleet", desc: "Workstation + AitherZeal + Strata", ports: "22, 5900, 8124, 8126, 8138, 8199, 9443, 9449, 47984-48010" },
+          minimal: { label: "Minimal SSH", desc: "SSH (:22) + CPU Rescue (:9449) only", ports: "22, 9449" },
+        };
+        var sIn = el("input", { className: "oaw-eng-input", value: w.slug, placeholder: "e.g. garg, nillow, acme", onInput: function () { w.slug = sIn.value; } });
+        var uIn = el("input", { className: "oaw-eng-input", value: w.user, placeholder: "Primary @login (optional)", onInput: function () { w.user = uIn.value; } });
+        var aCidr = el("input", { className: "oaw-eng-input", value: w.cidr, placeholder: "auto (" + state.nextSuggestedCidr + ")", onInput: function () { w.cidr = aCidr.value; } });
+        var aPorts = el("input", { className: "oaw-eng-input", value: w.ports, onInput: function () { w.ports = aPorts.value; } });
+        var aDns = el("input", { className: "oaw-eng-input", value: w.dns, placeholder: "<slug>.mesh", onInput: function () { w.dns = aDns.value; } });
+        var aUrl = el("input", { className: "oaw-eng-input", value: w.url, placeholder: "https://hs.<slug>.mesh.aitherium.com", onInput: function () { w.url = aUrl.value; } });
+
+        body.appendChild(el("div", { className: "oaw-eng-form" }, [
+          el("label", { className: "oaw-eng-field" }, ["Customer / Tenant Slug *", sIn]),
+          el("label", { className: "oaw-eng-field" }, ["Primary @login (optional)", uIn]),
         ]));
-        fleetPanel.appendChild(el("div", { className: "oaw-eng-list" }, state.fleetNodes.map(function (fn) {
-          var isAttached = Boolean(attachedNames[String(fn.name || "").toLowerCase()] || attachedNames[String(fn.hostname || "").toLowerCase()]);
-          return el("div", { className: "oaw-eng-row" }, [
-            el("div", { className: "oaw-eng-row-main" }, [
-              el("div", { className: "oaw-eng-name" }, [
-                fn.name || fn.hostname,
-                el("span", { className: "oaw-eng-pill " + (isAttached ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: isAttached ? "attached · s/" + slug : (fn.status || "online") }),
-                fn.mesh_ip ? el("span", { className: "oaw-eng-pill", text: fn.mesh_ip }) : null,
-              ]),
-              el("div", { className: "oaw-eng-meta", text: [fn.gpu, fn.default_model, fn.os].filter(Boolean).join(" · ") || fn.hostname }),
-            ]),
-            el("div", { className: "oaw-eng-actions" }, [
-              !isAttached ? el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-sm",
-                text: "+ Attach to s/" + slug,
-                onClick: async function () {
-                  try {
-                    await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/fleet/attach", {
-                      method: "POST",
-                      body: JSON.stringify({ node_ids: [fn.id] }),
-                    });
-                    setNotice("Attached " + (fn.name || fn.hostname) + " to s/" + slug + ".", false);
-                    load();
-                  } catch (e) { setNotice(e.message, true); }
-                },
-              }) : null,
-            ]),
+        body.appendChild(el("div", { style: "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px" }, Object.keys(PRESETS).map(function (pk) {
+          var pr = PRESETS[pk];
+          var on = w.preset === pk;
+          return el("button", {
+            type: "button",
+            className: "oaw-eng-repo-card" + (on ? " is-sel" : ""),
+            onClick: function () { w.preset = pk; w.ports = pr.ports; renderModal(); },
+          }, [
+            el("b", { style: "font-size:12px;color:var(--ink)", text: pr.label }),
+            el("span", { style: "font-size:11px;color:var(--muted)", text: pr.desc }),
           ]);
         })));
-        frag.appendChild(fleetPanel);
-      }
-
-      // Panel 2: Granular RBAC Grants & 1-Click Share Links
-      var grtPanel = el("div", { className: "oaw-eng-panel" });
-      grtPanel.appendChild(el("div", { className: "oaw-eng-phead" }, [
-        el("h4", null, [
-          "Granular Device RBAC Grants & 1-Click Share Links",
-          el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "Fail-Closed" }),
-        ]),
-        el("div", { className: "oaw-eng-actions" }, [
-          el("button", {
-            type: "button",
-            className: "oaw-eng-btn oaw-eng-btn-pri",
-            text: state.openDrawer === "new_grant" ? "Close" : "+ New Scoped Grant",
-            onClick: function () { state.openDrawer = state.openDrawer === "new_grant" ? "" : "new_grant"; render(); },
-          }),
-        ]),
-      ]));
-
-      if (state.openDrawer === "new_grant") {
-        var preLogin = state.prefillGrantee || "";
-        var gLabel = el("input", { className: "oaw-eng-input", placeholder: "Teammate — Scoped Workstation Access", value: preLogin ? ("@" + preLogin + " — s/" + slug + " Devices") : "" });
-        var gLogin = el("input", { className: "oaw-eng-input", placeholder: "teammate_login", value: preLogin });
-        var gTag = el("input", { className: "oaw-eng-input", placeholder: "tag:user-teammate", value: preLogin ? ("tag:user-" + preLogin.toLowerCase()) : "" });
-        var memberPick = state.wsMembers.length ? el("select", {
-          className: "oaw-eng-select",
-          onChange: function () {
-            var picked = memberPick.value;
-            if (!picked) return;
-            gLogin.value = picked;
-            gTag.value = "tag:user-" + picked.toLowerCase().replace(/[^a-z0-9_-]/g, "");
-            if (!gLabel.value || gLabel.value.indexOf("— s/" + slug) > -1) {
-              gLabel.value = "@" + picked + " — s/" + slug + " Devices";
-            }
+        body.appendChild(el("details", { className: "oaw-eng-det" }, [
+          el("summary", { text: "Advanced CIDR, Split-DNS & Ports (auto: " + state.nextSuggestedCidr + ")" }),
+          el("div", { className: "oaw-eng-form", style: "margin-top:8px" }, [
+            el("label", { className: "oaw-eng-field" }, ["Sovereign CIDR", aCidr]),
+            el("label", { className: "oaw-eng-field" }, ["Split-DNS Domain", aDns]),
+            el("label", { className: "oaw-eng-field" }, ["Control Plane URL", aUrl]),
+            el("label", { className: "oaw-eng-field" }, ["Allowed Forward Ports", aPorts]),
+          ]),
+        ]));
+        footAction = el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+          text: "⚡ Provision Sovereign Mesh →",
+          onClick: async function () {
+            var clean = String(w.slug || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+            if (!clean) { w.err = "Enter a customer or tenant slug first."; renderModal(); return; }
+            var ports = String(w.ports || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+            try {
+              var out = await apiJson("/api/mesh/provision-customer", {
+                method: "POST",
+                body: JSON.stringify({
+                  customer_slug: clean,
+                  customer_cidr: w.cidr.trim() || "auto",
+                  customer_dns_domain: w.dns.trim() || undefined,
+                  customer_server_url: w.url.trim() || undefined,
+                  initial_user_login: w.user.trim() || undefined,
+                  allowed_ports: ports,
+                }),
+              });
+              var provShare = out.share_url || "";
+              var provAdkCmd = provShare ? ("adk join " + provShare) : "";
+              if (provAdkCmd) copyText(provAdkCmd);
+              state.tab = "meshes";
+              w.result = {
+                title: "Provisioned " + out.customer_plane.name + " (" + out.customer_plane.cidr + ")",
+                subtitle: "One-Way Trust active with customer kill-switch (awnix-mesh-trust off).",
+                primaryCmd: provAdkCmd,
+                inviteUrl: provShare,
+                codeLabel: "Split-DNS & Raw Fallback",
+                code: "Split-DNS: *." + out.customer_plane.dns_domain +
+                  (out.client_join_command ? ("\nFallback: " + out.client_join_command) : ""),
+                copyValue: provAdkCmd || provShare,
+              };
+              load();
+              renderModal();
+            } catch (e) { w.err = e.message; renderModal(); }
           },
-        }, [el("option", { value: "", text: "Pick a member from s/" + slug + " (" + state.wsMembers.length + ")…" })].concat(
-          state.wsMembers.map(function (mb) {
-            var opt = el("option", { value: mb.login, text: "@" + mb.login + " (" + mb.role + ")" + (mb.name && mb.name !== mb.login ? " · " + mb.name : "") });
-            if (preLogin && String(mb.login).toLowerCase() === String(preLogin).toLowerCase()) opt.selected = true;
-            return opt;
-          })
-        )) : null;
+        });
+      } else if (w.flow === "new_trust" || w.flow === "add_plane") {
+        var subSw = el("div", { className: "oaw-eng-actions" }, [
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (w.flow === "new_trust" ? " oaw-eng-btn-pri" : ""), text: "Link Two Planes (One-Way Trust)", onClick: function () { w.flow = "new_trust"; w.err = ""; renderModal(); } }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (w.flow === "add_plane" ? " oaw-eng-btn-pri" : ""), text: "+ Register Standalone Plane", onClick: function () { w.flow = "add_plane"; w.err = ""; renderModal(); } }),
+        ]);
+        body.appendChild(subSw);
+        if (w.flow === "add_plane") {
+          var plN = el("input", { className: "oaw-eng-input", placeholder: "Customer Sovereign Plane" });
+          var plU = el("input", { className: "oaw-eng-input", placeholder: "https://hs.customer.example" });
+          var plC = el("input", { className: "oaw-eng-input", value: state.nextSuggestedCidr });
+          var plD = el("input", { className: "oaw-eng-input", placeholder: "customer.mesh" });
+          var plR = el("select", { className: "oaw-eng-select" }, [
+            el("option", { value: "sovereign", text: "Sovereign (Customer-Owned)" }),
+            el("option", { value: "operator", text: "Operator (Support Hub)" }),
+          ]);
+          body.appendChild(el("div", { className: "oaw-eng-form" }, [
+            el("label", { className: "oaw-eng-field" }, ["Plane Name *", plN]),
+            el("label", { className: "oaw-eng-field" }, ["Role", plR]),
+            el("label", { className: "oaw-eng-field" }, ["Control Plane URL *", plU]),
+            el("label", { className: "oaw-eng-field" }, ["CIDR *", plC]),
+            el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Split-DNS Domain *", plD]),
+          ]));
+          footAction = el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: "Save Control Plane →",
+            onClick: async function () {
+              try {
+                var out = await apiJson("/api/mesh/planes", {
+                  method: "POST",
+                  body: JSON.stringify({ name: plN.value, server_url: plU.value, cidr: plC.value || "auto", dns_domain: plD.value, role: plR.value }),
+                });
+                state.tab = "meshes";
+                w.result = { title: "Saved control plane " + out.plane.name + " (" + out.plane.cidr + ")" };
+                load();
+                renderModal();
+              } catch (e) { w.err = e.message; renderModal(); }
+            },
+          });
+        } else if (state.meshPlanes.length < 2) {
+          body.appendChild(el("div", { className: "oaw-eng-empty", text: "Register at least two control planes first (or use Provision Sovereign Mesh + One-Way Trust)." }));
+        } else {
+          var trSrc = el("select", { className: "oaw-eng-select" }, state.meshPlanes.map(function (pl) { return el("option", { value: pl.id, text: pl.name + " (" + pl.cidr + ")" }); }));
+          var trDst = el("select", { className: "oaw-eng-select" }, state.meshPlanes.map(function (pl) { return el("option", { value: pl.id, text: pl.name + " (" + pl.cidr + ")" }); }));
+          trDst.value = state.meshPlanes[1].id;
+          var trL = el("input", { className: "oaw-eng-input", placeholder: "Operator -> Customer (One-Way)" });
+          var trP = el("input", { className: "oaw-eng-input", value: "22, 5900, 8199, 9443, 9449, 47984-48010" });
+          body.appendChild(el("div", { className: "oaw-eng-form" }, [
+            el("label", { className: "oaw-eng-field" }, ["Source Plane", trSrc]),
+            el("label", { className: "oaw-eng-field" }, ["Target Sovereign Plane", trDst]),
+            el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Trust Label", trL]),
+            el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Allowed Forward Ports", trP]),
+          ]));
+          footAction = el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: "Create One-Way Trust →",
+            onClick: async function () {
+              try {
+                var out = await apiJson("/api/mesh/trusts", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    source_plane_id: trSrc.value,
+                    target_plane_id: trDst.value,
+                    label: trL.value || undefined,
+                    allowed_ports: trP.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+                  }),
+                });
+                state.tab = "meshes";
+                w.result = { title: "One-Way Trust compiled", code: (out.bundle && out.bundle.nftables) || "", copyValue: (out.bundle && out.bundle.nftables) || "" };
+                load();
+                renderModal();
+              } catch (e) { w.err = e.message; renderModal(); }
+            },
+          });
+        }
+      } else if (w.flow === "new_grant") {
+        var pre = w.prefillGrantee || "";
+        var gLbl = el("input", { className: "oaw-eng-input", value: pre ? ("@" + pre + " — s/" + slug) : "", placeholder: "Teammate — Scoped Access" });
+        var gLog = el("input", { className: "oaw-eng-input", value: pre, placeholder: "openaw_login" });
+        var gTag = el("input", { className: "oaw-eng-input", value: pre ? ("tag:user-" + pre.toLowerCase()) : "", placeholder: "tag:user-teammate" });
         var gRole = el("select", { className: "oaw-eng-select" }, [
           el("option", { value: "user", text: "User (awbeam + awtunnel + Local LLM)" }),
           el("option", { value: "viewer", text: "Viewer (Screen view only)" }),
           el("option", { value: "operator", text: "Operator (Full device control)" }),
         ]);
-        var selectedDevs = {};
-        state.meshDevices.forEach(function (d) { selectedDevs[d.id] = true; });
-        var selectedCaps = {};
-        caps.forEach(function (c) { if (c.default_on) selectedCaps[c.id] = true; });
+        var memPick = state.wsMembers.length ? el("select", {
+          className: "oaw-eng-select",
+          onChange: function () {
+            var p = memPick.value;
+            if (!p) return;
+            gLog.value = p;
+            gTag.value = "tag:user-" + p.toLowerCase().replace(/[^a-z0-9_-]/g, "");
+            gLbl.value = "@" + p + " — s/" + slug;
+          },
+        }, [el("option", { value: "", text: "Pick teammate from s/" + slug + "…" })].concat(
+          state.wsMembers.map(function (mb) { return el("option", { value: mb.login, text: "@" + mb.login + " (" + mb.role + ")" }); })
+        )) : null;
+        var selDevs = {};
+        state.meshDevices.forEach(function (d) { selDevs[d.id] = true; });
+        var selCaps = {};
+        getCaps().forEach(function (c) { if (c.default_on) selCaps[c.id] = true; });
 
-        var devChecks = el("div", { className: "oaw-eng-checks" }, state.meshDevices.length ? state.meshDevices.map(function (d) {
-          var cb = el("input", {
-            type: "checkbox",
-            checked: true,
-            onChange: function () { selectedDevs[d.id] = cb.checked; },
-          });
-          return el("label", { className: "oaw-eng-check" }, [
-            cb,
-            el("span", null, [d.display_name || d.hostname, el("small", { text: d.hostname + " · " + (d.mesh_ip || "pending") })]),
+        body.appendChild(el("div", { className: "oaw-eng-form" }, [
+          memPick ? el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Teammate", memPick]) : null,
+          el("label", { className: "oaw-eng-field" }, ["Grantee @login", gLog]),
+          el("label", { className: "oaw-eng-field" }, ["ACL Tag", gTag]),
+          el("label", { className: "oaw-eng-field" }, ["Grant Label *", gLbl]),
+          el("label", { className: "oaw-eng-field" }, ["Role", gRole]),
+        ]));
+        body.appendChild(el("details", { className: "oaw-eng-det", open: state.meshDevices.length <= 6 }, [
+          el("summary", { text: "Allowed Devices (" + state.meshDevices.length + ") & Capabilities" }),
+          el("div", { className: "oaw-eng-checks", style: "margin-top:8px" }, state.meshDevices.map(function (d) {
+            var cb = el("input", { type: "checkbox", checked: true, onChange: function () { selDevs[d.id] = cb.checked; } });
+            return el("label", { className: "oaw-eng-check" }, [cb, el("span", null, [d.display_name || d.hostname, el("small", { text: d.mesh_ip || "pending" })])]);
+          })),
+          el("div", { className: "oaw-eng-checks", style: "margin-top:8px" }, getCaps().map(function (c) {
+            var cb = el("input", { type: "checkbox", checked: Boolean(c.default_on), onChange: function () { selCaps[c.id] = cb.checked; } });
+            return el("label", { className: "oaw-eng-check" }, [cb, el("span", null, [c.label, el("small", { text: (c.ports || []).join(", ") })])]);
+          })),
+        ]));
+        footAction = el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+          text: "Create Scoped Grant →",
+          onClick: async function () {
+            try {
+              var out = await apiJson("/api/mesh/grants", {
+                method: "POST",
+                body: JSON.stringify({
+                  label: gLbl.value,
+                  grantee_login: gLog.value,
+                  acl_tag: gTag.value,
+                  role: gRole.value,
+                  device_ids: Object.keys(selDevs).filter(function (k) { return selDevs[k]; }),
+                  capabilities: Object.keys(selCaps).filter(function (k) { return selCaps[k]; }),
+                }),
+              });
+              state.tab = "access";
+              state.accessSub = "grants";
+              var grantFallback = (out.acl && out.acl.apply_commands && out.acl.apply_commands.client_join) || "";
+              var grantShare = out.share_url || "";
+              w.result = {
+                title: "Created fail-closed grant " + out.grant.acl_tag,
+                subtitle: grantShare
+                  ? "Use 1-command adk join below (or raw tailscale up fallback)."
+                  : "Mint a 1-Click Share Link from the Grant inspector to get an adk join <share_url> command.",
+                primaryCmd: grantShare ? ("adk join " + grantShare) : "adk join <share_url>",
+                inviteUrl: grantShare || "",
+                codeLabel: "Raw tailscale up / Headscale Fallback",
+                code: grantFallback,
+                copyValue: grantShare ? ("adk join " + grantShare) : grantFallback,
+              };
+              load();
+              renderModal();
+            } catch (e) { w.err = e.message; renderModal(); }
+          },
+        });
+      } else if (w.flow === "add_member" || w.flow === "mint_invite") {
+        body.appendChild(el("div", { className: "oaw-eng-actions" }, [
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (w.flow === "add_member" ? " oaw-eng-btn-pri" : ""), text: "Add / Link Handle", onClick: function () { w.flow = "add_member"; w.err = ""; renderModal(); } }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (w.flow === "mint_invite" ? " oaw-eng-btn-pri" : ""), text: "Mint Aionyn Invite Link", onClick: function () { w.flow = "mint_invite"; w.err = ""; renderModal(); } }),
+        ]));
+        if (w.flow === "add_member") {
+          var pLog = el("input", { className: "oaw-eng-input", placeholder: "GitHub / openAW handle (e.g. arthur)" });
+          var pRole = el("select", { className: "oaw-eng-select" }, [
+            el("option", { value: "contributor", text: "Contributor (repos, tasks, docs)" }),
+            el("option", { value: "maintainer", text: "Maintainer / Lead" }),
+            el("option", { value: "member", text: "Member (read + rooms)" }),
           ]);
-        }) : [el("span", { className: "oaw-eng-meta", text: "Enroll at least one Mesh Device above first." })]);
-
-        var capChecks = el("div", { className: "oaw-eng-checks" }, caps.map(function (c) {
-          var cb = el("input", {
-            type: "checkbox",
-            checked: Boolean(c.default_on),
-            onChange: function () { selectedCaps[c.id] = cb.checked; },
+          var pName = el("input", { className: "oaw-eng-input", placeholder: "Display name (optional)" });
+          var pEmail = el("input", { className: "oaw-eng-input", type: "email", placeholder: "Email (optional)" });
+          body.appendChild(el("div", { className: "oaw-eng-form" }, [
+            el("label", { className: "oaw-eng-field" }, ["Handle *", pLog]),
+            el("label", { className: "oaw-eng-field" }, ["Role", pRole]),
+            el("label", { className: "oaw-eng-field" }, ["Display Name", pName]),
+            el("label", { className: "oaw-eng-field" }, ["Email", pEmail]),
+          ]));
+          footAction = el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: "Add Collaborator →",
+            onClick: async function () {
+              var cleanL = String(pLog.value || "").trim().replace(/^@+/, "");
+              if (!cleanL) { w.err = "Enter a handle first."; renderModal(); return; }
+              try {
+                var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/members/provision", {
+                  method: "POST",
+                  body: JSON.stringify({ login: cleanL, role: pRole.value, name: pName.value.trim() || undefined, email: pEmail.value.trim() || undefined }),
+                });
+                state.tab = "access";
+                w.result = { title: "Provisioned @" + ((out.member && out.member.login) || cleanL) + " into s/" + slug };
+                load();
+                renderModal();
+              } catch (e) { w.err = e.message; renderModal(); }
+            },
           });
-          return el("label", { className: "oaw-eng-check" }, [
-            cb,
-            el("span", null, [c.label, el("small", { text: "ports: " + (c.ports || []).join(", ") })]),
+        } else {
+          var iRole = el("select", { className: "oaw-eng-select" }, [
+            el("option", { value: "contributor", text: "Contributor (repos, tasks & previews)" }),
+            el("option", { value: "member", text: "Member (read + Space rooms)" }),
+            el("option", { value: "lead", text: "Lead (repo management & Space RBAC)" }),
           ]);
-        }));
-
-        grtPanel.appendChild(el("div", { className: "oaw-eng-drawer" }, [
-          el("div", { className: "oaw-eng-form" }, [
-            memberPick ? el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Workspace Teammate (s/" + slug + ")", memberPick]) : null,
-            el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Grant Label *", gLabel]),
-            el("label", { className: "oaw-eng-field" }, ["Grantee openAW Username", gLogin]),
-            el("label", { className: "oaw-eng-field" }, ["Headscale ACL Tag", gTag]),
-            el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Role", gRole]),
-            el("div", { className: "oaw-eng-field oaw-eng-span2" }, ["Allowed Devices (unselected peers are explicitly denied)", devChecks]),
-            el("div", { className: "oaw-eng-field oaw-eng-span2" }, ["Allowed Capabilities (awbeam · awtunnel · Local LLM · SSH)", capChecks]),
-            el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-              el("button", {
+          body.appendChild(el("label", { className: "oaw-eng-field" }, ["Space Role for Invite Link", iRole]));
+          footAction = el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: "Mint Invite Link →",
+            onClick: async function () {
+              try {
+                var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/invites", {
+                  method: "POST",
+                  body: JSON.stringify({ role: iRole.value, max_uses: 5, expires_in_days: 14 }),
+                });
+                if (out.invite_url) copyText(out.invite_url);
+                state.tab = "access";
+                w.result = { title: "Invite link minted & copied", code: out.invite_url || "", copyValue: out.invite_url || "" };
+                load();
+                renderModal();
+              } catch (e) { w.err = e.message; renderModal(); }
+            },
+          });
+        }
+      } else if (w.flow === "import_repo" || w.flow === "create_repo") {
+        body.appendChild(el("div", { className: "oaw-eng-actions" }, [
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (w.flow === "import_repo" ? " oaw-eng-btn-pri" : ""), text: "Attach Existing Repo", onClick: function () { w.flow = "import_repo"; w.err = ""; renderModal(); } }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (w.flow === "create_repo" ? " oaw-eng-btn-pri" : ""), text: "+ Create New Private Repo", onClick: function () { w.flow = "create_repo"; w.err = ""; renderModal(); } }),
+        ]));
+        if (w.flow === "create_repo") {
+          var cName = el("input", { className: "oaw-eng-input", placeholder: "new-repo-name" });
+          var cOrg = el("input", { className: "oaw-eng-input", placeholder: "GitHub org (optional)" });
+          var cLane = el("select", { className: "oaw-eng-select" }, [
+            el("option", { value: "awrun", text: "awrun (*.a30.run)" }),
+            el("option", { value: "aithercomet", text: "AitherComet" }),
+            el("option", { value: "aitherflow", text: "AitherFlow" }),
+          ]);
+          body.appendChild(el("div", { className: "oaw-eng-form" }, [
+            el("label", { className: "oaw-eng-field" }, ["Repository Name *", cName]),
+            el("label", { className: "oaw-eng-field" }, ["Organization", cOrg]),
+            el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Preview Lane", cLane]),
+          ]));
+          footAction = el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: "Create Repo →",
+            onClick: async function () {
+              try {
+                var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/github/create-repo", {
+                  method: "POST",
+                  body: JSON.stringify({ name: cName.value, org: cOrg.value, private: true, deploy_lane: cLane.value, scaffold_aitherflow: true }),
+                });
+                state.tab = "repos";
+                w.result = { title: "Created " + ((out.repo && out.repo.repo_full_name) || cName.value) };
+                load();
+                renderModal();
+              } catch (e) { w.err = e.message; renderModal(); }
+            },
+          });
+        } else {
+          if (!w.repoOwner) w.repoOwner = "Aitherium";
+          if (!w.repoItems) w.repoItems = [];
+          var ownerIn = el("input", { className: "oaw-eng-input", style: "flex:1", value: w.repoOwner, placeholder: "GitHub org/user" });
+          var manualIn = el("input", { className: "oaw-eng-input", value: w.selectedRepo || "", placeholder: "owner/repo or https://github.com/owner/repo", onInput: function () { w.selectedRepo = manualIn.value; } });
+          var brIn = el("input", { className: "oaw-eng-input", value: w.branch || "main", onInput: function () { w.branch = brIn.value; } });
+          async function fetchOwner() {
+            w.repoOwner = ownerIn.value.trim() || "Aitherium";
+            w.repoLoading = true;
+            renderModal();
+            try {
+              var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/github/available-repos?owner=" + encodeURIComponent(w.repoOwner));
+              w.repoItems = Array.isArray(out.repos) ? out.repos : [];
+              w.repoLoaded = w.repoOwner;
+            } catch (e) { w.err = e.message; w.repoItems = []; }
+            w.repoLoading = false;
+            renderModal();
+          }
+          if (!w.repoLoaded && !w.repoLoading) fetchOwner();
+          body.appendChild(el("div", { style: "display:flex;gap:7px" }, [
+            ownerIn,
+            el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: w.repoLoading ? "Loading…" : "Browse", onClick: fetchOwner }),
+          ]));
+          if (w.repoItems.length) {
+            body.appendChild(el("div", { className: "oaw-eng-repo-grid" }, w.repoItems.slice(0, 24).map(function (it) {
+              var fn = it.display_name || it.full_name;
+              var sel = w.selectedRepo === fn;
+              return el("button", {
                 type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-pri",
-                text: "Create Scoped Grant & Compile ACL",
-                onClick: async function () {
-                  var devIds = Object.keys(selectedDevs).filter(function (k) { return selectedDevs[k]; });
-                  var capIds = Object.keys(selectedCaps).filter(function (k) { return selectedCaps[k]; });
-                  try {
-                    var out = await apiJson("/api/mesh/grants", {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({
-                        label: gLabel.value,
-                        grantee_login: gLogin.value,
-                        acl_tag: gTag.value,
-                        role: gRole.value,
-                        device_ids: devIds,
-                        capabilities: capIds,
-                      }),
-                    });
-                    state.openDrawer = "";
-                    state.aclPreview = { grant: out.grant, acl: out.acl };
-                    setNotice("Created fail-closed grant " + out.grant.acl_tag + " — ACL & awtunnel/awbeam bundle compiled below.", false);
-                    load();
-                  } catch (e) { setNotice(e.message, true); }
-                },
-              }),
-            ]),
-          ]),
+                className: "oaw-eng-repo-card" + (sel ? " is-sel" : ""),
+                onClick: function () { w.selectedRepo = fn; w.branch = it.default_branch || "main"; renderModal(); },
+              }, [
+                el("b", { style: "font-size:12px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap", text: fn }),
+                el("span", { style: "font-size:10.5px;color:var(--muted)", text: (it.private ? "🔒 private" : "public") + " · " + (it.default_branch || "main") }),
+              ]);
+            })));
+          }
+          body.appendChild(el("div", { className: "oaw-eng-form" }, [
+            el("label", { className: "oaw-eng-field" }, ["Repository (owner/repo) *", manualIn]),
+            el("label", { className: "oaw-eng-field" }, ["Default Branch", brIn]),
+          ]));
+          footAction = el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: "Attach Repository →",
+            onClick: async function () {
+              if (!String(w.selectedRepo || "").trim()) { w.err = "Pick or enter a repository first."; renderModal(); return; }
+              try {
+                await apiJson("/api/projects/" + encodeURIComponent(slug) + "/github/import", {
+                  method: "POST",
+                  body: JSON.stringify({ repo: w.selectedRepo.trim(), default_branch: w.branch || "main", deploy_lane: "awrun", set_primary: getNormalizedRepos().length === 0 }),
+                });
+                state.tab = "repos";
+                w.result = { title: "Attached " + w.selectedRepo.trim() };
+                load();
+                renderModal();
+              } catch (e) { w.err = e.message; renderModal(); }
+            },
+          });
+        }
+      } else if (w.flow === "new_tunnel") {
+        var tMode = w.tunnelMode || "workspace";
+        body.appendChild(el("div", { className: "oaw-eng-actions" }, [
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (tMode === "workspace" ? " oaw-eng-btn-pri" : ""), text: "AitherTunnel Dev Workspace", onClick: function () { w.tunnelMode = "workspace"; renderModal(); } }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (tMode === "preview" ? " oaw-eng-btn-pri" : ""), text: "PR Preview Container", onClick: function () { w.tunnelMode = "preview"; renderModal(); } }),
         ]));
+        if (tMode === "workspace") {
+          var wbIn = el("input", { className: "oaw-eng-input", value: "main" });
+          var wlIn = el("select", { className: "oaw-eng-select" }, [
+            el("option", { value: "tunnel+awrun", text: "AitherTunnel (a30.link) + awrun (*.a30.run)" }),
+            el("option", { value: "aithercomet", text: "AitherComet Dev Ring" }),
+            el("option", { value: "aitherflow", text: "AitherFlow Runner" }),
+          ]);
+          body.appendChild(el("div", { className: "oaw-eng-form" }, [
+            el("label", { className: "oaw-eng-field" }, ["Branch", wbIn]),
+            el("label", { className: "oaw-eng-field" }, ["Runtime Lane", wlIn]),
+          ]));
+          footAction = el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: "Provision Workspace →",
+            onClick: async function () {
+              try {
+                await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/workspaces", {
+                  method: "POST",
+                  body: JSON.stringify({ branch: wbIn.value, runtime_lane: wlIn.value }),
+                });
+                state.tab = "tunnels";
+                w.result = { title: "Provisioned AitherTunnel dev workspace" };
+                load();
+                renderModal();
+              } catch (e) { w.err = e.message; renderModal(); }
+            },
+          });
+        } else {
+          var prIn = el("input", { className: "oaw-eng-input", type: "number", min: "1", placeholder: "42" });
+          var plIn = el("select", { className: "oaw-eng-select" }, [
+            el("option", { value: "awrun", text: "awrun (*.a30.run)" }),
+            el("option", { value: "aithercomet", text: "AitherComet" }),
+            el("option", { value: "aitherflow", text: "AitherFlow" }),
+          ]);
+          body.appendChild(el("div", { className: "oaw-eng-form" }, [
+            el("label", { className: "oaw-eng-field" }, ["PR Number *", prIn]),
+            el("label", { className: "oaw-eng-field" }, ["Deploy Lane", plIn]),
+          ]));
+          footAction = el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: "Deploy Preview →",
+            onClick: async function () {
+              try {
+                await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/previews", {
+                  method: "POST",
+                  body: JSON.stringify({ pr_number: Number(prIn.value), deploy_lane: plIn.value }),
+                });
+                state.tab = "tunnels";
+                w.result = { title: "Queued PR #" + prIn.value + " preview" };
+                load();
+                renderModal();
+              } catch (e) { w.err = e.message; renderModal(); }
+            },
+          });
+        }
       }
 
-      var grtList = el("div", { className: "oaw-eng-list" });
-      if (!state.meshGrants.length) {
-        grtList.appendChild(el("div", { className: "oaw-eng-empty", text: "No scoped RBAC grants yet. Click '+ New Scoped Grant' to lock someone strictly to their desktop & laptop." }));
+      box.appendChild(body);
+      box.appendChild(el("div", { className: "oaw-eng-mfoot" }, [backBtn, footAction || el("span")]));
+    }
+
+    /* =====================================================================
+     * COMPACT SINGLE-VIEW TAB RENDERERS (Zero Stacked Walls!)
+     * ===================================================================== */
+    function renderDevicesTab() {
+      var wrap = el("div");
+      var signedIn = Boolean(state.meshCfg && state.meshCfg.authenticated);
+      if (!signedIn) {
+        wrap.appendChild(el("div", { className: "oaw-eng-empty" }, [
+          el("div", { text: "Sign in with Aionyn to view and manage your AitherMesh devices, awbeam machines & fleet." }),
+          el("a", { className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", href: "/auth/aitherium/start?next=%2F%23p%3D" + encodeURIComponent(slug) + "%26c%3D__mesh__", text: "Sign in with Aionyn" }),
+        ]));
+        return wrap;
       }
-      state.meshGrants.forEach(function (g) {
-        var devSummary = (g.devices || []).map(function (d) { return d.hostname + (d.mesh_ip ? " (" + d.mesh_ip + ")" : ""); }).join(", ");
-        var shareUrl = state.lastShareByGrant[g.id];
-        var rowChildren = [
-          el("div", { className: "oaw-eng-row-main" }, [
-            el("div", { className: "oaw-eng-name" }, [
-              g.label,
-              el("span", { className: "oaw-eng-pill " + (g.status === "active" ? "oaw-eng-pill-ok" : "oaw-eng-pill-bad"), text: g.status }),
-              el("span", { className: "oaw-eng-pill", text: g.acl_tag }),
-            ]),
-            el("div", { className: "oaw-eng-meta", text: "Grantee: " + (g.grantee_login || "link holder") + " · Devices: " + (devSummary || "none") }),
-            el("div", { className: "oaw-eng-pills" }, (g.capabilities || []).map(function (c) {
-              return el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: c });
-            }).concat([el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: "ports: " + (g.allowed_ports || []).join(",") })])),
-            shareUrl ? el("pre", { className: "oaw-eng-code", text: "Share link (copied): " + shareUrl }) : null,
-          ]),
-          el("div", { className: "oaw-eng-actions" }, [
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "Inspect ACL & Commands",
-              onClick: async function () {
-                try {
-                  var out = await apiJson("/api/mesh/grants/" + encodeURIComponent(g.id) + "/acl");
-                  state.aclPreview = { grant: out.grant, acl: out.acl };
-                  render();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }),
-            g.status === "active" && state.meshCfg && state.meshCfg.can_live_sync ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "Apply Live Tags",
-              onClick: async function () {
-                try {
-                  var out = await apiJson("/api/mesh/grants/" + encodeURIComponent(g.id) + "/apply", { method: "POST", body: "{}" });
-                  setNotice("Applied " + g.acl_tag + " live on hs.aitherium.com (" + ((out.headscale && out.headscale.results && out.headscale.results.length) || 0) + " nodes).", false);
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }) : null,
-            g.status === "active" ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
-              text: "Mint Share Link",
-              onClick: async function () {
-                try {
-                  var out = await apiJson("/api/mesh/shares", {
-                    method: "POST",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ grant_id: g.id, max_uses: 3, expires_in_hours: 72 }),
-                  });
-                  state.lastShareByGrant[g.id] = out.share_url;
-                  copyText(out.share_url);
-                  setNotice("Minted & copied 1-click share link: " + out.share_url, false);
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }) : null,
-            g.status === "active" ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-danger oaw-eng-btn-sm",
-              text: "Revoke",
-              onClick: async function () {
-                try {
-                  await apiJson("/api/mesh/grants/" + encodeURIComponent(g.id) + "/revoke", { method: "POST", body: "{}" });
-                  setNotice("Revoked " + g.acl_tag + " and all share links.", false);
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }) : null,
-          ]),
-        ];
-        grtList.appendChild(el("div", { className: "oaw-eng-row" }, rowChildren));
+
+      var searchIn = el("input", {
+        className: "oaw-eng-search",
+        value: state.deviceFilter,
+        placeholder: "Filter devices, IPs, or fleet…",
+        onInput: function () {
+          state.deviceFilter = searchIn.value;
+          var pos = searchIn.selectionStart;
+          render();
+          var again = container.querySelector(".oaw-eng-search");
+          if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (_) {} }
+        },
       });
-      grtPanel.appendChild(grtList);
-      frag.appendChild(grtPanel);
 
-      // Compiled ACL + awbeam / awtunnel / AitherTunnel Bundle Drawer
-      if (state.aclPreview) {
-        var acl = state.aclPreview.acl;
-        var gMeta = state.aclPreview.grant;
-        var aclJsonStr = JSON.stringify(acl.policy, null, 2);
-        var cmdLines = [
-          "# 1. Tag nodes on Headscale (hs.aitherium.com)",
-          (acl.apply_commands.tag_nodes || []).join("\n"),
-          "",
-          "# 2. Mint scoped preauth key",
-          acl.apply_commands.mint_preauth_key,
-          "",
-          "# 3. Join via awtunnel (auto-installs Tailscale if missing)",
-          acl.apply_commands.client_join,
-          "",
-          "# 4. awbeam & AitherTunnel seamless connect",
-          (acl.connect_guides || []).map(function (c) { return "# " + c.title + "\n" + c.command; }).join("\n\n"),
-        ].join("\n");
-        frag.appendChild(el("div", { className: "oaw-eng-panel" }, [
-          el("div", { className: "oaw-eng-phead" }, [
-            el("h4", null, [
-              "Compiled Fail-Closed ACL & awtunnel / awbeam Bundle",
-              el("span", { className: "oaw-eng-pill", text: gMeta.acl_tag }),
-            ]),
-            el("div", { className: "oaw-eng-actions" }, [
-              el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy ACL JSON", onClick: function () { copyText(aclJsonStr); setNotice("Copied Headscale ACL JSON.", false); } }),
-              el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "Close", onClick: function () { state.aclPreview = null; render(); } }),
+      var attachedNames = {};
+      state.wsSwarmNodes.forEach(function (n) {
+        if (n.name) attachedNames[String(n.name).toLowerCase()] = true;
+        if (n.hostname) attachedNames[String(n.hostname).toLowerCase()] = true;
+      });
+      var hasUnattachedFleet = state.fleetNodes.some(function (fn) {
+        return !(attachedNames[String(fn.name || "").toLowerCase()] || attachedNames[String(fn.hostname || "").toLowerCase()]);
+      });
+
+      wrap.appendChild(el("div", { className: "oaw-eng-toolbar" }, [
+        searchIn,
+        el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-sm" + (state.deviceOnlineOnly ? " oaw-eng-btn-pri" : " oaw-eng-btn-ghost"),
+          text: state.deviceOnlineOnly ? "Online Only" : "All",
+          onClick: function () { state.deviceOnlineOnly = !state.deviceOnlineOnly; render(); },
+        }),
+        (state.meshCfg && state.meshCfg.can_live_sync) ? el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-sm",
+          text: "↻ Sync",
+          title: "Sync live nodes from hs.aitherium.com",
+          onClick: async function () {
+            try {
+              var out = await apiJson("/api/mesh/headscale/sync", { method: "POST", body: "{}" });
+              setNotice("Synced " + out.count + " live nodes from hs.aitherium.com.", false);
+              load();
+            } catch (e) { setNotice(e.message, true); }
+          },
+        }) : null,
+        hasUnattachedFleet ? el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-sm",
+          text: "Attach Fleet → s/" + slug,
+          onClick: async function () {
+            try {
+              var out = await apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/fleet/attach", { method: "POST", body: JSON.stringify({}) });
+              setNotice("Attached " + (out.nodes_attached || 0) + " PCs & " + (out.agents_mirrored || 0) + " agents to s/" + slug + ".", false);
+              load();
+            } catch (e) { setNotice(e.message, true); }
+          },
+        }) : null,
+        el("button", {
+          type: "button",
+          className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+          text: "+ Connect",
+          onClick: function () { openWizard("pair_beam"); },
+        }),
+      ]));
+
+      var q = state.deviceFilter.trim().toLowerCase();
+      var rows = [];
+
+      state.meshDevices.forEach(function (d) {
+        if (state.deviceOnlineOnly && d.status && d.status !== "online") return;
+        if (q && [d.display_name, d.hostname, d.mesh_ip, d.device_class].join(" ").toLowerCase().indexOf(q) < 0) return;
+        rows.push(el("button", {
+          type: "button",
+          className: "oaw-eng-item",
+          onClick: function () { openModal({ kind: "device", id: d.id, device: d, shared: false }); },
+        }, [
+          el("div", { className: "oaw-eng-item-l" }, [
+            el("span", { className: "oaw-eng-dot " + (d.status === "online" ? "ok" : "") }),
+            el("div", { className: "oaw-eng-item-txt" }, [
+              el("span", { className: "oaw-eng-item-name", text: d.display_name || d.hostname }),
+              el("span", { className: "oaw-eng-item-sub", text: [d.mesh_ip, d.device_class, d.headscale_node_id ? "#" + d.headscale_node_id : ""].filter(Boolean).join(" · ") }),
             ]),
           ]),
-          el("div", { className: "oaw-eng-split" }, [
-            el("div", null, [
-              el("span", { className: "oaw-eng-kpi-l", text: "Headscale Policy + Negative Deny Tests" }),
-              el("pre", { className: "oaw-eng-code", text: aclJsonStr }),
-            ]),
-            el("div", null, [
-              el("span", { className: "oaw-eng-kpi-l", text: "awtunnel · AitherTunnel · awbeam Commands" }),
-              el("pre", { className: "oaw-eng-code", text: cmdLines }),
-            ]),
+          el("div", { className: "oaw-eng-item-r" }, [
+            d.remote_url ? el("span", {
+              className: "oaw-eng-pill oaw-eng-pill-ok",
+              text: "▶ Live",
+              onClick: function (ev) { ev.stopPropagation(); openModal({ kind: "live", device: d, mode: "desktop" }); },
+            }) : null,
+            el("span", { className: "oaw-eng-sub", text: "›" }),
           ]),
         ]));
+      });
+
+      state.sharedDevices.forEach(function (sd) {
+        if (q && [sd.display_name, sd.hostname, sd.mesh_ip, sd.granted_by].join(" ").toLowerCase().indexOf(q) < 0) return;
+        rows.push(el("button", {
+          type: "button",
+          className: "oaw-eng-item",
+          onClick: function () { openModal({ kind: "device", id: sd.id, device: sd, shared: true }); },
+        }, [
+          el("div", { className: "oaw-eng-item-l" }, [
+            el("span", { className: "oaw-eng-dot ok" }),
+            el("div", { className: "oaw-eng-item-txt" }, [
+              el("span", { className: "oaw-eng-item-name", text: sd.display_name || sd.hostname }),
+              el("span", { className: "oaw-eng-item-sub", text: [sd.mesh_ip, "shared by @" + (sd.granted_by || "owner")].filter(Boolean).join(" · ") }),
+            ]),
+          ]),
+          el("div", { className: "oaw-eng-item-r" }, [
+            el("span", { className: "oaw-eng-pill", text: "shared" }),
+            el("span", { className: "oaw-eng-sub", text: "›" }),
+          ]),
+        ]));
+      });
+
+      state.beamMachines.forEach(function (bm) {
+        if (q && [bm.machine_name, bm.mesh_ip, bm.os].join(" ").toLowerCase().indexOf(q) < 0) return;
+        rows.push(el("button", {
+          type: "button",
+          className: "oaw-eng-item",
+          onClick: function () { openModal({ kind: "beam", machine: bm }); },
+        }, [
+          el("div", { className: "oaw-eng-item-l" }, [
+            el("span", { className: "oaw-eng-dot ok" }),
+            el("div", { className: "oaw-eng-item-txt" }, [
+              el("span", { className: "oaw-eng-item-name", text: bm.machine_name }),
+              el("span", { className: "oaw-eng-item-sub", text: ["awbeam", bm.mesh_ip || bm.os].filter(Boolean).join(" · ") }),
+            ]),
+          ]),
+          el("div", { className: "oaw-eng-item-r" }, [
+            el("span", { className: "oaw-eng-pill", text: "awbeam" }),
+            el("span", { className: "oaw-eng-sub", text: "›" }),
+          ]),
+        ]));
+      });
+
+      state.fleetNodes.forEach(function (fn) {
+        if (q && [fn.name, fn.hostname, fn.mesh_ip, fn.gpu].join(" ").toLowerCase().indexOf(q) < 0) return;
+        var isAtt = Boolean(attachedNames[String(fn.name || "").toLowerCase()] || attachedNames[String(fn.hostname || "").toLowerCase()]);
+        rows.push(el("button", {
+          type: "button",
+          className: "oaw-eng-item",
+          onClick: function () { openModal({ kind: "fleet", node: fn, attached: isAtt }); },
+        }, [
+          el("div", { className: "oaw-eng-item-l" }, [
+            el("span", { className: "oaw-eng-dot " + (isAtt ? "ok" : "") }),
+            el("div", { className: "oaw-eng-item-txt" }, [
+              el("span", { className: "oaw-eng-item-name", text: fn.name || fn.hostname }),
+              el("span", { className: "oaw-eng-item-sub", text: [fn.mesh_ip, fn.gpu, isAtt ? "attached" : "fleet"].filter(Boolean).join(" · ") }),
+            ]),
+          ]),
+          el("div", { className: "oaw-eng-item-r" }, [
+            el("span", { className: "oaw-eng-pill " + (isAtt ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: isAtt ? "s/" + slug : "fleet" }),
+            el("span", { className: "oaw-eng-sub", text: "›" }),
+          ]),
+        ]));
+      });
+
+      if (!rows.length) {
+        wrap.appendChild(el("div", { className: "oaw-eng-empty" }, [
+          el("div", { text: q ? "No devices matching \"" + state.deviceFilter + "\"." : "No devices or awbeam machines connected yet." }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "✦ Connect First Device", onClick: function () { openWizard("pair_beam"); } }),
+        ]));
+      } else {
+        wrap.appendChild(el("div", { className: "oaw-eng-table" }, rows));
+        wrap.appendChild(el("p", { className: "oaw-eng-sub", style: "margin-top:8px", text: "Click any device to pop out remote desktop, live shell, awtunnel / awbeam commands & bridge URL." }));
+      }
+      return wrap;
+    }
+
+    function renderMeshesTab() {
+      var wrap = el("div");
+      var signedIn = Boolean(state.meshCfg && state.meshCfg.authenticated);
+      if (!signedIn) {
+        wrap.appendChild(el("div", { className: "oaw-eng-empty" }, [
+          el("div", { text: "Sign in to manage Sovereign Mesh Control Planes & One-Way Trusts." }),
+          el("a", { className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", href: "/auth/aitherium/start?next=%2F%23p%3D" + encodeURIComponent(slug) + "%26c%3D__mesh__", text: "Sign in with Aionyn" }),
+        ]));
+        return wrap;
       }
 
-      return frag;
+      wrap.appendChild(el("div", { className: "oaw-eng-toolbar" }, [
+        el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "Next CIDR: " + state.nextSuggestedCidr }),
+        el("div", { style: "margin-left:auto", className: "oaw-eng-actions" }, [
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "🤝 Invite Person to Trust", onClick: function () { openWizard("invite_trust"); } }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "⚡ Provision Customer Mesh", onClick: function () { openWizard("provision_mesh"); } }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "+ Plane / Trust", onClick: function () { openWizard("new_trust"); } }),
+        ]),
+      ]));
+
+      wrap.appendChild(el("div", { className: "oaw-eng-subhead" }, [el("span", { text: "Sovereign & Bilateral Trusts (" + state.meshTrusts.length + ")" })]));
+      if (!state.meshTrusts.length) {
+        wrap.appendChild(el("div", { className: "oaw-eng-empty" }, [
+          el("div", { text: "No trusts yet — invite a person to a bilateral trust or provision a customer mesh." }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "🤝 Invite Person to Trust", onClick: function () { openWizard("invite_trust"); } }),
+        ]));
+      } else {
+        wrap.appendChild(el("div", { className: "oaw-eng-table" }, state.meshTrusts.map(function (tr) {
+          var killed = Boolean(tr.killswitch_active);
+          var isMutual = tr.direction === "mutual";
+          var myRole = tr.my_role === "peer" ? "peer" : "owner";
+          var peerLogin = myRole === "peer" ? (tr.owner_login || "owner") : (tr.peer_login || "");
+          var srcTxt = tr.source_plane ? tr.source_plane.cidr : tr.source_plane_id;
+          var dstTxt = tr.target_plane ? tr.target_plane.cidr : tr.target_plane_id;
+          var scopeStr = Array.isArray(tr.scopes) && tr.scopes.length ? tr.scopes.join(", ") : "";
+          var subParts = [
+            srcTxt + (isMutual ? " ⇄ " : " → ") + dstTxt,
+            peerLogin ? ((myRole === "peer" ? "from @" : "peer @") + peerLogin) : "",
+            scopeStr,
+            killed && tr.killswitched_by ? ("tripped by @" + tr.killswitched_by) : "",
+          ].filter(Boolean);
+          return el("button", {
+            type: "button",
+            className: "oaw-eng-item",
+            onClick: function () { openModal({ kind: "trust", id: tr.id, trust: tr, sub: "overview" }); },
+          }, [
+            el("div", { className: "oaw-eng-item-l" }, [
+              el("span", { className: "oaw-eng-dot " + (killed ? "bad" : "ok") }),
+              el("div", { className: "oaw-eng-item-txt" }, [
+                el("span", { className: "oaw-eng-item-name", text: tr.label }),
+                el("span", { className: "oaw-eng-item-sub", text: subParts.join(" · ") }),
+              ]),
+            ]),
+            el("div", { className: "oaw-eng-item-r" }, [
+              el("span", { className: "oaw-eng-pill " + (myRole === "owner" ? "oaw-eng-pill-ok" : "oaw-eng-pill-warn"), text: myRole === "owner" ? "Owner" : "Peer" }),
+              el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: isMutual ? "Mutual" : "One-Way" }),
+              el("span", { className: "oaw-eng-pill " + (killed ? "oaw-eng-pill-bad" : "oaw-eng-pill-ok"), text: killed ? "KILL-SWITCH" : "ACTIVE" }),
+              el("span", { className: "oaw-eng-sub", text: "›" }),
+            ]),
+          ]);
+        })));
+      }
+
+      wrap.appendChild(el("div", { className: "oaw-eng-subhead" }, [el("span", { text: "Registered Control Planes (" + state.meshPlanes.length + ")" })]));
+      if (!state.meshPlanes.length) {
+        wrap.appendChild(el("div", { className: "oaw-eng-empty", text: "No control planes registered yet." }));
+      } else {
+        wrap.appendChild(el("div", { className: "oaw-eng-table" }, state.meshPlanes.map(function (pl) {
+          return el("button", {
+            type: "button",
+            className: "oaw-eng-item",
+            onClick: function () { openModal({ kind: "plane", id: pl.id, plane: pl }); },
+          }, [
+            el("div", { className: "oaw-eng-item-l" }, [
+              el("span", { className: "oaw-eng-dot ok" }),
+              el("div", { className: "oaw-eng-item-txt" }, [
+                el("span", { className: "oaw-eng-item-name", text: pl.name }),
+                el("span", { className: "oaw-eng-item-sub", text: pl.cidr + " · *." + pl.dns_domain }),
+              ]),
+            ]),
+            el("div", { className: "oaw-eng-item-r" }, [
+              el("span", { className: "oaw-eng-pill " + (pl.role === "operator" ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: pl.role }),
+              el("span", { className: "oaw-eng-sub", text: "›" }),
+            ]),
+          ]);
+        })));
+      }
+      wrap.appendChild(el("p", { className: "oaw-eng-sub", style: "margin-top:8px", text: "Click any trust or control plane to inspect nftables, Split-DNS, and live kill-switch." }));
+      return wrap;
     }
 
     function renderReposTab() {
-      var data = state.dev || {};
-      var integ = data.integrations || {};
+      var wrap = el("div");
       var repos = getNormalizedRepos();
-      var hasApp = Boolean(integ.has_github_app || integ.github_installation_id);
-      var authPillText = hasApp
-        ? ("GitHub App Connected" + (integ.github_installation_id ? " · inst " + String(integ.github_installation_id) : ""))
-        : integ.has_github_token
-          ? "GitHub Token Connected"
-          : "Public GitHub Read";
-
-      var panel = el("div", { className: "oaw-eng-panel" });
-      panel.appendChild(el("div", { className: "oaw-eng-phead" }, [
-        el("h4", null, [
-          "Connected Repositories",
-          el("span", { className: "oaw-eng-pill " + (hasApp || integ.has_github_token ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: authPillText }),
-        ]),
-        el("div", { className: "oaw-eng-actions" }, [
+      wrap.appendChild(el("div", { className: "oaw-eng-toolbar" }, [
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (state.repoSub === "repos" ? " oaw-eng-btn-pri" : " oaw-eng-btn-ghost"), text: "Repos (" + repos.length + ")", onClick: function () { state.repoSub = "repos"; render(); } }),
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (state.repoSub === "issues" ? " oaw-eng-btn-pri" : " oaw-eng-btn-ghost"), text: "Issues & PRs (" + state.devIssues.length + ")", onClick: function () { state.repoSub = "issues"; render(); if (!state.devIssues.length && !state.devIssuesMeta.loading) loadIssues(); } }),
+        el("div", { style: "margin-left:auto", className: "oaw-eng-actions" }, [
           el("button", {
             type: "button",
             className: "oaw-eng-btn oaw-eng-btn-sm",
             disabled: state.repoSyncBusy,
-            text: state.repoSyncBusy ? "Syncing Issues…" : "↻ Sync Issues",
+            text: state.repoSyncBusy ? "Syncing…" : "↻ Sync",
             onClick: async function () {
-              state.repoSyncBusy = true;
-              render();
+              state.repoSyncBusy = true; render();
               try {
                 await apiJson("/api/projects/" + encodeURIComponent(slug) + "/github/sync", { method: "POST", body: "{}" }).catch(function () { return null; });
                 await loadIssues();
-                setNotice("Synced GitHub issues & PRs (" + state.devIssues.length + " open).", false, { label: "View Issues & PRs →", onClick: function () { state.tab = "issues"; render(); } });
-              } catch (e) {
-                setNotice(e.message, true);
-              } finally {
-                state.repoSyncBusy = false;
-                render();
-              }
+                setNotice("Synced GitHub issues & PRs (" + state.devIssues.length + ").", false);
+              } catch (e) { setNotice(e.message, true); }
+              state.repoSyncBusy = false; render();
             },
           }),
-          el("button", {
-            type: "button",
-            className: "oaw-eng-btn oaw-eng-btn-sm",
-            text: state.openDrawer === "create_repo" ? "Close" : "+ Create New Repo",
-            onClick: function () { state.openDrawer = state.openDrawer === "create_repo" ? "" : "create_repo"; render(); },
-          }),
-          el("button", {
-            type: "button",
-            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
-            text: state.openDrawer === "import_repo" ? "Close" : "+ Add Repository",
-            onClick: function () { state.openDrawer = state.openDrawer === "import_repo" ? "" : "import_repo"; render(); },
-          }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "+ Add Repo", onClick: function () { openWizard("import_repo"); } }),
         ]),
       ]));
 
-      if (state.openDrawer === "import_repo") {
-        var defaultOwner = "Aitherium";
-        if (repos.length && repos[0].repo_full_name && repos[0].repo_full_name.indexOf("/") > 0) {
-          defaultOwner = repos[0].repo_full_name.split("/")[0];
-        }
-        if (!state.repoWiz) {
-          state.repoWiz = {
-            step: 1,
-            mode: "browse", // browse | manual
-            owner: defaultOwner,
-            filter: "",
-            loading: false,
-            error: "",
-            source: "",
-            canViewPrivate: false,
-            items: [],
-            loadedOwner: "",
-            selectedRepo: "",
-            branch: "main",
-            lane: "awrun",
-            primary: repos.length === 0,
-          };
-        }
-        var rw = state.repoWiz;
-        async function fetchOwnerRepos(ownerName) {
-          var cleanOwner = String(ownerName || "").trim().replace(/^@/, "");
-          if (!cleanOwner) return;
-          rw.loading = true;
-          rw.error = "";
-          rw.loadedOwner = cleanOwner;
-          render();
-          try {
-            var qs = "?owner=" + encodeURIComponent(cleanOwner);
-            var dataOut = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/github/available-repos" + qs);
-            var arr = Array.isArray(dataOut.repos) ? dataOut.repos : [];
-            rw.source = String(dataOut.source || "");
-            rw.canViewPrivate = Boolean(dataOut.can_view_private);
-            rw.items = arr.map(function (it) {
-              return {
-                full_name: it.display_name || it.full_name,
-                raw_full_name: it.full_name,
-                description: it.description || "",
-                default_branch: it.default_branch || "main",
-                language: it.language || "",
-                private: Boolean(it.private),
-                open_issues_count: typeof it.open_issues_count === "number" ? it.open_issues_count : null,
-              };
-            });
-          } catch (err) {
-            rw.error = (err && err.message) || "Could not load GitHub repositories";
-            rw.items = [];
-          } finally {
-            rw.loading = false;
-            render();
-          }
-        }
-        if (rw.mode === "browse" && rw.loadedOwner !== rw.owner && !rw.loading) {
-          fetchOwnerRepos(rw.owner);
-        }
-
-        var rwHead = el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px" }, [
-          el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
-            el("span", { style: "font-weight:700;font-size:13.5px;color:var(--ink)", text: "Add Repository" }),
-            rw.source ? el("span", {
-              className: "oaw-eng-pill " + (rw.canViewPrivate ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"),
-              text: rw.canViewPrivate ? ("Private + Public · " + rw.source) : ("Public Only · " + rw.source),
-            }) : null,
-          ]),
-          el("div", { style: "display:flex;align-items:center;gap:8px;font-size:12px" }, [
-            el("span", { className: "oaw-eng-pill " + (rw.step === 1 ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: "1 · Pick Repository" }),
-            el("span", { style: "color:var(--muted)", text: "—" }),
-            el("span", { className: "oaw-eng-pill " + (rw.step === 2 ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: "2 · Configure & Attach" }),
-          ]),
-        ]);
-
-        var rwBody;
-        if (rw.step === 1) {
-          var ownerIn = el("input", { className: "oaw-eng-input", style: "flex:1 1 160px", value: rw.owner, placeholder: "GitHub org or username (e.g. Aitherium)" });
-          var filterIn = el("input", {
-            className: "oaw-eng-input",
-            style: "flex:1 1 180px",
-            value: rw.filter,
-            placeholder: "Filter repositories by name…",
-            onInput: function () { rw.filter = filterIn.value; render(); },
-          });
-          var manualIn = el("input", {
-            className: "oaw-eng-input",
-            value: rw.selectedRepo,
-            placeholder: "owner/repo or https://github.com/owner/repo",
-            onInput: function () { rw.selectedRepo = manualIn.value; },
-          });
-          var q = String(rw.filter || "").trim().toLowerCase();
-          var visibleItems = rw.items.filter(function (it) {
-            return !q || it.full_name.toLowerCase().indexOf(q) >= 0 || it.description.toLowerCase().indexOf(q) >= 0;
-          });
-          var modeTabs = el("div", { style: "display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap" }, [
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm" + (rw.mode === "browse" ? " oaw-eng-btn-pri" : ""),
-              text: "Browse GitHub Repos",
-              onClick: function () { rw.mode = "browse"; render(); },
-            }),
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm" + (rw.mode === "manual" ? " oaw-eng-btn-pri" : ""),
-              text: "Paste URL / owner/repo",
-              onClick: function () { rw.mode = "manual"; render(); },
-            }),
-          ]);
-
-          if (rw.mode === "manual") {
-            rwBody = el("div", null, [
-              modeTabs,
-              el("div", { className: "oaw-eng-form" }, [
-                el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Repository URL or owner/repo *", manualIn]),
-              ]),
-              el("div", { className: "oaw-eng-actions", style: "margin-top:10px;justify-content:flex-end" }, [
-                el("button", {
-                  type: "button",
-                  className: "oaw-eng-btn oaw-eng-btn-pri",
-                  text: "Next: Configure →",
-                  onClick: function () {
-                    if (!String(rw.selectedRepo || "").trim()) { setNotice("Enter a repository first.", true); return; }
-                    rw.step = 2;
-                    render();
-                  },
-                }),
-              ]),
-            ]);
-          } else {
-            var repoGrid = el("div", { className: "oaw-eng-repo-grid" });
-            if (rw.loading) {
-              repoGrid.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading private & public repositories for " + rw.owner + "…" }));
-            } else if (rw.error) {
-              repoGrid.appendChild(el("div", { className: "oaw-eng-empty", text: rw.error + " — switch to Paste URL above or try another org/user." }));
-            } else if (!visibleItems.length) {
-              repoGrid.appendChild(el("div", { className: "oaw-eng-empty", text: "No matching repositories found for " + rw.owner + "." }));
-            } else {
-              visibleItems.slice(0, 40).forEach(function (it) {
-                var sel = rw.selectedRepo === it.full_name;
-                var metaParts = [];
-                if (it.language) metaParts.push(it.language);
-                metaParts.push("branch: " + it.default_branch);
-                if (typeof it.open_issues_count === "number") metaParts.push(String(it.open_issues_count) + " open");
-                repoGrid.appendChild(el("button", {
-                  type: "button",
-                  className: "oaw-eng-repo-card" + (sel ? " is-sel" : ""),
-                  onClick: function () {
-                    rw.selectedRepo = it.full_name;
-                    rw.branch = it.default_branch || "main";
-                    rw.step = 2;
-                    render();
-                  },
-                }, [
-                  el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap" }, [
-                    el("span", { style: "font-weight:700;font-size:12.5px;color:var(--ink);overflow-wrap:anywhere", text: it.full_name }),
-                    el("span", {
-                      className: "oaw-eng-pill " + (it.private ? "oaw-eng-pill-warn" : "oaw-eng-pill-muted"),
-                      text: it.private ? "🔒 PRIVATE" : "PUBLIC",
-                    }),
-                  ]),
-                  el("div", { style: "font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis", text: metaParts.join(" · ") }),
-                  it.description ? el("div", { style: "font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis", text: it.description }) : null,
-                ]));
-              });
-            }
-            rwBody = el("div", null, [
-              modeTabs,
-              el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, [
-                ownerIn,
-                el("button", {
-                  type: "button",
-                  className: "oaw-eng-btn",
-                  text: "Load Repos",
-                  onClick: function () { rw.owner = ownerIn.value.trim() || defaultOwner; fetchOwnerRepos(rw.owner); },
-                }),
-                filterIn,
-              ]),
-              repoGrid,
-            ]);
-          }
+      if (state.repoSub === "repos") {
+        if (!repos.length) {
+          wrap.appendChild(el("div", { className: "oaw-eng-empty" }, [
+            el("div", { text: "No GitHub repositories attached to w/" + slug + " yet." }),
+            el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "✦ Connect or Create Repo", onClick: function () { openWizard("import_repo"); } }),
+          ]));
         } else {
-          var brIn = el("input", { className: "oaw-eng-input", value: rw.branch, onInput: function () { rw.branch = brIn.value; } });
-          var impLane = el("select", { className: "oaw-eng-select", onChange: function () { rw.lane = impLane.value; } }, [
-            el("option", { value: "awrun", text: "awrun (*.a30.run)", selected: rw.lane === "awrun" }),
-            el("option", { value: "aithercomet", text: "AitherComet", selected: rw.lane === "aithercomet" }),
-            el("option", { value: "aitherflow", text: "AitherFlow", selected: rw.lane === "aitherflow" }),
-            el("option", { value: "cloudflare", text: "Cloudflare Workers", selected: rw.lane === "cloudflare" }),
-          ]);
-          rwBody = el("div", null, [
-            el("div", { style: "padding:10px 12px;border-radius:10px;background:var(--paper);border:1px solid var(--accent);margin-bottom:10px;font-size:12.5px" }, [
-              el("span", { style: "color:var(--muted)", text: "Selected repository: " }),
-              el("b", { style: "color:var(--ink)", text: rw.selectedRepo }),
-            ]),
-            el("div", { className: "oaw-eng-form" }, [
-              el("label", { className: "oaw-eng-field" }, ["Default Branch", brIn]),
-              el("label", { className: "oaw-eng-field" }, ["Preview & Deploy Lane", impLane]),
-            ]),
-            el("div", { className: "oaw-eng-actions", style: "margin-top:12px;justify-content:space-between" }, [
-              el("button", { type: "button", className: "oaw-eng-btn", text: "← Pick Different Repo", onClick: function () { rw.step = 1; render(); } }),
-              el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-pri",
-                text: "✓ Attach Repository to Space",
-                onClick: async function () {
-                  try {
-                    await apiJson("/api/projects/" + encodeURIComponent(slug) + "/github/import", {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({ repo: rw.selectedRepo, default_branch: rw.branch || "main", deploy_lane: rw.lane, set_primary: Boolean(rw.primary) }),
-                    });
-                    state.openDrawer = "";
-                    state.repoWiz = null;
-                    setNotice("Attached " + rw.selectedRepo + " into Space.", false);
-                    load();
-                  } catch (e) { setNotice(e.message, true); }
-                },
-              }),
-            ]),
-          ]);
+          wrap.appendChild(el("div", { className: "oaw-eng-table" }, repos.map(function (r) {
+            var isPriv = String(r.visibility || "").toLowerCase() === "private" || Boolean(r.private);
+            var ghHref = safeHttpsUrl(r.html_url || ("https://github.com/" + r.repo_full_name));
+            return el("div", { className: "oaw-eng-item", style: "cursor:default" }, [
+              el("div", { className: "oaw-eng-item-l" }, [
+                el("span", { className: "oaw-eng-dot ok" }),
+                el("div", { className: "oaw-eng-item-txt" }, [
+                  el("span", { className: "oaw-eng-item-name", text: r.repo_full_name }),
+                  el("span", { className: "oaw-eng-item-sub", text: (isPriv ? "private" : "public") + " · " + (r.default_branch || "main") + (r.deploy_lane ? " · " + r.deploy_lane : "") }),
+                ]),
+              ]),
+              el("div", { className: "oaw-eng-item-r" }, [
+                el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Issues", onClick: function () { state.repoSub = "issues"; loadIssues({ repo: r.repo_full_name }); } }),
+                ghHref ? el("a", { href: ghHref, target: "_blank", rel: "noopener noreferrer", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "↗" }) : null,
+              ]),
+            ]);
+          })));
         }
-
-        panel.appendChild(el("div", { className: "oaw-eng-drawer" }, [rwHead, rwBody]));
+        return wrap;
       }
 
-      if (state.openDrawer === "create_repo") {
-        var cName = el("input", { className: "oaw-eng-input", placeholder: "new-repo-name" });
-        var cOrg = el("input", { className: "oaw-eng-input", placeholder: "GitHub org (optional)" });
-        var cLane = el("select", { className: "oaw-eng-select" }, [
-          el("option", { value: "awrun", text: "awrun (*.a30.run)" }),
-          el("option", { value: "aithercomet", text: "AitherComet" }),
-          el("option", { value: "aitherflow", text: "AitherFlow" }),
-        ]);
-        panel.appendChild(el("div", { className: "oaw-eng-drawer" }, [
-          el("div", { className: "oaw-eng-form" }, [
-            el("label", { className: "oaw-eng-field" }, ["Repository Name *", cName]),
-            el("label", { className: "oaw-eng-field" }, ["Organization", cOrg]),
-            el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Preview Lane", cLane]),
-            el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-              el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-pri",
-                text: "Create Private Repo & Scaffold",
-                onClick: async function () {
-                  try {
-                    var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/github/create-repo", {
-                      method: "POST",
-                      headers: { "content-type": "application/json" },
-                      body: JSON.stringify({ name: cName.value, org: cOrg.value, private: true, deploy_lane: cLane.value, scaffold_aitherflow: true }),
-                    });
-                    state.openDrawer = "";
-                    setNotice("Created " + (out.repo && out.repo.repo_full_name), false);
-                    load();
-                  } catch (e) { setNotice(e.message, true); }
-                },
-              }),
-            ]),
-          ]),
-        ]));
-      }
-
-      var list = el("div", { className: "oaw-eng-list" });
-      if (!repos.length) {
-        list.appendChild(el("div", { className: "oaw-eng-empty", text: "No GitHub repositories attached to this Space yet. Click '+ Add Repository' above to browse private & public repos." }));
-      }
-      repos.forEach(function (r) {
-        var isPriv = String(r.visibility || "").toLowerCase() === "private" || Boolean(r.private);
-        var ghHref = safeHttpsUrl(r.html_url || ("https://github.com/" + r.repo_full_name));
-        var metaBits = ["branch: " + (r.default_branch || "main")];
-        if (r.language) metaBits.push(r.language);
-        if (typeof r.open_issues_count === "number") metaBits.push(String(r.open_issues_count) + " open issues");
-        if (r.source) metaBits.push(r.source);
-        list.appendChild(el("div", { className: "oaw-eng-row" }, [
-          el("div", { className: "oaw-eng-row-main" }, [
-            el("div", { className: "oaw-eng-name" }, [
-              ghHref ? el("a", { href: ghHref, target: "_blank", rel: "noopener noreferrer", text: r.repo_full_name }) : el("span", { text: r.repo_full_name }),
-              el("span", { className: "oaw-eng-pill " + (isPriv ? "oaw-eng-pill-warn" : "oaw-eng-pill-muted"), text: isPriv ? "🔒 PRIVATE" : "PUBLIC" }),
-              r.is_primary ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "primary" }) : null,
-              r.deploy_lane ? el("span", { className: "oaw-eng-pill", text: r.deploy_lane }) : null,
-            ]),
-            el("div", { className: "oaw-eng-meta", text: metaBits.join(" · ") }),
-            r.description ? el("div", { className: "oaw-eng-desc", text: r.description }) : null,
-          ]),
-          el("div", { className: "oaw-eng-actions" }, [
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "Issues & PRs",
-              onClick: function () {
-                state.tab = "issues";
-                loadIssues({ repo: r.repo_full_name });
-              },
-            }),
-            ghHref ? el("a", { href: ghHref, target: "_blank", rel: "noopener noreferrer", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "GitHub ↗" }) : null,
-          ]),
-        ]));
-      });
-      panel.appendChild(list);
-      return panel;
-    }
-
-    function renderIssuesTab() {
+      // Issues & PRs compact list
       var m = state.devIssuesMeta;
-      var repos = getNormalizedRepos();
-      var panel = el("div", { className: "oaw-eng-panel" });
-
-      panel.appendChild(el("div", { className: "oaw-eng-phead" }, [
-        el("h4", null, [
-          "GitHub Issues & Pull Requests",
-          m.auth_source ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "via " + m.auth_source }) : null,
-        ]),
-        el("div", { className: "oaw-eng-actions" }, [
-          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", "data-act": "opentaskstab", text: "☑ Open Workspace Tasks" }),
-          el("button", {
-            type: "button",
-            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
-            disabled: m.loading,
-            text: m.loading ? "Loading…" : "↻ Sync Issues",
-            onClick: function () { loadIssues(); },
-          }),
-        ]),
-      ]));
-
-      var kindBtns = [
-        { id: "all", label: "All" },
-        { id: "issue", label: "Issues" },
-        { id: "pr", label: "PRs" },
-      ].map(function (k) {
-        return el("button", {
-          type: "button",
-          className: "oaw-eng-btn oaw-eng-btn-sm" + (m.kind === k.id ? " oaw-eng-btn-pri" : " oaw-eng-btn-ghost"),
-          text: k.label,
-          onClick: function () { loadIssues({ kind: k.id }); },
-        });
-      });
-      var stateBtns = [
-        { id: "open", label: "Open" },
-        { id: "closed", label: "Closed" },
-      ].map(function (st) {
-        return el("button", {
-          type: "button",
-          className: "oaw-eng-btn oaw-eng-btn-sm" + (m.state === st.id ? " oaw-eng-btn-pri" : " oaw-eng-btn-ghost"),
-          text: st.label,
-          onClick: function () { loadIssues({ state: st.id }); },
-        });
-      });
-      var repoSel = repos.length > 1 ? el("select", {
-        className: "oaw-eng-select",
-        style: "width:auto;padding:5px 9px;font-size:11.5px",
-        "aria-label": "Filter by repository",
-        onChange: function () { loadIssues({ repo: repoSel.value }); },
-      }, [el("option", { value: "", text: "All Attached Repos (" + repos.length + ")", selected: !m.repo })].concat(
-        repos.map(function (r) {
-          return el("option", { value: r.repo_full_name, text: r.repo_full_name, selected: m.repo === r.repo_full_name });
-        })
-      )) : null;
-      var qInput = el("input", {
-        className: "oaw-eng-input",
-        style: "flex:1 1 170px;padding:6px 10px;font-size:12px",
-        value: m.q || "",
-        placeholder: "Filter issues & PRs by title, author, or label…",
-        onInput: function () { m.q = qInput.value; render(); },
-      });
-
-      panel.appendChild(el("div", { className: "oaw-eng-filterbar" }, kindBtns.concat(stateBtns).concat([repoSel, qInput])));
-
-      if (m.note) {
-        panel.appendChild(el("div", { className: "oaw-eng-notice", style: "margin-bottom:10px" }, [
-          el("span", { text: m.note }),
-        ]));
+      if (m.loading && !state.devIssues.length) {
+        wrap.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading GitHub issues & PRs…" }));
+        return wrap;
       }
-
-      var needle = String(m.q || "").trim().toLowerCase();
-      var filtered = state.devIssues.filter(function (it) {
-        if (!needle) return true;
-        var hay = [it.title, it.author, it.repo_full_name, String(it.number || ""), (it.labels || []).join(" ")].join(" ").toLowerCase();
-        return hay.indexOf(needle) >= 0;
-      });
-
-      var list = el("div", { className: "oaw-eng-list" });
-      if (m.loading && !filtered.length) {
-        list.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading GitHub issues & pull requests…" }));
-      } else if (!filtered.length) {
-        list.appendChild(el("div", {
-          className: "oaw-eng-empty",
-          text: repos.length
-            ? "No matching " + (m.state || "open") + " issues or pull requests found."
-            : "Attach a GitHub repository in the Repos tab first to pull live issues & PRs into your Workspace.",
-        }));
+      if (!state.devIssues.length) {
+        wrap.appendChild(el("div", { className: "oaw-eng-empty", text: repos.length ? "No open issues or pull requests." : "Attach a GitHub repository first to sync issues." }));
+        return wrap;
       }
-
-      async function convertIssueToTask(it, shareToChat) {
-        var key = String(it.repo_full_name || "") + ":" + String(it.number) + ":" + (shareToChat ? "chat" : "task");
-        state.issueBusyKey = key;
-        render();
-        try {
-          var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/issues/" + encodeURIComponent(String(it.number)) + "/to-task", {
-            method: "POST",
-            body: JSON.stringify({
-              repo: it.repo_full_name,
-              title: it.title,
-              body: it.body || "",
-              html_url: it.html_url || "",
-              labels: Array.isArray(it.labels) ? it.labels : [],
-              kind: it.kind || "Issue",
-              share_to_chat: Boolean(shareToChat),
-            }),
-          });
-          if (out && out.task && out.task.id) {
-            it.linked_task_id = out.task.id;
-          }
-          if (onTasksChanged) onTasksChanged();
-          var msg = shareToChat
-            ? (out.shared_to_chat
-                ? ("Shared " + it.kind + " #" + String(it.number) + " to #general Chat" + (out.created ? " & added to Tasks." : " (linked to existing Task)."))
-                : ("Linked " + it.kind + " #" + String(it.number) + " in Tasks."))
-            : (out.deduplicated
-                ? (it.kind + " #" + String(it.number) + " is already tracked in Workspace Tasks.")
-                : ("Added " + it.kind + " #" + String(it.number) + " to Workspace Tasks."));
-          setNotice(
-            msg,
-            false,
-            shareToChat
-              ? { label: "Open # Chat →", act: "channel", c: "general" }
-              : { label: "Open Tasks →", act: "opentaskstab" }
-          );
-        } catch (e) {
-          setNotice(e.message, true);
-        } finally {
-          state.issueBusyKey = "";
-          render();
-        }
-      }
-
-      filtered.forEach(function (it) {
-        var href = safeHttpsUrl(it.html_url);
+      wrap.appendChild(el("div", { className: "oaw-eng-table" }, state.devIssues.slice(0, 40).map(function (it) {
         var isPr = String(it.kind || "").toUpperCase() === "PR";
-        var isLinked = Boolean(it.linked_task_id);
-        var taskKey = String(it.repo_full_name || "") + ":" + String(it.number) + ":task";
-        var chatKey = String(it.repo_full_name || "") + ":" + String(it.number) + ":chat";
-        var numLabel = (isPr ? "PR #" : "Issue #") + String(it.number);
-        var metaParts = [it.repo_full_name];
-        if (it.author) metaParts.push("by @" + it.author);
-        if (typeof it.comments === "number" && it.comments > 0) metaParts.push(String(it.comments) + " comments");
-        if (it.updated_at) metaParts.push("updated " + new Date(it.updated_at).toLocaleDateString());
-
-        var labelPills = (Array.isArray(it.labels) ? it.labels : []).slice(0, 6).map(function (lb) {
-          return el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: String(lb) });
-        });
-        if (isLinked) {
-          labelPills.unshift(el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "✓ Tracked in Tasks" }));
-        }
-
-        list.appendChild(el("div", { className: "oaw-eng-row" }, [
-          el("div", { className: "oaw-eng-row-main" }, [
-            el("div", { className: "oaw-eng-name" }, [
-              el("span", { className: "oaw-eng-pill " + (isPr ? "oaw-eng-pill-ok" : ""), text: numLabel }),
-              href ? el("a", { href: href, target: "_blank", rel: "noopener noreferrer", text: it.title || numLabel }) : el("span", { text: it.title || numLabel }),
+        var href = safeHttpsUrl(it.html_url);
+        var key = String(it.repo_full_name || "") + ":" + String(it.number);
+        return el("div", { className: "oaw-eng-item", style: "cursor:default" }, [
+          el("div", { className: "oaw-eng-item-l" }, [
+            el("span", { className: "oaw-eng-pill " + (isPr ? "oaw-eng-pill-ok" : "oaw-eng-pill-muted"), text: (isPr ? "PR #" : "#") + String(it.number) }),
+            el("div", { className: "oaw-eng-item-txt" }, [
+              href ? el("a", { href: href, target: "_blank", rel: "noopener noreferrer", className: "oaw-eng-item-name", style: "text-decoration:none", text: it.title || ("#" + it.number) })
+                   : el("span", { className: "oaw-eng-item-name", text: it.title || ("#" + it.number) }),
+              el("span", { className: "oaw-eng-item-sub", text: it.repo_full_name + (it.author ? " · @" + it.author : "") }),
             ]),
-            el("div", { className: "oaw-eng-meta", text: metaParts.join(" · ") }),
-            labelPills.length ? el("div", { className: "oaw-eng-pills" }, labelPills) : null,
           ]),
-          el("div", { className: "oaw-eng-actions" }, [
+          el("div", { className: "oaw-eng-item-r" }, [
             el("button", {
               type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm" + (isLinked ? "" : " oaw-eng-btn-pri"),
-              disabled: state.issueBusyKey === taskKey,
-              text: state.issueBusyKey === taskKey ? "Adding…" : (isLinked ? "✓ In Tasks" : "→ Add to Tasks"),
-              onClick: function () { convertIssueToTask(it, false); },
-            }),
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              disabled: state.issueBusyKey === chatKey,
-              text: state.issueBusyKey === chatKey ? "Sharing…" : "Share to # Chat",
-              onClick: function () { convertIssueToTask(it, true); },
-            }),
-          ]),
-        ]));
-      });
-      panel.appendChild(list);
-      return panel;
-    }
-
-    function renderTunnelsTab() {
-      var data = state.dev || {};
-      var workspaces = data.workspaces || [];
-      var previews = data.previews || [];
-      var wrap = el("div");
-
-      // AitherTunnel & awtunnel Dev Workspaces
-      var wsBranch = el("input", { className: "oaw-eng-input", placeholder: "branch (main)", value: "main" });
-      var wsLane = el("select", { className: "oaw-eng-select" }, [
-        el("option", { value: "tunnel+awrun", text: "AitherTunnel (a30.link) + awrun (*.a30.run)" }),
-        el("option", { value: "aithercomet", text: "AitherComet Dev Ring" }),
-        el("option", { value: "aitherflow", text: "AitherFlow Runner" }),
-      ]);
-      var wsPanel = el("div", { className: "oaw-eng-panel" }, [
-        el("div", { className: "oaw-eng-phead" }, [
-          el("h4", null, ["AitherTunnel & awtunnel Dev Workspaces", el("span", { className: "oaw-eng-pill", text: "a30.link · a30.run" })]),
-        ]),
-        el("div", { className: "oaw-eng-form", style: "margin-bottom:12px" }, [
-          el("label", { className: "oaw-eng-field" }, ["Branch", wsBranch]),
-          el("label", { className: "oaw-eng-field" }, ["Runtime Tunnel Lane", wsLane]),
-          el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-pri",
-              text: "Provision Scoped Workspace",
+              className: "oaw-eng-btn oaw-eng-btn-sm" + (it.linked_task_id ? "" : " oaw-eng-btn-pri"),
+              disabled: state.issueBusyKey === key,
+              text: it.linked_task_id ? "✓ Task" : "→ Task",
               onClick: async function () {
+                state.issueBusyKey = key; render();
                 try {
-                  await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/workspaces", {
+                  var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/issues/" + encodeURIComponent(String(it.number)) + "/to-task", {
                     method: "POST",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ branch: wsBranch.value, runtime_lane: wsLane.value }),
+                    body: JSON.stringify({ repo: it.repo_full_name, title: it.title, body: it.body || "", html_url: it.html_url || "", labels: Array.isArray(it.labels) ? it.labels : [], kind: it.kind || "Issue" }),
                   });
-                  setNotice("Provisioned AitherTunnel dev workspace.", false);
-                  load();
+                  if (out && out.task && out.task.id) it.linked_task_id = out.task.id;
+                  if (onTasksChanged) onTasksChanged();
+                  setNotice("Linked #" + String(it.number) + " in Workspace Tasks.", false);
                 } catch (e) { setNotice(e.message, true); }
+                state.issueBusyKey = ""; render();
               },
             }),
           ]),
-        ]),
-        el("div", { className: "oaw-eng-list" }, workspaces.length ? workspaces.map(function (w) {
-          return el("div", { className: "oaw-eng-row" }, [
-            el("div", { className: "oaw-eng-row-main" }, [
-              el("div", { className: "oaw-eng-name" }, [w.workspace_slug, el("span", { className: "oaw-eng-pill", text: w.branch })]),
-              el("div", { className: "oaw-eng-actions", style: "margin-top:6px" }, [
-                el("a", { href: w.tunnel_url, target: "_blank", rel: "noopener noreferrer", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Open AitherTunnel ↗" }),
-                el("a", { href: w.ssh_url, target: "_blank", rel: "noopener noreferrer", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Browser SSH ↗" }),
-                el("a", { href: w.preview_url, target: "_blank", rel: "noopener noreferrer", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Preview ↗" }),
-              ]),
-            ]),
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-danger oaw-eng-btn-sm",
-              text: "Teardown",
-              onClick: async function () {
-                try {
-                  await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/workspaces/" + encodeURIComponent(w.id), { method: "DELETE" });
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }),
-          ]);
-        }) : [el("div", { className: "oaw-eng-empty", text: "No active dev workspaces yet." })]),
-      ]);
-      wrap.appendChild(wsPanel);
-
-      // PR Preview Containers
-      var prNum = el("input", { className: "oaw-eng-input", type: "number", min: "1", placeholder: "PR # (e.g. 42)" });
-      var prLane = el("select", { className: "oaw-eng-select" }, [
-        el("option", { value: "awrun", text: "awrun (*.a30.run)" }),
-        el("option", { value: "aithercomet", text: "AitherComet" }),
-        el("option", { value: "aitherflow", text: "AitherFlow" }),
-      ]);
-      var prPanel = el("div", { className: "oaw-eng-panel" }, [
-        el("div", { className: "oaw-eng-phead" }, [el("h4", { text: "PR Preview Containers (*.a30.run)" })]),
-        el("div", { className: "oaw-eng-form", style: "margin-bottom:12px" }, [
-          el("label", { className: "oaw-eng-field" }, ["Pull Request Number", prNum]),
-          el("label", { className: "oaw-eng-field" }, ["Deploy Lane", prLane]),
-          el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn",
-              text: "Deploy PR Preview",
-              onClick: async function () {
-                try {
-                  await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/previews", {
-                    method: "POST",
-                    headers: { "content-type": "application/json" },
-                    body: JSON.stringify({ pr_number: Number(prNum.value), deploy_lane: prLane.value }),
-                  });
-                  setNotice("Queued PR #" + prNum.value + " preview.", false);
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }),
-          ]),
-        ]),
-        el("div", { className: "oaw-eng-list" }, previews.length ? previews.map(function (p) {
-          return el("div", { className: "oaw-eng-row" }, [
-            el("div", { className: "oaw-eng-row-main" }, [
-              el("div", { className: "oaw-eng-name" }, [
-                "PR #" + p.pr_number + " · " + p.repo_full_name,
-                el("span", { className: "oaw-eng-pill " + (p.status === "live" ? "oaw-eng-pill-ok" : ""), text: p.status + " · " + p.deploy_lane }),
-              ]),
-              el("div", { className: "oaw-eng-meta" }, [
-                el("a", { href: p.preview_url, target: "_blank", rel: "noopener noreferrer", text: p.preview_url }),
-              ]),
-            ]),
-            p.status !== "torn_down" ? el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-danger oaw-eng-btn-sm",
-              text: "Teardown",
-              onClick: async function () {
-                try {
-                  await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/previews/" + encodeURIComponent(p.id), { method: "DELETE" });
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }) : null,
-          ]);
-        }) : [el("div", { className: "oaw-eng-empty", text: "No PR preview containers running." })]),
-      ]);
-      wrap.appendChild(prPanel);
-
-      // Clean CLI Reference
-      var cliText = [
-        "# awtunnel: join home/fleet Headscale mesh & forward private ports",
-        "awtunnel mesh join --server https://hs.aitherium.com --authkey-file ~/.awtunnel/join.key --install",
-        "awtunnel mesh connect 100.64.0.10:8199 --local-port 8199",
-        "",
-        "# AitherTunnel (a30.link) & awrun (*.a30.run)",
-        (data.cli && data.cli.tunnel_workspace) || ("adk tunnel connect --workspace " + slug + "-dev --zone a30.link"),
-        (data.cli && data.cli.awrun_preview) || ("awrun deploy --host pr-1-" + slug + ".a30.run"),
-      ].join("\n");
-      wrap.appendChild(el("div", { className: "oaw-eng-panel" }, [
-        el("div", { className: "oaw-eng-phead" }, [
-          el("h4", { text: "CLI Integration (awtunnel · AitherTunnel · awbeam · awrun)" }),
-          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Copy CLI", onClick: function () { copyText(cliText); setNotice("Copied CLI commands.", false); } }),
-        ]),
-        el("pre", { className: "oaw-eng-code", text: cliText }),
-      ]));
+        ]);
+      })));
       return wrap;
     }
 
-    function renderCollaboratorsTab() {
+    function renderTunnelsTab() {
       var wrap = el("div");
+      var data = state.dev || {};
+      var workspaces = data.workspaces || [];
+      var previews = data.previews || [];
 
-      // 1. Live Workspace Members & Inline Role / RBAC Management (s/<slug>)
-      var existingLogins = {};
-      state.wsMembers.forEach(function (mb) { existingLogins[String(mb.login || "").toLowerCase()] = true; });
-      var dlId = "oaw-collab-profiles-" + slug.replace(/[^a-z0-9]/gi, "");
-      var dl = el("datalist", { id: dlId }, state.wsProfiles.filter(function (pr) {
-        return pr && pr.login && !existingLogins[String(pr.login).toLowerCase()];
-      }).slice(0, 80).map(function (pr) {
-        return el("option", { value: pr.login, text: (pr.name && pr.name !== pr.login ? pr.name + " (@" + pr.login + ")" : "@" + pr.login) });
-      }));
-      var provLoginIn = el("input", { className: "oaw-eng-input", list: dlId, placeholder: "GitHub / openAW handle (e.g. aditazzz)" });
-      var provNameIn = el("input", { className: "oaw-eng-input", placeholder: "Full name (optional)" });
-      var provEmailIn = el("input", { className: "oaw-eng-input", type: "email", placeholder: "Email (optional)" });
-      var provGhIdIn = el("input", { className: "oaw-eng-input", placeholder: "GitHub numeric ID (optional, auto-links OAuth)" });
-      var provSpaceIn = el("input", { className: "oaw-eng-input", placeholder: "Aither Space handle (optional, e.g. aditazzz)" });
-      var provRoleSel = el("select", { className: "oaw-eng-select" }, [
-        el("option", { value: "contributor", text: "Contributor (repos, issues, tasks & PRs)" }),
-        el("option", { value: "maintainer", text: "Maintainer / Lead (repo & Space RBAC)" }),
-        el("option", { value: "member", text: "Member (read + Space rooms)" }),
-      ]);
+      wrap.appendChild(el("div", { className: "oaw-eng-toolbar" }, [
+        el("span", { className: "oaw-eng-pill", text: "a30.link · *.a30.run" }),
+        el("div", { style: "margin-left:auto", className: "oaw-eng-actions" }, [
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: ">_ CLI Reference", onClick: function () { openModal({ kind: "cli" }); } }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "+ New Tunnel / Preview", onClick: function () { openWizard("new_tunnel"); } }),
+        ]),
+      ]));
 
-      var memPanel = el("div", { className: "oaw-eng-panel" }, [
-        el("div", { className: "oaw-eng-phead" }, [
-          el("h4", null, [
-            "Workspace Members & AitherRBAC · s/" + slug,
-            el("span", { className: "oaw-eng-pill", text: String(state.wsMembers.length) + " members" }),
-          ]),
-          el("div", { className: "oaw-eng-actions" }, [
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
-              text: state.openDrawer === "provision_collab" ? "Close Form" : "+ Add / Pre-Provision Collaborator",
-              onClick: function () { state.openDrawer = state.openDrawer === "provision_collab" ? "" : "provision_collab"; render(); },
-            }),
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "Per-Tab & Override RBAC",
-              onClick: function () {
-                var btn = document.querySelector('[data-act="projsettings"]');
-                if (btn) btn.click();
-              },
-            }),
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-sm",
-              text: "Mesh Devices →",
-              onClick: function () { state.tab = "mesh"; render(); },
-            }),
-          ]),
-        ]),
-        state.openDrawer === "provision_collab" ? el("div", { className: "oaw-eng-drawer" }, [
-          el("div", { style: "font-weight:700;font-size:13px;color:var(--ink);margin-bottom:4px", text: "Add or Pre-Provision Collaborator (Zero-Friction GitHub OAuth Link)" }),
-          el("p", { className: "oaw-eng-sub", style: "margin:0 0 10px", text: "Adds existing openAW members immediately or pre-provisions & links a collaborator's GitHub handle so signing in via GitHub OAuth drops them straight into this Space." }),
-          el("div", { className: "oaw-eng-form" }, [
-            el("label", { className: "oaw-eng-field" }, ["GitHub / openAW Handle *", provLoginIn, dl]),
-            el("label", { className: "oaw-eng-field" }, ["Role", provRoleSel]),
-            el("label", { className: "oaw-eng-field" }, ["Display Name (optional)", provNameIn]),
-            el("label", { className: "oaw-eng-field" }, ["Email (optional)", provEmailIn]),
-            el("label", { className: "oaw-eng-field" }, ["GitHub Numeric User ID (optional)", provGhIdIn]),
-            el("label", { className: "oaw-eng-field" }, ["Aither Space @handle (optional)", provSpaceIn]),
-            el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-              el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-pri",
-                text: "✓ Provision & Link Collaborator",
-                onClick: async function () {
-                  var rawLogin = String(provLoginIn.value || "").trim().replace(/^@+/, "");
-                  if (!rawLogin) { setNotice("Enter a GitHub or openAW handle first.", true); return; }
-                  var payload = {
-                    login: rawLogin,
-                    role: provRoleSel.value,
-                  };
-                  if (provNameIn.value.trim()) payload.name = provNameIn.value.trim();
-                  if (provEmailIn.value.trim()) payload.email = provEmailIn.value.trim();
-                  if (provGhIdIn.value.trim()) payload.github_id = provGhIdIn.value.trim();
-                  var rawSpace = String(provSpaceIn.value || "").trim().replace(/^@+/, "");
-                  if (rawSpace) payload.aither_space_handle = rawSpace;
-                  try {
-                    var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/members/provision", {
-                      method: "POST",
-                      body: JSON.stringify(payload),
-                    });
-                    state.openDrawer = "";
-                    var mObj = out.member || {};
-                    setNotice("Provisioned @" + (mObj.login || rawLogin) + " (" + (mObj.role || provRoleSel.value) + ") into Space.", false);
-                    load();
-                  } catch (e) { setNotice(e.message, true); }
-                },
-              }),
+      var rows = [];
+      workspaces.forEach(function (w) {
+        rows.push(el("div", { className: "oaw-eng-item", style: "cursor:default" }, [
+          el("div", { className: "oaw-eng-item-l" }, [
+            el("span", { className: "oaw-eng-dot ok" }),
+            el("div", { className: "oaw-eng-item-txt" }, [
+              el("span", { className: "oaw-eng-item-name", text: w.workspace_slug }),
+              el("span", { className: "oaw-eng-item-sub", text: "branch: " + (w.branch || "main") }),
             ]),
           ]),
-        ]) : null,
-        el("div", { className: "oaw-eng-list" }, state.wsMembers.length ? state.wsMembers.map(function (mb) {
-          var isOwn = mb.role === "owner";
-          var ghHandle = mb.github_login ? String(mb.github_login).replace(/^@+/, "") : "";
-          var spaceHandle = mb.aither_space_handle ? String(mb.aither_space_handle).trim().replace(/^@+/, "") : "";
-          var spaceHref = spaceHandle
-            ? safeHttpsUrl(mb.aither_space_url || ("https://aitherium.com/spaces/view/?h=" + encodeURIComponent(spaceHandle)))
-            : "";
-          var rSel = !isOwn ? el("select", {
-            className: "oaw-eng-select",
-            style: "width:auto;padding:5px 9px;font-size:11.5px",
-            "aria-label": "Role for @" + mb.login,
-            onChange: async function () {
-              var nextRole = rSel.value;
-              try {
-                await apiJson("/api/projects/" + encodeURIComponent(slug) + "/members/" + encodeURIComponent(mb.login), {
-                  method: "PATCH",
-                  body: JSON.stringify({ role: nextRole }),
-                });
-                setNotice("Updated @" + mb.login + " role to " + nextRole + ".", false);
-                load();
-              } catch (e) { setNotice(e.message, true); load(); }
-            },
-          }, [
-            el("option", { value: "member", text: "Member", selected: mb.role === "member" }),
-            el("option", { value: "contributor", text: "Contributor", selected: mb.role === "contributor" }),
-            el("option", { value: "lead", text: "Lead", selected: mb.role === "lead" }),
-          ]) : null;
-          return el("div", { className: "oaw-eng-row" }, [
-            el("div", { className: "oaw-eng-row-main" }, [
-              el("div", { className: "oaw-eng-name" }, [
-                "@" + mb.login,
-                mb.name && mb.name.toLowerCase() !== String(mb.login || "").toLowerCase() ? el("span", { className: "oaw-eng-meta", text: mb.name }) : null,
-                ghHandle ? el("a", {
-                  className: "oaw-eng-pill",
-                  href: safeHttpsUrl("https://github.com/" + ghHandle),
-                  target: "_blank",
-                  rel: "noopener noreferrer",
-                  text: "GitHub @" + ghHandle,
-                }) : null,
-                (spaceHandle && spaceHref) ? el("a", {
-                  className: "oaw-eng-pill oaw-eng-pill-ok",
-                  href: spaceHref,
-                  target: "_blank",
-                  rel: "noopener noreferrer",
-                  title: "Open Aither Space @" + spaceHandle,
-                  text: "✦ @" + spaceHandle + " ↗",
-                }) : null,
-                isOwn ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "owner" }) : el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: mb.role || "member" }),
-              ]),
-            ]),
-            el("div", { className: "oaw-eng-actions" }, [
-              rSel,
-              !isOwn ? el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-sm",
-                text: "Grant Mesh Device",
-                onClick: function () {
-                  state.prefillGrantee = mb.login;
-                  state.tab = "mesh";
-                  state.openDrawer = "new_grant";
-                  render();
-                },
-              }) : null,
-              !isOwn ? el("button", {
-                type: "button",
-                className: "oaw-eng-btn oaw-eng-btn-danger oaw-eng-btn-sm",
-                text: "Remove",
-                onClick: async function () {
-                  try {
-                    await apiJson("/api/projects/" + encodeURIComponent(slug) + "/members/" + encodeURIComponent(mb.login), { method: "DELETE" });
-                    setNotice("Removed @" + mb.login + " from s/" + slug + ".", false);
-                    load();
-                  } catch (e) { setNotice(e.message, true); }
-                },
-              }) : null,
-            ]),
-          ]);
-        }) : [el("div", { className: "oaw-eng-empty", text: "No members loaded yet." })]),
-      ]);
-      wrap.appendChild(memPanel);
-
-      // 2. Mint Shareable Aionyn Space Invite Link
-      var roleSel = el("select", { className: "oaw-eng-select" }, [
-        el("option", { value: "contributor", text: "Contributor (workspaces, repos & PR previews)" }),
-        el("option", { value: "member", text: "Member (read + Space rooms)" }),
-        el("option", { value: "lead", text: "Lead (repo management & Space RBAC)" }),
-      ]);
-      var activeInvites = state.wsInvites.filter(function (iv) {
-        return !iv.revoked_at && (!iv.expires_at || Date.parse(iv.expires_at) > Date.now()) && (iv.max_uses === null || iv.max_uses === undefined || Number(iv.use_count || 0) < Number(iv.max_uses));
-      });
-      var invPanel = el("div", { className: "oaw-eng-panel" }, [
-        el("div", { className: "oaw-eng-phead" }, [
-          el("h4", null, [
-            "Invite Space Collaborators via Aionyn SSO",
-            el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: activeInvites.length + " active" }),
-          ]),
-        ]),
-        el("p", { className: "oaw-eng-sub", style: "margin-bottom:12px", text: "Mints a clean /invite/<token> link that walks collaborators through Aionyn account creation and drops them straight into s/" + slug + ". Need device-level laptop/desktop isolation? Use Grant Mesh Device above or switch to Mesh · awbeam · awtunnel." }),
-        el("div", { className: "oaw-eng-form" }, [
-          el("label", { className: "oaw-eng-field oaw-eng-span2" }, ["Space Role", roleSel]),
-          el("div", { className: "oaw-eng-span2 oaw-eng-actions" }, [
-            el("button", {
-              type: "button",
-              className: "oaw-eng-btn oaw-eng-btn-pri",
-              text: "Mint Aionyn Space Invite Link",
-              onClick: async function () {
-                try {
-                  var out = await apiJson("/api/projects/" + encodeURIComponent(slug) + "/invites", {
-                    method: "POST",
-                    body: JSON.stringify({ role: roleSel.value, max_uses: 5, expires_in_days: 14 }),
-                  });
-                  state.lastInviteUrl = out.invite_url || "";
-                  copyText(state.lastInviteUrl);
-                  setNotice("Invite link minted & copied to clipboard.", false);
-                  load();
-                } catch (e) { setNotice(e.message, true); }
-              },
-            }),
-          ]),
-        ]),
-      ]);
-      if (state.lastInviteUrl) {
-        invPanel.appendChild(el("pre", { className: "oaw-eng-code", text: state.lastInviteUrl }));
-      }
-      if (activeInvites.length) {
-        invPanel.appendChild(el("div", { className: "oaw-eng-list", style: "margin-top:12px" }, activeInvites.map(function (iv) {
-          return el("div", { className: "oaw-eng-row" }, [
-            el("div", { className: "oaw-eng-row-main" }, [
-              el("div", { className: "oaw-eng-name" }, [
-                iv.role + " invite",
-                el("span", { className: "oaw-eng-pill", text: (iv.use_count || 0) + "/" + (iv.max_uses === null ? "∞" : iv.max_uses) + " used" }),
-              ]),
-              el("div", { className: "oaw-eng-meta", text: (iv.created_by ? "by @" + iv.created_by + " · " : "") + "expires " + (iv.expires_at ? new Date(iv.expires_at).toLocaleDateString() : "never") }),
-            ]),
+          el("div", { className: "oaw-eng-item-r" }, [
+            w.tunnel_url ? el("a", { href: w.tunnel_url, target: "_blank", rel: "noopener noreferrer", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Open ↗" }) : null,
             el("button", {
               type: "button",
               className: "oaw-eng-btn oaw-eng-btn-danger oaw-eng-btn-sm",
-              text: "Revoke",
+              text: "✕",
+              title: "Teardown",
               onClick: async function () {
-                try {
-                  await apiJson("/api/projects/" + encodeURIComponent(slug) + "/invites/" + encodeURIComponent(iv.id), { method: "DELETE" });
-                  setNotice("Invite link revoked.", false);
-                  load();
-                } catch (e) { setNotice(e.message, true); }
+                try { await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/workspaces/" + encodeURIComponent(w.id), { method: "DELETE" }); load(); } catch (e) { setNotice(e.message, true); }
               },
             }),
+          ]),
+        ]));
+      });
+      previews.forEach(function (p) {
+        rows.push(el("div", { className: "oaw-eng-item", style: "cursor:default" }, [
+          el("div", { className: "oaw-eng-item-l" }, [
+            el("span", { className: "oaw-eng-dot " + (p.status === "live" ? "ok" : "") }),
+            el("div", { className: "oaw-eng-item-txt" }, [
+              el("span", { className: "oaw-eng-item-name", text: "PR #" + p.pr_number + " · " + p.repo_full_name }),
+              el("span", { className: "oaw-eng-item-sub", text: p.preview_url || p.deploy_lane }),
+            ]),
+          ]),
+          el("div", { className: "oaw-eng-item-r" }, [
+            p.preview_url ? el("a", { href: p.preview_url, target: "_blank", rel: "noopener noreferrer", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Preview ↗" }) : null,
+            p.status !== "torn_down" ? el("button", {
+              type: "button",
+              className: "oaw-eng-btn oaw-eng-btn-danger oaw-eng-btn-sm",
+              text: "✕",
+              onClick: async function () {
+                try { await apiJson("/api/projects/" + encodeURIComponent(slug) + "/dev/previews/" + encodeURIComponent(p.id), { method: "DELETE" }); load(); } catch (e) { setNotice(e.message, true); }
+              },
+            }) : null,
+          ]),
+        ]));
+      });
+
+      if (!rows.length) {
+        wrap.appendChild(el("div", { className: "oaw-eng-empty" }, [
+          el("div", { text: "No active AitherTunnel workspaces or PR preview containers." }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "✦ Launch Tunnel or Preview", onClick: function () { openWizard("new_tunnel"); } }),
+        ]));
+      } else {
+        wrap.appendChild(el("div", { className: "oaw-eng-table" }, rows));
+      }
+      return wrap;
+    }
+
+    function renderAccessTab() {
+      var wrap = el("div");
+      var activeGrants = state.meshGrants.filter(function (g) { return g.status === "active"; }).length;
+
+      wrap.appendChild(el("div", { className: "oaw-eng-toolbar" }, [
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (state.accessSub === "members" ? " oaw-eng-btn-pri" : " oaw-eng-btn-ghost"), text: "Members (" + state.wsMembers.length + ")", onClick: function () { state.accessSub = "members"; render(); } }),
+        el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm" + (state.accessSub === "grants" ? " oaw-eng-btn-pri" : " oaw-eng-btn-ghost"), text: "Device RBAC Grants (" + activeGrants + ")", onClick: function () { state.accessSub = "grants"; render(); } }),
+        el("div", { style: "margin-left:auto", className: "oaw-eng-actions" }, [
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-sm", text: "Tab RBAC", onClick: function () { var b = document.querySelector('[data-act="projsettings"]'); if (b) b.click(); } }),
+          el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: state.accessSub === "grants" ? "+ New Grant" : "+ Invite / Add",
+            onClick: function () { openWizard(state.accessSub === "grants" ? "new_grant" : "add_member"); },
+          }),
+        ]),
+      ]));
+
+      if (state.accessSub === "members") {
+        wrap.appendChild(el("div", { className: "oaw-eng-subhead" }, [el("span", { text: "Workspace Members & AitherRBAC · s/" + slug })]));
+        if (!state.wsMembers.length) {
+          wrap.appendChild(el("div", { className: "oaw-eng-empty", text: "No members loaded yet." }));
+        } else {
+          wrap.appendChild(el("div", { className: "oaw-eng-table" }, state.wsMembers.map(function (mb) {
+            var isOwn = mb.role === "owner";
+            return el("div", { className: "oaw-eng-item", style: "cursor:default" }, [
+              el("div", { className: "oaw-eng-item-l" }, [
+                el("span", { className: "oaw-eng-dot ok" }),
+                el("div", { className: "oaw-eng-item-txt" }, [
+                  el("span", { className: "oaw-eng-item-name", text: "@" + mb.login + (mb.name && mb.name.toLowerCase() !== String(mb.login || "").toLowerCase() ? " · " + mb.name : "") }),
+                  el("span", { className: "oaw-eng-item-sub", text: (mb.role || "member") + (mb.github_login ? " · gh:@" + mb.github_login : "") }),
+                ]),
+              ]),
+              el("div", { className: "oaw-eng-item-r" }, [
+                !isOwn ? el("button", {
+                  type: "button",
+                  className: "oaw-eng-btn oaw-eng-btn-sm",
+                  text: "Grant Device",
+                  onClick: function () { openWizard("new_grant", { prefillGrantee: mb.login }); },
+                }) : el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "owner" }),
+                !isOwn ? el("button", {
+                  type: "button",
+                  className: "oaw-eng-btn oaw-eng-btn-danger oaw-eng-btn-sm",
+                  text: "✕",
+                  title: "Remove @" + mb.login,
+                  onClick: async function () {
+                    try {
+                      await apiJson("/api/projects/" + encodeURIComponent(slug) + "/members/" + encodeURIComponent(mb.login), { method: "DELETE" });
+                      setNotice("Removed @" + mb.login + ".", false);
+                      load();
+                    } catch (e) { setNotice(e.message, true); }
+                  },
+                }) : null,
+              ]),
+            ]);
+          })));
+        }
+        return wrap;
+      }
+
+      // Scoped Device RBAC Grants
+      if (!state.meshGrants.length) {
+        wrap.appendChild(el("div", { className: "oaw-eng-empty" }, [
+          el("div", { text: "No scoped device RBAC grants yet." }),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm", text: "✦ Create Scoped Grant", onClick: function () { openWizard("new_grant"); } }),
+        ]));
+      } else {
+        wrap.appendChild(el("div", { className: "oaw-eng-table" }, state.meshGrants.map(function (g) {
+          var devCt = (g.devices || []).length;
+          return el("button", {
+            type: "button",
+            className: "oaw-eng-item",
+            onClick: function () { openModal({ kind: "grant", id: g.id, grant: g, sub: "overview" }); },
+          }, [
+            el("div", { className: "oaw-eng-item-l" }, [
+              el("span", { className: "oaw-eng-dot " + (g.status === "active" ? "ok" : "bad") }),
+              el("div", { className: "oaw-eng-item-txt" }, [
+                el("span", { className: "oaw-eng-item-name", text: g.label }),
+                el("span", { className: "oaw-eng-item-sub", text: (g.grantee_login ? "@" + g.grantee_login : "link holder") + " · " + devCt + " devices · " + g.acl_tag }),
+              ]),
+            ]),
+            el("div", { className: "oaw-eng-item-r" }, [
+              el("span", { className: "oaw-eng-pill " + (g.status === "active" ? "oaw-eng-pill-ok" : "oaw-eng-pill-bad"), text: g.status }),
+              el("span", { className: "oaw-eng-sub", text: "›" }),
+            ]),
           ]);
         })));
       }
-      wrap.appendChild(invPanel);
       return wrap;
     }
 
     function render() {
-      destroyLiveBridge();
+      if (!container.isConnected) {
+        removeModalHost();
+        document.removeEventListener("keydown", onEscKey);
+        return;
+      }
       container.textContent = "";
       var root = el("div", { className: "oaw-eng" });
 
       var data = state.dev || {};
       var proj = data.project || {};
-      var integ = data.integrations || {};
       var repos = getNormalizedRepos();
-      var primaryRepo = repos.find(function (r) { return r.is_primary; }) || repos[0] || null;
-      var primaryPrivate = primaryRepo ? (String(primaryRepo.visibility || "").toLowerCase() === "private" || Boolean(primaryRepo.private)) : (String(proj.visibility || "").toLowerCase() === "private");
-      var primaryGhUrl = primaryRepo ? safeHttpsUrl(primaryRepo.html_url || ("https://github.com/" + primaryRepo.repo_full_name)) : "";
-      var openIssuesCt = state.devIssues.length || (primaryRepo && typeof primaryRepo.open_issues_count === "number" ? primaryRepo.open_issues_count : 0);
+      var devCount = state.meshDevices.length + state.sharedDevices.length + state.beamMachines.length + state.fleetNodes.length;
+      var meshCount = state.meshPlanes.length + state.meshTrusts.length;
+      var tunCount = ((data.workspaces && data.workspaces.length) || 0) + ((data.previews && data.previews.length) || 0);
+      var accessCount = state.wsMembers.length + state.meshGrants.filter(function (g) { return g.status === "active"; }).length;
 
-      // Workspace Engineering & Repos Header anchored to Space's linked repository
-      var heroTitleKids = [
-        primaryRepo ? primaryRepo.repo_full_name : ((proj.name || slug) + " · Engineering & Repos"),
-        primaryRepo ? el("span", {
-          className: "oaw-eng-pill " + (primaryPrivate ? "oaw-eng-pill-warn" : "oaw-eng-pill-muted"),
-          text: primaryPrivate ? "🔒 PRIVATE" : "PUBLIC",
-        }) : null,
-        primaryRepo ? el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: "branch: " + (primaryRepo.default_branch || "main") }) : null,
-        el("span", { className: "oaw-eng-pill", text: String(openIssuesCt) + " open issues/PRs" }),
-      ];
-      var heroSub = primaryRepo
-        ? ("Connected workspace repository for " + (proj.name || slug) + " — sync GitHub issues directly into Tasks, collaborate in # Chat & Docs, and manage team access.")
-        : ("Connect a private or public GitHub repository to sync Issues & PRs into " + (proj.name || slug) + " Tasks, Docs, and # Chat.");
-
-      root.appendChild(el("div", { className: "oaw-eng-hero" }, [
-        el("div", { className: "oaw-eng-top" }, [
-          el("div", null, [
-            el("div", { className: "oaw-eng-kicker" }, [
-              "WORKSPACE ENGINEERING & REPOS · p/" + slug,
-              integ.has_github_app || integ.github_installation_id
-                ? el("span", { className: "oaw-eng-pill oaw-eng-pill-ok", text: "GitHub App Active" })
-                : null,
-            ]),
-            el("h3", { className: "oaw-eng-title" }, heroTitleKids),
-            el("p", { className: "oaw-eng-sub", text: heroSub }),
-          ]),
-          el("div", { className: "oaw-eng-actions" }, [
-            el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "↻ Refresh", onClick: load }),
-          ]),
+      var isRemoteMode = Boolean(opts && opts.mode === "remote");
+      // Sleek 1-line Header + Wizard CTA (zero bloated hero wall!)
+      root.appendChild(el("div", { className: "oaw-eng-bar" }, [
+        el("div", { className: "oaw-eng-bar-l" }, [
+          el("h3", { className: "oaw-eng-title", text: isRemoteMode ? "Code & Mesh" : ((proj.name || slug) + " · Code & Mesh") }),
+          el("span", { className: "oaw-eng-pill oaw-eng-pill-muted", text: isRemoteMode ? ("Repos: w/" + slug) : ("w/" + slug) }),
         ]),
-        el("div", { className: "oaw-eng-jumps", role: "navigation", "aria-label": "Workspace quick jumps" }, [
-          el("button", { type: "button", className: "oaw-eng-jump", "data-act": "opentaskstab", text: "☑ Tasks" }),
-          el("button", { type: "button", className: "oaw-eng-jump", "data-act": "opendocstab", text: "≡ Docs" }),
-          el("button", { type: "button", className: "oaw-eng-jump", "data-act": "channel", "data-c": "general", text: "# Chat" }),
-          primaryGhUrl ? el("a", { className: "oaw-eng-jump", href: primaryGhUrl, target: "_blank", rel: "noopener noreferrer", text: "GitHub ↗" }) : null,
-          el("button", { type: "button", className: "oaw-eng-jump is-pri", "data-act": "openostab", text: "⊞ Open in Workstation / OpenCopilot" }),
+        el("div", { className: "oaw-eng-actions" }, [
+          el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
+            text: "✦ Setup Wizard",
+            onClick: function () { openWizard(""); },
+          }),
+          el("button", {
+            type: "button",
+            className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm",
+            text: "↻",
+            title: "Refresh",
+            onClick: load,
+          }),
         ]),
       ]));
 
-      // Segmented Sub-Nav: Project Collaboration FIRST, Infra LAST
-      var repoCt = repos.length;
-      var issueCt = state.devIssues.length;
-      var tunCt = ((data.workspaces && data.workspaces.length) || 0) + ((data.previews && data.previews.length) || 0);
-      var meshCt = state.meshDevices.length + state.beamMachines.length + state.fleetNodes.length;
+      // Clean 5-Tab Segmented Switcher — ONE focused list per tab!
       var tabs = [
-        { id: "repos", label: "Repos", count: repoCt },
-        { id: "issues", label: "Issues & PRs", count: issueCt },
-        { id: "invites", label: "Collaborators", count: state.wsMembers.length || 0 },
-        { id: "tunnels", label: "Previews & Tunnels", count: tunCt },
-        { id: "mesh", label: "Mesh & Infra", count: meshCt },
+        { id: "devices", label: "Devices", count: devCount },
+        { id: "meshes", label: "Meshes & Trusts", count: meshCount },
+        { id: "repos", label: "Repos", count: repos.length },
+        { id: "tunnels", label: "Tunnels", count: tunCount },
+        { id: "access", label: "Access", count: accessCount },
       ];
       root.appendChild(el("div", { className: "oaw-eng-seg", role: "tablist" }, tabs.map(function (t) {
         return el("button", {
@@ -2487,54 +2519,35 @@
           className: "oaw-eng-tab" + (state.tab === t.id ? " is-on" : ""),
           onClick: function () {
             state.tab = t.id;
-            state.openDrawer = "";
             render();
-            if (t.id === "issues" && !state.devIssues.length && !state.devIssuesMeta.loading) {
+            if (t.id === "repos" && state.repoSub === "issues" && !state.devIssues.length && !state.devIssuesMeta.loading) {
               loadIssues();
             }
           },
         }, [
           t.label,
-          t.count !== null ? el("span", { className: "oaw-eng-ct", text: String(t.count) }) : null,
+          el("span", { className: "oaw-eng-ct", text: String(t.count) }),
         ]);
       })));
 
       if (state.notice) {
-        var noticeBtns = [];
-        if (state.noticeAction) {
-          var actProps = {
-            type: "button",
-            className: "oaw-eng-btn oaw-eng-btn-pri oaw-eng-btn-sm",
-            text: state.noticeAction.label,
-          };
-          if (state.noticeAction.act) actProps["data-act"] = state.noticeAction.act;
-          if (state.noticeAction.c) actProps["data-c"] = state.noticeAction.c;
-          if (state.noticeAction.onClick) actProps.onClick = state.noticeAction.onClick;
-          noticeBtns.push(el("button", actProps));
-        }
-        noticeBtns.push(el("button", {
-          type: "button",
-          className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm",
-          text: "✕",
-          onClick: function () { state.notice = ""; state.noticeAction = null; render(); },
-        }));
         root.appendChild(el("div", { className: "oaw-eng-notice" + (state.noticeErr ? " is-err" : "") }, [
           el("span", { text: state.notice }),
-          el("div", { className: "oaw-eng-actions" }, noticeBtns),
+          el("button", { type: "button", className: "oaw-eng-btn oaw-eng-btn-ghost oaw-eng-btn-sm", text: "✕", onClick: function () { state.notice = ""; render(); } }),
         ]));
       }
 
       if (state.loading) {
-        root.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading Workspace Engineering, Repos & Issues…" }));
+        root.appendChild(el("div", { className: "oaw-eng-empty", text: "Loading Devices, Meshes & Repos…" }));
         container.appendChild(root);
         return;
       }
 
-      if (state.tab === "repos") root.appendChild(renderReposTab());
-      else if (state.tab === "issues") root.appendChild(renderIssuesTab());
-      else if (state.tab === "invites") root.appendChild(renderCollaboratorsTab());
+      if (state.tab === "devices") root.appendChild(renderDevicesTab());
+      else if (state.tab === "meshes") root.appendChild(renderMeshesTab());
+      else if (state.tab === "repos") root.appendChild(renderReposTab());
       else if (state.tab === "tunnels") root.appendChild(renderTunnelsTab());
-      else root.appendChild(renderMeshTab());
+      else root.appendChild(renderAccessTab());
 
       container.appendChild(root);
     }

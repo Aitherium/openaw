@@ -155,18 +155,26 @@ function genId(prefix) {
 async function resolveProjectAccess(env, slug, user, deps) {
   const s = String(slug || "").trim().toLowerCase();
   const project = await deps.one(env, "SELECT id, slug, name, visibility FROM projects WHERE slug = ?", s);
-  if (!project) return { project: null, role: null, canRead: false, canWrite: false, isLead: false };
+  if (!project) return { project: null, role: null, canRead: false, canWrite: false, isLead: false, isOwner: false };
   const admin = Boolean(user && typeof deps.isSiteAdmin === "function" && deps.isSiteAdmin(user, env));
   let memRole = null;
   if (user) {
-    const mem = await deps.one(env, "SELECT role FROM memberships WHERE project_id = ? AND user_id = ?", project.id, user.id);
-    memRole = mem ? String(mem.role || "member").toLowerCase() : null;
+    const mem = await deps.one(env, "SELECT role, banned_at FROM memberships WHERE project_id = ? AND user_id = ?", project.id, user.id);
+    memRole = mem && !mem.banned_at ? String(mem.role || "member").toLowerCase() : null;
   }
-  const isLead = admin || memRole === "owner" || memRole === "lead" || memRole === "maintainer";
+  const isOwner = admin || memRole === "owner";
+  const isLead = isOwner || memRole === "lead" || memRole === "maintainer";
   const isMember = isLead || Boolean(memRole);
   const canRead = isMember;
   const canWrite = isMember;
-  return { project, role: admin ? "admin" : memRole, canRead, canWrite, isLead };
+  return { project, role: admin ? "admin" : memRole, canRead, canWrite, isLead, isOwner };
+}
+
+function canAccessWorkspaceMailbox(slug, access) {
+  if (!access || !access.project) return false;
+  // Company mailbox (openaw@openaw.org) is strictly owner/site-admin-only.
+  if (String(slug || "").toLowerCase() === "openaw") return Boolean(access.isOwner);
+  return Boolean(access.isLead);
 }
 
 async function ensureMailbox(env, project, deps) {
@@ -343,7 +351,15 @@ export async function handleWorkspaceMailRoute(req, env, url, ctx, deps) {
   const sub = String(wsMatch[2] || "overview").replace(/\/+$/, "");
   const access = await resolveProjectAccess(env, slug, user, deps);
   if (!access.project) return errorResponse(404, "not_found", "Workspace not found.");
-  if (!access.canRead) return errorResponse(403, "forbidden", "Join this Workspace to access its shared mailbox.");
+  if (!canAccessWorkspaceMailbox(slug, access)) {
+    return errorResponse(
+      403,
+      "owner_required",
+      slug === "openaw"
+        ? "Only the openAW owner can access the openaw@openaw.org mailbox."
+        : "Only Workspace owners/leads can access this mailbox."
+    );
+  }
 
   const mb = await ensureMailbox(env, access.project, deps);
 
@@ -392,11 +408,20 @@ export async function handleWorkspaceMailRoute(req, env, url, ctx, deps) {
       access.project.id
     );
     const personal = await one(env, "SELECT * FROM user_personal_mail_links WHERE user_id = ?", user.id);
+    const outboundLive = Boolean(env && (env.SEND_EMAIL || env.EMAIL_SEND));
+    const outboundMode = outboundLive
+      ? "cloudflare_email"
+      : (mb.smtp_mode === "aithermail_bridge" ? "queued_aithermail_bridge" : "recorded_outbound");
     return json({
       ok: true,
       workspace: { id: access.project.id, slug: access.project.slug, name: access.project.name },
       role: access.role,
       is_lead: access.isLead,
+      is_owner: access.isOwner,
+      outbound_delivery_live: outboundLive,
+      outbound_delivery_enabled: outboundLive,
+      compose_enabled: outboundLive,
+      outbound_delivery_mode: outboundMode,
       mailbox: mb,
       counts: {
         inbox: Number(countRow?.inbox || 0),
@@ -668,7 +693,13 @@ export async function handleWorkspaceMailMcpTool(name, args, ctx) {
   const all = (e, sql, ...a) => e.DB.prepare(sql).bind(...a).all().then((r) => (r && r.results) || []);
   const run = (e, sql, ...a) => e.DB.prepare(sql).bind(...a).run();
   const access = await resolveProjectAccess(env, slug, user, { one, isSiteAdmin });
-  if (!access.project || !access.canRead) throw new ToolError(`Workspace ${slug} not found or access denied.`);
+  if (!access.project || !canAccessWorkspaceMailbox(slug, access)) {
+    throw new ToolError(
+      slug === "openaw"
+        ? "Only the openAW owner can access the openaw@openaw.org mailbox."
+        : `Workspace ${slug} mailbox not found or requires owner/lead role.`
+    );
+  }
   const mb = await ensureMailbox(env, access.project, { one, run });
 
   if (name === "workspace_mail_inbox") {

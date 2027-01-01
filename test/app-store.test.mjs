@@ -293,13 +293,13 @@ test("Phase 0: zero broken/stale aitherium.com/shop/<slug> 404 URLs, zero duplic
   }
 });
 
-test("Phase 0: terms.html and privacy.html have zero [placeholder] blanks, real Aitherium Inc. entity, and refund/cancellation policy", () => {
+test("Phase 0: terms.html and privacy.html have zero [placeholder] blanks, real Aitherium, LLC entity, and refund/cancellation policy", () => {
   for (const file of ["public/terms.html", "public/privacy.html"]) {
     const html = readFileSync(path.join(APP_ROOT, file), "utf8");
     assert.equal(/Draft for legal review/i.test(html), false, `${file} must not contain Draft for legal review banner`);
     assert.equal(/\[[^\]]*(legal entity|date|contact email|privacy email|appeals contact|Add any|Describe export|Retention periods)[^\]]*\]/i.test(html), false,
       `${file} must not contain raw [placeholder] blanks`);
-    assert.ok(html.includes("Aitherium Inc."), `${file} must identify Aitherium Inc.`);
+    assert.ok(html.includes("Aitherium, LLC"), `${file} must identify Aitherium, LLC`);
     assert.ok(html.includes("legal@aitherium.com"), `${file} must include legal@aitherium.com`);
   }
   const terms = readFileSync(path.join(APP_ROOT, "public/terms.html"), "utf8");

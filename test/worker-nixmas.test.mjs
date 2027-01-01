@@ -232,7 +232,7 @@ test('GET /api/nixmas enforces server-side time-gating and rejects anonymous pre
   }
   assert.ok(previewData.days[0].description.length > 10)
   assert.ok(previewData.days[0].location_url.startsWith('https://'))
-  assert.ok(previewData.featured_drop && previewData.featured_drop.id === 'aitherzeal-35b-v2')
+  assert.ok(previewData.featured_drop && previewData.featured_drop.id === 'aitherzeal-35b-v3')
   assert.equal(previewData.featured_drop.variants.length, 4)
   assert.ok(Array.isArray(previewData.days[0].specs) && previewData.days[0].specs.length >= 3)
   assert.ok(Array.isArray(previewData.days[0].links) && previewData.days[0].links.length >= 4)

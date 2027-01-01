@@ -3,10 +3,35 @@
 // for humans (REST + Obsidian UI + workspace_docs) and agents (Streamable HTTP MCP).
 
 const OSINT_NOTICE =
-  "Leads to verify, not facts. A ShadowBroker news or telemetry item is someone else's claim or a stale coordinate. Corroborate with the linked primary source before citing it.";
+  "Leads to verify, not facts. A regional news or event item is someone else's claim or an unverified report. Corroborate with the linked primary source before citing it.";
 
 const LAW_NOTICE =
-  "Global Law coverage is partial by jurisdiction; 'nothing found' means absent from the local corpus checkout, not absent from the law. Confirm final legal authority against official government publications. Not legal advice.";
+  "Legal reference coverage is partial by jurisdiction; 'nothing found' means absent from the local corpus, not absent from the law. Confirm final legal authority against official government publications. Not legal advice.";
+
+export const GRANT_ELIGIBILITY_OPTIONS = Object.freeze([
+  { code: "12", label: "501(c)(3) Nonprofits (12)", default: true },
+  { code: "13", label: "Nonprofits without 501(c)(3) (13)" },
+  { code: "00", label: "State governments (00)" },
+  { code: "01", label: "County governments (01)" },
+  { code: "02", label: "City/Township (02)" },
+  { code: "06", label: "Public Higher Ed (06)" },
+  { code: "20", label: "Tribal (20)" },
+  { code: "99", label: "Unrestricted (99)" },
+]);
+
+export const GRANTDESK_UI_CAPABILITIES = Object.freeze({
+  web_grant_search: true,
+  federal_grant_search: true,
+  nonprofit_ein_check: true,
+  draft_compliance_check: true,
+  pilot_intake: true,
+  law_lookup: false,
+  citation_check: false,
+  osint_leads: false,
+  funder_directory_lookup: false,
+  auto_proposal_drafting: false,
+  ontology_explorer: false,
+});
 
 const USER_AGENT = "openaw-grantdesk/1.0 (+https://www.openaw.org)";
 const CITATION_RE =
@@ -152,12 +177,12 @@ const GRANTDESK_ONTOLOGY = {
       name: "Funding Opportunity (NOFO / RFP)",
       synonyms: ["nofo", "grant", "rfp", "opportunity", "aln", "cfda", "grants.gov"],
       mapped_tables: ["grantdesk.opportunities"],
-      description: "Open or forecasted federal grant notice from Grants.gov or Federal Register indexed by opportunity number, ALN, agency, eligibility code (25 = 501(c)(3)), and deadline.",
+      description: "Open or forecasted federal grant notice from Grants.gov or Federal Register indexed by opportunity number, ALN, agency, eligibility code (12 = 501(c)(3)), and deadline.",
       sql_attributes: [
         {
           name: "open_nonprofit_opportunities",
           description: "Posted/forecasted federal grant opportunities eligible for 501(c)(3) nonprofits ordered by close date.",
-          sql: "SELECT opp_number, title, agency, aln_list, close_date, url FROM grantdesk.opportunities WHERE status IN ('posted','forecasted') AND eligibility_code = '25' ORDER BY close_date ASC"
+          sql: "SELECT opp_number, title, agency, aln_list, close_date, url FROM grantdesk.opportunities WHERE status IN ('posted','forecasted') AND eligibility_code = '12' ORDER BY close_date ASC"
         }
       ]
     },
@@ -355,7 +380,15 @@ export async function ensureGrantDeskTables(env) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )`,
-    `CREATE INDEX IF NOT EXISTS idx_grant_inv_user ON grant_investigations(user_id, updated_at DESC)`
+    `CREATE INDEX IF NOT EXISTS idx_grant_inv_user ON grant_investigations(user_id, updated_at DESC)`,
+    `CREATE TABLE IF NOT EXISTS grant_pilot_intakes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT '',
+      brief TEXT NOT NULL,
+      contact_email TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'received',
+      created_at TEXT NOT NULL
+    )`
   ];
   for (const sql of stmts) {
     await env.DB.prepare(sql).run();
@@ -505,7 +538,13 @@ async function fetchJson(url, { method = "GET", headers = {}, body = undefined, 
     });
     const ct = (res.headers.get("content-type") || "").toLowerCase();
     if (!ct.includes("application/json")) {
-      return { ok: false, status: res.status, error: `Upstream returned non-JSON (${res.status})`, data: null };
+      return {
+        ok: false,
+        status: res.status,
+        non_json_upstream: true,
+        error: "This lookup service is temporarily unavailable; please verify directly on the official source page.",
+        data: null
+      };
     }
     const data = await res.json();
     if (!res.ok) {
@@ -614,6 +653,213 @@ function isStaleGrantOpportunity(opp, nowMs = Date.now()) {
   return false;
 }
 
+const DEADLINE_VERIFY_NOTICE = "Always confirm deadline on the funder's own page.";
+
+const GRANT_QUERY_STOPWORDS = new Set([
+  "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "in", "into",
+  "is", "it", "of", "on", "or", "that", "the", "to", "with", "via", "near",
+  "grant", "grants", "funding", "fund", "funds", "program", "programs",
+  "opportunity", "opportunities", "nonprofit", "nonprofits", "charity", "charities",
+  "501c3", "501", "federal", "support", "project", "projects", "initiative",
+  "service", "services", "organization", "organizations", "org", "orgs", "help"
+]);
+
+const UNRELATED_DOMAIN_FILTERS = [
+  {
+    hitRe: /\b(?:R01|R21|R03|U01|P01|P30|clinical\s+trial|molecular|genomic|proteomic|neuroimaging|biomedical)\b/i,
+    allowQueryRe: /\b(?:r01|r21|r03|u01|clinical|biomedical|molecular|genomic|cancer|medical|health|disease|hospital|clinic|research)\b/i
+  },
+  {
+    hitRe: /\b(?:SBIR|STTR|submarine|missile|munitions|propulsion|hypersonic|nuclear\s+reactor|avionics|radar|satellite|spacecraft|naval\s+research|semiconductor|fusion\s+energy|plasma\s+physics|telescope|geophysical)\b/i,
+    allowQueryRe: /\b(?:sbir|sttr|defense|military|navy|naval|aerospace|space|nuclear|semiconductor|fusion|physics|astronomy|geology|aviation|radar|satellite)\b/i
+  },
+  {
+    hitRe: /\b(?:cattle|livestock|soybean|poultry|aquaculture|fisheries|oceanic)\b/i,
+    allowQueryRe: /\b(?:agriculture|agricultural|farm|farming|livestock|cattle|soybean|poultry|aquaculture|fisheries|marine|ocean)\b/i
+  },
+  {
+    hitRe: /\b(?:u\.?s\.?\s+embassy|u\.?s\.?\s+mission|consulate|public\s+diplomacy|morocco|tunisia|algeria|kazakhstan|uzbekistan|overseas\s+post|bureau\s+of\s+near\s+eastern|digital\s+newspaper)\b/i,
+    allowQueryRe: /\b(?:embassy|diplomacy|international|foreign|global|overseas|morocco|africa|middle\s+east|journalism|newspaper|media)\b/i
+  }
+];
+
+const GRANT_DOMAIN_SYNONYMS = {
+  food: ["nutrition", "hunger", "pantry", "meal", "meals", "feeding", "snap", "wic", "groceries"],
+  pantry: ["food", "hunger", "nutrition", "meal", "feeding"],
+  bank: ["pantry", "hunger", "nutrition", "food"],
+  hunger: ["food", "nutrition", "pantry", "meal", "feeding"],
+  school: ["youth", "student", "students", "education", "literacy", "tutoring", "mentoring", "afterschool", "child"],
+  afterschool: ["school", "youth", "student", "education", "mentoring", "tutoring", "literacy"],
+  youth: ["child", "children", "student", "school", "mentoring", "teen", "afterschool"],
+  housing: ["shelter", "homeless", "homelessness", "affordable", "rent", "eviction"],
+  homeless: ["housing", "shelter", "homelessness", "supportive"],
+  mental: ["behavioral", "counseling", "therapy", "crisis", "substance", "wellness"],
+  clinic: ["health", "healthcare", "medical", "community", "patient"],
+  literacy: ["reading", "education", "school", "tutoring", "library", "youth"],
+  resilience: ["readiness", "preparedness", "recovery", "disaster", "emergency", "community"],
+  community: ["civic", "neighborhood", "local", "readiness", "public", "nonprofit"],
+};
+
+function expandGrantSynonyms(tokens) {
+  const syn = new Set();
+  for (const t of tokens) {
+    const list = GRANT_DOMAIN_SYNONYMS[t] || GRANT_DOMAIN_SYNONYMS[stemGrantToken(t)];
+    if (!list) continue;
+    for (const s of list) {
+      if (!tokens.includes(s)) syn.add(s);
+    }
+  }
+  return [...syn];
+}
+
+function isObviouslyUnrelatedHit(opp, keyword) {
+  const hay = `${opp.title || ""} ${opp.agency || ""}`;
+  const q = String(keyword || "");
+  for (const rule of UNRELATED_DOMAIN_FILTERS) {
+    if (rule.hitRe.test(hay) && !rule.allowQueryRe.test(q)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function stemGrantToken(tok) {
+  const t = String(tok || "").toLowerCase();
+  if (t.length < 5) return t;
+  if (t.endsWith("ies") && t.length >= 6) return t.slice(0, -3) + "y";
+  if (t.endsWith("ing") && t.length >= 6) return t.slice(0, -3);
+  if (t.endsWith("ed") && t.length >= 5) return t.slice(0, -2);
+  if (t.endsWith("es") && t.length >= 5) return t.slice(0, -2);
+  if (t.endsWith("s") && !t.endsWith("ss") && t.length >= 5) return t.slice(0, -1);
+  return t;
+}
+
+function extractGrantQueryTokens(keyword) {
+  const raw = String(keyword || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const seen = new Set();
+  const tokens = [];
+  for (const w of raw) {
+    if (w.length < 2) continue;
+    if (GRANT_QUERY_STOPWORDS.has(w)) continue;
+    if (
+      w.length === 2 &&
+      !/^(ai|ct|tx|ca|ny|fl|oh|va|pa|il|wa|ma|ga|nc|nj|co|az|mn|mi|mo|md|or|tn|wi|in|ky|la|ok|ut|ia|ks|nv|nm|id|me|mt|nd|ne|nh|ri|sd|vt|wv|wy|ak|hi|dc|al|ar|de|ms|sc)$/.test(w)
+    ) {
+      continue;
+    }
+    if (!seen.has(w)) {
+      seen.add(w);
+      tokens.push(w);
+    }
+  }
+  return tokens;
+}
+
+function wordMatchesToken(wordSet, wordList, tok, tokStem) {
+  if (wordSet.has(tok)) return 2;
+  if (tok.length >= 4) {
+    for (const w of wordList) {
+      if (w.length < 4) continue;
+      if (w === tokStem || stemGrantToken(w) === tokStem) return 1;
+      if (tokStem.length >= 4 && (w.startsWith(tokStem) || tokStem.startsWith(w))) return 1;
+    }
+  }
+  return 0;
+}
+
+function scoreGrantRelevance(opp, tokens, synonymTokens = []) {
+  if (!tokens.length) return { score: 0, matchedTokens: 0 };
+  const titleLow = String(opp.title || "").toLowerCase();
+  const agencyLow = String(opp.agency || "").toLowerCase();
+  const metaLow = `${opp.number || ""} ${(opp.aln_list || []).join(" ")}`.toLowerCase();
+  const titleList = titleLow.split(/[^a-z0-9]+/).filter(Boolean);
+  const agencyList = agencyLow.split(/[^a-z0-9]+/).filter(Boolean);
+  const titleSet = new Set(titleList);
+  const agencySet = new Set(agencyList);
+
+  let score = 0;
+  let matchedTokens = 0;
+  for (const tok of tokens) {
+    const tokStem = stemGrantToken(tok);
+    const tMatch = wordMatchesToken(titleSet, titleList, tok, tokStem);
+    const aMatch = wordMatchesToken(agencySet, agencyList, tok, tokStem);
+    const mMatch = tok.length >= 3 && metaLow.includes(tok) ? 1 : 0;
+    if (tMatch === 2) score += 10;
+    else if (tMatch === 1) score += 6;
+    if (aMatch === 2) score += 5;
+    else if (aMatch === 1) score += 3;
+    if (mMatch) score += 3;
+    if (tMatch > 0 || aMatch > 0 || mMatch > 0) matchedTokens += 1;
+  }
+  const cleanPhrase = tokens.join(" ");
+  if (tokens.length >= 2 && titleLow.includes(cleanPhrase)) {
+    score += 12;
+  }
+  if (tokens.length >= 2 && matchedTokens === tokens.length) {
+    score += 8;
+  }
+  if (score === 0 && synonymTokens.length) {
+    for (const syn of synonymTokens) {
+      const synStem = stemGrantToken(syn);
+      const tSyn = wordMatchesToken(titleSet, titleList, syn, synStem);
+      if (tSyn > 0) score += 4;
+    }
+  }
+  return { score, matchedTokens };
+}
+
+function rankAndFilterGrantsGovHits(rawHits, keyword, nowMs = Date.now()) {
+  const normalized = (Array.isArray(rawHits) ? rawHits : []).map((h, idx) => ({
+    id: String(h.id || h.opportunity_id || ""),
+    number: decodeHtmlEntities(h.number || h.opportunity_number || ""),
+    title: decodeHtmlEntities(h.title || h.opportunity_title || ""),
+    agency: decodeHtmlEntities(h.agency || h.agencyName || h.agencyCode || ""),
+    status: String(h.oppStatus || h.status || ""),
+    open_date: String(h.openDate || h.open_date || ""),
+    close_date: String(h.closeDate || h.close_date || ""),
+    aln_list: Array.isArray(h.cfdaList) ? h.cfdaList : Array.isArray(h.aln_list) ? h.aln_list : [],
+    url: h.url || (h.id ? `https://www.grants.gov/search-results-detail/${h.id}` : "https://www.grants.gov/search-grants"),
+    source: h.source || "grants.gov",
+    _origIdx: idx
+  }));
+  const fresh = normalized.filter((opp) => !isStaleGrantOpportunity(opp, nowMs));
+  const tokens = extractGrantQueryTokens(keyword);
+  const synonymTokens = expandGrantSynonyms(tokens);
+  const scored = fresh.map((opp) => {
+    const unrelated = isObviouslyUnrelatedHit(opp, keyword);
+    const { score, matchedTokens } = unrelated ? { score: 0, matchedTokens: 0 } : scoreGrantRelevance(opp, tokens, synonymTokens);
+    return { ...opp, relevance_score: score, _matchedTokens: matchedTokens, _unrelated: unrelated };
+  });
+
+  let kept = scored;
+  if (tokens.length > 0) {
+    // Only keep grants that actually match the charity's query (direct terms or domain synonyms)
+    // and are not obviously unrelated (e.g. overseas embassy job fairs or digital newspaper grants).
+    kept = scored.filter((x) => !x._unrelated && x.relevance_score > 0);
+  }
+
+  kept.sort((a, b) => {
+    if (b.relevance_score !== a.relevance_score) return b.relevance_score - a.relevance_score;
+    const aPosted = String(a.status).toLowerCase() === "posted" ? 0 : 1;
+    const bPosted = String(b.status).toLowerCase() === "posted" ? 0 : 1;
+    if (aPosted !== bPosted) return aPosted - bPosted;
+    const aClose = parseUsGrantDateMs(a.close_date);
+    const bClose = parseUsGrantDateMs(b.close_date);
+    if (aClose !== null && bClose !== null && aClose !== bClose) return aClose - bClose;
+    if (aClose !== null && bClose === null) return -1;
+    if (aClose === null && bClose !== null) return 1;
+    return a._origIdx - b._origIdx;
+  });
+
+  return {
+    filtered_stale: normalized.length - fresh.length,
+    filtered_unrelated: scored.length - kept.length,
+    no_relevant_federal_matches: tokens.length > 0 && kept.length === 0,
+    proposal_drafting_recommended: kept.length > 0 && kept[0].relevance_score >= 6,
+    opportunities: kept.map(({ _origIdx, _matchedTokens, _unrelated, ...clean }) => clean)
+  };
+}
+
 async function edgeGrantsGovSearch(keyword, eligibilityCode, limit, fetchImpl = fetch) {
   const requestedRows = Math.max(1, Math.min(25, Number(limit) || 10));
   const payload = {
@@ -623,41 +869,35 @@ async function edgeGrantsGovSearch(keyword, eligibilityCode, limit, fetchImpl = 
   };
   if (eligibilityCode) payload.eligibilities = String(eligibilityCode);
   const res = await fetchJson("https://api.grants.gov/v1/api/search2", { method: "POST", body: payload }, fetchImpl);
-  if (!res.ok) return { ok: false, source: "grants.gov", error: res.error, opportunities: [] };
+  const checkedAt = new Date().toISOString();
+  if (!res.ok) {
+    return {
+      ok: false,
+      source: "grants.gov",
+      error: res.error,
+      checked_at: checkedAt,
+      deadline_notice: DEADLINE_VERIFY_NOTICE,
+      opportunities: []
+    };
+  }
   const inner = res.data && typeof res.data.data === "object" ? res.data.data : res.data || {};
   const hits = Array.isArray(inner.oppHits) ? inner.oppHits : Array.isArray(inner.opportunities) ? inner.opportunities : [];
-  const nowMs = Date.now();
-  const normalized = hits.map((h) => ({
-    id: String(h.id || h.opportunity_id || ""),
-    number: decodeHtmlEntities(h.number || h.opportunity_number || ""),
-    title: decodeHtmlEntities(h.title || h.opportunity_title || ""),
-    agency: decodeHtmlEntities(h.agency || h.agencyName || h.agencyCode || ""),
-    status: String(h.oppStatus || h.status || ""),
-    open_date: String(h.openDate || ""),
-    close_date: String(h.closeDate || ""),
-    aln_list: Array.isArray(h.cfdaList) ? h.cfdaList : [],
-    url: h.id ? `https://www.grants.gov/search-results-detail/${h.id}` : "https://www.grants.gov/search-grants",
-    source: "grants.gov"
-  }));
-  const fresh = normalized.filter((opp) => !isStaleGrantOpportunity(opp, nowMs));
-  fresh.sort((a, b) => {
-    const aPosted = String(a.status).toLowerCase() === "posted" ? 0 : 1;
-    const bPosted = String(b.status).toLowerCase() === "posted" ? 0 : 1;
-    if (aPosted !== bPosted) return aPosted - bPosted;
-    const aClose = parseUsGrantDateMs(a.close_date);
-    const bClose = parseUsGrantDateMs(b.close_date);
-    if (aClose !== null && bClose !== null) return aClose - bClose;
-    if (aClose !== null) return -1;
-    if (bClose !== null) return 1;
-    return (parseUsGrantDateMs(b.open_date) || 0) - (parseUsGrantDateMs(a.open_date) || 0);
-  });
+  const ranked = rankAndFilterGrantsGovHits(hits, keyword, Date.now());
   return {
     ok: true,
     source: "grants.gov",
     error: "",
-    total_hits: Number(inner.hitCount || fresh.length),
-    filtered_stale: normalized.length - fresh.length,
-    opportunities: fresh.slice(0, requestedRows)
+    checked_at: checkedAt,
+    deadline_notice: DEADLINE_VERIFY_NOTICE,
+    total_hits: Number(inner.hitCount || ranked.opportunities.length),
+    filtered_stale: ranked.filtered_stale,
+    filtered_unrelated: ranked.filtered_unrelated,
+    no_relevant_federal_matches: ranked.no_relevant_federal_matches,
+    proposal_drafting_recommended: ranked.proposal_drafting_recommended,
+    recommendation: ranked.no_relevant_federal_matches
+      ? "No current federal Grants.gov listing matched this search. Use Ask web search to find local, state, and private foundation grants instead."
+      : "",
+    opportunities: ranked.opportunities.slice(0, requestedRows)
   };
 }
 
@@ -697,6 +937,19 @@ async function edgePropublicaEin(ein, fetchImpl = fetch) {
   };
 }
 
+const GRANTMAKER_NAME_RE = /\b(?:foundation|foundations|fund|funds|endowment|charitable\s+trust|community\s+trust|philanthrop\w*|grantmaking|giving\s+circle|donor[- ]advised|united\s+way)\b/i;
+const OPERATING_CLINIC_RE = /\b(?:clinic|hospital|medical\s+center|health\s+center|urgent\s+care|dental|pharmacy|nursing\s+home|hospice|rehabilitation\s+center|dialysis)\b/i;
+
+function isLikelyGrantmakerOrg(org) {
+  if (!org || typeof org !== "object") return false;
+  const ntee = String(org.ntee_code || "").trim().toUpperCase();
+  const name = String(org.name || "");
+  if (ntee.startsWith("T")) return true; // IRS NTEE T = Philanthropy, Voluntarism & Grantmaking Foundations
+  if (GRANTMAKER_NAME_RE.test(name)) return true;
+  if (OPERATING_CLINIC_RE.test(name)) return false;
+  return false;
+}
+
 async function edgeFunderDossier(query, state, limit, fetchImpl = fetch) {
   const qs = new URLSearchParams({ q: String(query || "").slice(0, 160) });
   if (state && /^[A-Za-z]{2}$/.test(state.trim())) qs.set("state[id]", state.trim().toUpperCase());
@@ -725,7 +978,7 @@ async function edgeFunderDossier(query, state, limit, fetchImpl = fetch) {
       fetchImpl
     )
   ]);
-  const orgs = ((pp.data && pp.data.organizations) || []).slice(0, lim).map((o) => {
+  const rawOrgs = ((pp.data && pp.data.organizations) || []).map((o) => {
     const d = String(o.ein || "").replace(/\D+/g, "");
     return {
       ein: d.length === 9 ? `${d.slice(0, 2)}-${d.slice(2)}` : d,
@@ -737,6 +990,8 @@ async function edgeFunderDossier(query, state, limit, fetchImpl = fetch) {
       url: d ? `https://projects.propublica.org/nonprofits/organizations/${d}` : ""
     };
   });
+  const orgs = rawOrgs.filter(isLikelyGrantmakerOrg).slice(0, lim);
+  const filteredNonGrantmakers = Math.max(0, rawOrgs.length - orgs.length);
   const awards = ((usa.data && usa.data.results) || []).slice(0, lim).map((a) => ({
     award_id: String(a["Award ID"] || ""),
     recipient: String(a["Recipient Name"] || ""),
@@ -751,6 +1006,8 @@ async function edgeFunderDossier(query, state, limit, fetchImpl = fetch) {
     ok: pp.ok || usa.ok,
     query,
     state: state ? state.toUpperCase() : "",
+    grantmakers_only: true,
+    filtered_non_grantmakers: filteredNonGrantmakers,
     foundations_990: { ok: pp.ok, error: pp.error, organizations: orgs },
     federal_awards: { ok: usa.ok, error: usa.error, awards }
   };
@@ -788,13 +1045,13 @@ export async function runEdgeAuditDraft(env, draftMarkdown, { asOfDate = null, m
 
   const blockers = [];
   const warnings = [];
-  if (osintOverclaim) blockers.push("Draft asserts ShadowBroker OSINT as established fact; corroborate with primary sources.");
+  if (osintOverclaim) blockers.push("Draft treats an unverified third-party feed as established fact; confirm with official primary sources.");
   if (lobbyingFlag) blockers.push("Potential 26 U.S.C. § 501(c)(3) / 2 CFR 200.450 lobbying or electioneering violation detected.");
   if (!piiClean) blockers.push("Unmasked beneficiary PII (SSN, email, or phone) detected in draft text.");
-  if (maxWords && words > maxWords) blockers.push(`Word count (${words}) exceeds NOFO limit (${maxWords}).`);
+  if (maxWords && words > maxWords) blockers.push(`Word count (${words}) exceeds the maximum word limit (${maxWords}).`);
   if (missingSections.length) warnings.push(`Missing core rubric sections: ${missingSections.join(", ")}`);
   if (placeholders.length) warnings.push(`${placeholders.length} [NEEDS APPLICANT DATA] placeholder(s) require human input.`);
-  if (citations.length && !statutoryCheck.ok) warnings.push(`Global Law upstream check degraded (${statutoryCheck.error}); verify citations manually.`);
+  if (citations.length && !statutoryCheck.ok) warnings.push(`Statutory citation check was unavailable (${statutoryCheck.error}); verify legal citations manually.`);
 
   const verdict = blockers.length ? "BLOCKED" : placeholders.length || missingSections.length ? "NEEDS_HUMAN_INPUT" : "READY_FOR_HUMAN_SIGN_OFF";
   return {
@@ -863,7 +1120,7 @@ async function runEdgeInvestigation(env, user, body, { authHeader = null, ctx = 
   } else {
     const [standing, grants, funders, osintNews] = await Promise.all([
       ein ? edgePropublicaEin(ein, fetchImpl) : Promise.resolve({ ok: false, error: "No EIN supplied", organization: null }),
-      edgeGrantsGovSearch(topic, "25", 8, fetchImpl),
+      edgeGrantsGovSearch(topic, "12", 8, fetchImpl),
       edgeFunderDossier(topic, state, 6, fetchImpl),
       fetchJson(
         `${apiOriginOf(env)}/osint/news?q=${encodeURIComponent(`${topic} ${region || state}`.trim())}&limit=6`,
@@ -1158,6 +1415,7 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
     if (up.ok) return json({ ...up.data, extracted_citations: extracted });
     return json({
       ok: false,
+      disabled: Boolean(up.non_json_upstream),
       degraded: true,
       error: up.error,
       extracted_citations: extracted,
@@ -1165,11 +1423,12 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
     });
   }
 
-  // ── /api/osint/* (Read-only ShadowBroker proxy — HMAC secret stays in Genesis) ──
+  // ── /api/osint/* (Read-only regional leads proxy — HMAC secret stays in Genesis) ──
   if (p === "/api/osint/status" && (m === "GET" || m === "HEAD")) {
     const up = await fetchJson(`${apiOriginOf(env)}/osint/status`, { method: "GET", timeoutMs: 10000 }, fetchImpl);
     return json({
       ok: up.ok,
+      disabled: Boolean(up.non_json_upstream),
       board_url: "https://aithernet.aitherium.com",
       upstream: up.ok ? up.data : { ok: false, error: up.error },
       notice: OSINT_NOTICE
@@ -1179,7 +1438,7 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
     const sub = p.replace(/^\/api/, "");
     const up = await fetchJson(`${apiOriginOf(env)}${sub}${url.search}`, { method: "GET", timeoutMs: 20000 }, fetchImpl);
     if (!up.ok) {
-      return json({ ok: false, degraded: true, error: up.error, results: [], notice: OSINT_NOTICE }, 200);
+      return json({ ok: false, disabled: Boolean(up.non_json_upstream), degraded: true, error: up.error, results: [], notice: OSINT_NOTICE }, 200);
     }
     const rawResults = Array.isArray(up.data && up.data.results) ? up.data.results : [];
     return json({
@@ -1197,9 +1456,15 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
     return json({
       ok: true,
       service: "grantdesk",
-      agent: VESTA_PROFILE,
+      display_name: "Grant Finder",
+      description: "Find verified nonprofit grants, confirm 501(c)(3) charity status by EIN, and check grant drafts for compliance.",
+      eligibility_code_default: "12",
+      eligibility_options: GRANT_ELIGIBILITY_OPTIONS,
+      features: GRANTDESK_UI_CAPABILITIES,
+      ui_capabilities: GRANTDESK_UI_CAPABILITIES,
+      deadline_notice: DEADLINE_VERIFY_NOTICE,
       kb_cards: kb.length,
-      registers: ["grants.gov", "federalregister.gov", "propublica_nonprofit_explorer", "usaspending.gov", "lexifina/global-law", "shadowbroker"]
+      registers: ["grants.gov", "propublica_nonprofit_explorer", "usaspending.gov"]
     });
   }
   if (p === "/api/grantdesk/kb" && (m === "GET" || m === "HEAD")) {
@@ -1247,12 +1512,89 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
   if (p === "/api/grantdesk/opportunities" && (m === "GET" || m === "HEAD")) {
     const q = String(url.searchParams.get("q") || "").trim();
     if (q.length < 2) return errorResponse(422, "invalid", "Pass ?q=<keyword> (at least 2 chars).");
-    const elig = url.searchParams.get("eligibility_code") ?? "25";
+    const elig = url.searchParams.get("eligibility_code") ?? "12";
     const lim = Math.max(1, Math.min(25, Number(url.searchParams.get("limit")) || 10));
-    const up = await fetchJson(`${apiOriginOf(env)}/grantdesk/opportunities${url.search}`, { method: "GET", timeoutMs: 12000 }, fetchImpl);
-    if (up.ok) return json(up.data);
+    const upQs = new URLSearchParams({ q, eligibility_code: String(elig), limit: String(lim) });
+    const up = await fetchJson(`${apiOriginOf(env)}/grantdesk/opportunities?${upQs.toString()}`, { method: "GET", timeoutMs: 12000 }, fetchImpl);
+    const checkedAt = new Date().toISOString();
+    if (up.ok && up.data) {
+      const gg = up.data.grants_gov;
+      if (gg && Array.isArray(gg.opportunities)) {
+        const ranked = rankAndFilterGrantsGovHits(gg.opportunities, q, Date.now());
+        return json({
+          ...up.data,
+          eligibility_code: up.data.eligibility_code || elig,
+          eligibility_options: GRANT_ELIGIBILITY_OPTIONS,
+          checked_at: checkedAt,
+          deadline_notice: DEADLINE_VERIFY_NOTICE,
+          proposal_drafting_recommended: ranked.proposal_drafting_recommended,
+          no_relevant_federal_matches: ranked.no_relevant_federal_matches,
+          grants_gov: {
+            ...gg,
+            checked_at: checkedAt,
+            deadline_notice: DEADLINE_VERIFY_NOTICE,
+            filtered_stale: (Number(gg.filtered_stale) || 0) + ranked.filtered_stale,
+            filtered_unrelated: ranked.filtered_unrelated,
+            no_relevant_federal_matches: ranked.no_relevant_federal_matches,
+            proposal_drafting_recommended: ranked.proposal_drafting_recommended,
+            opportunities: ranked.opportunities.slice(0, lim)
+          }
+        });
+      }
+      return json({ ...up.data, eligibility_options: GRANT_ELIGIBILITY_OPTIONS, checked_at: checkedAt, deadline_notice: DEADLINE_VERIFY_NOTICE });
+    }
     const grants = await edgeGrantsGovSearch(q, elig, lim, fetchImpl);
-    return json({ ok: grants.ok, keyword: q, eligibility_code: elig, execution_plane: "openaw-edge", grants_gov: grants });
+    return json({
+      ok: grants.ok,
+      keyword: q,
+      eligibility_code: elig,
+      eligibility_options: GRANT_ELIGIBILITY_OPTIONS,
+      execution_plane: "openaw-edge",
+      checked_at: grants.checked_at,
+      deadline_notice: DEADLINE_VERIFY_NOTICE,
+      proposal_drafting_recommended: Boolean(grants.proposal_drafting_recommended),
+      no_relevant_federal_matches: Boolean(grants.no_relevant_federal_matches),
+      grants_gov: grants
+    });
+  }
+  if (p === "/api/grantdesk/intake" && m === "POST") {
+    const origin = req.headers.get("origin");
+    const expected = typeof appOrigin === "function" ? appOrigin(env) : "";
+    if (origin && origin !== url.origin && (!expected || origin !== expected)) {
+      return errorResponse(403, "bad_origin", "Cross-site intake submissions are refused.");
+    }
+    await rateLimit(env.RL_WRITE, `gd-intake:${clientIp(req)}`);
+    const body = await readJson(req);
+    const brief = String((body && body.brief) || "").trim();
+    const contactEmail = String((body && body.contact_email) || "").trim().slice(0, 200);
+    if (brief.length < 10 || brief.length > 4000) {
+      return errorResponse(422, "invalid", "Please describe what your nonprofit does and where you work (10–4000 characters).");
+    }
+    if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+      return errorResponse(422, "invalid_email", "Please enter a valid reply email address or leave it blank.");
+    }
+    const user = await resolveUser().catch(() => null);
+    await ensureGrantDeskTables(env);
+    const id = `gd_intake_${crypto.randomUUID().slice(0, 12)}`;
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT INTO grant_pilot_intakes (id, user_id, brief, contact_email, status, created_at)
+       VALUES (?, ?, ?, ?, 'received', ?)`
+    )
+      .bind(id, user ? String(user.id) : "", brief, contactEmail, now)
+      .run();
+    return json(
+      {
+        ok: true,
+        request_id: id,
+        status: "received",
+        pilot_price_usd: 149,
+        turnaround: "3 business days",
+        created_at: now,
+        message: "Request received. A human researcher will review your mission and send your human-checked 10-grant list within 3 business days ($149 pilot)."
+      },
+      201
+    );
   }
   const einMatch = /^\/api\/grantdesk\/nonprofit\/([^/]+)\/?$/.exec(p);
   if (einMatch && (m === "GET" || m === "HEAD")) {
@@ -1276,7 +1618,16 @@ export async function handleGrantLawRoute(req, env, ctx, url, deps) {
     if (q.length < 2) return errorResponse(422, "invalid", "Pass ?q=<topic or region> (at least 2 chars).");
     const up = await fetchJson(`${apiOriginOf(env)}/grantdesk/field-evidence${url.search}`, { method: "GET", timeoutMs: 15000 }, fetchImpl);
     if (up.ok) return json(up.data);
-    return json({ ok: false, source: "shadowbroker", error: up.error, notice: OSINT_NOTICE, leads: [], telemetry: [] });
+    return json({
+      ok: false,
+      disabled: Boolean(up.non_json_upstream),
+      degraded: true,
+      source: "regional_leads",
+      error: up.error,
+      notice: OSINT_NOTICE,
+      leads: [],
+      telemetry: []
+    });
   }
   if (p === "/api/grantdesk/investigations" && m === "GET") {
     const user = await resolveUser();
@@ -1505,12 +1856,12 @@ export const GRANT_LAW_MCP_TOOLS = [
   {
     name: "grant_search_opportunities",
     title: "Search nonprofit grant opportunities",
-    description: "Search open/forecasted federal nonprofit grant NOFOs across Grants.gov and the Federal Register (defaults to 501(c)(3) eligibility code 25).",
+    description: "Search open/forecasted federal nonprofit grant opportunities across Grants.gov and the Federal Register (defaults to 501(c)(3) eligibility code 12).",
     inputSchema: {
       type: "object",
       properties: {
         query: { type: "string", minLength: 2, maxLength: 200 },
-        eligibility_code: { type: "string", default: "25" },
+        eligibility_code: { type: "string", default: "12" },
         limit: { type: "integer", minimum: 1, maximum: 25, default: 10 }
       },
       required: ["query"],
@@ -1744,13 +2095,41 @@ export async function handleGrantLawMcpTool(name, args, deps) {
   }
   if (name === "grant_search_opportunities") {
     const q = need(args.query, "query");
-    const elig = args.eligibility_code ?? "25";
+    const elig = args.eligibility_code ?? "12";
     const lim = Math.max(1, Math.min(25, Number(args.limit) || 10));
     const qs = new URLSearchParams({ q, eligibility_code: String(elig), limit: String(lim) });
     const up = await fetchJson(`${apiOriginOf(env)}/grantdesk/opportunities?${qs.toString()}`, { method: "GET", timeoutMs: 12000 }, fetchImpl);
-    if (up.ok) return up.data;
+    const checkedAt = new Date().toISOString();
+    if (up.ok && up.data) {
+      const gg = up.data.grants_gov;
+      if (gg && Array.isArray(gg.opportunities)) {
+        const ranked = rankAndFilterGrantsGovHits(gg.opportunities, q, Date.now());
+        return {
+          ...up.data,
+          checked_at: checkedAt,
+          deadline_notice: DEADLINE_VERIFY_NOTICE,
+          grants_gov: {
+            ...gg,
+            checked_at: checkedAt,
+            deadline_notice: DEADLINE_VERIFY_NOTICE,
+            filtered_stale: (Number(gg.filtered_stale) || 0) + ranked.filtered_stale,
+            filtered_unrelated: ranked.filtered_unrelated,
+            opportunities: ranked.opportunities.slice(0, lim)
+          }
+        };
+      }
+      return { ...up.data, checked_at: checkedAt, deadline_notice: DEADLINE_VERIFY_NOTICE };
+    }
     const grants = await edgeGrantsGovSearch(q, elig, lim, fetchImpl);
-    return { ok: grants.ok, keyword: q, eligibility_code: elig, execution_plane: "openaw-edge", grants_gov: grants };
+    return {
+      ok: grants.ok,
+      keyword: q,
+      eligibility_code: elig,
+      execution_plane: "openaw-edge",
+      checked_at: grants.checked_at,
+      deadline_notice: DEADLINE_VERIFY_NOTICE,
+      grants_gov: grants
+    };
   }
   if (name === "grant_verify_nonprofit") {
     const ein = need(args.ein, "ein");
@@ -1826,6 +2205,7 @@ export const GRANT_LAW_OPENAPI_PATHS = {
     post: { summary: "Zero-hallucination semantic pre-flight & SQL lookup against GrantDesk ontology", security: [] }
   },
   "/api/grantdesk/opportunities": { get: { summary: "Search open federal nonprofit grants (Grants.gov + Federal Register)", security: [] } },
+  "/api/grantdesk/intake": { post: { summary: "Submit a 1-box pilot intake request for a human-checked 10-grant list", security: [] } },
   "/api/grantdesk/nonprofit/{ein}": { get: { summary: "Verify a nonprofit 9-digit EIN & IRS 501(c)(3) standing via ProPublica", security: [] } },
   "/api/grantdesk/funders": { get: { summary: "Investigate private foundations (IRS 990/990-PF) & federal awards (USAspending)", security: [] } },
   "/api/grantdesk/field-evidence": { get: { summary: "Gather ShadowBroker regional need leads for grant statements of need", security: [] } },

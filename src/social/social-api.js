@@ -2829,16 +2829,31 @@ ${extraBody}
       }
     }
     if (!project) return notFoundHtml();
-    if (project.visibility !== "public") {
-      // Private Worlds, HomeOS Spaces & Team Spaces direct to SPA with private=1 flag so signed-out visitors see a clear Sign-In gate instead of silently landing on public openAW
-      return renderPage({
-        title: `${reqPrefix}/${project.slug} · openAW`,
-        description: "Private openAW workspace — sign in with Aionyn to open.",
-        canonicalPath: `/${reqPrefix}/${encodeURIComponent(project.slug)}`,
-        hashRoute: `/#p=${encodeURIComponent(project.slug)}&private=1`,
-        ogType: "website",
-        noindex: true,
-      });
+    if (project.visibility !== "public" || project.group_kind === "family") {
+      // Signed-in owners & members can bookmark/open /h/:slug, /w/:slug, /s/:slug directly;
+      // signed-out visitors and non-members get the exact same 404 as nonexistent slugs (zero enumeration oracle).
+      if (deps.req && (typeof deps.sessionUser === "function" || typeof deps.tokenUser === "function")) {
+        const viewer =
+          (typeof deps.sessionUser === "function" ? await deps.sessionUser(deps.req, env) : null) ||
+          (typeof deps.tokenUser === "function" ? await deps.tokenUser(deps.req, env) : null);
+        if (viewer && typeof deps.membershipOf === "function") {
+          const membership = await deps.membershipOf(env, project.id, viewer.id);
+          const allowed = typeof deps.can === "function"
+            ? deps.can("read", { user: viewer, membership, project, env })
+            : Boolean(membership && !membership.banned_at);
+          if (allowed) {
+            return new Response(null, {
+              status: 302,
+              headers: {
+                location: `/#p=${encodeURIComponent(project.slug)}`,
+                "cache-control": "no-store",
+                vary: "Cookie, Authorization",
+              },
+            });
+          }
+        }
+      }
+      return notFoundHtml();
     }
     const desc = plainExcerpt(project.description || `${project.name} community Space on openAW.`, 200);
     const isOccupy = project.slug === "occupysaas";

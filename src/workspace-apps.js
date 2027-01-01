@@ -650,7 +650,7 @@ export function createWorkspaceAppsRoutes(deps) {
       if (kindFilter && VALID_KINDS.has(kindFilter)) items = items.filter((it) => it.kind === kindFilter);
 
       const callerIsSiteAdmin = Boolean(user && isSiteAdmin && isSiteAdmin(user, env));
-      const canManageWorld = Boolean(user && (can("lead", { user, membership, project }) || callerIsSiteAdmin));
+      const canManageWorld = Boolean(user && (can("lead", { user, membership, project, env }) || callerIsSiteAdmin));
       const canAddPersonal = Boolean(user && (!membership || !membership.banned_at));
 
       const evaluatedItems = [];

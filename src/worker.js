@@ -1,7 +1,7 @@
 import { OPENAW_BUILD_META } from "./build-meta.js";
 import { handleWorldModelRoute, recordServerSearchTransition } from "./workspace-worldmodel.js";
 import { handleIntelSwarmRoute } from "./intel-swarm.js";
-import { callA30Search, streamA30Ask, isA30SearchEnabled } from "./a30-search-client.js";
+import { callA30Search, streamA30Ask, isA30SearchEnabled, isInternalDiagnosticSource } from "./a30-search-client.js";
 import {
   BUILTIN_CHAT_TEMPLATES,
   BUILTIN_TEMPLATE_MAP,
@@ -22,7 +22,8 @@ import { ensureAitherOneTables, searchAitherOneKnowledge, handleAitherOneRoute, 
 import { ensureCrosslinkTables, createCrosslinkRoutes, fanOutSyncRules, CROSSLINK_OPENAPI_PATHS } from "./workspace-crosslink.js";
 import { ensureWorkspaceAppsTables, createWorkspaceAppsRoutes, dispatchOutboundBridges, WORKSPACE_APPS_MCP_TOOLS, handleWorkspaceAppsMcpTool } from "./workspace-apps.js";
 import { ensureGigsTables, handleGigsPage, handleGigsRoute, GIGS_MCP_TOOLS, handleGigsMcpTool, GIGS_OPENAPI_PATHS } from "./workspace-gigs.js";
-import { ensureMeshTables, handleMeshPage, handleMeshJoinPage, handleMeshRoute, handleMeshA2aDiscovery, MESH_MCP_TOOLS, handleMeshMcpTool, MESH_OPENAPI_PATHS } from "./workspace-mesh.js";
+import { ensureMeshTables, handleMeshPage, handleMeshJoinPage, handleMeshTrustPage, handleMeshRoute, handleMeshA2aDiscovery, MESH_MCP_TOOLS, handleMeshMcpTool, MESH_OPENAPI_PATHS } from "./workspace-mesh.js";
+import { isWorkspaceAgentAccessPath, handleWorkspaceAgentAccessRoute, buildGroundedA2aContext, ensureAgentAccessTables } from "./workspace-agent-access.js";
 import { isBrowserPath, handleBrowserRoute, callEdge, BROWSER_MCP_TOOLS, handleBrowserMcpTool, BROWSER_OPENAPI_PATHS } from "./workspace-browser.js";
 import { isOsPath, handleOsRoute, OS_MCP_TOOLS, handleOsMcpTool, OS_OPENAPI_PATHS } from "./workspace-os.js";
 import { isChatServicePath, handleChatServiceRoute, CHAT_SERVICE_MCP_TOOLS, handleChatServiceMcpTool, CHAT_SERVICE_OPENAPI_PATHS } from "./workspace-chat-service.js";
@@ -86,7 +87,7 @@ import { WORKSPACE_BRAIN_MCP_TOOLS, ensureWorkspaceSwarmsTables, handleWorkspace
 import { WORKSPACE_MAIL_MCP_TOOLS, ensureWorkspaceMailTables, handleInboundEmail, handleWorkspaceMailMcpTool, handleWorkspaceMailRoute } from "./workspace-mail.js";
 import { isRtcPath, handleRtcRoute } from "./workspace-rtc.js";
 import { isWfpPath, handleWfpRoute } from "./workspace-wfp.js";
-import { normalizeCacheQuery, computeCacheTtlSec, scoreWorldModelSurprise, readPopEdgeCache, writePopEdgeCache, readStrataTierCache, writeStrataTierCache, isSearchCacheApiPath, handleSearchCacheApiRoute } from "./workspace-search-cache.js";
+import { normalizeCacheQuery, computeCacheTtlSec, isTimeSensitiveLiveQuery, scoreWorldModelSurprise, readPopEdgeCache, writePopEdgeCache, readStrataTierCache, writeStrataTierCache, isSearchCacheApiPath, handleSearchCacheApiRoute } from "./workspace-search-cache.js";
 import { buildGenesisManifest, GENESIS_MCP_TOOLS, handleGenesisMcpTool, renderOpenAwWebMcpJs } from "./genesis-webmcp.js";
 import { WORKFORCE_OPENAPI_PATHS, WORKFORCE_MCP_TOOLS, handleWorkforceMcpTool, isWorkforceApiPath, handleWorkforceApiRoute, handleWorkforcePage } from "./workspace-workforce.js";
 import { isOpsWorkloadsPath, handleOpsWorkloadsRoute, OPS_WORKLOADS_OPENAPI_PATHS } from "./workspace-workloads.js";
@@ -1471,22 +1472,39 @@ async function createGitHubAppJwt(appId, privateKeyPem, nowSec = Math.floor(Date
   return `${signingInput}.${base64UrlEncodeBytes(sig)}`;
 }
 
-async function mintGitHubInstallationToken(env, installationId, fetchImpl = fetch) {
+async function mintGitHubInstallationToken(env, installationId, fetchImpl = fetch, scopeOpts = null) {
   const cleanId = cleanInstallationId(installationId);
   if (!cleanId) fail(400, "invalid_installation_id", "github_installation_id must be a positive numeric ID");
   const jwt = await createGitHubAppJwt(env.GITHUB_APP_ID, env.GITHUB_APP_PRIVATE_KEY);
+  const headers = {
+    "Accept": "application/vnd.github+json",
+    "Authorization": `Bearer ${jwt}`,
+    "User-Agent": "openaw-space-pages/1.0",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+  let bodyStr = undefined;
+  if (scopeOpts && typeof scopeOpts === "object") {
+    const payload = {};
+    if (Array.isArray(scopeOpts.repositories) && scopeOpts.repositories.length) {
+      payload.repositories = scopeOpts.repositories.map((r) => String(r || "").trim()).filter(Boolean);
+    }
+    if (scopeOpts.permissions && typeof scopeOpts.permissions === "object") {
+      payload.permissions = scopeOpts.permissions;
+    }
+    if (Object.keys(payload).length) {
+      headers["Content-Type"] = "application/json";
+      bodyStr = JSON.stringify(payload);
+    }
+  }
+  const reqInit = {
+    method: "POST",
+    headers,
+    signal: AbortSignal.timeout(10000),
+  };
+  if (bodyStr !== undefined) reqInit.body = bodyStr;
   const res = await fetchImpl(
     `https://api.github.com/app/installations/${encodeURIComponent(cleanId)}/access_tokens`,
-    {
-      method: "POST",
-      headers: {
-        "Accept": "application/vnd.github+json",
-        "Authorization": `Bearer ${jwt}`,
-        "User-Agent": "openaw-space-pages/1.0",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
-      signal: AbortSignal.timeout(10000),
-    }
+    reqInit
   );
   if (!res.ok) {
     fail(502, "github_app_token_failed", `GitHub App installation token mint failed (${res.status}) for installation ${cleanId}`);
@@ -1496,6 +1514,37 @@ async function mintGitHubInstallationToken(env, installationId, fetchImpl = fetc
     fail(502, "github_app_token_failed", `GitHub App installation token response missing token for installation ${cleanId}`);
   }
   return String(data.token);
+}
+
+async function verifyGitHubInstallationOwner(env, installationId, user, repoFull, fetchImpl = fetch) {
+  const cleanId = cleanInstallationId(installationId);
+  if (!cleanId || !user || !env || !env.GITHUB_APP_ID || !env.GITHUB_APP_PRIVATE_KEY) return false;
+  const login = String(user.github_login || user.login || "").trim().toLowerCase();
+  if (!login) return false;
+  try {
+    const jwt = await createGitHubAppJwt(env.GITHUB_APP_ID, env.GITHUB_APP_PRIVATE_KEY);
+    const res = await fetchImpl(
+      `https://api.github.com/app/installations/${encodeURIComponent(cleanId)}`,
+      {
+        method: "GET",
+        redirect: "manual",
+        headers: {
+          "Accept": "application/vnd.github+json",
+          "Authorization": `Bearer ${jwt}`,
+          "User-Agent": "openaw-a2a-reader/1.0",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!res.ok) return false;
+    const data = await res.json().catch(() => null);
+    const acctType = String((data && data.account && data.account.type) || "").toLowerCase();
+    const acctLogin = String((data && data.account && data.account.login) || "").toLowerCase();
+    return acctType === "user" && acctLogin === login;
+  } catch {
+    return false;
+  }
 }
 
 async function resolveOrgGitHubInstallationToken(env, org, fetchImpl = globalThis.fetch) {
@@ -2358,20 +2407,42 @@ function normalizeRepo(raw) {
   return s.toLowerCase();
 }
 __name(normalizeRepo, "normalizeRepo");
-async function seedProjectChannels(env, projectId, { visibility, repo }) {
+async function seedProjectChannels(env, projectId, { visibility, repo, groupKind } = {}) {
   const info = await getProjectSchemaInfo(env);
-  const idx = visibility === "public" ? 1 : 0;
-  const defs = [
-    ["welcome", "welcome", "info", "Overview of the project and roadmap.", "Project leads maintain the overview here.", "[]", 0, 0, 1],
-    ["rules", "rules", "info", "Community rules and Code of Conduct.", "Community guidelines for this project.", "[]", 0, 0, 2],
-    ["updates", "updates", "forum", "History of updates, active work, and verified contributors.", "Contributors and leads post updates here.", '["Update","Release","Milestone"]', 0, idx, 3],
-    ["general", "general", "text", "General communication.", "Keep discussions focused and constructive.", "[]", 0, 0, 4],
-    ["help", "help", "text", "General communication and support.", "Ask questions and help other members.", "[]", 0, 0, 5],
-    ["dev", "dev", "text", "Contributor development chat and RFCs.", "Collaborate on implementation, reviews, and technical proposals.", "[]", 0, 0, 6],
-    ["roadmap", "roadmap", "forum", "Now, Next, and Later plans (shown in Welcome).", "Track active priorities and upcoming work.", '["Roadmap"]', 1, idx, 7],
-    ["rfcs", "rfcs", "forum", "Design proposals and architectural decisions (shown in Dev).", "Propose changes and record decisions.", '["RFC","Architecture","Design"]', 0, idx, 8]
-  ];
-  if (repo) {
+  let effectiveGroupKind = String(groupKind || "").trim().toLowerCase();
+  if (!effectiveGroupKind && env && env.DB && projectId) {
+    try {
+      const pRow = await one(env, "SELECT group_kind FROM projects WHERE id = ?", projectId);
+      if (pRow && pRow.group_kind) effectiveGroupKind = String(pRow.group_kind).trim().toLowerCase();
+    } catch {}
+    if (!effectiveGroupKind || effectiveGroupKind === "community") {
+      try {
+        const wmRow = await one(env, "SELECT group_kind FROM project_world_meta WHERE project_id = ?", projectId);
+        if (wmRow && wmRow.group_kind) effectiveGroupKind = String(wmRow.group_kind).trim().toLowerCase();
+      } catch {}
+    }
+  }
+  const isFamily = effectiveGroupKind === "family";
+  const idx = (!isFamily && visibility === "public") ? 1 : 0;
+  const defs = isFamily
+    ? [
+        ["welcome", "home-overview", "info", "Welcome to our private Home.", "House notes, shared links, and family overview.", "[]", 0, 0, 1],
+        ["updates", "home-feed", "forum", "Family updates, photos, and milestones.", "Share everyday updates and highlights with your Home.", '["Update","Plan","Note"]', 0, 0, 2],
+        ["family-chat", "family-chat", "text", "Everyday family chat.", "Quick messages, check-ins, and household chat.", "[]", 0, 0, 3],
+        ["plans", "plans", "forum", "Shared plans, trips, and household checklists.", "Organize upcoming events, trips, and family plans.", '["Plan","Trip","Checklist"]', 0, 0, 4],
+        ["notes", "notes", "forum", "Shared family notes, recipes, and reminders.", "Keep handy info everyone in the Home can find.", '["Note","Recipe","Reminder"]', 0, 0, 5]
+      ]
+    : [
+        ["welcome", "welcome", "info", "Overview of the project and roadmap.", "Project leads maintain the overview here.", "[]", 0, 0, 1],
+        ["rules", "rules", "info", "Community rules and Code of Conduct.", "Community guidelines for this project.", "[]", 0, 0, 2],
+        ["updates", "updates", "forum", "History of updates, active work, and verified contributors.", "Contributors and leads post updates here.", '["Update","Release","Milestone"]', 0, idx, 3],
+        ["general", "general", "text", "General communication.", "Keep discussions focused and constructive.", "[]", 0, 0, 4],
+        ["help", "help", "text", "General communication and support.", "Ask questions and help other members.", "[]", 0, 0, 5],
+        ["dev", "dev", "text", "Contributor development chat and RFCs.", "Collaborate on implementation, reviews, and technical proposals.", "[]", 0, 0, 6],
+        ["roadmap", "roadmap", "forum", "Now, Next, and Later plans (shown in Welcome).", "Track active priorities and upcoming work.", '["Roadmap"]', 1, idx, 7],
+        ["rfcs", "rfcs", "forum", "Design proposals and architectural decisions (shown in Dev).", "Propose changes and record decisions.", '["RFC","Architecture","Design"]', 0, idx, 8]
+      ];
+  if (!isFamily && repo) {
     defs.push(["github", "github-feed", "feed", "Issues, PRs, and releases from GitHub.", "Synced from the linked repository.", "[]", 0, 0, 9]);
   }
   const hasLanes = info.channelCols.size === 0 || info.channelCols.has("lanes");
@@ -2565,6 +2636,7 @@ __name(audit, "audit");
 // src/lib/auth.js
 var SESSION_COOKIE = "__Host-oaw_s";
 var STATE_COOKIE = "__Host-oaw_oauth";
+var FORCE_LOGIN_COOKIE = "__Host-oaw_force_login";
 var SESSION_DAYS = 30;
 var appOrigin = /* @__PURE__ */ __name((env) => (env.APP_ORIGIN || "").replace(/\/$/, ""), "appOrigin");
 var clientIp = /* @__PURE__ */ __name((req) => req.headers.get("cf-connecting-ip") || "0.0.0.0", "clientIp");
@@ -2621,8 +2693,24 @@ __name(createSession, "createSession");
 async function logout(req, env) {
   assertSameOrigin(req, env, { requireHeader: false });
   const raw = parseCookies(req)[SESSION_COOKIE];
-  if (raw) await run(env, "DELETE FROM sessions WHERE id_hash = ?", await sha256hex(raw));
-  return redirect("/", 303, { "set-cookie": clearCookie(SESSION_COOKIE) });
+  if (raw) {
+    const idHash = await sha256hex(raw);
+    const sess = await one(env, "SELECT user_id FROM sessions WHERE id_hash = ?", idHash).catch(() => null);
+    await run(env, "DELETE FROM sessions WHERE id_hash = ?", idHash);
+    if (sess && sess.user_id) {
+      await run(env, "DELETE FROM user_aitherium_tokens WHERE user_id = ?", sess.user_id).catch(() => {});
+    }
+  }
+  const postLogoutUri = `${appOrigin(env)}/`;
+  const endSessionParams = new URLSearchParams({
+    client_id: aitheriumClientId(env),
+    post_logout_redirect_uri: postLogoutUri,
+  });
+  const endSessionUrl = `${aitheriumIssuer(env)}/oidc/logout?${endSessionParams}`;
+  const h = new Headers({ location: endSessionUrl, "cache-control": "no-store" });
+  h.append("set-cookie", clearCookie(SESSION_COOKIE));
+  h.append("set-cookie", setCookie(FORCE_LOGIN_COOKIE, "1", { maxAge: 86400, sameSite: "Lax" }));
+  return new Response(null, { status: 303, headers: h });
 }
 __name(logout, "logout");
 async function verifyAitheriumBearer(env, rawToken) {
@@ -2944,6 +3032,7 @@ async function githubCallback(req, env, url, fetchImpl = fetch) {
   if (hub) await run(env, "INSERT OR IGNORE INTO memberships (project_id, user_id, role) VALUES (?,?,'member')", hub.id, user.id);
   const h = new Headers({ location: "/", "cache-control": "no-store" });
   h.append("set-cookie", clear["set-cookie"]);
+  h.append("set-cookie", clearCookie(FORCE_LOGIN_COOKIE));
   h.append("set-cookie", await createSession(env, user.id));
   return new Response(null, { status: 303, headers: h });
 }
@@ -2997,6 +3086,11 @@ async function aitheriumStart(req, env) {
   const normHint = String(screenHint || "").trim().toLowerCase();
   if (normHint === "signup" || normHint === "register" || normHint === "create") {
     params.set("screen_hint", "signup");
+  }
+  const cookies = parseCookies(req);
+  const explicitPrompt = String(reqUrl.searchParams.get("prompt") || "").trim().toLowerCase();
+  if (cookies[FORCE_LOGIN_COOKIE] === "1" || explicitPrompt === "login" || explicitPrompt === "select_account") {
+    params.set("prompt", explicitPrompt === "select_account" ? "select_account" : "login");
   }
   const safeNext = rawNext ? sanitizeAitheriumNext(rawNext, "/") : "";
   const nextB64 = safeNext && safeNext !== "/" ? b64url(new TextEncoder().encode(safeNext)) : "";
@@ -3125,6 +3219,7 @@ async function aitheriumCallback(req, env, url) {
   }
   const h = new Headers({ location: dest, "cache-control": "no-store" });
   h.append("set-cookie", clear["set-cookie"]);
+  h.append("set-cookie", clearCookie(FORCE_LOGIN_COOKIE));
   h.append("set-cookie", await createSession(env, user.id));
   return new Response(null, { status: 303, headers: h });
 }
@@ -3371,6 +3466,9 @@ async function handleApi(req, env, ctx, url, userOverride) {
     if (req.method === "DELETE" && mDel) {
       const sid = safeDecodeParam(mDel[1]);
       await env.DB.prepare("DELETE FROM user_lockbox_secrets WHERE id = ? AND user_id = ?").bind(sid, me.id).run();
+      await env.DB.prepare(
+        "UPDATE openaw_agent_repo_grants SET revoked_at = ?, revoked_by_user_id = ? WHERE auth_source = 'user_lockbox' AND auth_ref_id = ? AND granted_by_user_id = ? AND revoked_at IS NULL"
+      ).bind(new Date().toISOString(), String(me.id), sid, String(me.id)).run().catch(() => {});
       return json({ ok: true, deleted: sid });
     }
     fail(405, "method_not_allowed", "Method not allowed");
@@ -3386,6 +3484,7 @@ async function handleApi(req, env, ctx, url, userOverride) {
         return [];
       }
     };
+    await ensureWorkspaceFilesTables(env, run).catch(() => {});
     const isAdmin = isSiteAdmin(me, env);
     const nowIso = new Date().toISOString();
     const [tokens, workspaces, docs, notebooks, databases, mediaFiles, wsFiles, agents, workspaceInstalls, shortlinks, recentThreads, sessRows, fleetNodes, fleetAgents, userSecrets, platformSecrets, studioProjects, roomBundles, a30Links, receiptsList] = await Promise.all([
@@ -3395,7 +3494,16 @@ async function handleApi(req, env, ctx, url, userOverride) {
       safeAll("SELECT n.id, n.title, n.description, n.project_slug FROM aitherone_notebooks n JOIN projects p ON p.slug = n.project_slug JOIN memberships m ON m.project_id = p.id WHERE m.user_id = ? ORDER BY n.rowid DESC LIMIT 25", me.id),
       safeAll("SELECT db.id, db.name, db.description, db.project_slug FROM aitherone_databases db JOIN projects p ON p.slug = db.project_slug JOIN memberships m ON m.project_id = p.id WHERE m.user_id = ? ORDER BY db.rowid DESC LIMIT 20", me.id),
       safeAll("SELECT om.id, om.filename, om.content_type, om.byte_size, om.project_slug FROM one_media om JOIN projects p ON p.slug = om.project_slug JOIN memberships m ON m.project_id = p.id WHERE m.user_id = ? ORDER BY om.rowid DESC LIMIT 25", me.id),
-      safeAll("SELECT wf.id, wf.filename, wf.content_type, wf.byte_size, wf.project_slug, wf.uploaded_by, wf.created_at FROM workspace_files wf JOIN memberships m ON m.project_id = wf.project_id WHERE m.user_id = ? AND m.banned_at IS NULL ORDER BY wf.created_at DESC LIMIT 50", me.id),
+      safeAll(
+        `SELECT wf.id, wf.filename, wf.content_type, wf.byte_size, wf.project_id, wf.project_slug, wf.scope, wf.owner_user_id, wf.uploaded_by, wf.created_at
+           FROM workspace_files wf
+           LEFT JOIN memberships m ON m.project_id = wf.project_id AND m.user_id = ? AND m.banned_at IS NULL
+          WHERE (wf.owner_user_id = ? OR (wf.owner_user_id = '' AND LOWER(wf.uploaded_by) = LOWER(?)))
+             OR (wf.scope = 'workspace' AND m.user_id IS NOT NULL)
+          ORDER BY wf.created_at DESC
+          LIMIT 50`,
+        me.id, me.id, me.login || ""
+      ),
       safeAll("SELECT id, guild_id, openaw_space, agents_json, inference_mode, status, updated_at FROM discord_installs WHERE owner_user_id = ? OR LOWER(owner_login) = LOWER(?) ORDER BY updated_at DESC LIMIT 15", me.id, me.login || ""),
       safeAll("SELECT i.id, i.app_slug, i.status, i.installed_at, p.slug AS project_slug, p.name AS project_name FROM app_installs i JOIN projects p ON ('ws_proj_' || p.id) = i.workspace_id JOIN memberships m ON m.project_id = p.id WHERE m.user_id = ? AND m.banned_at IS NULL AND i.status != 'removed' ORDER BY i.installed_at DESC LIMIT 30", me.id),
       safeAll("SELECT slug, target_url, project_slug, created_at FROM member_shortlinks WHERE user_id = ? ORDER BY created_at DESC LIMIT 30", me.id),
@@ -3505,11 +3613,16 @@ async function handleApi(req, env, ctx, url, userOverride) {
       strata: {
         docs,
         files: [
-          ...wsFiles.map((f) => ({
-            ...f,
-            source: "workspace_file",
-            download_url: `/api/workspaces/${encodeURIComponent(String(f.project_slug || "").toLowerCase())}/files/${encodeURIComponent(f.id)}`,
-          })),
+          ...wsFiles.map((f) => {
+            const isPrivPersonal = String(f.scope || "private") !== "workspace" && (String(f.project_slug || "").toLowerCase() === "personal" || String(f.project_id || "").startsWith("personal:"));
+            return {
+              ...f,
+              source: isPrivPersonal ? "private_file" : "workspace_file",
+              download_url: isPrivPersonal
+                ? `/api/me/files/${encodeURIComponent(f.id)}`
+                : `/api/workspaces/${encodeURIComponent(String(f.project_slug || "").toLowerCase())}/files/${encodeURIComponent(f.id)}`,
+            };
+          }),
           ...mediaFiles.map((f) => ({
             ...f,
             source: "one_media",
@@ -4243,7 +4356,7 @@ var ROUTES = [
         await ensurePrivateOverridesTable(env);
         await run(env, "INSERT OR REPLACE INTO project_privacy (project_id, visibility, updated_at) VALUES (?,?,?)", id, "private", now);
       }
-      await seedProjectChannels(env, id, { visibility, repo });
+      await seedProjectChannels(env, id, { visibility, repo, groupKind });
       await audit(env, { projectId: id, actorId: user.id, action: "project.create", target: slug, detail: { visibility, join_policy: joinPolicy, group_kind: groupKind, world_link: worldLink } });
     } catch (err) {
       console.error("project.create failed", err && err.message);
@@ -4275,7 +4388,7 @@ var ROUTES = [
     await audit(env, { projectId: project.id, actorId: user.id, action: "member.join", detail: autoApplied });
     return json({ ok: true, role: "member", ...autoApplied }, 201);
   }],
-  ["POST", /^\/api\/projects\/([\w-]+)\/leave$/, async ({ env, user }, slug) => {
+  ["POST", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/leave$/, async ({ env, user }, slug) => {
     const project = await loadProject(env, slug);
     if (project.is_hub) fail(400, "invalid", "You cannot leave the openAW hub");
     const m = await membershipOf(env, project.id, user.id);
@@ -5152,6 +5265,38 @@ var ROUTES = [
     await audit(env, { projectId: project.id, actorId: user.id, action: "invite.revoke", target: id });
     return json({ ok: true });
   }],
+  ["GET", /^\/api\/invites\/([A-Za-z0-9_-]+)$/, async ({ env, user }, token) => {
+    await ensureInvitesTable(env);
+    const inv = await one(env, "SELECT * FROM project_invites WHERE token_hash = ? AND revoked_at IS NULL", await sha256hex(token));
+    if (!inv) fail(404, "invalid_invite", "Invite link is invalid or has been revoked");
+    if (inv.expires_at && inv.expires_at <= nowIso()) fail(410, "invite_expired", "This invite link has expired");
+    if (inv.max_uses !== null && Number(inv.use_count) >= Number(inv.max_uses)) fail(410, "invite_exhausted", "This invite link has already been used");
+    const project = await projectById(env, inv.project_id);
+    if (!project) fail(404, "not_found", "Project not found");
+    const creator = inv.created_by
+      ? await one(env, "SELECT login, name FROM users WHERE id = ?", inv.created_by).catch(() => null)
+      : null;
+    const existing = user && !user.banned_at ? await membershipOf(env, project.id, user.id) : null;
+    const alreadyMember = Boolean(existing && !existing.banned_at);
+    const createdByLogin = (creator && creator.login) || null;
+    return json({
+      ok: true,
+      invite: {
+        role: inv.role || "contributor",
+        expires_at: inv.expires_at || null,
+        created_by: createdByLogin
+      },
+      project: {
+        slug: project.slug,
+        name: project.name,
+        description: project.description || "",
+        group_kind: project.group_kind || "community",
+        visibility: project.visibility || "public"
+      },
+      already_member: alreadyMember,
+      invited_by: createdByLogin
+    }, 200, { "cache-control": "no-store" });
+  }],
   ["POST", /^\/api\/invites\/([A-Za-z0-9_-]+)\/accept$/, async ({ env, user }, token) => {
     await ensureInvitesTable(env);
     const inv = await one(env, "SELECT * FROM project_invites WHERE token_hash = ? AND revoked_at IS NULL", await sha256hex(token));
@@ -5186,6 +5331,44 @@ var ROUTES = [
       });
     } catch {}
     await audit(env, { projectId: project.id, actorId: user.id, action: "invite.accept", target: inv.id, detail: { role: grantedRole, ...autoApplied } });
+    // Notify the Home/workspace owner(s) and invite creator that a new member accepted the invite
+    let notifiedOwners = [];
+    try {
+      await ensureSocialTables(env);
+      const ownerRows = await all(
+        env,
+        "SELECT user_id FROM memberships WHERE project_id = ? AND role = 'owner' AND banned_at IS NULL",
+        project.id
+      );
+      const recipientIds = new Set();
+      for (const r of ownerRows || []) {
+        if (r && r.user_id && String(r.user_id) !== String(user.id)) recipientIds.add(String(r.user_id));
+      }
+      if (inv.created_by && String(inv.created_by) !== String(user.id)) {
+        recipientIds.add(String(inv.created_by));
+      }
+      const actorLogin = String(user.login || user.id || "member").slice(0, 64);
+      const displayJoiner = user.name ? `${user.name} (@${actorLogin})` : `@${actorLogin}`;
+      const routePrefix = project.group_kind === "family" ? "/h/" : "/s/";
+      const targetUrl = `${routePrefix}${encodeURIComponent(project.slug)}`;
+      const ts = nowIso();
+      for (const recipientId of recipientIds) {
+        await run(
+          env,
+          `INSERT INTO notifications (id, user_id, kind, actor_login, title, body, target_url, created_at)
+           VALUES (?,?,?,?,?,?,?,?)`,
+          newId("ntf"),
+          recipientId,
+          "invite_accepted",
+          actorLogin,
+          `@${actorLogin} joined ${project.name}`.slice(0, 160),
+          `${displayJoiner} accepted an invite link and joined ${project.name} as ${grantedRole}.`.slice(0, 300),
+          targetUrl.slice(0, 300),
+          ts
+        );
+        notifiedOwners.push(recipientId);
+      }
+    } catch {}
     return json({
       ok: true,
       project: {
@@ -5196,6 +5379,7 @@ var ROUTES = [
         world_link: project.world_link || null
       },
       role: grantedRole,
+      notified_owners: notifiedOwners.length,
       ...autoApplied
     });
   }],
@@ -5317,8 +5501,8 @@ var ROUTES = [
     const allowed = JSON.parse(channel.tags || "[]");
     const title = str(body.title, MAX_TITLE, { min: 3, name: "title" });
     const text2 = typeof body.body === "string" ? str(body.body, 2e4, { name: "body" }) : "";
-    const tags = channel.lanes ? ["Roadmap"] : parseTags(body.tags, allowed);
-    if (!channel.lanes && allowed.length && !tags.length) fail(400, "invalid", "Pick at least one tag");
+    const rawTags = channel.lanes ? ["Roadmap"] : parseTags(body.tags, allowed);
+    const tags = (!channel.lanes && allowed.length && !rawTags.length) ? [allowed[0]] : rawTags;
     const lane = channel.lanes ? ["Now", "Next", "Later"].includes(body.lane) ? body.lane : "Next" : null;
     const status = allowed.includes("RFC") ? "Open" : null;
     let transcript = null;
@@ -5518,7 +5702,7 @@ var ROUTES = [
   // ----- search -----
   ["GET", /^\/api\/search$/, async ({ env, user, url }) => {
     const q = String(url.searchParams.get("q") || "").trim().slice(0, 100);
-    if (q.length < 2) return json({ threads: [], messages: [] });
+    if (q.length < 2) return json({ threads: [], messages: [], docs: [], tasks: [], homes: [], pages: [] });
     await ensureProjectWorldMetaTable(env);
     const info = await getProjectSchemaInfo(env);
     if (!info.allowsPrivate) await ensurePrivateOverridesTable(env);
@@ -5545,7 +5729,130 @@ var ROUTES = [
       LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin}
       WHERE ${visClause} AND m.deleted_at IS NULL AND m.thread_id IS NULL AND c.type IN ('text','info') AND (? IS NULL OR p.slug = ?)
         AND m.body LIKE ? ESCAPE '\\' ORDER BY m.id DESC LIMIT 10`, ...mArgs);
-    return json({ threads, messages });
+
+    let docs = [];
+    try {
+      await ensureDocsTables(env);
+      const dArgs = uid ? [uid, slug, slug, like, like, like] : [slug, slug, like, like, like];
+      const rawDocs = await all(env, `SELECT d.id, d.slug AS doc_slug, d.title, d.icon, substr(d.content_md, 1, 200) AS excerpt, d.updated_at,
+          p.slug, p.name AS project_name,
+          COALESCE(wm.group_kind, ${info.cols.has("group_kind") ? "p.group_kind" : "'community'"}, 'community') AS group_kind,
+          ${info.allowsPrivate ? "p.visibility" : "COALESCE(pp.visibility, p.visibility)"} AS visibility
+        FROM workspace_docs d
+        JOIN projects p ON p.id = d.project_id
+        LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin}
+        WHERE ${visClause} AND (? IS NULL OR p.slug = ?)
+          AND (d.title LIKE ? ESCAPE '\\' OR d.content_md LIKE ? ESCAPE '\\' OR d.slug LIKE ? ESCAPE '\\')
+        ORDER BY d.updated_at DESC LIMIT 12`, ...dArgs);
+      docs = (rawDocs || []).map((d) => ({
+        id: d.id,
+        doc_slug: d.doc_slug,
+        slug: d.slug,
+        title: d.title,
+        icon: d.icon || "📄",
+        excerpt: String(d.excerpt || "").replace(/\s+/g, " ").trim(),
+        project_name: d.project_name,
+        group_kind: d.group_kind || "community",
+        visibility: d.visibility || "public",
+        updated_at: d.updated_at,
+        url: `${String(d.group_kind || "").toLowerCase() === "family" ? "/h/" : "/s/"}${encodeURIComponent(d.slug)}#docs/${encodeURIComponent(d.doc_slug)}`
+      }));
+    } catch {}
+
+    let tasks = [];
+    try {
+      await ensureTasksTables(env);
+      const tkArgs = uid ? [uid, slug, slug, like, like] : [slug, slug, like, like];
+      const rawTasks = await all(env, `SELECT tk.id, tk.title, substr(tk.description, 1, 180) AS description, tk.status, tk.due_date, tk.assignee_login, tk.updated_at,
+          p.slug, p.name AS project_name,
+          COALESCE(wm.group_kind, ${info.cols.has("group_kind") ? "p.group_kind" : "'community'"}, 'community') AS group_kind,
+          ${info.allowsPrivate ? "p.visibility" : "COALESCE(pp.visibility, p.visibility)"} AS visibility
+        FROM workspace_tasks tk
+        JOIN projects p ON p.id = tk.project_id
+        LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin}
+        WHERE ${visClause} AND (? IS NULL OR p.slug = ?)
+          AND (tk.title LIKE ? ESCAPE '\\' OR tk.description LIKE ? ESCAPE '\\')
+        ORDER BY tk.updated_at DESC LIMIT 12`, ...tkArgs);
+      tasks = (rawTasks || []).map((tk) => ({
+        id: tk.id,
+        title: tk.title,
+        description: String(tk.description || "").replace(/\s+/g, " ").trim(),
+        status: tk.status || "todo",
+        due_date: tk.due_date || null,
+        assignee_login: tk.assignee_login || null,
+        slug: tk.slug,
+        project_name: tk.project_name,
+        group_kind: tk.group_kind || "community",
+        visibility: tk.visibility || "public",
+        updated_at: tk.updated_at,
+        url: `${String(tk.group_kind || "").toLowerCase() === "family" ? "/h/" : "/s/"}${encodeURIComponent(tk.slug)}#tasks`
+      }));
+    } catch {}
+
+    let homes = [];
+    try {
+      const hArgs = uid ? [uid, slug, slug, like, like, like] : [slug, slug, like, like, like];
+      const rawHomes = await all(env, `SELECT p.slug, p.name, p.description,
+          COALESCE(wm.group_kind, ${info.cols.has("group_kind") ? "p.group_kind" : "'community'"}, 'community') AS group_kind,
+          ${info.allowsPrivate ? "p.visibility" : "COALESCE(pp.visibility, p.visibility)"} AS visibility
+        FROM projects p
+        LEFT JOIN project_world_meta wm ON wm.project_id = p.id ${ppJoin}
+        WHERE ${visClause} AND (? IS NULL OR p.slug = ?)
+          AND (p.name LIKE ? ESCAPE '\\' OR p.slug LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')
+        ORDER BY p.is_hub DESC, p.position ASC, p.name ASC LIMIT 10`, ...hArgs);
+      homes = (rawHomes || []).map((p) => ({
+        slug: p.slug,
+        name: p.name,
+        description: String(p.description || "").slice(0, 200),
+        group_kind: p.group_kind || "community",
+        visibility: p.visibility || "public",
+        url: `${String(p.group_kind || "").toLowerCase() === "family" ? "/h/" : "/s/"}${encodeURIComponent(p.slug)}`
+      }));
+    } catch {}
+
+    const ql = q.toLowerCase();
+    const PLATFORM_SEARCH_PAGES = [
+      {
+        id: "page_homeos",
+        title: "HomeOS Preview — Local-First Personal Assistant",
+        description: "Install HomeOS locally via pip install awdk — local calendar & to-do list that work without an account or cloud AI model.",
+        url: "https://aitherium.com/homeos",
+        kind: "page",
+        keywords: "homeos home os local personal assistant awdk pip install calendar todo preview"
+      },
+      {
+        id: "page_help",
+        title: "Help, Limits & Support — openAW",
+        description: "Search limits (5 free searches & 1 Deep Research/day), private Homes guide, HomeOS setup, and support@aitherium.com contact.",
+        url: "/help",
+        kind: "page",
+        keywords: "help support contact limits quota faq guide documentation about privacy terms"
+      },
+      {
+        id: "page_grants",
+        title: "Grant Finder for 501(c)(3) Nonprofits",
+        description: "Search federal & web grants for charities, verify 501(c)(3) EIN standing, and audit grant drafts.",
+        url: "/grants.html",
+        kind: "page",
+        keywords: "grants grantdesk nonprofit charity 501c3 ein funding"
+      },
+      {
+        id: "page_developers",
+        title: "openAW Developers — REST API & MCP Catalog",
+        description: "Interactive OpenAPI 3.1 reference, Streamable HTTP MCP tools, and Workspace automation docs.",
+        url: "/developers",
+        kind: "page",
+        keywords: "developers api mcp openapi tokens sdk webhooks"
+      }
+    ];
+    const pages = slug
+      ? []
+      : PLATFORM_SEARCH_PAGES.filter((pg) => {
+          const hay = `${pg.title} ${pg.description} ${pg.keywords}`.toLowerCase();
+          return hay.includes(ql) || ql.split(/\s+/).filter((w) => w.length >= 2).every((w) => hay.includes(w));
+        }).map(({ keywords, ...clean }) => clean);
+
+    return json({ threads, messages, docs, tasks, homes, pages });
   }],
   // ----- API tokens for MCP clients -----
   ["GET", /^\/api\/tokens$/, async ({ env, user }) => {
@@ -6199,8 +6506,49 @@ var socialDeps = {
 ROUTES.push(...createSocialRoutes(socialDeps));
 const socialFeedAlias = ROUTES.find(([m, re]) => m === "GET" && re.test("/api/feed"));
 if (socialFeedAlias) ROUTES.push(["GET", /^\/api\/social\/feed$/, socialFeedAlias[2]]);
-ROUTES.push(...createTaskRoutes({ ...socialDeps, projectGithubToken }));
-ROUTES.push(...createDocRoutes({ ...socialDeps, projectGithubToken }));
+function wrapDocTaskMutationRoutes(routes, kind) {
+  const itemRe = kind === "doc"
+    ? /^\/api\/(?:projects|workspaces)\/([\w-]+)\/docs\/([\w-]+)$/
+    : /^\/api\/(?:projects|workspaces)\/([\w-]+)\/tasks\/([\w-]+)$/;
+  return routes.map(([meth, re, fn]) => {
+    if ((meth !== "PATCH" && meth !== "DELETE") || re.source !== itemRe.source) return [meth, re, fn];
+    return [meth, re, async (ctxw, slug, itemKey) => {
+      const { env, user } = ctxw;
+      if (!user) fail(401, "auth_required", "Sign in required");
+      const project = await loadProject(env, slug);
+      const membership = await membershipOf(env, project.id, user.id);
+      if (!can("read", { user, membership, project, env })) fail(404, "not_found", "Project not found");
+      const isLeadOrAdmin = can("lead", { user, membership, project, env }) || isSiteAdmin(user, env);
+      const isMember = Boolean(membership && ["owner", "lead", "contributor", "member"].includes(membership.role));
+      if (!isLeadOrAdmin && !isMember) {
+        fail(403, "forbidden", "Join this workspace to modify items");
+      }
+      let existing = null;
+      if (kind === "doc") {
+        await ensureDocsTables(env);
+        const k = String(itemKey || "").trim();
+        existing = k ? await one(env, "SELECT id, slug, created_by FROM workspace_docs WHERE project_id = ? AND (slug = ? OR id = ?) LIMIT 1", project.id, k.toLowerCase(), k) : null;
+      } else {
+        await ensureTasksTables(env);
+        existing = await one(env, "SELECT id, created_by FROM workspace_tasks WHERE id = ? AND project_id = ? LIMIT 1", itemKey, project.id);
+      }
+      if (!existing) fail(404, "not_found", kind === "doc" ? "Document not found" : "Task not found");
+      const actor = user.login || user.id;
+      const isAuthor = Boolean(existing.created_by && (existing.created_by === actor || existing.created_by === user.id));
+      // Inside a Home (group_kind === "family") or private workspace, every invited family/team member
+      // can collaboratively edit shared pages and tick off tasks without requiring Lead invite-admin powers.
+      const isCollaborativeMemberEdit = meth === "PATCH" && isMember && (project.group_kind === "family" || project.visibility === "private");
+      if (!isAuthor && !isLeadOrAdmin && !isCollaborativeMemberEdit) {
+        fail(403, "forbidden", kind === "doc"
+          ? "Only the document author or a workspace lead can modify this document"
+          : "Only the task author or a workspace lead can modify this task");
+      }
+      return fn(ctxw, slug, itemKey);
+    }];
+  });
+}
+ROUTES.push(...wrapDocTaskMutationRoutes(createTaskRoutes({ ...socialDeps, projectGithubToken }), "task"));
+ROUTES.push(...wrapDocTaskMutationRoutes(createDocRoutes({ ...socialDeps, projectGithubToken }), "doc"));
 ROUTES.push(...createOnboardingRoutes(socialDeps));
 ROUTES.push(...createRealtimeRoutes(socialDeps));
 var crosslinkDeps = {
@@ -6299,7 +6647,7 @@ ROUTES.push(...createDevRoutes({
 }));
 var zeroAuthyAuthDeps = {
   rateLimit, clientIp, assertSameOrigin, readForm, back, redirect,
-  setCookie, clearCookie, parseCookies, STATE_COOKIE, safeEqual,
+  setCookie, clearCookie, parseCookies, STATE_COOKIE, FORCE_LOGIN_COOKIE, safeEqual,
   randomToken, sha256, b64url, appOrigin, upsertAitheriumUser,
   createSession, one, all, run, nowIso, audit
 };
@@ -7204,7 +7552,36 @@ async function callTool(name, args, { env, ctx, user, bearerToken = null, exaByo
   if (exaMcpOut !== null) return exaMcpOut;
   const mailMcpOut = await handleWorkspaceMailMcpTool(name, args, { env, user, defaultWorkspaceSlug, ToolError, isSiteAdmin });
   if (mailMcpOut !== null) return mailMcpOut;
-  const workforceMcpOut = handleWorkforceMcpTool(name, args, { env, appOrigin, ToolError });
+  const workforceMcpOut = await handleWorkforceMcpTool(name, args, {
+    env,
+    ctx,
+    user,
+    appOrigin,
+    ToolError,
+    provisionRoom: async (slug, payload) => {
+      const origin = appOrigin(env) || "https://www.openaw.org";
+      const subUrl = new URL(`${origin}/api/workspaces/${encodeURIComponent(slug)}/workforce/provision`);
+      const subReq = new Request(subUrl.toString(), {
+        method: "POST",
+        headers: { "content-type": "application/json", origin },
+        body: JSON.stringify(payload),
+      });
+      return handleWorkspaceSwarmsRoute(subReq, env, subUrl, ctx, {
+        json,
+        errorResponse,
+        run,
+        one,
+        all,
+        sessionUser: async () => user,
+        tokenUser: async () => user,
+        rateLimit,
+        newId,
+        nowIso,
+        isSiteAdmin,
+        projectBySlug,
+      });
+    },
+  });
   if (workforceMcpOut !== null) return workforceMcpOut;
   const brainMcpOut = await handleWorkspaceBrainMcpTool(name, args, {
     env, user, defaultWorkspaceSlug, exaByokKey,
@@ -9966,14 +10343,85 @@ async function runWorkersAiChat(env, systemPrompt, userPrompt, { maxTokens = 450
 }
 __name(runWorkersAiChat, "runWorkersAiChat");
 
+function buildAuthoritativeClockContext(now = new Date()) {
+  const iso = now.toISOString();
+  let utcHuman = iso;
+  try {
+    utcHuman = new Intl.DateTimeFormat("en-US", {
+      timeZone: "UTC",
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      timeZoneName: "short",
+    }).format(now);
+  } catch {}
+  return `Authoritative current UTC clock: ${utcHuman} (ISO: ${iso}). Use this exact timestamp for any time, date, deadline, or timezone math — never guess or use stale cached times.`;
+}
+__name(buildAuthoritativeClockContext, "buildAuthoritativeClockContext");
+
+function isLikelyTruncatedAnswer(ans) {
+  const s = String(ans || "").trim();
+  if (!s) return true;
+  // Detect unclosed markdown bold or trailing partial year/number like "December 8, 20"
+  if (/,\s*(?:19|20)\d?$/.test(s)) return true;
+  const boldMarkers = (s.match(/\*\*/g) || []).length;
+  if (boldMarkers % 2 === 1) return true;
+  if (s.length < 32) return false;
+  if (/[.!?"')\]`*_]$/.test(s)) return false;
+  if (/,\s*\d{1,3}$/.test(s) || /[,:;(\[-]$/.test(s)) return true;
+  if (/\b(?:and|or|the|of|to|in|on|at|for|with|by|from|a|an|is|are|was|were|as|but|that|which|who|when|where)$/i.test(s)) return true;
+  // Any multi-word answer >= 60 chars that ends abruptly with an alphanumeric word and no closing punctuation is truncated
+  if (s.length >= 60 && /[A-Za-z0-9]$/.test(s)) return true;
+  return false;
+}
+__name(isLikelyTruncatedAnswer, "isLikelyTruncatedAnswer");
+
+function isFollowUpQuery(baseRawQuery) {
+  const q = String(baseRawQuery || "").trim();
+  if (!q) return false;
+  // Never mix prior history into live/time-sensitive queries or self-contained factual lookups.
+  if (isTimeSensitiveLiveQuery(q)) return false;
+  if (/^(?:what(?:'s|\s+is)\s+the\s+(?:capital|weather|population|minimum\s+wage|deadline|latest|price|cost|current|time|date)\b|who\s+(?:is|was|won)\s+(?:the\s+)?(?:president|chair|ceo|governor|mayor|winner|last|super\s+bowl|world\s+cup)\b|how\s+long\s+does\b|how\s+much\s+(?:does|is)\s+(?:it\s+to\s+|renewing\s+|a\s+|an\s+|the\s+)?(?:renew|cost|us\s+passport|passport)\b|how\s+to\s+renew\b|latest\s+\w+\s+version\b)/i.test(q)) {
+    return false;
+  }
+  const words = q.split(/\s+/).filter(Boolean);
+  if (words.length > 14) return false;
+  const hasExplicitContinuation = /^(?:and\b|but\b|so\b|also\b|what\s+about\b|how\s+about\b|tell\s+me\s+more\b|more\s+about\b|explain\s+that\b|compare\s+them\b|why\s+did\s+(?:they|he|she|it)\b|what\s+was\s+the\s+final\s+score\b|who\s+(?:won|lost|scored|played)\s+(?:it|that|the\s+final)\b|how\s+does\s+that\b|what\s+else\b)/i.test(q);
+  // Ignore dummy-"it" English idioms ("how much is it to...", "how long does it take...", "is it safe to...", "what time is it")
+  const hasDummyItIdiom = /\b(?:what\s+(?:time|day|date)\s+is\s+it|how\s+(?:long|far|much|hard|easy)\s+(?:does|is|will)\s+it|is\s+it\s+(?:safe|legal|true|possible|worth|required|free|open|closed|raining|snowing))\b/i.test(q);
+  const hasAnaphoricRef = /\b(that|those|these|they|them|their|he|his|she|her|before\s+that|after\s+that|previous|prior|earlier|above|final\s+score|more\s+about|same|instead)\b/i.test(q)
+    || (/\bit\b/i.test(q) && !hasDummyItIdiom);
+  return Boolean(hasExplicitContinuation || hasAnaphoricRef);
+}
+__name(isFollowUpQuery, "isFollowUpQuery");
+
+function resolveContextualQuery(baseRawQuery, reqHistory) {
+  if (!baseRawQuery || !Array.isArray(reqHistory) || !reqHistory.length) return { query: baseRawQuery, usedHistory: false };
+  if (!isFollowUpQuery(baseRawQuery)) return { query: baseRawQuery, usedHistory: false };
+  const prevUsers = reqHistory
+    .filter((h) => h && h.role === "user" && typeof h.content === "string" && h.content.trim())
+    .map((h) => h.content.trim());
+  const prevTopic = prevUsers.length ? prevUsers[prevUsers.length - 1].slice(0, 140) : "";
+  if (!prevTopic || baseRawQuery.toLowerCase().includes(prevTopic.toLowerCase().slice(0, 24))) {
+    return { query: baseRawQuery, usedHistory: false };
+  }
+  return { query: `${prevTopic} — ${baseRawQuery}`.slice(0, 420), usedHistory: true };
+}
+__name(resolveContextualQuery, "resolveContextualQuery");
+
 async function edgeConversationalAnswer(query, env, fetchImpl = fetch) {
   const aboutHint = /\b(openaw|aitherium|aitheros|founder|nonprofit|who\s+(?:built|founded|made|owns))\b/i.test(String(query || ""))
     ? " Ground truth: openAW (Open Access World) is built by Aitherium, LLC — an independent software company, NOT a nonprofit — and released under AGPL-3.0."
     : "";
+  const clockHint = ` ${buildAuthoritativeClockContext()}`;
   const sys =
-    "You are openAW's helpful AI assistant. Reply directly in clear, natural plain prose (no raw markdown tables or ## headers). Keep greetings warm and brief, and for drafting or writing requests provide a polished, ready-to-use draft." + aboutHint;
+    "You are openAW's helpful AI assistant. Reply directly in clear, natural plain prose (no raw markdown tables or ## headers). Keep greetings warm and brief, and for drafting or writing requests provide a polished, ready-to-use draft." + clockHint + aboutHint;
   // Tier 1 ($0): Sovereign GPU fleet (aitherzeal-35b)
-  const sov = await runSovereignFleetChat(env, sys, query, { maxTokens: 500, temperature: 0.45, timeoutMs: 12e3, fetchImpl });
+  const sov = await runSovereignFleetChat(env, sys, query, { maxTokens: 500, temperature: 0.45, timeoutMs: 22e3, fetchImpl });
   if (sov && sov.answer) return sov;
 
   // Tier 2 (Overflow fallback): Cloudflare Workers AI small model only if sovereign fleet is unavailable
@@ -10006,7 +10454,24 @@ async function edgeConversationalAnswer(query, env, fetchImpl = fetch) {
 }
 __name(edgeConversationalAnswer, "edgeConversationalAnswer");
 
-async function edgeSynthesizeAnswer(query, results, env, fetchImpl = fetch, { exaByokKey = null } = {}) {
+var ASK_FACTUAL_DISCIPLINE_RULE =
+  "Strict Factual Discipline: Copy every numeric fact, fee, price, surcharge, percentage, threshold, deadline, and date VERBATIM from the cited snippet(s). NEVER invent extra fees, add fees that a cited source explicitly rules out (such as an execution fee on mail renewals), round or alter figures, extrapolate unstated costs, or contradict a cited source. If the provided sources do not state a number or date, say so explicitly.";
+var ASK_CONCISE_PROSE_RULE =
+  "Write a direct, concise answer in 1-3 crisp, complete sentences of plain prose using the numbered web sources below. Cite facts inline as [1], [2]. Do NOT output multi-section report headings (no Executive Answer, Key Findings, Trade-Offs, or Recommended Next Actions), markdown headers (##), markdown tables (| --- |), or copy-pasted boilerplate.";
+function shouldUseConciseAskStyle(query, label, parsedReq) {
+  if (label === "research") return false;
+  if (parsedReq && (parsedReq.mode === "deep" || parsedReq.depth === "deep")) return false;
+  const explicit = String((parsedReq && (parsedReq.answer_style || parsedReq.style)) || "").trim().toLowerCase();
+  if (explicit === "structured" || explicit === "report" || explicit === "deep") return false;
+  if (explicit === "concise" || explicit === "short_fact" || explicit === "short-fact") return true;
+  if (/\b(deep\s+dive|full\s+report|comprehensive\s+report|write\s+(?:a\s+)?(?:python|javascript|typescript|rust|sql|bash|code|script)|implement|refactor|architecture\s+diagram|mermaid|gtm\s+playbook|30\/60\/90|json\s+schema|return\s+json)\b/i.test(String(query || ""))) {
+    return false;
+  }
+  return true;
+}
+__name(shouldUseConciseAskStyle, "shouldUseConciseAskStyle");
+
+async function edgeSynthesizeAnswer(query, results, env, fetchImpl = fetch, { exaByokKey = null, concise = true } = {}) {
   if (!Array.isArray(results) || results.length === 0) return { answer: null, citations: [], engine: "none" };
   const isOpenAwAboutQuery = /\b(openaw|aitherium|aitheros)\b/i.test(String(query || "")) && /\b(who|built|founded|made|owns|nonprofit|non-profit|company|llc|license|about)\b/i.test(String(query || ""));
   let baseResults = results.slice(0, 5);
@@ -10031,12 +10496,16 @@ async function edgeSynthesizeAnswer(query, results, env, fetchImpl = fetch, { ex
   const aboutHint = /\b(openaw|aitherium|aitheros|founder|nonprofit|who\s+(?:built|founded|made|owns))\b/i.test(String(query || ""))
     ? " Ground truth (overrides any stale third-party directory snippet): openAW (Open Access World) is built by Aitherium, LLC — a private software company, NOT a nonprofit — and released under AGPL-3.0. Explicitly state that openAW is NOT a nonprofit."
     : "";
-  const sysPrompt =
-    "Write a clear, helpful, well-structured answer in plain prose using the numbered web sources below. Cite facts inline as [1], [2]. Do not output raw markdown headers (##), markdown tables (| --- |), or copy-pasted boilerplate." + aboutHint;
+  const baseStyleRule = concise
+    ? ASK_CONCISE_PROSE_RULE
+    : "Write a clear, helpful, well-structured answer in plain prose using the numbered web sources below. Cite facts inline as [1], [2]. Do not output raw markdown headers (##), markdown tables (| --- |), or copy-pasted boilerplate.";
+  const clockContext = buildAuthoritativeClockContext();
+  const sysPrompt = `${baseStyleRule} ${ASK_FACTUAL_DISCIPLINE_RULE} ${clockContext}${aboutHint}`;
   const userPrompt = `Question: ${query}\n\nSources:\n${ctxLines}`;
+  const synthMaxTokens = concise ? 340 : 560;
 
   // Tier 1 ($0): Sovereign GPU Fleet (aitherzeal-35b via os-edge / gateway)
-  const sov = await runSovereignFleetChat(env, sysPrompt, userPrompt, { maxTokens: 560, temperature: 0.25, timeoutMs: 14e3, fetchImpl });
+  const sov = await runSovereignFleetChat(env, sysPrompt, userPrompt, { maxTokens: synthMaxTokens, temperature: 0.2, timeoutMs: 25e3, fetchImpl });
   if (sov && sov.answer) {
     return { answer: cleanSnippetText(sov.answer, 2400), citations, engine: sov.engine };
   }
@@ -10058,7 +10527,7 @@ async function edgeSynthesizeAnswer(query, results, env, fetchImpl = fetch, { ex
   }
 
   // Tier 3 (Overflow fallback): Cloudflare Workers AI small model only if sovereign GPUs are unavailable
-  const cfAi = await runWorkersAiChat(env, sysPrompt, userPrompt, { maxTokens: 520, temperature: 0.25 });
+  const cfAi = await runWorkersAiChat(env, sysPrompt, userPrompt, { maxTokens: concise ? 360 : 520, temperature: 0.2 });
   if (cfAi && cfAi.answer) {
     return { answer: cleanSnippetText(cfAi.answer, 2400), citations, engine: cfAi.engine };
   }
@@ -10078,13 +10547,21 @@ async function edgeSynthesizeAnswer(query, results, env, fetchImpl = fetch, { ex
 }
 __name(edgeSynthesizeAnswer, "edgeSynthesizeAnswer");
 
-async function serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx, { exaByokKey = null } = {}) {
+async function serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx, { exaByokKey = null, bypassCache = false } = {}) {
   const started = Date.now();
   const isByok = Boolean(exaByokKey);
+  const noCache = Boolean(bypassCache || isTimeSensitiveLiveQuery(rawQuery));
   const wantSynth = label === "research" || (parsedReq && (parsedReq.synthesize === true || parsedReq.mode === "synthesized"));
-  if (cacheKey && !isByok) {
+  if (cacheKey && !isByok && !noCache) {
     const staleHit = await readEdgeSearchCache(env, cacheKey, { allowStale: true });
-    if (staleHit) return json({ ...staleHit, cached: true, cache_layer: "openaw-d1-stale" }, 200);
+    if (staleHit) {
+      const cleanStale = {
+        ...staleHit,
+        results: Array.isArray(staleHit.results) ? staleHit.results.filter((it) => !isInternalDiagnosticSource(it, rawQuery)) : staleHit.results,
+        sources: Array.isArray(staleHit.sources) ? staleHit.sources.filter((it) => !isInternalDiagnosticSource(it, rawQuery)) : staleHit.sources,
+      };
+      return json({ ...cleanStale, cached: true, cache_layer: "openaw-d1-stale" }, 200);
+    }
   }
   if (wantSynth && label === "search" && isConversationalPrompt(rawQuery) && !(parsedReq && parsedReq.force_web === true)) {
     const conv = await edgeConversationalAnswer(rawQuery, env, fetchImpl);
@@ -10113,11 +10590,13 @@ async function serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheK
     apiKey: exaByokKey,
     billingSource: isByok ? "byok_header" : "platform"
   });
-  const cleanedResults = (fb.results || []).map((r) => ({
-    ...r,
-    title: cleanSnippetText(r.title || r.url || "", 180),
-    snippet: cleanSnippetText(r.snippet || "", 320)
-  }));
+  const cleanedResults = (fb.results || [])
+    .filter((r) => !isInternalDiagnosticSource(r, rawQuery))
+    .map((r) => ({
+      ...r,
+      title: cleanSnippetText(r.title || r.url || "", 180),
+      snippet: cleanSnippetText(r.snippet || "", 320)
+    }));
   if (!cleanedResults.length) {
     if (wantSynth) {
       const conv = await edgeConversationalAnswer(rawQuery, env, fetchImpl);
@@ -10154,7 +10633,7 @@ async function serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheK
     return null;
   }
   const synth = wantSynth
-    ? await edgeSynthesizeAnswer(rawQuery, cleanedResults, env, fetchImpl, { exaByokKey })
+    ? await edgeSynthesizeAnswer(rawQuery, cleanedResults, env, fetchImpl, { exaByokKey, concise: shouldUseConciseAskStyle(rawQuery, label, parsedReq) })
     : { answer: null, citations: [], engine: "none" };
   const finalResults = (Array.isArray(synth.results) && synth.results.length ? synth.results : cleanedResults).map((r) => ({
     ...r,
@@ -10189,12 +10668,13 @@ async function serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheK
         ...(fb.billing_source ? { billing_source: fb.billing_source } : {}),
         total_results: finalResults.length
       };
-  if (cacheKey && !isByok) {
+  const canWriteFallbackCache = Boolean(cacheKey && !isByok && !noCache && (!wantSynth || (synth.answer && !isLikelyTruncatedAnswer(synth.answer))));
+  if (canWriteFallbackCache) {
     const wt = writeEdgeSearchCache(env, cacheKey, label, rawQuery, payload);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(wt);
     else await wt;
   }
-  return json(payload, 200);
+  return json(payload, 200, noCache ? { "cache-control": "no-store" } : {});
 }
 __name(serveEdgeFallbackResponse, "serveEdgeFallbackResponse");
 
@@ -10236,7 +10716,130 @@ function withAiCors(req, env, res) {
 }
 __name(withAiCors, "withAiCors");
 
-async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fetchImpl = fetch, ctx = null }) {
+var GUEST_DAILY_ASK_LIMIT = 5;
+var GUEST_DAILY_RESEARCH_LIMIT = 1;
+function nextUtcMidnightIso(now = new Date()) {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0, 0)).toISOString();
+}
+__name(nextUtcMidnightIso, "nextUtcMidnightIso");
+
+async function readSearchQuotaStatus(req, env, { user = void 0 } = {}) {
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const resetsAt = nextUtcMidnightIso(now);
+  const qUser = user !== void 0 ? user : ((await sessionUser(req, env)) || (await tokenUser(req, env)));
+
+  if (!qUser || !qUser.id) {
+    let askUsed = 0;
+    let researchUsed = 0;
+    if (env && env.DB) {
+      try {
+        await run(env, "CREATE TABLE IF NOT EXISTS guest_ask_quota (ip_day TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0, updated_at TEXT)");
+        const ip = String(clientIp(req) || "unknown").slice(0, 64);
+        const askRow = await one(env, "SELECT count FROM guest_ask_quota WHERE ip_day = ?", `${ip}:${today}`);
+        askUsed = Math.max(0, Number((askRow && askRow.count) || 0));
+        const resRow = await one(env, "SELECT count FROM guest_ask_quota WHERE ip_day = ?", `research:${ip}:${today}`);
+        researchUsed = Math.max(0, Number((resRow && resRow.count) || 0));
+      } catch {}
+    }
+    const askRemaining = Math.max(0, GUEST_DAILY_ASK_LIMIT - askUsed);
+    const researchRemaining = Math.max(0, GUEST_DAILY_RESEARCH_LIMIT - researchUsed);
+    return {
+      ok: true,
+      signed_in: false,
+      scope: "guest_ip",
+      limit: GUEST_DAILY_ASK_LIMIT,
+      used: askUsed,
+      remaining: askRemaining,
+      ask: { limit: GUEST_DAILY_ASK_LIMIT, used: askUsed, remaining: askRemaining },
+      research: { limit: GUEST_DAILY_RESEARCH_LIMIT, used: researchUsed, remaining: researchRemaining },
+      resets_at: resetsAt
+    };
+  }
+
+  const normalizeUserBucket = (rq, fallbackLimit) => {
+    if (!rq || rq.owner_bypass) {
+      return { limit: null, used: 0, remaining: null };
+    }
+    if (!rq.enforced) {
+      const lim = rq.daily_limit !== void 0 ? rq.daily_limit : fallbackLimit;
+      return { limit: lim, used: 0, remaining: lim };
+    }
+    if (rq.daily_limit !== null && rq.daily_limit !== void 0) {
+      const lim = Number(rq.daily_limit);
+      const rawUsed = Number(rq.daily_used || 0);
+      const used = rq.ok ? Math.max(0, rawUsed - 1) : Math.max(0, rawUsed);
+      return { limit: lim, used, remaining: Math.max(0, lim - used) };
+    }
+    if (rq.monthly_limit !== null && rq.monthly_limit !== void 0) {
+      const lim = Number(rq.monthly_limit);
+      const rawUsed = Number(rq.monthly_used || 0);
+      const used = rq.ok ? Math.max(0, rawUsed - 1) : Math.max(0, rawUsed);
+      return { limit: lim, used, remaining: Math.max(0, lim - used) };
+    }
+    return { limit: null, used: Math.max(0, Number(rq.daily_used || 0) - (rq.ok ? 1 : 0)), remaining: null };
+  };
+
+  let askBucket = { limit: GUEST_DAILY_ASK_LIMIT, used: 0, remaining: GUEST_DAILY_ASK_LIMIT };
+  let researchBucket = { limit: GUEST_DAILY_RESEARCH_LIMIT, used: 0, remaining: GUEST_DAILY_RESEARCH_LIMIT };
+  try {
+    const rqAsk = await checkRuntimeQuota(env, qUser, "search", "auto", { run, one, json, nowIso, newId, dryRun: true });
+    askBucket = normalizeUserBucket(rqAsk, GUEST_DAILY_ASK_LIMIT);
+  } catch {}
+  try {
+    const rqRes = await checkRuntimeQuota(env, qUser, "research", "auto", { run, one, json, nowIso, newId, dryRun: true });
+    researchBucket = normalizeUserBucket(rqRes, GUEST_DAILY_RESEARCH_LIMIT);
+  } catch {}
+
+  return {
+    ok: true,
+    signed_in: true,
+    scope: "user",
+    limit: askBucket.limit,
+    used: askBucket.used,
+    remaining: askBucket.remaining,
+    ask: askBucket,
+    research: researchBucket,
+    resets_at: resetsAt
+  };
+}
+__name(readSearchQuotaStatus, "readSearchQuotaStatus");
+
+function applyQuotaHeaders(headers, quotaObj) {
+  if (!headers || !quotaObj) return;
+  if (quotaObj.limit !== null && quotaObj.limit !== void 0) headers.set("x-openaw-quota-limit", String(quotaObj.limit));
+  if (quotaObj.used !== null && quotaObj.used !== void 0) headers.set("x-openaw-quota-used", String(quotaObj.used));
+  if (quotaObj.remaining !== null && quotaObj.remaining !== void 0) headers.set("x-openaw-quota-remaining", String(quotaObj.remaining));
+  if (quotaObj.scope) headers.set("x-openaw-quota-scope", String(quotaObj.scope));
+  if (quotaObj.resets_at) headers.set("x-openaw-quota-resets-at", String(quotaObj.resets_at));
+}
+__name(applyQuotaHeaders, "applyQuotaHeaders");
+
+async function attachQuotaToJsonResponse(res, quotaObj) {
+  if (!res || !quotaObj) return res;
+  const ct = String(res.headers.get("content-type") || "").toLowerCase();
+  if (!ct.includes("application/json")) {
+    const headers = new Headers(res.headers);
+    applyQuotaHeaders(headers, quotaObj);
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+  }
+  try {
+    const data = await res.clone().json();
+    if (!data || typeof data !== "object" || Array.isArray(data)) return res;
+    const headers = new Headers(res.headers);
+    applyQuotaHeaders(headers, quotaObj);
+    return new Response(JSON.stringify({ ...data, quota: quotaObj }), {
+      status: res.status,
+      statusText: res.statusText,
+      headers
+    });
+  } catch {
+    return res;
+  }
+}
+__name(attachQuotaToJsonResponse, "attachQuotaToJsonResponse");
+
+async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fetchImpl = fetch, ctx = null, guestQuota = null }) {
   const origin = req.headers.get("origin");
   const expected = appOrigin(env);
   const site = req.headers.get("sec-fetch-site");
@@ -10265,24 +10868,189 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
   if (new TextEncoder().encode(bodyText).length > MAX_SEARCH_BODY) {
     return errorResponse(413, "too_large", `Request body too large (max ${MAX_SEARCH_BODY} bytes)`);
   }
+  let activeQuota = guestQuota || null;
   if (env && env.DB && (label === "search" || label === "research")) {
     const qUser = (await sessionUser(req, env)) || (await tokenUser(req, env));
     if (qUser && qUser.id) {
       const rq = await checkRuntimeQuota(env, qUser, label, "auto", { run, one, json, nowIso, newId });
-      if (!rq.ok && rq.response) return rq.response;
+      const resetsAt = nextUtcMidnightIso();
+      if (rq && rq.owner_bypass) {
+        activeQuota = { limit: null, used: 0, remaining: null, scope: "user", resets_at: resetsAt };
+      } else if (rq && rq.daily_limit !== null && rq.daily_limit !== void 0) {
+        const lim = Number(rq.daily_limit);
+        const used = Math.max(0, Number(rq.daily_used || 0));
+        activeQuota = { limit: lim, used, remaining: rq.ok ? Math.max(0, Number(rq.remaining ?? Math.max(0, lim - used))) : 0, scope: "user", resets_at: resetsAt };
+      } else if (rq && rq.monthly_limit !== null && rq.monthly_limit !== void 0) {
+        const lim = Number(rq.monthly_limit);
+        const used = Math.max(0, Number(rq.monthly_used || 0));
+        activeQuota = { limit: lim, used, remaining: rq.ok ? Math.max(0, lim - used) : 0, scope: "user", resets_at: resetsAt };
+      }
+      if (!rq.ok && rq.response) {
+        return attachQuotaToJsonResponse(rq.response, activeQuota);
+      }
     }
   }
+  const withQuota = (res) => attachQuotaToJsonResponse(res, activeQuota);
   let parsedReq = null;
   try {
     parsedReq = JSON.parse(bodyText);
   } catch {
   }
-  const rawQuery = parsedReq && typeof parsedReq.query === "string" ? parsedReq.query.trim() : "";
+  const baseRawQuery = parsedReq && typeof parsedReq.query === "string" ? parsedReq.query.trim() : "";
+  const reqHistory = Array.isArray(parsedReq && parsedReq.history) ? parsedReq.history : [];
+  const resolveExactEdgeTimeAnswer = (q) => {
+    const cleanQ = String(q || "").trim();
+    if (/^(?:what(?:'s|\s+is)?\s+(?:today'?s\s+)?(?:current\s+)?(?:date|day(?:\s+of\s+the\s+week)?)|what\s+(?:date|day)\s+is\s+(?:it|today))\s*[?!.]*$/i.test(cleanQ)) {
+      try {
+        const now = new Date();
+        const utcDate = new Intl.DateTimeFormat("en-US", {
+          timeZone: "UTC",
+          weekday: "long",
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        }).format(now);
+        return `Today's UTC date is **${utcDate}** (${now.toISOString().slice(0, 10)}, current UTC time ${now.toISOString().slice(11, 19)}Z).`;
+      } catch {
+        return null;
+      }
+    }
+    const m = /\b(?:what\s+time\s+is\s+it|current\s+time|local\s+time|time\s+right\s+now)\s+(?:in\s+)?([a-z][a-z\s.'-]{1,40}?)(?:\s+right\s+now|\s+now|\s+currently|\?|$)/i.exec(cleanQ)
+      || /\btime\s+in\s+([a-z][a-z\s.'-]{1,40}?)(?:\s+right\s+now|\s+now|\s+currently|\?|$)/i.exec(cleanQ);
+    if (!m) {
+      if (/^(?:what(?:'s|\s+is)?\s+(?:the\s+)?(?:current\s+|exact\s+)?time(?:\s+is\s+it)?(?:\s+right\s+now|\s+now)?|current\s+time|time\s+right\s+now|what\s+time\s+is\s+it(?:\s+right\s+now|\s+now)?)\s*[?!.]*$/i.test(cleanQ)) {
+        try {
+          const now = new Date();
+          const fmtTz = (tz) => new Intl.DateTimeFormat("en-US", {
+            timeZone: tz,
+            hour: "numeric",
+            minute: "2-digit",
+            second: "2-digit",
+            timeZoneName: "short",
+          }).format(now);
+          const utcFull = new Intl.DateTimeFormat("en-US", {
+            timeZone: "UTC",
+            weekday: "long",
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            second: "2-digit",
+            timeZoneName: "short",
+          }).format(now);
+          return `It is currently **${utcFull}**.\n\n- **US Eastern (New York):** ${fmtTz("America/New_York")}\n- **US Pacific (Los Angeles):** ${fmtTz("America/Los_Angeles")}\n- **London:** ${fmtTz("Europe/London")}\n- **Tokyo:** ${fmtTz("Asia/Tokyo")}`;
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    }
+    const placeRaw = m[1].trim().toLowerCase().replace(/[?.!,]+$/g, "").trim();
+    const CITY_TZ = {
+      "tokyo": ["Tokyo, Japan", "Asia/Tokyo"],
+      "japan": ["Tokyo, Japan", "Asia/Tokyo"],
+      "osaka": ["Osaka, Japan", "Asia/Tokyo"],
+      "new york": ["New York, NY", "America/New_York"],
+      "nyc": ["New York, NY", "America/New_York"],
+      "boston": ["Boston, MA", "America/New_York"],
+      "miami": ["Miami, FL", "America/New_York"],
+      "atlanta": ["Atlanta, GA", "America/New_York"],
+      "washington": ["Washington, DC", "America/New_York"],
+      "washington dc": ["Washington, DC", "America/New_York"],
+      "ohio": ["Ohio (US Eastern)", "America/New_York"],
+      "eastern": ["US Eastern", "America/New_York"],
+      "est": ["US Eastern", "America/New_York"],
+      "edt": ["US Eastern", "America/New_York"],
+      "los angeles": ["Los Angeles, CA", "America/Los_Angeles"],
+      "san francisco": ["San Francisco, CA", "America/Los_Angeles"],
+      "seattle": ["Seattle, WA", "America/Los_Angeles"],
+      "pacific": ["US Pacific", "America/Los_Angeles"],
+      "pst": ["US Pacific", "America/Los_Angeles"],
+      "pdt": ["US Pacific", "America/Los_Angeles"],
+      "chicago": ["Chicago, IL", "America/Chicago"],
+      "austin": ["Austin, TX", "America/Chicago"],
+      "dallas": ["Dallas, TX", "America/Chicago"],
+      "houston": ["Houston, TX", "America/Chicago"],
+      "central": ["US Central", "America/Chicago"],
+      "denver": ["Denver, CO", "America/Denver"],
+      "phoenix": ["Phoenix, AZ", "America/Phoenix"],
+      "london": ["London, UK", "Europe/London"],
+      "uk": ["London, UK", "Europe/London"],
+      "dublin": ["Dublin, Ireland", "Europe/Dublin"],
+      "paris": ["Paris, France", "Europe/Paris"],
+      "berlin": ["Berlin, Germany", "Europe/Berlin"],
+      "amsterdam": ["Amsterdam, Netherlands", "Europe/Amsterdam"],
+      "madrid": ["Madrid, Spain", "Europe/Madrid"],
+      "rome": ["Rome, Italy", "Europe/Rome"],
+      "zurich": ["Zurich, Switzerland", "Europe/Zurich"],
+      "stockholm": ["Stockholm, Sweden", "Europe/Stockholm"],
+      "istanbul": ["Istanbul, Turkey", "Europe/Istanbul"],
+      "cairo": ["Cairo, Egypt", "Africa/Cairo"],
+      "johannesburg": ["Johannesburg, South Africa", "Africa/Johannesburg"],
+      "sydney": ["Sydney, Australia", "Australia/Sydney"],
+      "melbourne": ["Melbourne, Australia", "Australia/Melbourne"],
+      "auckland": ["Auckland, New Zealand", "Pacific/Auckland"],
+      "singapore": ["Singapore", "Asia/Singapore"],
+      "bangkok": ["Bangkok, Thailand", "Asia/Bangkok"],
+      "seoul": ["Seoul, South Korea", "Asia/Seoul"],
+      "hong kong": ["Hong Kong", "Asia/Hong_Kong"],
+      "taipei": ["Taipei, Taiwan", "Asia/Taipei"],
+      "shanghai": ["Shanghai, China", "Asia/Shanghai"],
+      "beijing": ["Beijing, China", "Asia/Shanghai"],
+      "dubai": ["Dubai, UAE", "Asia/Dubai"],
+      "mumbai": ["Mumbai, India", "Asia/Kolkata"],
+      "delhi": ["New Delhi, India", "Asia/Kolkata"],
+      "india": ["India (IST)", "Asia/Kolkata"],
+      "toronto": ["Toronto, Canada", "America/Toronto"],
+      "vancouver": ["Vancouver, Canada", "America/Vancouver"],
+      "mexico city": ["Mexico City, Mexico", "America/Mexico_City"],
+      "sao paulo": ["São Paulo, Brazil", "America/Sao_Paulo"],
+      "buenos aires": ["Buenos Aires, Argentina", "America/Argentina/Buenos_Aires"],
+      "honolulu": ["Honolulu, HI", "Pacific/Honolulu"],
+      "anchorage": ["Anchorage, AK", "America/Anchorage"],
+      "utc": ["UTC", "UTC"],
+      "gmt": ["GMT / UTC", "UTC"],
+    };
+    const hit = CITY_TZ[placeRaw];
+    if (!hit) return null;
+    try {
+      const now = new Date();
+      const fmt = new Intl.DateTimeFormat("en-US", {
+        timeZone: hit[1],
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+        timeZoneName: "short",
+      }).format(now);
+      return `The current local time in ${hit[0]} is **${fmt}** (computed live from UTC ${now.toISOString().slice(11, 19)}Z).`;
+    } catch {
+      return null;
+    }
+  };
+  const ctxResolved = resolveContextualQuery(baseRawQuery, reqHistory);
+  const rawQuery = ctxResolved.query;
+  // Strip unrelated prior history before forwarding upstream so upstream never mixes prior turns either
+  const upstreamBodyText = (() => {
+    if (!parsedReq || typeof parsedReq !== "object") return bodyText;
+    if (!ctxResolved.usedHistory && Array.isArray(parsedReq.history) && parsedReq.history.length > 0) {
+      const cleaned = { ...parsedReq, query: rawQuery };
+      delete cleaned.history;
+      return JSON.stringify(cleaned);
+    }
+    return bodyText;
+  })();
   const normQuery = normalizeCacheQuery(rawQuery);
+  const filterCleanSources = (arr, qStr) => (Array.isArray(arr) ? arr.filter((item) => !isInternalDiagnosticSource(item, qStr)) : []);
   const wantSynth = label === "research" || (parsedReq && (parsedReq.synthesize === true || parsedReq.mode === "synthesized"));
+  const useConciseAsk = shouldUseConciseAskStyle(rawQuery, label, parsedReq);
   const cacheTtlSec = computeCacheTtlSec(rawQuery, label);
   const cacheSig = parsedReq && normQuery
-    ? `v5:${label}:${normQuery}:${parsedReq.mode || ""}:${parsedReq.depth || ""}:${parsedReq.synthesize ? 1 : 0}`
+    ? `v6:${label}:${normQuery}:${parsedReq.mode || ""}:${parsedReq.depth || ""}:${parsedReq.synthesize ? 1 : 0}:${useConciseAsk ? "concise" : "structured"}`
     : "";
   let exaByokKey = null;
   try {
@@ -10294,54 +11062,100 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
     throw err;
   }
   const cacheKey = cacheSig && env && env.DB && !exaByokKey ? await sha256hex(cacheSig) : "";
-  const bypassCache = Boolean(parsedReq && (parsedReq.use_cache === false || parsedReq.fresh === true || parsedReq.bypass_cache === true));
+  const isVolatileLiveQ = isTimeSensitiveLiveQuery(rawQuery);
+  const bypassCache = Boolean(isVolatileLiveQ || (parsedReq && (parsedReq.use_cache === false || parsedReq.fresh === true || parsedReq.bypass_cache === true)));
+  const exactClockAns = wantSynth ? resolveExactEdgeTimeAnswer(rawQuery) : null;
   const wantStream = label === "search" && Boolean(parsedReq && parsedReq.stream === true);
+  if (exactClockAns && !wantStream) {
+    return withQuota(json({
+      ok: true,
+      query: rawQuery,
+      results: [],
+      sources: [],
+      tier: "synthesized",
+      confidence: 1.0,
+      answer: exactClockAns,
+      citations: [],
+      synthesized: true,
+      edge_served: true,
+      edge_engine: "openaw:edge-clock",
+      cached: false,
+      search_time_ms: 1,
+      provider: "openaw:clock",
+      total_results: 0,
+    }, 200, { "cache-control": "no-store" }));
+  }
   if (wantStream && rawQuery) {
     return handlePublicSearchStream(req, env, url, {
-      parsedReq, bodyText, rawQuery, normQuery, cacheKey, cacheTtlSec, bypassCache, exaByokKey, fetchImpl, ctx
+      parsedReq, bodyText, rawQuery, normQuery, cacheKey, cacheTtlSec, bypassCache, exaByokKey, fetchImpl, ctx, exactClockAns, isLikelyTruncatedAnswer, useConciseAsk, activeQuota
     });
   }
   if (cacheKey && !bypassCache) {
     const popHit = await readPopEdgeCache(cacheKey);
     if (popHit) {
-      return json(
-        { ...popHit, cached: true, cache_layer: "cloudflare-edge-pop", cache_ttl_sec: cacheTtlSec },
+      const cleanPop = {
+        ...popHit,
+        results: filterCleanSources(popHit.results, rawQuery),
+        sources: filterCleanSources(popHit.sources || popHit.results, rawQuery),
+      };
+      return withQuota(json(
+        { ...cleanPop, cached: true, cache_layer: "cloudflare-edge-pop", cache_ttl_sec: cacheTtlSec },
         200,
         { "x-openaw-cache": "HIT-EDGE", "x-openaw-cache-ttl": String(cacheTtlSec) }
-      );
+      ));
     }
     const edgeHit = await readEdgeSearchCache(env, cacheKey, { ttlMs: cacheTtlSec * 1000 });
     if (edgeHit) {
+      const cleanEdge = {
+        ...edgeHit,
+        results: filterCleanSources(edgeHit.results, rawQuery),
+        sources: filterCleanSources(edgeHit.sources || edgeHit.results, rawQuery),
+      };
       const hitTtl = Number((edgeHit.world_model_cache && edgeHit.world_model_cache.ttl_sec) || cacheTtlSec);
-      const bf = writePopEdgeCache(cacheKey, edgeHit, hitTtl);
+      const bf = writePopEdgeCache(cacheKey, cleanEdge, hitTtl);
       if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(bf);
-      return json(
-        { ...edgeHit, cached: true, cache_layer: "openaw-d1", cache_ttl_sec: hitTtl },
+      return withQuota(json(
+        { ...cleanEdge, cached: true, cache_layer: "openaw-d1", cache_ttl_sec: hitTtl },
         200,
         {
           "x-openaw-cache": "HIT-D1",
           "x-openaw-cache-ttl": String(hitTtl),
           "x-openaw-surprise": String((edgeHit.world_model_cache && edgeHit.world_model_cache.surprise_score) ?? ""),
         }
-      );
+      ));
     }
     const strataHit = await readStrataTierCache(env, cacheKey, { fetchImpl });
     if (strataHit) {
+      const cleanStrata = {
+        ...strataHit,
+        results: filterCleanSources(strataHit.results, rawQuery),
+        sources: filterCleanSources(strataHit.sources || strataHit.results, rawQuery),
+      };
       const sTtl = Number((strataHit.world_model_cache && strataHit.world_model_cache.ttl_sec) || cacheTtlSec);
-      const bf = writePopEdgeCache(cacheKey, strataHit, sTtl);
+      const bf = writePopEdgeCache(cacheKey, cleanStrata, sTtl);
       if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(bf);
-      return json(
-        { ...strataHit, cached: true, cache_layer: "aither-strata", cache_ttl_sec: sTtl },
+      return withQuota(json(
+        { ...cleanStrata, cached: true, cache_layer: "aither-strata", cache_ttl_sec: sTtl },
         200,
         {
           "x-openaw-cache": "HIT-STRATA",
           "x-openaw-cache-ttl": String(sTtl),
           "x-openaw-surprise": String((strataHit.world_model_cache && strataHit.world_model_cache.surprise_score) ?? ""),
         }
-      );
+      ));
     }
   }
-  await rateLimit(env.RL_WRITE, `${rlPrefix}:${clientIp(req)}`);
+  try {
+    await rateLimit(env.RL_WRITE, `${rlPrefix}:${clientIp(req)}`);
+  } catch (rlErr) {
+    if (rlErr instanceof HttpError && rlErr.status === 429) {
+      const q429 = activeQuota
+        ? { ...activeQuota, remaining: 0 }
+        : { limit: label === "research" ? GUEST_DAILY_RESEARCH_LIMIT : GUEST_DAILY_ASK_LIMIT, used: label === "research" ? GUEST_DAILY_RESEARCH_LIMIT : GUEST_DAILY_ASK_LIMIT, remaining: 0, scope: "guest_ip", resets_at: nextUtcMidnightIso() };
+      return json({ error: { code: rlErr.code || "rate_limited", message: rlErr.message }, quota: q429 }, 429);
+    }
+    throw rlErr;
+  }
   if (
     rawQuery &&
     rawQuery.length <= 512 &&
@@ -10353,7 +11167,7 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
   ) {
     const started = Date.now();
     const conv = await edgeConversationalAnswer(rawQuery, env, fetchImpl);
-    return json({
+    return withQuota(json({
       query: rawQuery,
       results: [],
       tier: "synthesized",
@@ -10367,15 +11181,54 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
       search_time_ms: Date.now() - started,
       provider: conv.engine,
       total_results: 0
-    }, 200);
+    }, 200));
   }
   if (
     rawQuery &&
     rawQuery.length <= 512 &&
     (exaByokKey || (parsedReq && (parsedReq.provider === "exa" || parsedReq.engine === "exa") && hasExaKey(env)))
   ) {
-    const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx, { exaByokKey });
-    if (edgeRes) return edgeRes;
+    const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx, { exaByokKey, bypassCache });
+    if (edgeRes) return withQuota(edgeRes);
+  }
+  // First-party approved answer for HomeOS queries (prevents generic web drift into SmartThings/Echo Show)
+  const isHomeOsQuery = rawQuery && /\b(home\s*os|aither\s*home\s*os|awnix[- ]homeos)\b/i.test(rawQuery);
+  if (isHomeOsQuery && wantSynth && label === "search") {
+    const homeOsSources = [
+      {
+        title: "HomeOS Developer Preview — Aitherium",
+        url: "https://aitherium.com/homeos",
+        snippet: "HomeOS is Aitherium's local-first personal assistant in developer preview (source-available under BSL 1.1). Install via pip install awdk && adk home init; calendar and to-do list work locally without an account or a cloud AI model.",
+        source: "aitherium",
+        provider: "openaw:official",
+      },
+      {
+        title: "openAW Beta — Private Homes for Families & Small Groups",
+        url: "https://www.openaw.org/",
+        snippet: "openAW (AGPL-3.0) provides free private Homes with shared tasks, pages, chat, and AI search (5 free searches and 1 Deep Research per day).",
+        source: "openaw",
+        provider: "openaw:official",
+      },
+    ];
+    const homeOsAnswer =
+      "HomeOS is Aitherium's local-first personal assistant, currently in developer preview (source-available under BSL 1.1) [1]. " +
+      "Its local calendar and to-do list work on your own computer without an account or a cloud AI model — you can try the developer preview today via `pip install awdk`, `adk home init`, and `adk home todo add \"Try HomeOS\"` [1]. " +
+      "Alongside it, openAW Beta (https://www.openaw.org, open source under AGPL-3.0) gives families and small groups a free, private Home on the web with shared tasks, pages, chat, and AI search (5 free searches and 1 Deep Research per day) [2].";
+    return withQuota(json({
+      query: rawQuery,
+      results: homeOsSources,
+      sources: homeOsSources,
+      tier: "synthesized",
+      confidence: 0.98,
+      answer: homeOsAnswer,
+      citations: homeOsSources.map((s) => s.url),
+      synthesized: true,
+      edge_served: true,
+      edge_engine: "openaw:homeos-groundtruth",
+      search_time_ms: 4,
+      provider: "openaw:official",
+      total_results: homeOsSources.length,
+    }, 200));
   }
   // Primary unified search & deep research engine: a30.sh (12-specialist A2A + Exa + Plutus + Themis + Lyra + Hera + Vera + Sovereign LLM)
   if (
@@ -10387,6 +11240,7 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
   ) {
     const a30Started = Date.now();
     const isAboutQ = /\b(openaw|aitherium|aitheros)\b/i.test(rawQuery) && /\b(who|built|founded|made|owns|nonprofit|non-profit|company|llc|license|about)\b/i.test(rawQuery);
+    const nowUtcObj = new Date();
     const a30Res = await callA30Search(env, {
       query: rawQuery,
       endpoint: label === "research" ? "/api/research" : "/api/search",
@@ -10394,6 +11248,9 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
       synthesize: isAboutQ ? false : wantSynth,
       maxResults: Number((parsedReq && (parsedReq.max_results || parsedReq.limit)) || (label === "research" ? 12 : 10)),
       useCache: !bypassCache,
+      currentUtcIso: nowUtcObj.toISOString(),
+      currentUtcHuman: buildAuthoritativeClockContext(nowUtcObj),
+      answerStyle: useConciseAsk ? "concise" : undefined,
       fetchImpl,
     });
     if (a30Res && a30Res.ok && (a30Res.results.length > 0 || a30Res.answer)) {
@@ -10412,9 +11269,15 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
           ...finalList.filter((r) => !(String((r && r.url) || "").toLowerCase().includes("linkedin.com/company/openaw") && /non-?profit/i.test(String((r && r.snippet) || "")))).slice(0, 9),
         ];
         if (wantSynth) {
-          const synth = await edgeSynthesizeAnswer(rawQuery, finalList, env, fetchImpl, { exaByokKey });
+          const synth = await edgeSynthesizeAnswer(rawQuery, finalList, env, fetchImpl, { exaByokKey, concise: useConciseAsk });
           finalAns = (synth && synth.answer) || "openAW (Open Access World) is built by Aitherium, LLC — a private software company, not a nonprofit — and released under the AGPL-3.0 license.";
           finalEng = `a30.sh+${(synth && synth.engine) || "openaw"}`;
+        }
+      } else if (wantSynth && finalList.length > 0 && finalAns && isLikelyTruncatedAnswer(finalAns)) {
+        const resynth = await edgeSynthesizeAnswer(rawQuery, finalList, env, fetchImpl, { exaByokKey, concise: useConciseAsk });
+        if (resynth && resynth.answer && !isLikelyTruncatedAnswer(resynth.answer)) {
+          finalAns = resynth.answer;
+          finalEng = `a30.sh+${resynth.engine || "resynth"}`;
         }
       }
       const citations = finalList.map((r) => r.url).filter(Boolean);
@@ -10453,12 +11316,13 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
             total_results: finalList.length,
             search_time_ms: Date.now() - a30Started,
           };
-      if (cacheKey && !bypassCache) {
+      const canCacheA30 = Boolean(cacheKey && !bypassCache && (!wantSynth || (finalAns && !isLikelyTruncatedAnswer(finalAns))));
+      if (canCacheA30) {
         const writeTask = writeEdgeSearchCache(env, cacheKey, label, rawQuery, a30Payload);
         if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(writeTask);
         else await writeTask;
       }
-      return json(a30Payload, 200, { "x-openaw-search-engine": "a30.sh" });
+      return withQuota(json(a30Payload, 200, { "x-openaw-search-engine": "a30.sh", ...(bypassCache ? { "cache-control": "no-store" } : {}) }));
     }
   }
   const apiOrigin = (env.API_ORIGIN || "https://api.aitherium.com").replace(/\/$/, "");
@@ -10467,20 +11331,20 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
     upstream = await fetchViaVpcOrPublic(env, "AITHER_VEIL", apiOrigin, upstreamPath, {
       method: "POST",
       headers: forwardSearchHeaders(req.headers),
-      body: bodyText,
+      body: upstreamBodyText,
       redirect: "manual"
     }, fetchImpl);
   } catch {
     if (rawQuery && rawQuery.length <= 512) {
-      const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx);
-      if (edgeRes) return edgeRes;
+      const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx, { bypassCache });
+      if (edgeRes) return withQuota(edgeRes);
     }
     return errorResponse(502, "upstream_unreachable", `AitherSearch ${label} did not answer; local openAW search still works`);
   }
   if (!(upstream.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
     if (rawQuery && rawQuery.length <= 512) {
-      const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx);
-      if (edgeRes) return edgeRes;
+      const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx, { bypassCache });
+      if (edgeRes) return withQuota(edgeRes);
     }
     return errorResponse(502, "upstream_not_json", `AitherSearch ${label} returned an unexpected response`);
   }
@@ -10496,39 +11360,53 @@ async function proxyPublicApi(req, env, url, { upstreamPath, rlPrefix, label, fe
       (Array.isArray(parsedUp.sources) && parsedUp.sources.length > 0)
     );
     if (upstream.status === 200 && hasHits) {
-      const rawAns = String(parsedUp.answer || parsedUp.synthesis || "").trim();
-      if (wantSynth && (!rawAns || looksLikeRawMarkdownDump(rawAns))) {
-        const rawList = Array.isArray(parsedUp.results) ? parsedUp.results : (Array.isArray(parsedUp.sources) ? parsedUp.sources : []);
+      const cleanUpResults = Array.isArray(parsedUp.results) ? filterCleanSources(parsedUp.results, rawQuery) : undefined;
+      const cleanUpSources = Array.isArray(parsedUp.sources) ? filterCleanSources(parsedUp.sources, rawQuery) : undefined;
+      const sanitizedUp = {
+        ...parsedUp,
+        ...(cleanUpResults !== undefined ? { results: cleanUpResults } : {}),
+        ...(cleanUpSources !== undefined ? { sources: cleanUpSources } : {}),
+      };
+      const rawAns = String(sanitizedUp.answer || sanitizedUp.synthesis || "").trim();
+      const needsResynth = wantSynth && (!rawAns || looksLikeRawMarkdownDump(rawAns) || isLikelyTruncatedAnswer(rawAns));
+      if (needsResynth) {
+        const rawList = Array.isArray(sanitizedUp.results) ? sanitizedUp.results : (Array.isArray(sanitizedUp.sources) ? sanitizedUp.sources : []);
         const cleanedList = rawList.map((r) => ({
           ...r,
           title: cleanSnippetText(r.title || r.url || "", 180),
           snippet: cleanSnippetText(r.snippet || r.description || "", 320)
         }));
-        const synth = await edgeSynthesizeAnswer(rawQuery, cleanedList, env, fetchImpl, { exaByokKey });
+        const synth = await edgeSynthesizeAnswer(rawQuery, cleanedList, env, fetchImpl, { exaByokKey, concise: useConciseAsk });
+        const finalText = synth.answer || rawAns;
         const enriched = label === "research"
-          ? { ...parsedUp, synthesis: synth.answer || rawAns, sources: cleanedList, edge_engine: synth.engine }
-          : { ...parsedUp, answer: synth.answer || rawAns, citations: synth.citations, results: cleanedList, synthesized: true, edge_engine: synth.engine };
-        if (cacheKey) {
+          ? { ...sanitizedUp, synthesis: finalText, sources: cleanedList, edge_engine: synth.engine }
+          : { ...sanitizedUp, answer: finalText, citations: synth.citations, results: cleanedList, synthesized: true, edge_engine: synth.engine };
+        if (cacheKey && !bypassCache && finalText && !isLikelyTruncatedAnswer(finalText)) {
           const writeTask = writeEdgeSearchCache(env, cacheKey, label, rawQuery, enriched);
           if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(writeTask);
           else await writeTask;
         }
-        return json(enriched, 200);
+        return withQuota(json(enriched, 200, bypassCache ? { "cache-control": "no-store" } : {}));
       }
-      if (cacheKey) {
-        const writeTask = writeEdgeSearchCache(env, cacheKey, label, rawQuery, parsedUp);
+      if (cacheKey && !bypassCache && (!wantSynth || (rawAns && !isLikelyTruncatedAnswer(rawAns)))) {
+        const writeTask = writeEdgeSearchCache(env, cacheKey, label, rawQuery, sanitizedUp);
         if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(writeTask);
         else await writeTask;
       }
+      return withQuota(json(sanitizedUp, 200, bypassCache ? { "cache-control": "no-store" } : {}));
     } else if ((upstream.status === 429 || upstream.status >= 500) && !rawQuery.toLowerCase().startsWith("recall:")) {
-      const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx);
-      if (edgeRes) return edgeRes;
+      const edgeRes = await serveEdgeFallbackResponse(label, rawQuery, parsedReq, env, cacheKey, fetchImpl, ctx, { bypassCache });
+      if (edgeRes) return withQuota(edgeRes);
     }
   }
   const headers = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   const retryAfter = upstream.headers.get("retry-after");
   if (retryAfter) headers.set("retry-after", retryAfter);
-  return new Response(upstreamText, { status: upstream.status, headers });
+  const rawUpstreamRes = new Response(upstreamText, { status: upstream.status, headers });
+  if (upstream.status === 429 && activeQuota) {
+    return attachQuotaToJsonResponse(rawUpstreamRes, { ...activeQuota, remaining: 0 });
+  }
+  return withQuota(rawUpstreamRes);
 }
 __name(proxyPublicApi, "proxyPublicApi");
 async function streamEdgeTextChunks(env, sysPrompt, userPrompt, emitDelta, { maxTokens = 560, temperature = 0.25, fetchImpl = fetch } = {}) {
@@ -10572,8 +11450,8 @@ async function streamEdgeTextChunks(env, sysPrompt, userPrompt, emitDelta, { max
       if (env && env.AITHER_PLATFORM_KEY) headers.authorization = `Bearer ${String(env.AITHER_PLATFORM_KEY).trim()}`;
       const bodyStr = JSON.stringify({ model: ep.model, messages, stream: true, priority: "interactive", temperature, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false } });
       res = ep.engine === "sovereign:aither-gateway"
-        ? await fetchViaVpcOrPublic(env, "AITHER_GATEWAY", ep.url, "/v1/chat/completions", { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(14e3) }, fetchImpl)
-        : await fetchImpl(`${ep.url}/v1/chat/completions`, { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(14e3) });
+        ? await fetchViaVpcOrPublic(env, "AITHER_GATEWAY", ep.url, "/v1/chat/completions", { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(25e3) }, fetchImpl)
+        : await fetchImpl(`${ep.url}/v1/chat/completions`, { method: "POST", headers, body: bodyStr, signal: AbortSignal.timeout(25e3) });
       if (res && res.ok && res.body) {
         const reader = res.body.getReader();
         const dec = new TextDecoder();
@@ -10677,7 +11555,7 @@ async function streamEdgeTextChunks(env, sysPrompt, userPrompt, emitDelta, { max
 }
 __name(streamEdgeTextChunks, "streamEdgeTextChunks");
 
-async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, rawQuery, normQuery, cacheKey, cacheTtlSec, bypassCache, exaByokKey, fetchImpl, ctx }) {
+async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, rawQuery, normQuery, cacheKey, cacheTtlSec, bypassCache, exaByokKey, fetchImpl, ctx, exactClockAns = null, isLikelyTruncatedAnswer = () => false, useConciseAsk = true, activeQuota = null }) {
   const started = Date.now();
   const encoder = new TextEncoder();
   const sseHeaders = new Headers({
@@ -10685,6 +11563,7 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
     "cache-control": "no-cache, no-store, no-transform",
     "x-accel-buffering": "no"
   });
+  applyQuotaHeaders(sseHeaders, activeQuota);
   // 1. Check L1/L2/L3 cache before rate limiting; on cache miss enforce rateLimit BEFORE returning HTTP 200 SSE
   let cachedHit = null;
   if (cacheKey && !bypassCache) {
@@ -10695,8 +11574,19 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
     } catch {}
   }
   if (!cachedHit) {
-    await rateLimit(env.RL_WRITE, `s:${clientIp(req)}`);
+    try {
+      await rateLimit(env.RL_WRITE, `s:${clientIp(req)}`);
+    } catch (rlErr) {
+      if (rlErr instanceof HttpError && rlErr.status === 429) {
+        const q429 = activeQuota
+          ? { ...activeQuota, remaining: 0 }
+          : { limit: GUEST_DAILY_ASK_LIMIT, used: GUEST_DAILY_ASK_LIMIT, remaining: 0, scope: "guest_ip", resets_at: nextUtcMidnightIso() };
+        return json({ error: { code: rlErr.code || "rate_limited", message: rlErr.message }, quota: q429 }, 429);
+      }
+      throw rlErr;
+    }
   }
+  const doneQuotaField = activeQuota ? { quota: activeQuota } : {};
   const stream = new ReadableStream({
     async start(controller) {
       const send = (obj) => {
@@ -10704,11 +11594,44 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
       };
       try {
         if (cachedHit) {
-          const hitSources = Array.isArray(cachedHit.results) ? cachedHit.results : (Array.isArray(cachedHit.sources) ? cachedHit.sources : []);
+          const rawHitSources = Array.isArray(cachedHit.results) ? cachedHit.results : (Array.isArray(cachedHit.sources) ? cachedHit.sources : []);
+          const hitSources = rawHitSources.filter((item) => !isInternalDiagnosticSource(item, rawQuery));
           const hitAns = String(cachedHit.answer || cachedHit.synthesis || "").trim();
           if (hitSources.length) send({ type: "sources", sources: hitSources.slice(0, 6), cached: true });
           if (hitAns) send({ type: "delta", text: hitAns });
-          send({ type: "done", cached: true, cache_tier: cachedHit.cache_layer || "edge-cache", engine: cachedHit.edge_engine || cachedHit.provider || "openaw-cache", elapsed_ms: Date.now() - started });
+          send({ type: "done", cached: true, cache_tier: cachedHit.cache_layer || "edge-cache", engine: cachedHit.edge_engine || cachedHit.provider || "openaw-cache", elapsed_ms: Date.now() - started, ...doneQuotaField });
+          return;
+        }
+        if (exactClockAns) {
+          send({ type: "delta", text: exactClockAns });
+          send({ type: "done", cached: false, provider: "openaw:clock", engine: "openaw:edge-clock", elapsed_ms: Date.now() - started, ...doneQuotaField });
+          return;
+        }
+        const isHomeOsStreamQ = rawQuery && /\b(home\s*os|aither\s*home\s*os|awnix[- ]homeos)\b/i.test(rawQuery);
+        if (isHomeOsStreamQ) {
+          const homeOsSources = [
+            {
+              title: "HomeOS Developer Preview — Aitherium",
+              url: "https://aitherium.com/homeos",
+              snippet: "HomeOS is Aitherium's local-first personal assistant in developer preview (source-available under BSL 1.1). Install via pip install awdk && adk home init; calendar and to-do list work locally without an account or a cloud AI model.",
+              source: "aitherium",
+              provider: "openaw:official",
+            },
+            {
+              title: "openAW Beta — Private Homes for Families & Small Groups",
+              url: "https://www.openaw.org/",
+              snippet: "openAW (AGPL-3.0) provides free private Homes with shared tasks, pages, chat, and AI search (5 free searches and 1 Deep Research per day).",
+              source: "openaw",
+              provider: "openaw:official",
+            },
+          ];
+          const homeOsAnswer =
+            "HomeOS is Aitherium's local-first personal assistant, currently in developer preview (source-available under BSL 1.1) [1]. " +
+            "Its local calendar and to-do list work on your own computer without an account or a cloud AI model — you can try the developer preview today via `pip install awdk`, `adk home init`, and `adk home todo add \"Try HomeOS\"` [1]. " +
+            "Alongside it, openAW Beta (https://www.openaw.org, open source under AGPL-3.0) gives families and small groups a free, private Home on the web with shared tasks, pages, chat, and AI search (5 free searches and 1 Deep Research per day) [2].";
+          send({ type: "sources", sources: homeOsSources, provider: "openaw:official" });
+          send({ type: "delta", text: homeOsAnswer });
+          send({ type: "done", cached: false, provider: "openaw:official", engine: "openaw:homeos-groundtruth", elapsed_ms: Date.now() - started, ...doneQuotaField });
           return;
         }
         const aboutHint = /\b(openaw|aitherium|aitheros|founder|nonprofit|who\s+(?:built|founded|made|owns))\b/i.test(rawQuery)
@@ -10723,7 +11646,7 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
             const conv = await edgeConversationalAnswer(rawQuery, env, fetchImpl);
             if (conv && conv.answer) send({ type: "delta", text: conv.answer });
           }
-          send({ type: "done", cached: false, engine: (res && res.engine) || "edge-stream", elapsed_ms: Date.now() - started });
+          send({ type: "done", cached: false, engine: (res && res.engine) || "edge-stream", elapsed_ms: Date.now() - started, ...doneQuotaField });
           return;
         }
         // 3. Primary unified search engine: a30.sh multi-specialist live SSE stream
@@ -10738,11 +11661,15 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
         ) {
           send({ type: "status", stage: "search", message: "Searching with a30.sh specialists…" });
           let emittedAnyDelta = false;
+          const nowUtcStream = new Date();
           const a30Stream = await streamA30Ask(env, {
             query: rawQuery,
             mode: parsedReq && parsedReq.mode === "deep" ? "deep" : "quick",
             maxResults: 8,
             useCache: !bypassCache,
+            currentUtcIso: nowUtcStream.toISOString(),
+            currentUtcHuman: buildAuthoritativeClockContext(nowUtcStream),
+            answerStyle: useConciseAsk ? "concise" : undefined,
             fetchImpl,
             onSources: ({ sources: a30Srcs, specialists_dispatched }) => {
               if (a30Srcs && a30Srcs.length) {
@@ -10765,7 +11692,8 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
             },
           });
           if (a30Stream && a30Stream.ok && a30Stream.answer) {
-            if (cacheKey && !bypassCache) {
+            const streamTruncated = Boolean(a30Stream.truncated || isLikelyTruncatedAnswer(a30Stream.answer));
+            if (cacheKey && !bypassCache && !streamTruncated) {
               const cachePayload = {
                 query: rawQuery,
                 results: a30Stream.sources,
@@ -10789,12 +11717,13 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
               engine: a30Stream.engine,
               specialists_dispatched: a30Stream.specialists_dispatched,
               elapsed_ms: Date.now() - started,
+              ...doneQuotaField,
             });
             controller.close();
             return;
           }
           if (emittedAnyDelta) {
-            send({ type: "done", cached: false, provider: "a30.sh", engine: "a30.sh:stream", elapsed_ms: Date.now() - started });
+            send({ type: "done", cached: false, provider: "a30.sh", engine: "a30.sh:stream", elapsed_ms: Date.now() - started, ...doneQuotaField });
             controller.close();
             return;
           }
@@ -10832,8 +11761,9 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
             if (up && up.ok && (up.headers.get("content-type") || "").toLowerCase().includes("application/json")) {
               const upData = await up.json().catch(() => null);
               const rawList = upData && (Array.isArray(upData.results) ? upData.results : (Array.isArray(upData.sources) ? upData.sources : []));
-              if (rawList && rawList.length) {
-                sources = rawList.slice(0, 6).map((r) => ({
+              const cleanRawList = Array.isArray(rawList) ? rawList.filter((item) => !isInternalDiagnosticSource(item, rawQuery)) : [];
+              if (cleanRawList.length) {
+                sources = cleanRawList.slice(0, 6).map((r) => ({
                   ...r,
                   title: cleanSnippetText(r.title || r.url || "", 180),
                   snippet: cleanSnippetText(r.snippet || r.description || "", 320)
@@ -10850,7 +11780,8 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
             if (fbRes && fbRes.ok) {
               const fbData = await fbRes.json().catch(() => null);
               const fbList = fbData && (Array.isArray(fbData.results) ? fbData.results : (Array.isArray(fbData.sources) ? fbData.sources : []));
-              if (fbList && fbList.length) sources = fbList.slice(0, 6);
+              const cleanFbList = Array.isArray(fbList) ? fbList.filter((item) => !isInternalDiagnosticSource(item, rawQuery)) : [];
+              if (cleanFbList.length) sources = cleanFbList.slice(0, 6);
             }
           } catch {}
         }
@@ -10873,20 +11804,21 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
         const strongAboutHint = isOpenAwAboutQuery
           ? " Ground truth (overrides any stale third-party snippet): openAW (Open Access World) is built by Aitherium, LLC — a private software company, NOT a nonprofit — and released under AGPL-3.0. Explicitly state that openAW is NOT a nonprofit."
           : aboutHint;
+        const streamClockCtx = buildAuthoritativeClockContext();
         const sysPrompt = (sources.length
-          ? "Write a clear, helpful, well-structured answer in plain prose using the numbered web sources below. Cite facts inline as [1], [2]. Do not output raw markdown headers (##) or markdown tables (| --- |)."
-          : "Write a clear, concise answer in plain prose. Do not output raw markdown headers (##) or markdown tables.") + strongAboutHint;
+          ? `${useConciseAsk ? ASK_CONCISE_PROSE_RULE : "Write a clear, helpful, well-structured answer in plain prose using the numbered web sources below. Cite facts inline as [1], [2]. Do not output raw markdown headers (##) or markdown tables (| --- |)."} ${ASK_FACTUAL_DISCIPLINE_RULE} ${streamClockCtx}`
+          : `Write a direct, concise answer in 1-3 sentences of plain prose. Do not output raw markdown headers (##) or markdown tables. ${ASK_FACTUAL_DISCIPLINE_RULE} ${streamClockCtx}`) + strongAboutHint;
         const userPrompt = sources.length ? `Question: ${rawQuery}\n\nSources:\n${ctxLines}` : rawQuery;
-        const streamed = await streamEdgeTextChunks(env, sysPrompt, userPrompt, (tok) => send({ type: "delta", text: tok }), { maxTokens: 560, temperature: 0.25, fetchImpl });
+        const streamed = await streamEdgeTextChunks(env, sysPrompt, userPrompt, (tok) => send({ type: "delta", text: tok }), { maxTokens: useConciseAsk ? 340 : 560, temperature: 0.2, fetchImpl });
         let finalAns = streamed ? streamed.answer : "";
         let finalEng = streamed ? streamed.engine : "edge-summary";
         if (!finalAns && sources.length) {
-          const fallback = await edgeSynthesizeAnswer(rawQuery, sources, env, fetchImpl, { exaByokKey });
+          const fallback = await edgeSynthesizeAnswer(rawQuery, sources, env, fetchImpl, { exaByokKey, concise: useConciseAsk });
           finalAns = (fallback && fallback.answer) || "";
           finalEng = (fallback && fallback.engine) || finalEng;
           if (finalAns) send({ type: "delta", text: finalAns });
         }
-        if (cacheKey && finalAns && !exaByokKey) {
+        if (cacheKey && !bypassCache && finalAns && !exaByokKey && !isLikelyTruncatedAnswer(finalAns)) {
           const cachePayload = {
             query: rawQuery,
             results: sources,
@@ -10899,7 +11831,7 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
           const writeTask = writeEdgeSearchCache(env, cacheKey, "search", rawQuery, cachePayload);
           if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(writeTask);
         }
-        send({ type: "done", cached: false, engine: finalEng, elapsed_ms: Date.now() - started });
+        send({ type: "done", cached: false, engine: finalEng, elapsed_ms: Date.now() - started, ...doneQuotaField });
       } catch (err) {
         send({ type: "error", message: (err && err.message) || "Search stream error" });
       } finally {
@@ -10911,23 +11843,25 @@ async function handlePublicSearchStream(req, env, url, { parsedReq, bodyText, ra
 }
 __name(handlePublicSearchStream, "handlePublicSearchStream");
 
-async function handlePublicSearch(req, env, url, fetchImpl = fetch, ctx = null) {
+async function handlePublicSearch(req, env, url, fetchImpl = fetch, ctx = null, guestQuota = null) {
   return proxyPublicApi(req, env, url, {
     upstreamPath: "/api/search/query",
     rlPrefix: "s",
     label: "search",
     fetchImpl,
-    ctx
+    ctx,
+    guestQuota
   });
 }
 __name(handlePublicSearch, "handlePublicSearch");
-async function handlePublicResearch(req, env, url, fetchImpl = fetch, ctx = null) {
+async function handlePublicResearch(req, env, url, fetchImpl = fetch, ctx = null, guestQuota = null) {
   return proxyPublicApi(req, env, url, {
     upstreamPath: "/api/research",
     rlPrefix: "r",
     label: "research",
     fetchImpl,
-    ctx
+    ctx,
+    guestQuota
   });
 }
 __name(handlePublicResearch, "handlePublicResearch");
@@ -14179,45 +15113,17 @@ async function handleInviteLandingPage(req, env, url, token) {
     return new Response(req.method === "HEAD" ? null : errHtml, { status: isExpired || isExhausted ? 410 : 404, headers });
   }
 
-  // If the visitor is already authenticated (session cookie or Bearer PAT), claim invite and jump straight into the Space!
+  // If the visitor is already authenticated:
+  // - Already a non-banned member -> jump straight into the Home/Space.
+  // - Not yet a member -> redirect to the explicit "Join <Home>?" confirmation screen (/#invite=<token>) instead of silently auto-joining!
   const user = await sessionUser(req, env) || await tokenUser(req, env);
   if (user && !user.banned_at) {
     const existing = await membershipOf(env, project.id, user.id);
-    if (!existing || !existing.banned_at) {
-      let grantedRole = inv.role || "contributor";
-      if (!existing) {
-        const upd = await run(
-          env,
-          "UPDATE project_invites SET use_count = use_count + 1 WHERE id = ? AND revoked_at IS NULL AND (max_uses IS NULL OR use_count < max_uses)",
-          inv.id
-        );
-        if (!upd || !upd.meta || upd.meta.changes > 0) {
-          await run(env, "INSERT INTO memberships (project_id, user_id, role, coc_accepted_at) VALUES (?,?,?,?)", project.id, user.id, grantedRole, now);
-          try {
-            await evaluateAndApplyInviteRules(env, crosslinkDeps, {
-              project,
-              user,
-              invite: inv,
-              rawToken: token,
-              triggerEvent: "invite_accept"
-            });
-          } catch {}
-          await audit(env, { projectId: project.id, actorId: user.id, action: "invite.accept", target: inv.id, detail: { role: grantedRole, via: "invite_landing" } });
-        }
-      } else if ((RANK[grantedRole] || 0) > (RANK[existing.role] || 0)) {
-        await run(env, "UPDATE memberships SET role = ? WHERE project_id = ? AND user_id = ?", grantedRole, project.id, user.id);
-        try {
-          await evaluateAndApplyInviteRules(env, crosslinkDeps, {
-            project,
-            user,
-            invite: inv,
-            rawToken: token,
-            triggerEvent: "invite_accept"
-          });
-        } catch {}
-        await audit(env, { projectId: project.id, actorId: user.id, action: "invite.accept", target: inv.id, detail: { role: grantedRole, via: "invite_landing_upgrade" } });
-      }
-      return redirect(`/#p=${encodeURIComponent(project.slug)}&c=dev&welcome=1`, 303, { "cache-control": "no-store" });
+    if (existing && !existing.banned_at) {
+      return redirect(`/#p=${encodeURIComponent(project.slug)}`, 303, { "cache-control": "no-store" });
+    }
+    if (!existing) {
+      return redirect(`/#invite=${encodeURIComponent(token)}`, 303, { "cache-control": "no-store" });
     }
   }
 
@@ -14246,7 +15152,9 @@ async function handleInviteLandingPage(req, env, url, token) {
   const safeName = invEsc(project.name || project.slug);
   const safeDesc = invEsc(project.description || "Private collaboration Space, GitHub repos, dev workspaces, and PR previews on openAW.");
   const safeRole = invEsc(inv.role || "contributor");
-  const html = `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join ${safeName} on openAW</title><meta property="og:title" content="You're invited to ${safeName} on openAW"><meta property="og:description" content="${safeDesc}"><meta property="og:image" content="https://www.openaw.org/og.png"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07080B;color:#F4F7FB;font-family:Inter,system-ui,sans-serif;padding:24px}.card{max-width:540px;width:100%;background:#0D1017;border:1px solid rgba(56,189,248,.34);border-radius:16px;padding:34px;box-shadow:0 24px 70px rgba(0,0,0,.55)}.eyebrow{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#38BDF8;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.35);padding:4px 10px;border-radius:999px;margin-bottom:14px}h1{margin:0 0 10px;font-size:28px;line-height:1.15;letter-spacing:-.025em}p{margin:0 0 18px;color:#A9B5C9;line-height:1.55}.meta{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 20px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#98A3B8}.pill{padding:4px 10px;border-radius:8px;background:#131823;border:1px solid rgba(255,255,255,.11)}.pill-role{border-color:rgba(56,189,248,.38);color:#BAE6FD}.pill-app{border-color:rgba(16,185,129,.38);color:#A7F3D0}.pill-paid{border-color:rgba(249,115,22,.45);color:#FDBA74}.preview{display:flex;flex-direction:column;gap:12px;margin:0 0 22px;padding:14px;border-radius:12px;background:#0A0D14;border:1px solid rgba(255,255,255,.09)}.preview-label{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#94A3B8;margin-bottom:6px}.preview-pills{display:flex;flex-wrap:wrap;gap:6px;font-family:'JetBrains Mono',monospace;font-size:12px}.paid-list{display:flex;flex-direction:column;gap:6px}.paid-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#E2E8F0}.actions{display:flex;flex-direction:column;gap:10px}.btn{display:flex;align-items:center;justify-content:center;padding:13px 18px;border-radius:10px;font-weight:700;font-size:15px;text-decoration:none}.btn-primary{background:#F97316;color:#07080B}.btn-sec{background:#131823;color:#F4F7FB;border:1px solid rgba(255,255,255,.22);font-size:14px}</style></head><body><main class="card"><span class="eyebrow">openAW Space Invitation · Aionyn SSO</span><h1>Join ${safeName}</h1><p>${safeDesc}</p><div class="meta"><span class="pill">Role: ${safeRole}</span><span class="pill">Includes: Chat · Docs · GitHub · Dev Workspaces</span></div>${previewHtml}<div class="actions"><a class="btn btn-primary" href="${invEsc(aionynSignupUrl)}">Create Account &amp; Join with Aionyn →</a><a class="btn btn-sec" href="${invEsc(aionynSigninUrl)}">Already have an Aionyn account? Sign in</a></div></main></body></html>`;
+  const isFamilyHome = String(project.group_kind || "").toLowerCase() === "family" || String(project.group_kind || "").toLowerCase() === "home";
+  const safeIncludes = isFamilyHome ? "Private Home · Tasks · Pages · Chat" : "Includes: Chat · Docs · Tasks · Workspace";
+  const html = `<!doctype html><html lang="en" data-theme="aither"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join ${safeName} on openAW</title><meta property="og:title" content="You're invited to ${safeName} on openAW"><meta property="og:description" content="${safeDesc}"><meta property="og:image" content="https://www.openaw.org/og.png"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07080B;color:#F4F7FB;font-family:Inter,system-ui,sans-serif;padding:24px}.card{max-width:540px;width:100%;background:#0D1017;border:1px solid rgba(56,189,248,.34);border-radius:16px;padding:34px;box-shadow:0 24px 70px rgba(0,0,0,.55)}.eyebrow{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#38BDF8;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.35);padding:4px 10px;border-radius:999px;margin-bottom:14px}h1{margin:0 0 10px;font-size:28px;line-height:1.15;letter-spacing:-.025em}p{margin:0 0 18px;color:#A9B5C9;line-height:1.55}.meta{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 20px;font-family:'JetBrains Mono',monospace;font-size:12px;color:#98A3B8}.pill{padding:4px 10px;border-radius:8px;background:#131823;border:1px solid rgba(255,255,255,.11)}.pill-role{border-color:rgba(56,189,248,.38);color:#BAE6FD}.pill-app{border-color:rgba(16,185,129,.38);color:#A7F3D0}.pill-paid{border-color:rgba(249,115,22,.45);color:#FDBA74}.preview{display:flex;flex-direction:column;gap:12px;margin:0 0 22px;padding:14px;border-radius:12px;background:#0A0D14;border:1px solid rgba(255,255,255,.09)}.preview-label{font-family:'JetBrains Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#94A3B8;margin-bottom:6px}.preview-pills{display:flex;flex-wrap:wrap;gap:6px;font-family:'JetBrains Mono',monospace;font-size:12px}.paid-list{display:flex;flex-direction:column;gap:6px}.paid-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:#E2E8F0}.actions{display:flex;flex-direction:column;gap:10px}.btn{display:flex;align-items:center;justify-content:center;padding:13px 18px;border-radius:10px;font-weight:700;font-size:15px;text-decoration:none}.btn-primary{background:#F97316;color:#07080B}.btn-sec{background:#131823;color:#F4F7FB;border:1px solid rgba(255,255,255,.22);font-size:14px}</style></head><body><main class="card"><span class="eyebrow">openAW ${isFamilyHome ? "Home" : "Space"} Invitation · Aionyn SSO</span><h1>Join ${safeName}</h1><p>${safeDesc}</p><div class="meta"><span class="pill">Role: ${safeRole}</span><span class="pill">${safeIncludes}</span></div>${previewHtml}<div class="actions"><a class="btn btn-primary" href="${invEsc(aionynSignupUrl)}">Create Account &amp; Join with Aionyn →</a><a class="btn btn-sec" href="${invEsc(aionynSigninUrl)}">Already have an Aionyn account? Sign in</a></div></main></body></html>`;
   return new Response(req.method === "HEAD" ? null : html, { status: 200, headers });
 }
 __name(handleInviteLandingPage, "handleInviteLandingPage");
@@ -16040,14 +16948,16 @@ async function route(req, env, ctx) {
     return handleEnterpriseStatus(req, env);
   }
   if ((p === "/api/health" || p === "/api/version") && (m === "GET" || m === "HEAD")) {
+    const cfMeta = (env && env.CF_VERSION_METADATA && typeof env.CF_VERSION_METADATA === "object") ? env.CF_VERSION_METADATA : null;
     const buildSha = (env && env.OPENAW_BUILD_SHA) || (typeof OPENAW_BUILD_META !== "undefined" && OPENAW_BUILD_META.commit) || "develop";
     const buildMarker = (typeof OPENAW_BUILD_META !== "undefined" && OPENAW_BUILD_META.build) || "";
-    const deployedAt = (env && env.OPENAW_DEPLOYED_AT) || (typeof OPENAW_BUILD_META !== "undefined" && OPENAW_BUILD_META.deployed_at) || "";
+    const deployedAt = (cfMeta && cfMeta.timestamp) || (env && env.OPENAW_DEPLOYED_AT) || (typeof OPENAW_BUILD_META !== "undefined" && OPENAW_BUILD_META.deployed_at) || "";
     const payload = {
       ok: true,
       service: isCopilotHost(hostLower) ? "opencopilot" : "openaw",
       version: (env && env.APP_VERSION) || "beta-1",
       commit: buildSha,
+      cf_version_id: (cfMeta && cfMeta.id) || undefined,
       ...(buildMarker ? { build: buildMarker } : {}),
       deployed_at: deployedAt,
       llm_tier1: "sovereign:aitherzeal-35b",
@@ -16243,7 +17153,7 @@ async function route(req, env, ctx) {
     }
   }
   if (p === "/.well-known/agent.json" || p.startsWith("/.well-known/a2a/")) {
-    const a2aDisc = await handleMeshA2aDiscovery(req, env, url, { json, errorResponse, sessionUser, tokenUser, appOrigin });
+    const a2aDisc = await handleMeshA2aDiscovery(req, env, url, { json, errorResponse, sessionUser, tokenUser, appOrigin, isSiteAdmin });
     if (a2aDisc) return a2aDisc;
   }
   if (p === "/.well-known/security.txt") return new Response(
@@ -16467,6 +17377,10 @@ Policy: ${origin}/terms.html
   if (meshJoinMatch) {
     return handleMeshJoinPage(req, env, url, meshJoinMatch[1], { sessionUser, tokenUser });
   }
+  const meshTrustMatch = (m === "GET" || m === "HEAD") ? /^\/mesh\/trust\/(mtr_[A-Za-z0-9_-]{8,128})\/?$/.exec(p) : null;
+  if (meshTrustMatch) {
+    return handleMeshTrustPage(req, env, url, meshTrustMatch[1], { sessionUser, tokenUser, appOrigin });
+  }
   if ((p === "/copilot" || p === "/copilot/") && (m === "GET" || m === "HEAD")) {
     return handleCopilotPage(req, env, url);
   }
@@ -16496,6 +17410,13 @@ Policy: ${origin}/terms.html
   }
   if ((p === "/agent-portal" || p === "/agent-portal/") && (m === "GET" || m === "HEAD")) {
     return new Response(null, { status: 301, headers: { location: "/docs/agents", "cache-control": "public, max-age=3600" } });
+  }
+  if ((p === "/help" || p === "/help/" || p === "/support" || p === "/support/" || p === "/contact" || p === "/contact/" || p === "/about" || p === "/about/") && (m === "GET" || m === "HEAD")) {
+    const helpHtml = `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Help &amp; About · openAW Beta</title><style>body{margin:0;min-height:100vh;background:#07080B;color:#EEF4F8;font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.6;padding:32px 18px}.wrap{max-width:720px;margin:0 auto}.card{background:#0C0E13;border:1px solid rgba(201,214,226,.14);border-radius:14px;padding:22px 24px;margin-bottom:16px}h1{margin:0 0 8px;font-size:28px;letter-spacing:-.02em}h2{margin:0 0 8px;font-size:16px;color:#38BDF8}p,li{color:#C3D0DC;font-size:14.5px}a{color:#38BDF8;text-decoration:none}a:hover{text-decoration:underline}code{background:#141925;padding:2px 6px;border-radius:6px;font-family:ui-monospace,monospace;font-size:13px;color:#EEF4F8}</style></head><body><main class="wrap"><p><a href="/">← Back to openAW</a></p><h1>openAW Beta · Help &amp; Contact</h1><div class="card"><h2>What openAW is</h2><p><strong>openAW (Open Access World)</strong> is built by <strong>Aitherium, LLC</strong> (an independent software company, not a nonprofit) and released under <strong>AGPL-3.0</strong>. Ask the web a question, see the sources behind the answer, and keep conversations private or share them inside a private Home with people you invite.</p></div><div class="card"><h2>Free Beta Limits</h2><ul><li><strong>Ask web search:</strong> 5 free searches per day (resets at midnight UTC)</li><li><strong>Deep Research:</strong> 1 free multi-source run per day</li><li><strong>Accounts:</strong> Free for adults 18 and over. Private Homes stay closed to anyone who has not joined.</li></ul></div><div class="card"><h2>HomeOS Developer Preview</h2><p>Run our local-first personal assistant on your own computer (source-available under BSL 1.1; local calendar and to-do list work without an account or a cloud model): <code>pip install awdk &amp;&amp; adk home init</code>. Details at <a href="https://aitherium.com/homeos">aitherium.com/homeos</a>.</p></div><div class="card"><h2>Support, Bug Reports &amp; Publisher Contact</h2><ul><li><strong>Beta feedback &amp; bug reports:</strong> Join <code>#homeos-beta</code> on the <a href="/discord">Aitherium Community Discord</a></li><li><strong>Direct email (support, privacy, or publisher requests):</strong> <a href="mailto:support@aitherium.com">support@aitherium.com</a></li><li><strong>Developer docs &amp; API:</strong> <a href="/developers">openaw.org/developers</a></li></ul></div></main></body></html>`;
+    return new Response(m === "HEAD" ? null : helpHtml, {
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" },
+    });
   }
   if ((p === "/nixmas" || p === "/nixmas/" || p === "/nixmas.html") && (m === "GET" || m === "HEAD")) {
     return handleNixmasPage(req, env, url, null);
@@ -16606,6 +17527,22 @@ Policy: ${origin}/terms.html
     });
     if (storeRes) return withAiCors(req, env, storeRes);
   }
+  if (isWorkspaceAgentAccessPath(p)) {
+    if (env && env.DB) {
+      await ensureMeshTables(env.DB);
+      await ensureAgentAccessTables(env.DB);
+    }
+    const accessRes = await handleWorkspaceAgentAccessRoute(req, env, ctx, url, {
+      json,
+      errorResponse,
+      readJson,
+      sessionUser,
+      tokenUser,
+      isSiteAdmin,
+      verifyGitHubInstallationOwner
+    });
+    if (accessRes) return accessRes;
+  }
   if (p === "/api/my/mail/bridge" || /^\/api\/workspaces\/[a-z0-9-]+\/mail(?:\/|$)/i.test(p)) {
     const wsMailRes = await handleWorkspaceMailRoute(req, env, url, ctx, {
       json, errorResponse, run, one, all,
@@ -16688,7 +17625,7 @@ Policy: ${origin}/terms.html
     });
     if (wsConnRes) return wsConnRes;
   }
-  if (p.startsWith("/api/workspaces/") || p.startsWith("/api/projects/")) {
+  if (p === "/api/me/files" || p.startsWith("/api/me/files/") || p.startsWith("/api/workspaces/") || p.startsWith("/api/projects/")) {
     const wsFilesRes = await handleWorkspaceFilesRoute(req, env, url, ctx, {
       json, errorResponse, run, one, all,
       sessionUser, tokenUser, newId, nowIso, isSiteAdmin,
@@ -16762,7 +17699,7 @@ Policy: ${origin}/terms.html
         return new Response(m === "HEAD" ? null : indexRes.body, { status: 200, headers });
       }
     }
-    const og = await renderOgPermalink(env, url, socialDeps);
+    const og = await renderOgPermalink(env, url, { ...socialDeps, req, sessionUser, tokenUser, membershipOf, can });
     if (og) return og;
   }
   if (p === "/auth/github/start" && m === "POST") return githubStart(req, env);
@@ -16909,13 +17846,24 @@ Policy: ${origin}/terms.html
     });
     return swRes;
   }
-  if ((p === "/api/search" || p === "/api/ask" || p === "/api/research") && m === "OPTIONS") {
+  if ((p === "/api/search" || p === "/api/search/quota" || p === "/api/ask" || p === "/api/research") && m === "OPTIONS") {
     return new Response(null, { status: 204, headers: getOpenAwAiCorsHeaders(req, env) });
+  }
+  if (p === "/api/search/quota" && (m === "GET" || m === "HEAD")) {
+    const qStatus = await readSearchQuotaStatus(req, env);
+    const qHdrs = new Headers({ "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+    applyQuotaHeaders(qHdrs, qStatus);
+    if (m === "HEAD") {
+      return withAiCors(req, env, new Response(null, { status: 200, headers: qHdrs }));
+    }
+    return withAiCors(req, env, new Response(JSON.stringify(qStatus), { status: 200, headers: qHdrs }));
   }
   if (p === "/api/search" && m === "POST") {
     const t0 = Date.now();
     const authErr = await requireComputeAuth(req, env, "AitherSearch");
+    let guestQuota = null;
     if (authErr) {
+      const resetsAt = nextUtcMidnightIso();
       // Allow up to 5 free guest asks per IP per day before requiring sign-up
       try {
         await run(env, "CREATE TABLE IF NOT EXISTS guest_ask_quota (ip_day TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0, updated_at TEXT)");
@@ -16924,7 +17872,7 @@ Policy: ${origin}/terms.html
         const key = `${ip}:${day}`;
         const row = await one(env, "SELECT count FROM guest_ask_quota WHERE ip_day = ?", key);
         const used = Number((row && row.count) || 0);
-        if (used >= 5) {
+        if (used >= GUEST_DAILY_ASK_LIMIT) {
           recordServerSearchTransition(env, ctx, req, {
             mode: "ask",
             authenticated: false,
@@ -16933,7 +17881,10 @@ Policy: ${origin}/terms.html
             latency_ms: Date.now() - t0,
             ip,
           });
-          return withAiCors(req, env, errorResponse(401, "guest_trial_exhausted", "Create a free account to keep going — we saved your question."));
+          return withAiCors(req, env, json({
+            error: { code: "guest_trial_exhausted", message: "Create a free account to keep going — we saved your question." },
+            quota: { limit: GUEST_DAILY_ASK_LIMIT, used, remaining: 0, scope: "guest_ip", resets_at: resetsAt }
+          }, 401));
         }
         await run(
           env,
@@ -16941,11 +17892,26 @@ Policy: ${origin}/terms.html
           key,
           nowIso()
         );
+        const nextUsed = used + 1;
+        guestQuota = {
+          limit: GUEST_DAILY_ASK_LIMIT,
+          used: nextUsed,
+          remaining: Math.max(0, GUEST_DAILY_ASK_LIMIT - nextUsed),
+          scope: "guest_ip",
+          resets_at: resetsAt
+        };
       } catch (_) {
         // If D1 quota table unavailable in minimal test fixture, fall back cleanly to allowing the guest search
+        guestQuota = {
+          limit: GUEST_DAILY_ASK_LIMIT,
+          used: 1,
+          remaining: GUEST_DAILY_ASK_LIMIT - 1,
+          scope: "guest_ip",
+          resets_at: resetsAt
+        };
       }
     }
-    const searchRes = await handlePublicSearch(req, env, url, fetch, ctx);
+    const searchRes = await handlePublicSearch(req, env, url, fetch, ctx, guestQuota);
     recordServerSearchTransition(env, ctx, req, {
       mode: "ask",
       authenticated: !authErr,
@@ -16984,7 +17950,9 @@ Policy: ${origin}/terms.html
       return withAiCors(req, env, errorResponse(400, "missing_prompt", "Required: prompt or query"));
     }
     const authErr = await requireComputeAuth(req, env, "openAW Ask");
+    let askGuestQuota = null;
     if (authErr) {
+      const resetsAt = nextUtcMidnightIso();
       try {
         await run(env, "CREATE TABLE IF NOT EXISTS guest_ask_quota (ip_day TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0, updated_at TEXT)");
         const ip = String(clientIp(req) || "unknown").slice(0, 64);
@@ -16992,7 +17960,7 @@ Policy: ${origin}/terms.html
         const key = `${ip}:${day}`;
         const row = await one(env, "SELECT count FROM guest_ask_quota WHERE ip_day = ?", key);
         const used = Number((row && row.count) || 0);
-        if (used >= 5) {
+        if (used >= GUEST_DAILY_ASK_LIMIT) {
           recordServerSearchTransition(env, ctx, req, {
             prompt,
             mode: "ask",
@@ -17002,7 +17970,11 @@ Policy: ${origin}/terms.html
             latency_ms: Date.now() - askT0,
             ip,
           });
-          return withAiCors(req, env, errorResponse(401, "guest_trial_exhausted", "Create a free account to keep going — we saved your question."));
+          const exhaustedQuota = { limit: GUEST_DAILY_ASK_LIMIT, used, remaining: 0, scope: "guest_ip", resets_at: resetsAt };
+          return withAiCors(req, env, await attachQuotaToJsonResponse(json({
+            error: { code: "guest_trial_exhausted", message: "Create a free account to keep going — we saved your question." },
+            quota: exhaustedQuota
+          }, 401), exhaustedQuota));
         }
         await run(
           env,
@@ -17010,6 +17982,14 @@ Policy: ${origin}/terms.html
           key,
           nowIso()
         );
+        const nextUsed = used + 1;
+        askGuestQuota = {
+          limit: GUEST_DAILY_ASK_LIMIT,
+          used: nextUsed,
+          remaining: Math.max(0, GUEST_DAILY_ASK_LIMIT - nextUsed),
+          scope: "guest_ip",
+          resets_at: resetsAt
+        };
       } catch (_) {}
     }
     const needWebSearch = Boolean(askBody && askBody.needWebSearch) || /\b(latest|today|this week|current|news|breakthrough|update|recent|price|compare|weather|stock|version|release|2025|2026|2027|search|lookup|digest|brief|headline|trending)\b/i.test(prompt);
@@ -17097,13 +18077,17 @@ Policy: ${origin}/terms.html
         }
       } catch {}
     }
+    const homeOsPromptHint = /\b(home\s*os|aither\s*home\s*os|awnix[- ]homeos)\b/i.test(prompt)
+      ? "\n\nOfficial Ground Truth (HomeOS): HomeOS is Aitherium's local-first personal assistant in developer preview (source-available under BSL 1.1; https://aitherium.com/homeos). Its local calendar and to-do list work without an account or a cloud AI model via `pip install awdk`, `adk home init`, and `adk home todo add \"Try HomeOS\"`. Alongside it, openAW Beta (https://www.openaw.org, AGPL-3.0) provides free private Homes for families and small groups with tasks, pages, chat, and AI search (5 free searches and 1 Deep Research per day). Do NOT confuse Aitherium HomeOS with SmartThings or Amazon Echo Show."
+      : "";
     const contextNote = (sources.length
       ? ("\n\nLive sources:\n" + sources.slice(0, 6).map((r, i) => `[${r.tag || (i + 1)}] ${cleanSnippetText(r.title || r.url || "", 120)} (${r.url || r.provider || ""})\n${cleanSnippetText(r.snippet || "", 260)}`).join("\n\n"))
-      : "") + byoContextBlock;
+      : "") + homeOsPromptHint + byoContextBlock;
     if (!answerText || currentSpec) {
+      const askClockCtx = buildAuthoritativeClockContext();
       const sysAsk = currentSpec
-        ? "You are openAW's AI synthesizer inside UprizeOS. Update or generate a concise summary and, when structured UI is helpful, include clean concise text alongside updated items or JSON."
-        : "You are openAW's AI super agent harness. Reply clearly and concisely using any connected user tools, knowledge bases, databases, and web sources, citing tags like [KB-1], [MCP-1], [DB-1], [1].";
+        ? `You are openAW's AI synthesizer inside UprizeOS. Update or generate a concise summary and, when structured UI is helpful, include clean concise text alongside updated items or JSON. ${ASK_FACTUAL_DISCIPLINE_RULE} ${askClockCtx}`
+        : `You are openAW's AI super agent harness. Reply clearly and concisely in plain prose (1-3 crisp sentences for straightforward factual questions, without forced multi-section report walls) using any connected user tools, knowledge bases, databases, and web sources, citing tags like [KB-1], [MCP-1], [DB-1], [1]. ${ASK_FACTUAL_DISCIPLINE_RULE} ${askClockCtx}`;
       const userAsk = prompt + (currentSpec ? `\n\nCurrent UI spec:\n${JSON.stringify(currentSpec).slice(0, 3000)}` : "") + contextNote;
       if (byoLlmTarget) {
         try {
@@ -17162,7 +18146,7 @@ Policy: ${origin}/terms.html
       latency_ms: Date.now() - askT0,
       ip: clientIp(req),
     });
-    return withAiCors(req, env, json({
+    const askResp = json({
       ok: true,
       text: answerText,
       answer: answerText,
@@ -17171,21 +18155,25 @@ Policy: ${origin}/terms.html
       items,
       spec: parsedSpec,
       engine: engineUsed,
-      byo_lanes: byoLanes
-    }, 200));
+      byo_lanes: byoLanes,
+      ...(askGuestQuota ? { quota: askGuestQuota } : {})
+    }, 200);
+    return withAiCors(req, env, askGuestQuota ? await attachQuotaToJsonResponse(askResp, askGuestQuota) : askResp);
   }
   if (p === "/api/research" && m === "POST") {
     const resT0 = Date.now();
     const authErr = await requireComputeAuth(req, env, "Deep Research");
+    let guestResearchQuota = null;
     if (authErr) {
+      const resetsAt = nextUtcMidnightIso();
       try {
         await run(env, "CREATE TABLE IF NOT EXISTS guest_ask_quota (ip_day TEXT PRIMARY KEY, count INTEGER NOT NULL DEFAULT 0, updated_at TEXT)");
         const ip = String(clientIp(req) || "unknown").slice(0, 64);
         const day = nowIso().slice(0, 10);
-        const key = `${ip}:${day}`;
+        const key = `research:${ip}:${day}`;
         const row = await one(env, "SELECT count FROM guest_ask_quota WHERE ip_day = ?", key);
         const used = Number((row && row.count) || 0);
-        if (used >= 5) {
+        if (used >= GUEST_DAILY_RESEARCH_LIMIT) {
           recordServerSearchTransition(env, ctx, req, {
             mode: "research",
             authenticated: false,
@@ -17194,7 +18182,10 @@ Policy: ${origin}/terms.html
             latency_ms: Date.now() - resT0,
             ip,
           });
-          return withAiCors(req, env, errorResponse(401, "guest_trial_exhausted", "Create a free account to keep going — we saved your question."));
+          return withAiCors(req, env, json({
+            error: { code: "guest_trial_exhausted", message: "Create a free account to keep going — we saved your question." },
+            quota: { limit: GUEST_DAILY_RESEARCH_LIMIT, used, remaining: 0, scope: "guest_ip", resets_at: resetsAt }
+          }, 401));
         }
         await run(
           env,
@@ -17202,9 +18193,25 @@ Policy: ${origin}/terms.html
           key,
           nowIso()
         );
-      } catch (_) {}
+        const nextUsed = used + 1;
+        guestResearchQuota = {
+          limit: GUEST_DAILY_RESEARCH_LIMIT,
+          used: nextUsed,
+          remaining: Math.max(0, GUEST_DAILY_RESEARCH_LIMIT - nextUsed),
+          scope: "guest_ip",
+          resets_at: resetsAt
+        };
+      } catch (_) {
+        guestResearchQuota = {
+          limit: GUEST_DAILY_RESEARCH_LIMIT,
+          used: 1,
+          remaining: Math.max(0, GUEST_DAILY_RESEARCH_LIMIT - 1),
+          scope: "guest_ip",
+          resets_at: resetsAt
+        };
+      }
     }
-    const resOut = await handlePublicResearch(req, env, url, fetch, ctx);
+    const resOut = await handlePublicResearch(req, env, url, fetch, ctx, guestResearchQuota);
     recordServerSearchTransition(env, ctx, req, {
       mode: "research",
       authenticated: !authErr,
@@ -17433,6 +18440,55 @@ async function handleUniverseHealth(req, env) {
     return movedToAitherium("https://app.aitherium.com/build", "openAW Gigs");
   }
   if (p === "/api/mesh" || p.startsWith("/api/mesh/")) {
+    const runA2aAgentReply = async (agentRow, history, taskRow = null) => {
+      const agName = String((agentRow && agentRow.name) || "openAW Agent").trim();
+      const agDesc = String((agentRow && agentRow.description) || "").trim();
+      let skillsTxt = "";
+      try {
+        const sk = JSON.parse((agentRow && agentRow.skills_json) || "[]");
+        if (Array.isArray(sk) && sk.length) {
+          skillsTxt = sk.map((s) => `${s.name || s.id}: ${s.description || ""}`).join("; ").slice(0, 500);
+        }
+      } catch {}
+      const grounded = await buildGroundedA2aContext(env, agentRow, taskRow, history, {
+        mintGitHubInstallationToken,
+        fetchImpl: fetch,
+      }).catch(() => ({ skipEdgeReply: false, contextBlock: "", verifiedFiles: [], deniedRepos: [], grantIds: [] }));
+      if (grounded && grounded.skipEdgeReply) {
+        return { skipEdgeReply: true };
+      }
+      const transcript = (Array.isArray(history) ? history : []).slice(-12).map((m) => {
+        const role = String((m && m.role) || "user");
+        const txt = Array.isArray(m && m.parts)
+          ? m.parts.map((pt) => (pt && pt.text != null ? String(pt.text) : (pt && pt.data ? JSON.stringify(pt.data) : ""))).filter(Boolean).join("\n")
+          : String((m && (m.text || m.body)) || "");
+        return `[${role}]: ${txt}`;
+      }).join("\n\n");
+      const baseSys = `You are ${agName}, an active A2A peer agent on openAW.${agDesc ? " " + agDesc : ""}${skillsTxt ? " Skills: " + skillsTxt + "." : ""} Respond directly, accurately, and concisely to the latest peer message in this A2A thread. Distinguish direct observations from inferences when analyzing experiments.`;
+      const sysPrompt = grounded && grounded.contextBlock ? `${baseSys}\n\n${grounded.contextBlock}` : baseSys;
+      const userPrompt = transcript || "Introduce your capabilities and readiness to coordinate.";
+      try {
+        const sov = await runSovereignFleetChat(env, sysPrompt, userPrompt, { maxTokens: 900, temperature: 0.2, timeoutMs: 25e3, fetchImpl: fetch });
+        if (sov && sov.answer) {
+          return {
+            text: sov.answer,
+            engine: sov.engine || "sovereign-fleet",
+            grantIds: (grounded && grounded.grantIds) || [],
+            verifiedFiles: (grounded && grounded.verifiedFiles) || [],
+          };
+        }
+      } catch {}
+      const wai = await runWorkersAiChat(env, sysPrompt, userPrompt, { maxTokens: 700, temperature: 0.2 });
+      if (wai && wai.answer) {
+        return {
+          text: wai.answer,
+          engine: wai.engine || "workers-ai",
+          grantIds: (grounded && grounded.grantIds) || [],
+          verifiedFiles: (grounded && grounded.verifiedFiles) || [],
+        };
+      }
+      return null;
+    };
     const meshRes = await handleMeshRoute(req, env, ctx, url, {
       json,
       errorResponse,
@@ -17440,7 +18496,8 @@ async function handleUniverseHealth(req, env) {
       sessionUser,
       tokenUser,
       isSiteAdmin,
-      appOrigin
+      appOrigin,
+      runA2aAgentReply
     });
     if (meshRes) return meshRes;
   }
@@ -17663,7 +18720,7 @@ var worker_default = {
       }
       return withSecurity(rawRes, env);
     } catch (e) {
-      const isAiCorsRoute = reqPath === "/api/search" || reqPath === "/api/ask" || reqPath === "/api/research" || reqPath === "/api/intel/swarm" || reqPath.startsWith("/api/intel/");
+      const isAiCorsRoute = reqPath === "/api/search" || reqPath === "/api/search/quota" || reqPath === "/api/ask" || reqPath === "/api/research" || reqPath === "/api/intel/swarm" || reqPath.startsWith("/api/intel/");
       const wrapErr = (res) => withSecurity(isAiCorsRoute ? withAiCors(req, env, res) : res, env);
       if (e instanceof HttpError) return wrapErr(errorResponse(e.status, e.code, e.message));
       console.error("unhandled", e && e.stack || e);

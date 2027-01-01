@@ -10,22 +10,26 @@
   const SEASON_OPT_KEY = "openaw.theme.season2026";
   const SNOW_KEY = "openaw.snow";
 
-  // Layer 1: Four neutral background levels (zero background color oversaturation)
+  // Layer 1: Neutral & Architectural Background Surfaces
   const SURFACES = [
     { id: "obsidian", label: "Dark Glass", sub: "black", scheme: "dark" },
     { id: "grey", label: "Graphite", sub: "grey", scheme: "dark" },
-    { id: "papyrus", label: "Papyrus", sub: "soft", scheme: "light" },
+    { id: "midnight", label: "Midnight", sub: "navy", scheme: "dark" },
+    { id: "papyrus", label: "Papyrus", sub: "paper", scheme: "light" },
     { id: "white", label: "Pure White", sub: "stark", scheme: "light" },
   ];
 
-  // Layer 2: Complementary accent augments (Electric Blue default + clean augments — zero teal)
+  // Layer 2: Complementary accent augments (Electric Blue default + rich augments — zero teal)
   const ACCENTS = [
     { id: "aither", label: "Electric Blue", icon: "✦", tag: "blue", snow: false },
-    { id: "platinum", label: "Platinum", icon: "◇", tag: "mono", snow: false },
+    { id: "violet", label: "Amethyst", icon: "◈", tag: "violet", snow: false },
+    { id: "emerald", label: "Emerald", icon: "◆", tag: "green", snow: false },
+    { id: "crimson", label: "Crimson", icon: "●", tag: "rose", snow: false },
     { id: "gold", label: "Gold", icon: "◆", tag: "brass", snow: false },
     { id: "hearth", label: "Hearth", icon: "🔥", tag: "ember", snow: false },
     { id: "frost", label: "Frost", icon: "❄", tag: "snow", snow: true },
     { id: "nixmas", label: "Nixmas", icon: "🎄", tag: "snow", snow: true },
+    { id: "platinum", label: "Platinum", icon: "◇", tag: "mono", snow: false },
   ];
 
   // Backward-compatible legacy theme registry (preserves ?theme=... & existing tests)
@@ -867,7 +871,7 @@
     if (!popoverEl) return;
     const opener = currentAnchorEl || triggerEl;
     popoverEl.hidden = true;
-    popoverEl.classList.remove("is-anchored");
+    popoverEl.classList.remove("is-anchored", "is-anchored-left", "is-anchored-up");
     if (currentAnchorEl && typeof currentAnchorEl.setAttribute === "function") {
       currentAnchorEl.setAttribute("aria-expanded", "false");
     }
@@ -891,18 +895,34 @@
     }
     if (anchorEl && typeof anchorEl.getBoundingClientRect === "function") {
       const r = anchorEl.getBoundingClientRect();
-      const top = Math.min(window.innerHeight - 310, Math.max(10, Math.round(r.bottom + 8)));
-      const right = Math.max(12, Math.min(window.innerWidth - 294, Math.round(window.innerWidth - r.right)));
-      popoverEl.style.setProperty("--oaw-pop-top", `${top}px`);
-      popoverEl.style.setProperty("--oaw-pop-right", `${right}px`);
+      const popW = 292;
+      const popH = 380;
+      const openUp = r.bottom + popH > window.innerHeight - 12 && r.top > window.innerHeight * 0.45;
+      const onLeft = r.left < window.innerWidth * 0.45;
       popoverEl.classList.add("is-anchored");
+      if (onLeft) popoverEl.classList.add("is-anchored-left"); else popoverEl.classList.remove("is-anchored-left");
+      if (openUp) popoverEl.classList.add("is-anchored-up"); else popoverEl.classList.remove("is-anchored-up");
+      if (openUp) {
+        const bottom = Math.max(12, Math.min(window.innerHeight - 120, Math.round(window.innerHeight - r.top + 8)));
+        popoverEl.style.setProperty("--oaw-pop-bottom", `${bottom}px`);
+      } else {
+        const top = Math.min(window.innerHeight - 240, Math.max(10, Math.round(r.bottom + 8)));
+        popoverEl.style.setProperty("--oaw-pop-top", `${top}px`);
+      }
+      if (onLeft) {
+        const left = Math.max(10, Math.min(window.innerWidth - popW - 10, Math.round(r.left)));
+        popoverEl.style.setProperty("--oaw-pop-left", `${left}px`);
+      } else {
+        const right = Math.max(12, Math.min(window.innerWidth - popW - 10, Math.round(window.innerWidth - r.right)));
+        popoverEl.style.setProperty("--oaw-pop-right", `${right}px`);
+      }
       currentAnchorEl = anchorEl;
       if (typeof anchorEl.setAttribute === "function") {
         anchorEl.setAttribute("aria-expanded", "true");
         anchorEl.setAttribute("aria-controls", "oaw-theme-popover");
       }
     } else {
-      popoverEl.classList.remove("is-anchored");
+      popoverEl.classList.remove("is-anchored", "is-anchored-left", "is-anchored-up");
       currentAnchorEl = null;
     }
     popoverEl.hidden = false;

@@ -18,7 +18,7 @@ const PROTECTED_CHANNEL_KEYS = new Set([
 ]);
 
 const DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
-const WORKSPACE_FILE_URL_RE = /^\/api\/(?:workspaces|projects)\/[a-z0-9-]+\/files\/[a-zA-Z0-9_-]+$/;
+const WORKSPACE_FILE_URL_RE = /^\/api\/(?:me\/files\/[a-zA-Z0-9_-]+|(?:workspaces|projects)\/[a-z0-9-]+\/files\/[a-zA-Z0-9_-]+)$/;
 export const MAX_IMAGE_DATA_URL_LEN = 360000; // ~270 KB binary per image
 export const MAX_ATTACHMENTS_PER_MSG = 4;
 

@@ -350,7 +350,9 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
                 String(wRow.created_by || "") === String(caller.id || "")
               ) {
                 allowed = true;
-              } else if (wRow.project_id) {
+              } else if (wsVis !== "public" && wRow.project_id) {
+                // Only members of a private workspace/Home inherit access to private apps built there.
+                // In public/shared community workspaces (e.g. w/openaw), unpublished apps remain creator-only.
                 const mem = await one(
                   env,
                   `SELECT role FROM memberships WHERE project_id = ? AND user_id = ? AND banned_at IS NULL`,
@@ -361,7 +363,10 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
               }
             }
             if (!allowed) {
-              return errorResponse(404, "wfp_worker_not_found", "This app is private. Sign in as a workspace member to open it.");
+              const deniedMsg = wsVis === "public"
+                ? "This app is private. Only its creator can open it until published."
+                : "This app is private. Sign in as a workspace member to open it.";
+              return errorResponse(404, "wfp_worker_not_found", deniedMsg);
             }
           }
         }
@@ -620,8 +625,9 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
         now,
         isPublicApp
       );
-      // Best-effort sync into Space App Registry (project_apps) when schema is present
-      try {
+      // Best-effort sync into Space App Registry (project_apps) when schema is present.
+      // Never list a creator-private draft app on a public/shared community space's shared app shelf.
+      if (isPublicApp === 1 || !wsIsPublic) try {
         const proj = wsProj || await env.DB.prepare(
           "SELECT id, COALESCE(tenant_id, '') AS tenant_id FROM projects WHERE LOWER(slug) = LOWER(?) LIMIT 1"
         ).bind(wsSlug).first();
@@ -712,13 +718,15 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
     return tu || null;
   };
 
-  // GET /api/workspaces/:slug/workers — List deployed workers for this workspace (gated on private workspaces)
+  // GET /api/workspaces/:slug/workers — List deployed workers for this workspace (gated on private workspaces & creator-private drafts)
   if (mWsList && (m === "GET" || m === "HEAD")) {
     let caller = null;
+    let wsVis = "public";
     if (env && env.DB && one) {
       const proj = await one(env, `SELECT id, COALESCE(visibility, 'public') AS visibility FROM projects WHERE LOWER(slug) = LOWER(?)`, wsSlug).catch(() => null);
-      if (proj && String(proj.visibility || "").toLowerCase() !== "public") {
-        caller = await getUser();
+      wsVis = proj ? String(proj.visibility || "public").toLowerCase() : "public";
+      caller = await getUser();
+      if (proj && wsVis !== "public") {
         let canRead = Boolean(caller && isSiteAdmin(caller, env));
         if (caller && !canRead) {
           const mem = await one(
@@ -745,6 +753,17 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
           wsSlug
         )
       : [];
+    const callerAdmin = Boolean(caller && isSiteAdmin(caller, env));
+    const callerLoginLower = String((caller && caller.login) || "").toLowerCase();
+    const callerIdStr = String((caller && caller.id) || "");
+    const visibleRows = (rows || []).filter((r) => {
+      if (wsVis !== "public") return true;
+      if (Number(r.is_public || 0) === 1) return true;
+      if (!caller) return false;
+      if (callerAdmin) return true;
+      const owner = String(r.created_by || "");
+      return (callerLoginLower && owner.toLowerCase() === callerLoginLower) || (callerIdStr && owner === callerIdStr);
+    });
     const baseOrigin = String((env && env.APP_ORIGIN) || url.origin).replace(/\/+$/, "");
     return json({
       ok: true,
@@ -752,7 +771,7 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
       namespace: nsName,
       dispatch_enabled: hasBinding,
       deploy_api_configured: Boolean(cfAccountId && cfApiToken),
-      workers: (rows || []).map((r) => ({
+      workers: visibleRows.map((r) => ({
         ...r,
         is_public: Boolean(Number(r.is_public || 0)),
         url: `${baseOrigin}/wfp/${r.script_name}/`,
@@ -928,6 +947,19 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
     if (wsProj && String(wsProj.visibility || "").toLowerCase() !== "public") {
       return errorResponse(403, "private_workspace", "Apps inside a private workspace or Home cannot be published publicly.");
     }
+    if (env && env.DB && one && !isSiteAdmin(user, env)) {
+      const existingW = await one(env, `SELECT created_by FROM workspace_wfp_workers WHERE script_name = ? AND workspace_slug = ?`, scriptName, wsSlug).catch(() => null);
+      if (existingW && existingW.created_by) {
+        const isCreator = String(existingW.created_by).toLowerCase() === String(user.login || "").toLowerCase() || String(existingW.created_by) === String(user.id || "");
+        const memRole = wsProj && wsProj.id
+          ? await one(env, `SELECT role FROM memberships WHERE project_id = ? AND user_id = ? AND banned_at IS NULL`, wsProj.id, user.id).catch(() => null)
+          : null;
+        const isWsLead = Boolean(memRole && ["owner", "lead", "admin"].includes(String(memRole.role || "").toLowerCase()));
+        if (!isCreator && !isWsLead) {
+          return errorResponse(403, "app_owner_required", "Only the app creator or workspace lead can change visibility on this app.");
+        }
+      }
+    }
     const pubBody = await req.json().catch(() => ({}));
     const nextPub = pubBody && pubBody.is_public === false ? 0 : 1;
     if (env && env.DB) {
@@ -951,6 +983,21 @@ export async function handleWfpRoute(req, env, ctx, url, deps = {}) {
     const rawTarget = mWsOne[2];
     const scriptName = rawTarget.startsWith(`oaw-${wsSlug}-`) ? rawTarget : buildWfpScriptName(wsSlug, rawTarget);
     if (!scriptName) return errorResponse(400, "invalid_worker_name", "Invalid worker name");
+
+    if (env && env.DB && one && !isSiteAdmin(user, env)) {
+      const existingW = await one(env, `SELECT created_by FROM workspace_wfp_workers WHERE script_name = ? AND workspace_slug = ?`, scriptName, wsSlug).catch(() => null);
+      if (existingW && existingW.created_by) {
+        const isCreator = String(existingW.created_by).toLowerCase() === String(user.login || "").toLowerCase() || String(existingW.created_by) === String(user.id || "");
+        const wsProj = await one(env, `SELECT id, COALESCE(visibility, 'public') AS visibility FROM projects WHERE LOWER(slug) = LOWER(?)`, wsSlug).catch(() => null);
+        const memRole = wsProj && wsProj.id
+          ? await one(env, `SELECT role FROM memberships WHERE project_id = ? AND user_id = ? AND banned_at IS NULL`, wsProj.id, user.id).catch(() => null)
+          : null;
+        const isWsLead = Boolean(memRole && ["owner", "lead", "admin"].includes(String(memRole.role || "").toLowerCase()));
+        if (wsProj && String(wsProj.visibility || "public").toLowerCase() === "public" && !isCreator && !isWsLead) {
+          return errorResponse(403, "app_owner_required", "Only the app creator or workspace lead can delete this app.");
+        }
+      }
+    }
 
     const delUrl = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccountId)}/workers/dispatch/namespaces/${encodeURIComponent(nsName)}/scripts/${encodeURIComponent(scriptName)}`;
     const delRes = await fetchImpl(delUrl, {

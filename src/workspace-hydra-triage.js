@@ -350,7 +350,7 @@ export function createHydraTriageRoutes(deps) {
     }
     if (ownerOnly && !admin) {
       const role = String((membership && membership.role) || "visitor").toLowerCase();
-      const isOwner = (typeof can === "function" && can("owner", { user, membership, project }))
+      const isOwner = (typeof can === "function" && can("owner", { user, membership, project, env }))
         || (ROLE_RANK[role] || 0) >= ROLE_RANK.owner;
       if (!isOwner) {
         fail(403, "owner_required", "Workspace owner approval is required for Decision Card sign-off");

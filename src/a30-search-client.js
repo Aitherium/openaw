@@ -54,12 +54,35 @@ function cleanText(raw, maxLen = 340) {
     .slice(0, maxLen);
 }
 
-export function normalizeA30Sources(rawList, max = 10) {
+const INTERNAL_DIAG_URL_RE = /(?:^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|192\.168\.|10\.|[^/]+\.(?:internal|local)\b)|a30\.sh\/(?:health|status)\b|(?:api|mcp)\.aitherium\.com\/health\b|\/(?:healthz?|readyz?|livez?|statusz?|metrics|internal\/|api\/health|api\/version)\b)/i;
+const INTERNAL_DIAG_TITLE_RE = /(?:aitherworldmodel|surprise\s+assessment|internal\s+health|system\s+check|worker\s+health|microscheduler)/i;
+const SELF_BRAND_HOST_RE = /^https?:\/\/(?:[\w-]+\.)?(?:aitherium\.com|openaw\.org|a30\.sh|a30\.run|a30\.report)\b/i;
+const QUERY_ABOUT_US_RE = /\b(aitherium|openaw|homeos|home\s+os|aitheros|awnix|awdk|awsh|a30|uprize|fairies|demiurge|occupysaas|salescompel|servidora|zeroauthy)\b/i;
+
+export function isInternalDiagnosticSource(r, query = "") {
+  if (!r || typeof r !== "object") return true;
+  const url = String(r.url || r.href || "").trim();
+  const title = String(r.title || "").trim();
+  const snippet = String(r.snippet || r.description || r.summary || "").trim();
+  const domain = String(r.domain || "").trim().toLowerCase();
+  const provider = String(r.provider || "").trim().toLowerCase();
+  if (domain === "worldmodel.aitherium" || provider === "worldmodel_neurons") return true;
+  if (url && INTERNAL_DIAG_URL_RE.test(url)) return true;
+  if (title && INTERNAL_DIAG_TITLE_RE.test(title)) return true;
+  if (snippet && /aitherworldmodel\s+surprise\s+assessment/i.test(snippet)) return true;
+  if (url && SELF_BRAND_HOST_RE.test(url) && !QUERY_ABOUT_US_RE.test(String(query || ""))) {
+    return true;
+  }
+  return false;
+}
+
+export function normalizeA30Sources(rawList, max = 10, query = "") {
   if (!Array.isArray(rawList)) return [];
   const seen = new Set();
   const out = [];
   for (const r of rawList) {
     if (!r || typeof r !== "object") continue;
+    if (isInternalDiagnosticSource(r, query)) continue;
     const url = String(r.url || r.href || "").trim();
     const title = cleanText(r.title || url || "Source", 180);
     if (!url && !title) continue;
@@ -120,7 +143,8 @@ export async function callA30Search(env, opts = {}) {
   const maxResults = Math.min(Math.max(Number(opts.maxResults || opts.limit) || 10, 1), 20);
   const synthesize = opts.synthesize !== false;
   const mode = opts.mode === "research" || opts.depth === "deep" || opts.mode === "deep" ? "deep" : "quick";
-  const timeoutMs = Number(opts.timeoutMs || (synthesize ? (mode === "deep" ? 28000 : 18000) : 7500));
+  const timeoutMs = Number(opts.timeoutMs || (synthesize ? (mode === "deep" ? 55000 : 42000) : 12000));
+  const nowIsoUtc = String(opts.currentUtcIso || new Date().toISOString());
   const payload = {
     query,
     mode,
@@ -128,7 +152,11 @@ export async function callA30Search(env, opts = {}) {
     max_results: maxResults,
     use_web: opts.useWeb !== false,
     use_rag: opts.useRag !== false,
+    current_utc_iso: nowIsoUtc,
+    ...(opts.currentUtcHuman ? { current_utc_human: String(opts.currentUtcHuman) } : {}),
     ...(opts.useCache === false ? { use_cache: false } : {}),
+    ...(opts.answerStyle ? { answer_style: String(opts.answerStyle) } : {}),
+    ...(opts.templateId ? { template_id: String(opts.templateId) } : {}),
     ...(Array.isArray(opts.specialists) && opts.specialists.length ? { specialists: opts.specialists } : {}),
   };
 
@@ -155,13 +183,11 @@ export async function callA30Search(env, opts = {}) {
     : Array.isArray(data.sources)
       ? data.sources
       : [];
-  const results = normalizeA30Sources(rawList, maxResults);
+  const results = normalizeA30Sources(rawList, maxResults, query);
   const answer = String(data.answer || data.synthesis || "").trim();
   if (!results.length && !answer) return null;
 
-  const citations = Array.isArray(data.citations) && data.citations.length
-    ? data.citations
-    : results.map((r) => r.url).filter(Boolean);
+  const citations = results.map((r) => r.url).filter(Boolean);
   const rawEngine = String(data.engine || "a30.sh").trim();
   const engine = rawEngine.startsWith("a30.sh") ? rawEngine : `a30.sh:${rawEngine}`;
 
@@ -197,14 +223,19 @@ export async function streamA30Ask(env, opts = {}) {
   if (!query) return null;
   const mode = opts.mode === "deep" ? "deep" : "quick";
   const maxResults = Math.min(Math.max(Number(opts.maxResults) || 8, 1), 16);
-  const timeoutMs = Number(opts.timeoutMs || (mode === "deep" ? 30000 : 20000));
+  const timeoutMs = Number(opts.timeoutMs || (mode === "deep" ? 58000 : 45000));
+  const nowIsoUtc = String(opts.currentUtcIso || new Date().toISOString());
   const payload = {
     query,
     mode,
     use_web: opts.useWeb !== false,
     use_rag: opts.useRag !== false,
     enable_thinking: Boolean(opts.enableThinking),
+    current_utc_iso: nowIsoUtc,
+    ...(opts.currentUtcHuman ? { current_utc_human: String(opts.currentUtcHuman) } : {}),
     ...(opts.useCache === false ? { use_cache: false } : {}),
+    ...(opts.answerStyle ? { answer_style: String(opts.answerStyle) } : {}),
+    ...(opts.templateId ? { template_id: String(opts.templateId) } : {}),
   };
 
   let res;
@@ -233,13 +264,15 @@ export async function streamA30Ask(env, opts = {}) {
   let engine = "a30.sh";
   let cacheHit = false;
   let sawError = false;
+  let sawDone = false;
+  let timedOut = false;
 
   const handleFrame = (evName, dataStr) => {
     let parsed = null;
     try { parsed = JSON.parse(dataStr); } catch { return; }
     if (!parsed || typeof parsed !== "object") return;
     if (evName === "sources") {
-      sources = normalizeA30Sources(parsed.sources || parsed.results || [], maxResults);
+      sources = normalizeA30Sources(parsed.sources || parsed.results || [], maxResults, query);
       specialists = Array.isArray(parsed.specialists_dispatched) ? parsed.specialists_dispatched : specialists;
       cacheHit = Boolean(parsed.cache_hit);
       if (typeof opts.onSources === "function") {
@@ -255,12 +288,13 @@ export async function streamA30Ask(env, opts = {}) {
         if (typeof opts.onDelta === "function") opts.onDelta(txt);
       }
     } else if (evName === "done") {
+      sawDone = true;
       if (!answer && typeof parsed.answer === "string" && parsed.answer.trim()) {
         answer = parsed.answer.trim();
         if (typeof opts.onDelta === "function") opts.onDelta(answer);
       }
       if (!sources.length && Array.isArray(parsed.sources)) {
-        sources = normalizeA30Sources(parsed.sources, maxResults);
+        sources = normalizeA30Sources(parsed.sources, maxResults, query);
       }
       if (Array.isArray(parsed.specialists_dispatched) && parsed.specialists_dispatched.length) {
         specialists = parsed.specialists_dispatched;
@@ -299,6 +333,7 @@ export async function streamA30Ask(env, opts = {}) {
       }
     }
   } catch {
+    timedOut = true;
     if (!answer.trim()) return null;
   }
 
@@ -308,6 +343,7 @@ export async function streamA30Ask(env, opts = {}) {
   return {
     ok: true,
     answer: finalAns,
+    truncated: Boolean(timedOut || !sawDone),
     sources,
     citations: sources.map((s) => s.url).filter(Boolean),
     specialists_dispatched: specialists,

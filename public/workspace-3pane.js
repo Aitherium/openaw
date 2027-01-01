@@ -48,23 +48,19 @@
       "body.oaw3-dock-on.oaw3-dock-closed:not(.oaw3-dock-hidden):not(.oaw3-active) .oaw3-reopen{display:inline-flex;bottom:56px}",
       "@media(max-width:900px){body.oaw3-dock-on.oaw3-dock-closed .oaw-dock-wrap{bottom:calc(var(--tabbar,58px) + 8px) !important}}",
       "body.oaw3-dock-on #members:not(.open){display:none !important}",
-      "body.oaw3-dock-on .app{grid-template-columns:auto minmax(0,1fr) var(--oaw3-rw,460px) !important}",
-      "body.oaw3-dock-on.oaw3-dock-closed .app{grid-template-columns:auto minmax(0,1fr) !important}",
       "body.oaw3-dock-on.oaw3-dock-closed .oaw3-gdock{display:none !important}",
-      "body.oaw3-dock-on.oaw3-dock-wide .app{grid-template-columns:auto 0px minmax(0,1fr) !important}",
       "body.oaw3-dock-on.oaw3-dock-wide #main{overflow:hidden !important;visibility:hidden !important;pointer-events:none !important}",
       ".oaw3-gdock{position:relative;height:100%;min-height:0;border-left:1px solid var(--line);background:var(--sheet);display:flex;flex-direction:column;min-width:0;overflow:hidden;z-index:25;transition:opacity .18s ease,transform .18s ease}",
-      "html.oaw-embed-msgr .oaw3-gdock,html.oaw-embed-msgr .oaw3-reopen,body.oaw3-dock-hidden .oaw3-gdock,body.oaw3-dock-hidden .oaw3-reopen,body.oaw-os-active .oaw3-reopen,body.oaw-os-active .oaw3-gask{display:none !important}",
+      "html.oaw-embed-msgr .oaw3-gdock,html.oaw-embed-msgr .oaw3-reopen,body.oaw3-dock-hidden .oaw3-gdock,body.oaw3-dock-hidden .oaw3-reopen,body.oaw-os-active .oaw3-reopen,body.oaw-os-active .oaw3-gask,body.oaw-view-workspace .oaw3-reopen,body.oaw-view-workspace .oaw3-gask,body.oaw-view-messenger .oaw3-reopen,body.oaw-view-messenger .oaw3-gask,body.oaw-view-feed .oaw3-reopen,body.oaw-view-feed .oaw3-gask{display:none !important}",
       ".oaw3-reopen{position:fixed;right:16px;bottom:16px;top:auto;z-index:50;display:none;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--line-strong,var(--line));background:color-mix(in srgb,var(--sheet) 94%,transparent);backdrop-filter:blur(10px);color:var(--ink);font:650 12px/1 var(--font,sans-serif);cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45)}",
       ".oaw3-reopen:hover{border-color:var(--accent);color:var(--accent)}",
       "@media(max-width:900px){body.oaw3-dock-on.oaw3-dock-closed:not(.oaw3-dock-hidden):not(.oaw3-active) .oaw3-reopen,.oaw3-reopen{top:8px !important;bottom:auto !important;right:10px !important;padding:6px 10px;font-size:11.5px}}",
-      ".oaw3-mid.is-empty .oaw3-stage{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:auto;padding:24px 16px}",
-      ".oaw3-mid.is-empty .oaw3-flow{flex:0 0 auto;width:100%;overflow:visible;padding:0 4px 14px}",
-      ".oaw3-mid.is-empty .oaw3-hello{min-height:0;padding:0 8px 2px;gap:10px}",
-      ".oaw3-mid.is-empty .oaw3-ask{width:100%;max-width:740px;border-top:0;background:transparent;padding:4px 4px 10px}",
+      ".oaw3-mid.is-empty .oaw3-stage{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}",
+      ".oaw3-mid.is-empty .oaw3-flow{flex:1;min-height:0;width:100%;overflow:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px 20px}",
+      ".oaw3-mid.is-empty .oaw3-hello{min-height:0;padding:0 8px 6px;gap:8px}",
+      ".oaw3-mid.is-empty .oaw3-ask{width:100%;border-top:0;background:transparent;padding:8px 18px 16px}",
       ".oaw3-mid:not(.is-empty) .oaw3-stage{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}",
-      ".oaw3-empty-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:680px;margin:12px auto 0}",
-      ".oaw3-empty-sub{margin:10px 0 0;font-size:12.5px;color:var(--muted);text-align:center}",
+      ".oaw3-empty-sub{margin:8px 0 0;font-size:12.5px;color:var(--muted);text-align:center}",
       ".oaw3-hist-drawer{position:absolute;left:0;top:48px;bottom:0;width:min(280px,86vw);background:var(--sheet);border-right:1px solid var(--line);z-index:35;display:flex;flex-direction:column;box-shadow:12px 0 36px rgba(0,0,0,.45)}",
       ".oaw3-hist-drawer[hidden]{display:none}",
       ".oaw3-hist-hd{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px}",
@@ -116,19 +112,95 @@
       "body.oaw3-gask-on #main{padding-bottom:108px !important}",
       "body.oaw3-gask-on .oaw-p5-page,body.oaw3-gask-on .mbody,body.oaw3-gask-on .feed-list{padding-bottom:116px !important}",
       "body.oaw3-gask-on #main>*:last-child{margin-bottom:24px}",
-      "@media(max-width:1080px){body.oaw3-dock-on .app,body.oaw3-dock-on.oaw3-dock-wide .app{grid-template-columns:auto minmax(0,1fr) !important}body.oaw3-dock-on.oaw3-dock-wide #main{visibility:visible !important;pointer-events:auto !important}.oaw3-gdock{position:fixed;inset:0 0 0 auto;width:min(var(--oaw3-rw,460px),100vw);z-index:60;box-shadow:-16px 0 48px rgba(0,0,0,.55)}body.oaw3-dock-wide .oaw3-gdock{width:100vw !important;left:0 !important}}",
-      "@media(max-width:900px){.oaw3-gask{left:12px !important;right:12px !important;bottom:calc(var(--tabbar,58px) + 10px)}body.oaw3-dock-on .app{grid-template-columns:minmax(0,1fr) !important}.oaw3-ask{padding:8px 12px calc(var(--tabbar,58px) + 14px) !important}.oaw3-gdock{bottom:var(--tabbar,58px)}#aither-theme-btn,.aither-theme-fab{bottom:calc(var(--tabbar,58px) + 12px) !important}}",
+      "@media(max-width:1080px){body.oaw3-dock-on.oaw3-dock-wide #main{visibility:visible !important;pointer-events:auto !important}.oaw3-gdock{position:fixed;inset:0 0 0 auto;width:min(var(--oaw3-rw,460px),100vw);z-index:60;box-shadow:-16px 0 48px rgba(0,0,0,.55)}body.oaw3-dock-wide .oaw3-gdock{width:100vw !important;left:0 !important}}",
+      "@media(max-width:900px){.oaw3-gask{left:12px !important;right:12px !important;bottom:calc(var(--tabbar,58px) + 10px)}.oaw3-ask{padding:8px 12px calc(var(--tabbar,58px) + 14px) !important}.oaw3-gdock{bottom:var(--tabbar,58px)}#aither-theme-btn,.aither-theme-fab{bottom:calc(var(--tabbar,58px) + 12px) !important}}",
       "@media(max-width:640px){.oaw3-gask-in{flex-wrap:wrap;gap:6px;padding:6px 8px 6px 12px}.oaw3-gask-in [data-gmode]{display:none}.oaw3-gask-in:focus-within [data-gmode]{display:inline-flex}.oaw3-gask-in input{order:1;min-width:160px}.oaw3-gask-in .oaw3-go{order:2}.oaw3-gask-in [data-gmode]{order:3}}",
-      ".oaw3-mid{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--paper)}",
-      ".oaw3-bar{height:48px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--sheet);flex:none;min-width:0}",
-      ".oaw3-ws-title{font-weight:700;font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:64px;flex-shrink:0}",
+      ".oaw3-mid{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--paper);position:relative}",
+      ".oaw3-bar{position:relative;z-index:70;overflow:visible !important;height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--paper);flex:none;min-width:0}",
+      ".oaw3-bar .space-more-menu{z-index:260;max-height:min(76dvh,calc(100dvh - 76px));overflow-y:auto}",
+      ".oaw3-stage{position:relative;z-index:1}",
+      ".oaw3-msg-act-home{border-color:var(--accent-line,var(--accent)) !important;color:var(--accent) !important;background:var(--accent-soft) !important;font-weight:600}",
+      ".oaw3-msg-act-home:hover{background:var(--accent) !important;color:var(--accent-ink,#03101E) !important}",
+      ".oaw3-sh-bd{position:fixed;inset:0;z-index:460;background:rgba(4,5,8,.68);display:flex;align-items:center;justify-content:center;padding:16px}",
+      ".oaw3-sh-card{width:min(460px,calc(100vw - 24px));max-height:88dvh;overflow-y:auto;background:var(--sheet);border:1px solid var(--line-strong,var(--line));border-radius:14px;padding:18px;box-shadow:var(--glass-shadow,var(--shadow));color:var(--ink);display:flex;flex-direction:column;gap:12px}",
+      ".oaw3-sh-hd{display:flex;align-items:center;justify-content:space-between;gap:8px}",
+      ".oaw3-sh-hd h3{margin:0;font-size:15.5px;font-weight:700;color:var(--ink)}",
+      ".oaw3-sh-fld{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}",
+      ".oaw3-sh-fld input,.oaw3-sh-fld select{width:100%;box-sizing:border-box;min-height:36px;padding:6px 10px;border-radius:8px;border:1px solid var(--line-strong,var(--line));background:var(--paper);color:var(--ink);font:13px var(--font,sans-serif)}",
+      ".oaw3-sh-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}",
+      ".oaw3-sh-seg button{min-height:34px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font:600 12.5px var(--font,sans-serif);cursor:pointer}",
+      ".oaw3-sh-seg button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}",
+      ".oaw3-sh-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:6px;border-top:1px solid var(--line)}",
+      ".oaw3-ws-title{font-weight:600;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:64px;flex-shrink:0}",
       ".oaw3-ws-tag{font-family:var(--mono,monospace);font-size:11px;color:var(--muted);padding:2px 7px;border-radius:6px;border:1px solid var(--line);background:var(--surface-2);white-space:nowrap;flex-shrink:0}",
       ".oaw3-ib{border:1px solid transparent;background:transparent;color:var(--muted);height:32px;padding:0 9px;border-radius:8px;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0}",
       ".oaw3-ib:hover{background:var(--surface-2);color:var(--ink);border-color:var(--line)}",
       ".oaw3-flow{flex:1;overflow:auto;padding:22px 20px}",
       ".oaw3-col{max-width:740px;margin:0 auto;display:flex;flex-direction:column;gap:14px}",
-      ".oaw3-hello{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:20px 8px}",
-      ".oaw3-hello h1{margin:0;font-size:clamp(24px,3.2vw,34px);font-weight:750;letter-spacing:-.02em;color:var(--ink)}",
+      ".oaw3-hello{min-height:0;width:100%;max-width:820px;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:12px 6px}",
+      ".oaw3-hello h1{margin:0;font-size:clamp(19px,2.2vw,24px);font-weight:700;letter-spacing:-.025em;color:var(--ink)}",
+      ".oaw3-home-stage{margin:auto;width:100%;max-width:720px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px 16px 10px;text-align:center}",
+      ".oaw3-home-emblem{width:42px;height:42px;border-radius:11px;opacity:.24;filter:grayscale(1) contrast(1.1);pointer-events:none;user-select:none}",
+      ".oaw3-home-stage h1{margin:0;font:500 20px/1.28 var(--font,Inter,system-ui,sans-serif);color:var(--ink);letter-spacing:-.02em}",
+      ".oaw3-home-sub{margin:0;max-width:540px;font:400 13px/1.45 var(--font,Inter,system-ui,sans-serif);color:var(--muted)}",
+      ".oaw3-home-starters{max-width:720px;width:100%;margin:0 auto 8px;display:flex;flex-direction:column;gap:1px;padding:0 4px}",
+      ".oaw3-home-starters[hidden]{display:none !important}",
+      ".oaw3-starter-row{display:inline-flex;align-items:center;gap:8px;width:fit-content;max-width:100%;border:0;background:transparent;color:var(--ink-2,var(--muted));padding:4px 7px;border-radius:7px;font:450 12px/1.35 var(--font,Inter,system-ui,sans-serif);text-align:left;cursor:pointer;transition:background .12s,color .12s}",
+      ".oaw3-starter-row:hover{background:var(--hover);color:var(--ink)}",
+      ".oaw3-starter-ic{width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--accent);opacity:.85}",
+      ".oaw3-capsule{position:relative;container-type:inline-size;max-width:720px;width:100%;min-width:0;margin:0 auto;display:flex;flex-direction:column;gap:3px;padding:4px;border-radius:16px;background:var(--sheet);border:1px solid var(--line);box-shadow:var(--glass-shadow,var(--shadow))}",
+      ".oaw3-slash-pop{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:125;max-height:min(320px,48dvh);overflow-y:auto;padding:5px;border-radius:12px;background:var(--sheet);border:1px solid var(--line-strong,var(--line));box-shadow:var(--glass-shadow,var(--shadow));display:flex;flex-direction:column;gap:1px}",
+      ".oaw3-slash-pop[hidden]{display:none !important}",
+      ".oaw3-slash-it{display:flex;align-items:center;gap:9px;width:100%;border:0;background:transparent;color:var(--ink);padding:6px 9px;border-radius:7px;font:450 12px/1.3 var(--font,Inter,system-ui,sans-serif);text-align:left;cursor:pointer;transition:background .1s}",
+      ".oaw3-slash-it:hover,.oaw3-slash-it.on{background:var(--hover)}",
+      ".oaw3-slash-ic{width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none}",
+      ".oaw3-slash-cmd{font-weight:560;color:var(--ink);white-space:nowrap;flex:none}",
+      ".oaw3-slash-desc{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}",
+      ".oaw3-mention-pop{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:126;max-height:min(320px,48dvh);overflow-y:auto;padding:5px;border-radius:12px;background:var(--sheet);border:1px solid var(--line-strong,var(--line));box-shadow:var(--glass-shadow,var(--shadow));display:flex;flex-direction:column;gap:1px}",
+      ".oaw3-mention-pop[hidden]{display:none !important}",
+      ".oaw3-mention-it{display:flex;align-items:center;gap:9px;width:100%;border:0;background:transparent;color:var(--ink);padding:6px 9px;border-radius:7px;font:450 12px/1.3 var(--font,Inter,system-ui,sans-serif);text-align:left;cursor:pointer;transition:background .1s}",
+      ".oaw3-mention-it:hover,.oaw3-mention-it.on{background:var(--hover)}",
+      ".oaw3-mention-av{width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font:700 10.5px/1 var(--font);background:var(--active);color:var(--ink);flex:none}",
+      ".oaw3-mention-handle{font-weight:600;color:var(--ink);white-space:nowrap;flex:none}",
+      ".oaw3-mention-desc{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}",
+      ".oaw3-mention-tag{font:600 10px/1 var(--mono,monospace);color:var(--muted);padding:2px 6px;border-radius:999px;border:1px solid var(--line);flex:none}",
+      ".oaw3-cap-top{display:flex;align-items:center;gap:4px;padding:1px 4px 1px;flex-wrap:nowrap;min-width:0;overflow:visible}",
+      ".oaw3-cap-wrap{position:relative;display:inline-flex;align-items:center;flex:0 1 auto;max-width:100%;min-width:0}",
+      ".oaw3-cap-pill{height:24px;padding:0 8px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--muted);display:inline-flex;align-items:center;gap:5px;font:500 11.5px var(--font,Inter,system-ui,sans-serif);cursor:pointer;white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;transition:background .12s,color .12s,border-color .12s}",
+      ".oaw3-cap-pill>span{overflow:hidden;text-overflow:ellipsis;min-width:0}",
+      ".oaw3-cap-pill:hover{background:var(--hover);color:var(--ink)}",
+      ".oaw3-cap-pill.on{background:var(--active);border-color:var(--line-strong,var(--line));color:var(--ink)}",
+      ".oaw3-cap-pill.oaw3-cap-byoa{flex:0 0 auto;margin-left:auto;border-color:var(--accent-line,var(--accent));background:var(--accent-soft);color:var(--accent);font-weight:580}",
+      ".oaw3-cap-pill.oaw3-cap-byoa:hover{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#03101E) !important}",
+      "@container (max-width:440px){.oaw3-cap-pill{padding:0 6px;gap:4px;font-size:11px}.oaw3-cap-pill.oaw3-cap-byoa{width:26px;padding:0;justify-content:center}.oaw3-cap-pill.oaw3-cap-byoa>span{display:none}}",
+      ".oaw3-cap-pop{position:absolute;left:0;bottom:calc(100% + 8px);z-index:115;min-width:236px;max-width:min(290px,calc(100vw - 24px));max-height:min(340px,55dvh);overflow-y:auto;background:var(--sheet);border:1px solid var(--line-strong,var(--line));border-radius:12px;padding:5px;box-shadow:var(--glass-shadow,var(--shadow));display:flex;flex-direction:column;gap:1px}",
+      ".oaw3-cap-pop[hidden]{display:none !important}",
+      ".oaw3-tl-rail{position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:35;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 5px;border-radius:999px}",
+      ".oaw3-tl-rail[hidden]{display:none !important}",
+      ".oaw3-tl-dot{width:6px;height:6px;border-radius:999px;border:0;padding:0;background:var(--line-strong,var(--line));cursor:pointer;transition:background .12s,transform .12s,height .12s}",
+      ".oaw3-tl-dot:hover,.oaw3-tl-dot.on{background:var(--accent);transform:scale(1.18)}",
+      ".oaw3-tl-dot.on{height:14px}",
+      ".oaw3-tl-card{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);width:276px;max-height:min(340px,62dvh);overflow-y:auto;background:var(--sheet);border:1px solid var(--line-strong,var(--line));border-radius:12px;padding:10px 8px;box-shadow:var(--glass-shadow,var(--shadow));display:none;flex-direction:column;gap:2px}",
+      ".oaw3-tl-rail:hover .oaw3-tl-card,.oaw3-tl-rail:focus-within .oaw3-tl-card{display:flex}",
+      ".oaw3-tl-hd{padding:2px 8px 6px;display:flex;flex-direction:column;gap:2px}",
+      ".oaw3-tl-hd b{font:600 12.5px var(--font,Inter,system-ui,sans-serif);color:var(--ink)}",
+      ".oaw3-tl-hd span{font:500 11px var(--font,Inter,system-ui,sans-serif);color:var(--muted)}",
+      ".oaw3-tl-row{display:flex;align-items:baseline;gap:8px;width:100%;border:0;background:transparent;color:var(--ink-2,var(--ink));padding:5px 8px;border-radius:7px;font:450 12px/1.35 var(--font,Inter,system-ui,sans-serif);text-align:left;cursor:pointer}",
+      ".oaw3-tl-row:hover{background:var(--hover);color:var(--ink)}",
+      ".oaw3-tl-time{font:500 10.5px var(--mono,monospace);color:var(--muted);white-space:nowrap;flex:none}",
+      ".oaw3-tl-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      "@media(max-width:760px){.oaw3-tl-rail{display:none !important}}",
+      ".oaw3-ccard{border:1px solid rgba(255,255,255,.10);border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.048) 0%,rgba(255,255,255,.016) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 8px 24px rgba(0,0,0,.42);padding:11px 12px;display:flex;flex-direction:column;gap:7px;transition:transform .14s,border-color .14s,box-shadow .14s}",
+      ".oaw3-ccard:hover{border-color:rgba(255,255,255,.18);transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 14px 32px rgba(0,0,0,.55)}",
+      ".oaw3-ccard-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;font:600 11px var(--mono,monospace);text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}",
+      ".oaw3-ccard-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);flex:none}",
+      ".oaw3-ccard-list{display:flex;flex-direction:column;gap:3px}",
+      ".oaw3-ccard-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;background:transparent;color:var(--ink-2,var(--ink));padding:5px 7px;border-radius:7px;font:500 12.2px var(--font);text-align:left;cursor:pointer;transition:background .1s,color .1s}",
+      ".oaw3-ccard-btn:hover{background:rgba(255,255,255,.07);color:var(--ink)}",
+      ".oaw3-ccard-btn small{font:500 10.5px var(--mono,monospace);color:var(--muted);flex:none}",
+      ".oaw3-ccard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}",
+      ".oaw3-ctile{border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025);color:var(--ink-2,var(--ink));border-radius:8px;padding:6px 8px;font:550 11.8px var(--font);text-align:left;cursor:pointer;transition:background .12s,border-color .12s,transform .12s}",
+      ".oaw3-ctile:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18);color:var(--ink);transform:translateY(-1px)}",
       ".oaw3-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:620px}",
       ".oaw3-chip{border:1px solid var(--line);background:var(--sheet);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:550;cursor:pointer;transition:border-color .12s,background .12s;text-decoration:none;display:inline-flex;align-items:center;gap:6px}",
       ".oaw3-chip:hover{border-color:var(--accent);background:var(--surface-2);text-decoration:none}",
@@ -158,9 +230,9 @@
       ".oaw3-agb-saved{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--line)}",
       ".oaw3-agb-srow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);font-size:12px}",
       ".oaw3-agb-hint{font-size:11.5px;color:var(--muted);line-height:1.45}",
-      ".oaw3-me{align-self:flex-end;max-width:82%;background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:9px 14px;font-size:14px;color:var(--ink)}",
-      ".oaw3-bot{display:flex;flex-direction:column;gap:10px;max-width:92%}",
-      ".oaw3-ans{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.62;color:var(--ink)}",
+      ".oaw3-me{align-self:flex-end;max-width:82%;background:var(--surface-2);border:1px solid var(--line);border-radius:13px;padding:7px 12px;font-size:12.5px;color:var(--ink)}",
+      ".oaw3-bot{display:flex;flex-direction:column;gap:8px;max-width:92%}",
+      ".oaw3-ans{background:var(--sheet);border:1px solid var(--line);border-radius:13px;padding:12px 14px;font-size:12.5px;line-height:1.58;color:var(--ink)}",
       ".oaw3-code{margin:10px 0;background:var(--code-bg,var(--paper));border:1px solid var(--line);border-radius:10px;overflow:auto}",
       ".oaw3-code-hd{padding:5px 11px;font-size:11px;font-family:var(--mono,monospace);color:var(--muted);border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.05em}",
       ".oaw3-code code{display:block;padding:11px 13px;font-family:var(--mono,monospace);font-size:12.5px;line-height:1.5;color:var(--ink);white-space:pre}",
@@ -173,10 +245,21 @@
       ".oaw3-ans p{margin:0 0 10px}",
       ".oaw3-ans p:last-child{margin-bottom:0}",
       ".oaw3-ans-meta{font-size:11.5px;color:var(--muted);margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}",
-      ".oaw3-srcs{display:flex;flex-direction:column;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}",
-      ".oaw3-srcs-hd{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:2px}",
+      ".oaw3-srcs{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}",
+      ".oaw3-srcs>summary{list-style:none}",
+      ".oaw3-srcs>summary::-webkit-details-marker{display:none}",
+      ".oaw3-srcs-pill{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2,var(--ink));font-size:11.5px;font-weight:600;cursor:pointer;user-select:none;transition:border-color .14s,background .14s,color .14s}",
+      ".oaw3-srcs-pill:hover{border-color:var(--accent);color:var(--ink)}",
+      ".oaw3-srcs[open]>.oaw3-srcs-pill{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}",
+      ".oaw3-srcs-ic{color:var(--accent);font-size:11px;flex:none}",
+      ".oaw3-srcs-lbl{white-space:nowrap;flex:none}",
+      ".oaw3-srcs-doms{font-size:11px;font-weight:400;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}",
+      ".oaw3-srcs-chev{font-size:11px;color:var(--muted);flex:none;transition:transform .14s}",
+      ".oaw3-srcs[open]>.oaw3-srcs-pill .oaw3-srcs-chev{transform:rotate(90deg)}",
+      ".oaw3-srcs-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}",
+      ".oaw3-cit{cursor:pointer}",
       ".oaw3-src{display:flex;flex-direction:column;gap:2px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);text-decoration:none;color:var(--ink)}",
-      ".oaw3-src:hover{border-color:var(--accent)}",
+      ".oaw3-src:hover,.oaw3-src.hl{border-color:var(--accent)}",
       ".oaw3-src b{font-size:12.5px;color:var(--ink)}",
       ".oaw3-src span{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".oaw3-act{border:1px solid var(--accent);border-radius:12px;background:var(--sheet);padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}",
@@ -184,11 +267,35 @@
       ".oaw3-act-body{flex:1;min-width:170px}",
       ".oaw3-act-body b{display:block;font-size:13.5px;color:var(--ink);margin-bottom:2px}",
       ".oaw3-act-body span{font-size:12px;color:var(--muted);line-height:1.45;display:block}",
-      ".oaw3-ask{padding:10px 18px 14px;border-top:1px solid var(--line);background:var(--paper);flex:none}",
-      ".oaw3-box{max-width:740px;margin:0 auto;display:flex;align-items:center;gap:8px;border:1.5px solid var(--line-strong,var(--line));background:var(--sheet);border-radius:16px;padding:6px 8px 6px 14px}",
+      ".oaw3-ask{padding:6px 14px 14px;border-top:0;background:transparent;flex:none}",
+      ".oaw3-box{width:100%;min-width:0;margin:0;display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);background:var(--surface-2,var(--sheet));border-radius:13px;padding:10px 11px 8px;transition:border-color .14s;box-sizing:border-box}",
       ".oaw3-box:focus-within{border-color:var(--accent)}",
-      ".oaw3-box textarea,.oaw3-box input{flex:1;min-width:0;box-sizing:border-box;border:0;background:transparent;color:var(--ink);font:14.5px/22px var(--font,system-ui,sans-serif);height:38px;min-height:38px;max-height:180px;resize:none;padding:8px 0;margin:0;outline:0;overflow-y:hidden}",
+      ".oaw3-box textarea,.oaw3-box input{width:100%;min-width:0;box-sizing:border-box;border:0;background:transparent;color:var(--ink);font:13.5px/1.48 var(--font,system-ui,sans-serif);height:52px;min-height:52px;max-height:240px;resize:none;padding:4px 5px;margin:0;outline:0;overflow-y:auto;scrollbar-width:thin}",
       ".oaw3-box textarea::placeholder,.oaw3-box input::placeholder{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ".oaw3-box-bar{display:flex;align-items:center;gap:4px;padding-top:3px;min-height:28px;min-width:0;flex-wrap:nowrap}",
+      ".oaw3-ag-wrap{position:relative;display:inline-flex;align-items:center;min-width:0}",
+      ".oaw3-ag-plus{width:25px;height:25px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink-2,var(--ink));display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1;cursor:pointer;transition:background .12s,border-color .12s,color .12s;flex:none}",
+      ".oaw3-ag-plus:hover,.oaw3-ag-plus.on{background:var(--surface-2);border-color:var(--line-strong,var(--line));color:var(--ink)}",
+      ".oaw3-ag-trig{height:25px;border-radius:7px;border:0;background:transparent;color:var(--ink-2,var(--muted));padding:0 6px;display:inline-flex;align-items:center;gap:4px;font:520 11.5px var(--font);cursor:pointer;white-space:nowrap;min-width:0;overflow:hidden;transition:background .12s,color .12s}",
+      ".oaw3-ag-trig>span{overflow:hidden;text-overflow:ellipsis;min-width:0}",
+      ".oaw3-ag-trig:hover,.oaw3-ag-trig.on{background:var(--hover);color:var(--ink)}",
+      ".oaw3-ag-trig-dim{color:var(--muted);font-weight:500;flex-shrink:1}",
+      ".oaw3-ag-pop{position:absolute;left:0;bottom:calc(100% + 10px);z-index:95;min-width:236px;max-width:min(300px,calc(100vw - 24px));background:var(--sheet);border:1px solid var(--line-strong,var(--line));border-radius:12px;padding:6px;box-shadow:0 18px 46px rgba(0,0,0,.64);display:flex;flex-direction:column;gap:1px}",
+      ".oaw3-ag-pop[hidden]{display:none !important}",
+      ".oaw3-ag-pop-hd{padding:6px 10px 4px;font:600 11px var(--font);color:var(--muted)}",
+      ".oaw3-ag-pop-div{height:1px;background:var(--line);margin:4px 4px}",
+      ".oaw3-ag-it{display:flex;align-items:center;gap:9px;width:100%;border:0;background:transparent;color:var(--ink);padding:7px 10px;border-radius:8px;font:500 13px var(--font);text-align:left;cursor:pointer;transition:background .1s}",
+      ".oaw3-ag-it:hover{background:var(--hover)}",
+      ".oaw3-ag-it.on{background:var(--active)}",
+      ".oaw3-ag-it-ic{width:16px;text-align:center;color:var(--muted);font-size:13px;flex:none}",
+      ".oaw3-ag-it-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}",
+      ".oaw3-ag-it-txt b{font:550 13px/1.2 var(--font);color:var(--ink)}",
+      ".oaw3-ag-it-txt small{font:450 11px/1.25 var(--font);color:var(--muted)}",
+      ".oaw3-ag-it-chk{color:var(--ink);font-size:12px;flex:none}",
+      ".oaw3-go-circle{width:30px;height:30px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink,#03101E);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:filter .12s,transform .1s}",
+      ".oaw3-go-circle:hover{filter:brightness(1.08)}",
+      ".oaw3-go-circle.is-stop{background:var(--surface-2);color:var(--ink);border:1px solid var(--line-strong,var(--line))}",
+      ".oaw3-box-bar .oaw3-opt-pop{top:auto !important;bottom:calc(100% + 10px) !important;right:0;left:auto}",
       ".oaw3-att-btn{border:1px solid var(--line);background:var(--surface-2);color:var(--muted);border-radius:8px;height:32px;padding:0 9px;font-size:12px;font-weight:600;cursor:pointer;flex:none}",
       ".oaw3-att-btn:hover{border-color:var(--accent);color:var(--ink)}",
       ".oaw3-att-bar{max-width:740px;margin:0 auto 6px;display:flex;gap:6px;flex-wrap:wrap}",
@@ -391,11 +498,7 @@
       "@media(max-width:1080px){.oaw3-root{grid-template-columns:minmax(0,1fr)}.oaw3-right{position:fixed;inset:0 0 0 auto;width:min(var(--oaw3-rw,460px),100vw);z-index:60;box-shadow:-16px 0 48px rgba(0,0,0,.55)}body.oaw3-dock-wide .oaw3-right{width:100vw !important;left:0 !important}}",
       "@media(max-width:640px){.oaw3-right{width:100vw;bottom:56px}.oaw3-flow{padding:16px 12px}.oaw3-ask{padding:8px 12px 66px}.oaw3-hide-mob{display:none}}",
       "@media(max-width:640px){.oaw3-bar{padding:0 10px;gap:6px}.oaw3-ws-tag{display:none}.oaw3-ws-title{font-size:14px;min-width:66px;overflow:visible;text-overflow:clip}.oaw3-bar .oaw3-btn{padding:5px 9px;font-size:11.5px;white-space:nowrap}.oaw3-bar .oaw3-ib{padding:0 7px;font-size:11.5px}.oaw3-signup-long{display:none}.oaw3-signup-short{display:inline}.oaw3-show-lbl{display:none}.oaw3-opt-pop{left:0;right:auto}}",
-      "@media(max-width:440px){.oaw3-bar{padding:0 8px;gap:4px}#oaw3ConnectBtn,.oaw3-bar [data-act='theme'],.oaw3-devdocs-link{display:none !important}.oaw3-ws-title{font-size:13px;min-width:52px}.oaw3-bar .oaw3-btn{padding:4px 8px;font-size:11px}.oaw3-bar .oaw3-ib{padding:0 6px;font-size:11px}}",
-      ".oaw3-box,.oaw3-gask-in,.oaw3-ans,.oaw3-agb,.oaw3-card{box-shadow:inset 0 1px 0 var(--glass-rim,transparent)}",
-      ".oaw3-gask-in,.oaw3-reopen{box-shadow:0 12px 32px rgba(0,0,0,.42),inset 0 1px 0 var(--glass-rim,transparent)}",
-      ".oaw3-root button:focus-visible,.oaw3-root a:focus-visible,.oaw3-root summary:focus-visible,.oaw3-root pre:focus-visible,.oaw3-root select:focus-visible,.oaw3-gdock button:focus-visible,.oaw3-gdock a:focus-visible,.oaw3-reopen:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
-      "@media(prefers-reduced-motion:reduce){.oaw3-stream-cur,.oaw3-hood-dot.live{animation:none !important}.oaw3-gdock,.oaw3-chip,.oaw3-starter-step,.oaw3-agb-tpl,.oaw3-agb-pill,.oaw3-resizer::after{transition:none !important}}"
+      "@media(max-width:440px){.oaw3-bar{padding:0 8px;gap:4px}#oaw3ConnectBtn,.oaw3-bar [data-act='theme'],.oaw3-devdocs-link{display:none !important}.oaw3-ws-title{font-size:13px;min-width:52px}.oaw3-bar .oaw3-btn{padding:4px 8px;font-size:11px}.oaw3-bar .oaw3-ib{padding:0 6px;font-size:11px}}"
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -463,11 +566,14 @@
     return prefixHtml + segments.map(function (seg) {
       if (seg.type === "code") {
         var langLower = String(seg.lang || "code").toLowerCase();
+        var isChartJson = /^(chart|vega|vegalite|vega-lite|plotly|echarts|chartjs)$/.test(langLower) ||
+          (langLower === "json" && /"(?:chart|chartType|datasets|xAxis|yAxis|series)"\s*:/.test(seg.val));
+        if (isChartJson) return "";
         var isRunnableLinux = /^(sh|bash|shell|zsh|ash|posix|console|terminal|linux|python|python3|py)$/.test(langLower);
         var runBtnHtml = isRunnableLinux
           ? '<button type="button" class="oaw3-code-cp oaw3-code-run" data-3runlinux="1" data-3lang="' + esc(langLower) + '">Run in awnix</button>'
           : "";
-        return '<pre tabindex="0" class="oaw3-code"><div class="oaw3-code-hd"><span>' + esc(seg.lang) + '</span><span class="oaw3-code-acts">' + runBtnHtml + '<button type="button" class="oaw3-code-cp" data-3copycode="1">Copy</button></span></div><code>' + esc(seg.val) + '</code></pre>';
+        return '<pre class="oaw3-code"><div class="oaw3-code-hd"><span>' + esc(seg.lang) + '</span><span class="oaw3-code-acts">' + runBtnHtml + '<button type="button" class="oaw3-code-cp" data-3copycode="1">Copy</button></span></div><code>' + esc(seg.val) + '</code></pre>';
       }
       var lines = seg.val.split("\n");
       var out = [];
@@ -486,7 +592,7 @@
       for (var i = 0; i < lines.length; i++) {
         var ln = lines[i].trim();
         if (!ln) { flushPara(); flushList(); continue; }
-        var hm = /^#{1,4}\s+(.+)$/.exec(ln);
+        var hm = /^(?:\d+[.)]\s+)?#{1,4}\s+(.+)$/.exec(ln);
         if (hm) {
           flushPara(); flushList();
           var hText = hm[1].replace(/^\*\*|\*\*$/g, "").replace(/[^\x20-\x7E\u00A0-\u024F\u2010-\u2027]/g, "").trim();
@@ -625,10 +731,8 @@
     rightOpen: (function () {
       try {
         if (deepLinkOsTier) return true;
-        var p = String((window.location && window.location.pathname) || "/");
-        var h = String((window.location && window.location.hash) || "");
         var qs = new URLSearchParams((window.location && window.location.search) || "");
-        if (/^\/(s|w|h|spaces?)\/[^/]+/i.test(p) || /[#&](p|space|ws)=/i.test(h) || qs.get("open_ws") === "1" || qs.get("ws") || qs.get("space")) {
+        if (qs.get("open_ws") === "1") {
           return true;
         }
         return localStorage.getItem("openaw.3pane_dock_pref") === "open";
@@ -748,12 +852,25 @@
     useMicrosec: "auto",
     useShadowbroker: "auto",
     optionsOpen: false,
+    addMenuOpen: false,
+    modeMenuOpen: false,
+    hostMenuOpen: false,
+    wsMenuOpen: false,
+    wsActMenuOpen: false,
+    wsFilterQ: "",
     liveTrace: null,
     liveTraceTimer: null,
     streamAbort: null,
     prevTabBeforeMsgr: "Workspace",
     suiteBarOpen: false,
-    activeSuiteSurface: ""
+    activeSuiteSurface: "",
+    serverQuotaRemaining: null,
+    serverQuotaLimit: GUEST_LIMIT,
+    serverQuotaLoaded: false,
+    serverQuotaLoading: false,
+    serverQuotaResetsAt: "",
+    serverResearchRemaining: null,
+    serverQuotaAuthKey: ""
   };
 
   var CLIENT_PLACE_RE = /\b(cuba|havana|taiwan|ukraine|kyiv|russia|moscow|china|beijing|iran|tehran|israel|gaza|red sea|hormuz|yemen|venezuela|caracas|north korea|south korea|japan|india|pakistan|syria|lebanon|sudan|panama|nato|black sea|south china sea|persian gulf|caribbean|middle east)\b/i;
@@ -1034,25 +1151,35 @@
       return Array.isArray(arr) ? arr : [];
     } catch (_) { return []; }
   }
+  function resetConversationForWorkspaceSwitch(prevSlug, nextSlug) {
+    if (!prevSlug || !nextSlug || prevSlug === nextSlug) return;
+    state.activeThreadId = "";
+    state.chat = [];
+    state.threads = [];
+  }
   function writeGuestThreads(arr) {
     try { localStorage.setItem(GUEST_THREADS_KEY, JSON.stringify((arr || []).slice(0, 30))); } catch (_) {}
   }
 
-  function resetConversationForWorkspaceSwitch(prevSlug, nextSlug) {
-    if (!prevSlug || !nextSlug || prevSlug === nextSlug) return;
-    // Never carry an Ask thread or messages across workspaces (e.g. Private Home -> Work or openAW)
-    state.activeThreadId = "";
-    state.chat = [];
-    state.threads = [];
-    state.historyOpen = false;
-    state.activeWfpApp = null;
-    loadChatThreads().then(function () { if (state.container) draw(); });
+  var PINNED_THREADS_KEY = "openaw.chat.pinned.v1";
+  function readPinnedThreads() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(PINNED_THREADS_KEY) || "[]");
+      return Array.isArray(arr) ? arr.filter(Boolean) : [];
+    } catch (_) { return []; }
+  }
+  function writePinnedThreads(arr) {
+    try { localStorage.setItem(PINNED_THREADS_KEY, JSON.stringify((arr || []).slice(0, 60))); } catch (_) {}
+  }
+  function notifyThreadsChanged() {
+    try { window.dispatchEvent(new CustomEvent("openaw:threads-changed")); } catch (_) {}
   }
 
   async function loadChatThreads() {
     var ctx = state.ctx || {};
     if (!ctx.signedIn) {
       state.threads = readGuestThreads();
+      notifyThreadsChanged();
       return;
     }
     try {
@@ -1060,8 +1187,80 @@
       var r = await apiJson("/api/os/chat/threads?scope=" + encodeURIComponent(scope));
       if (r.ok && r.data && Array.isArray(r.data.threads)) {
         state.threads = r.data.threads;
+        notifyThreadsChanged();
       }
     } catch (_) {}
+  }
+
+  function sanitizeSourcesForStorage(list) {
+    if (!Array.isArray(list) || !list.length) return [];
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < list.length && out.length < 12; i++) {
+      var s = list[i];
+      if (typeof s === "string") s = { url: s };
+      if (!s || typeof s !== "object") continue;
+      var rawUrl = String(s.url || s.href || "").trim();
+      if (!/^https?:\/\//i.test(rawUrl)) continue;
+      var url = rawUrl.slice(0, 1000);
+      if (seen[url]) continue;
+      seen[url] = true;
+      var domain = String(s.domain || formatDomain(url) || "").trim().slice(0, 120);
+      var title = String(s.title || s.name || domain || url).trim().slice(0, 240);
+      var snippet = cleanSnippetTextUi(s.snippet || s.description || "").slice(0, 400);
+      out.push({ url: url, title: title, domain: domain, snippet: snippet });
+    }
+    return out;
+  }
+  function hydrateServerSources(m) {
+    if (!m || typeof m !== "object") return [];
+    var raw = Array.isArray(m.sources) && m.sources.length ? m.sources : (Array.isArray(m.citations) && m.citations.length ? m.citations : m.sources);
+    if (!Array.isArray(raw) && typeof m.sources_json === "string" && m.sources_json.trim()) {
+      try { raw = JSON.parse(m.sources_json); } catch (_) { raw = []; }
+    }
+    return sanitizeSourcesForStorage(raw);
+  }
+  function readSavedThreadSources(tid) {
+    if (!tid) return {};
+    try {
+      var all = JSON.parse(localStorage.getItem("openaw.thread_sources_v1") || "{}") || {};
+      return (all && typeof all[tid] === "object" && all[tid]) ? all[tid] : {};
+    } catch (_) { return {}; }
+  }
+  function writeSavedThreadSources(tid, textKey, srcs) {
+    var clean = sanitizeSourcesForStorage(srcs);
+    if (!tid || !clean.length) return;
+    try {
+      var all = JSON.parse(localStorage.getItem("openaw.thread_sources_v1") || "{}") || {};
+      if (!all[tid] || typeof all[tid] !== "object") all[tid] = {};
+      all[tid][String(textKey || "").slice(0, 80)] = clean.slice(0, 8);
+      var keys = Object.keys(all);
+      if (keys.length > 40) delete all[keys[0]];
+      localStorage.setItem("openaw.thread_sources_v1", JSON.stringify(all));
+    } catch (_) {}
+  }
+  function filterClientSources(list, qStr) {
+    if (!Array.isArray(list)) return [];
+    var aboutUs = /\b(aitherium|openaw|homeos|home\s+os|aitheros|awnix|awdk|awsh|a30|uprize|fairies|demiurge|occupysaas)\b/i.test(String(qStr || ""));
+    return list.filter(function (s) {
+      if (!s || typeof s !== "object") return false;
+      var u = String(s.url || s.href || "");
+      var t = String(s.title || "");
+      if (/a30\.sh\/health|\/healthz?|\/metrics|localhost|127\.0\.0\.1/i.test(u)) return false;
+      if (/aitherworldmodel|surprise\s+assessment|internal\s+health/i.test(t)) return false;
+      if (!aboutUs && /^https?:\/\/(?:[\w-]+\.)?(?:aitherium\.com|openaw\.org|a30\.sh|a30\.run|a30\.report)\b/i.test(u)) return false;
+      return true;
+    });
+  }
+  function buildRecentSearchHistory(curQ) {
+    var turns = [];
+    for (var i = 0; i < state.chat.length; i++) {
+      var cm = state.chat[i];
+      if (!cm) continue;
+      if (cm.me && cm.me !== curQ) turns.push({ role: "user", content: String(cm.me).slice(0, 220) });
+      else if (cm.text && !cm.sign && !cm.pairPc) turns.push({ role: "assistant", content: String(cm.text).slice(0, 260) });
+    }
+    return turns.slice(-6);
   }
 
   async function openChatThread(tid) {
@@ -1069,24 +1268,39 @@
     var ctx = state.ctx || {};
     state.activeThreadId = tid;
     state.historyOpen = false;
+    state.attachments = [];
     if (!ctx.signedIn) {
       var gt = readGuestThreads().find(function (t) { return t.id === tid; });
       if (gt && Array.isArray(gt.messages)) {
         state.chat = gt.messages.slice();
+        if (gt.workspace) {
+          state.wsScoped = true;
+          state.slug = gt.workspace;
+          state.wsName = gt.workspace_name || gt.workspace;
+          state.wsTag = gt.workspace_tag || ("w/" + gt.workspace);
+        } else if (gt.workspace === "") {
+          state.wsScoped = false;
+        }
       }
       draw();
+      notifyThreadsChanged();
       return;
     }
     try {
       var r = await apiJson("/api/os/chat/threads/" + encodeURIComponent(tid));
+      var savedSrcMap = readSavedThreadSources(tid);
       if (r.ok && r.data && Array.isArray(r.data.messages)) {
         state.chat = r.data.messages.map(function (m) {
           if (m.role === "user") return { me: m.content };
-          return { text: m.content, meta: m.model || "" };
+          var key = String(m.content || "").trim().slice(0, 80);
+          var serverSrcs = hydrateServerSources(m);
+          var srcs = serverSrcs.length ? serverSrcs : sanitizeSourcesForStorage(savedSrcMap[key] || []);
+          return { text: m.content, meta: m.model || "", sources: srcs };
         });
       }
     } catch (_) {}
     draw();
+    notifyThreadsChanged();
   }
 
   async function persistTurnToThread(userText, asstObj) {
@@ -1094,24 +1308,41 @@
     var asstText = String((asstObj && asstObj.text) || "").trim();
     var asstModel = String((asstObj && asstObj.meta) || "").trim();
     if (!userText) return;
+    var curWsSlug = state.wsScoped === false ? "" : (state.slug || "openaw");
+    var curWsName = state.wsScoped === false ? "" : (state.wsName || curWsSlug);
+    var curWsTag = state.wsScoped === false ? "" : (state.wsTag || ("w/" + curWsSlug));
     if (!ctx.signedIn) {
       var list = readGuestThreads();
       var tid = state.activeThreadId || ("g_" + Date.now().toString(36));
       state.activeThreadId = tid;
       var existing = list.find(function (t) { return t.id === tid; });
       if (!existing) {
-        existing = { id: tid, title: userText.slice(0, 60), updated_at: new Date().toISOString(), messages: [] };
+        existing = {
+          id: tid,
+          title: userText.slice(0, 60),
+          workspace: curWsSlug,
+          workspace_name: curWsName,
+          workspace_tag: curWsTag,
+          updated_at: new Date().toISOString(),
+          messages: []
+        };
         list.unshift(existing);
       } else {
         existing.updated_at = new Date().toISOString();
+        if (curWsSlug) {
+          existing.workspace = curWsSlug;
+          existing.workspace_name = curWsName;
+          existing.workspace_tag = curWsTag;
+        }
       }
       existing.messages = state.chat.slice(-40);
       writeGuestThreads(list);
       state.threads = list;
+      notifyThreadsChanged();
       return;
     }
     try {
-      var scope = "space:" + (state.slug || "openaw");
+      var scope = "space:" + (curWsSlug || "openaw");
       if (!state.activeThreadId) {
         var cr = await apiJson("/api/os/chat/threads", {
           method: "POST",
@@ -1119,26 +1350,37 @@
         });
         if (cr.ok && cr.data && cr.data.thread && cr.data.thread.id) {
           state.activeThreadId = cr.data.thread.id;
+          cr.data.thread.workspace = curWsSlug;
+          cr.data.thread.workspace_name = curWsName;
+          cr.data.thread.workspace_tag = curWsTag;
           state.threads.unshift(cr.data.thread);
         }
       }
       if (state.activeThreadId) {
+        var cleanSources = sanitizeSourcesForStorage(asstObj && asstObj.sources);
+        if (cleanSources.length) {
+          writeSavedThreadSources(state.activeThreadId, asstText, cleanSources);
+        }
         await apiJson("/api/os/chat/threads/" + encodeURIComponent(state.activeThreadId) + "/messages", {
           method: "POST",
           body: JSON.stringify({
-            scope: scope,
             content: userText,
             store_only: true,
             assistant_content: asstText,
-            model: asstModel
+            model: asstModel,
+            sources: cleanSources
           })
         });
       }
+      notifyThreadsChanged();
     } catch (_) {}
   }
 
   async function deleteChatThread(tid) {
     if (!tid) return;
+    if (typeof window !== "undefined" && typeof window.confirm === "function") {
+      if (!window.confirm("Delete this conversation? This also removes its assistant history and cannot be undone.")) return;
+    }
     var ctx = state.ctx || {};
     if (!ctx.signedIn) {
       var next = readGuestThreads().filter(function (t) { return t.id !== tid; });
@@ -1148,11 +1390,13 @@
       await apiJson("/api/os/chat/threads/" + encodeURIComponent(tid), { method: "DELETE" });
       state.threads = state.threads.filter(function (t) { return t.id !== tid; });
     }
+    writePinnedThreads(readPinnedThreads().filter(function (p) { return p !== tid; }));
     if (state.activeThreadId === tid) {
       state.activeThreadId = "";
       state.chat = [];
     }
     draw();
+    notifyThreadsChanged();
   }
 
   async function renameChatThread(tid) {
@@ -1834,14 +2078,92 @@
     try { localStorage.setItem(GUEST_KEY, String(guestUsed() + 1)); } catch (_) {}
   }
 
+  function extractServerRemaining(obj) {
+    if (!obj || typeof obj !== "object") return null;
+    if (obj.ask && typeof obj.ask === "object" && typeof obj.ask.remaining === "number" && isFinite(obj.ask.remaining)) {
+      return Math.max(0, Math.floor(obj.ask.remaining));
+    }
+    if (typeof obj.remaining === "number" && isFinite(obj.remaining)) {
+      return Math.max(0, Math.floor(obj.remaining));
+    }
+    if (typeof obj.limit === "number" && typeof obj.used === "number" && isFinite(obj.limit) && isFinite(obj.used)) {
+      return Math.max(0, Math.floor(obj.limit - obj.used));
+    }
+    return null;
+  }
+
+  function applyServerQuota(qObj, opts) {
+    var o = opts || {};
+    var target = (qObj && qObj.quota && typeof qObj.quota === "object") ? qObj.quota : qObj;
+    var nextRem = extractServerRemaining(target);
+    if (nextRem === null && o.exhausted) nextRem = 0;
+    if (nextRem === null) return false;
+    state.serverQuotaRemaining = nextRem;
+    state.serverQuotaLoaded = true;
+    var nextLimit = (target && target.ask && typeof target.ask.limit === "number" && isFinite(target.ask.limit))
+      ? Math.max(1, Math.floor(target.ask.limit))
+      : (target && typeof target.limit === "number" && isFinite(target.limit) ? Math.max(1, Math.floor(target.limit)) : state.serverQuotaLimit);
+    if (nextLimit) state.serverQuotaLimit = nextLimit;
+    if (target && target.research && typeof target.research.remaining === "number" && isFinite(target.research.remaining)) {
+      state.serverResearchRemaining = Math.max(0, Math.floor(target.research.remaining));
+    }
+    if (qObj && typeof qObj.resets_at === "string") state.serverQuotaResetsAt = qObj.resets_at;
+    else if (target && typeof target.resets_at === "string") state.serverQuotaResetsAt = target.resets_at;
+    var ctx = state.ctx || {};
+    if (!ctx.signedIn) {
+      var impliedUsed = Math.max(0, (state.serverQuotaLimit || GUEST_LIMIT) - nextRem);
+      try { localStorage.setItem(GUEST_KEY, String(impliedUsed)); } catch (_) {}
+    }
+    if (o.redraw !== false) draw();
+    return true;
+  }
+
+  async function fetchServerQuota(force) {
+    var ctx = state.ctx || {};
+    if (ctx.signedIn) {
+      state.serverQuotaAuthKey = "in";
+      return null;
+    }
+    if (!force && state.serverQuotaLoading) return null;
+    if (!force && state.serverQuotaLoaded && state.serverQuotaAuthKey === "out") return null;
+    state.serverQuotaLoading = true;
+    state.serverQuotaAuthKey = "out";
+    try {
+      var r = await apiJson("/api/search/quota");
+      state.serverQuotaLoading = false;
+      if (r.ok && r.data) {
+        applyServerQuota(r.data, { redraw: true });
+        return r.data;
+      }
+    } catch (_) {
+      state.serverQuotaLoading = false;
+    }
+    return null;
+  }
+
+  function syncQuotaFromHeaders(headers, opts) {
+    if (!headers || typeof headers.get !== "function") return false;
+    var remRaw = headers.get("x-openaw-quota-remaining");
+    if (remRaw === null || remRaw === undefined || remRaw === "") return false;
+    var remNum = Number(remRaw);
+    if (!isFinite(remNum)) return false;
+    var limNum = Number(headers.get("x-openaw-quota-limit"));
+    var usedNum = Number(headers.get("x-openaw-quota-used"));
+    var qObj = { remaining: Math.max(0, Math.floor(remNum)) };
+    if (isFinite(limNum) && limNum > 0) qObj.limit = Math.floor(limNum);
+    if (isFinite(usedNum) && usedNum >= 0) qObj.used = Math.floor(usedNum);
+    return applyServerQuota(qObj, opts || { redraw: false });
+  }
+
   async function apiJson(path, opts) {
     var o = opts || {};
     var hdrs = Object.assign({ "Accept": "application/json", "X-OpenAW-CSRF": "1" }, o.headers || {});
     if (o.body && !hdrs["Content-Type"]) hdrs["Content-Type"] = "application/json";
     var r = await fetch(path, Object.assign({ credentials: "same-origin" }, o, { headers: hdrs }));
+    if (r && r.headers) syncQuotaFromHeaders(r.headers, { redraw: false });
     var data = null;
     try { data = await r.json(); } catch (_) {}
-    return { ok: r.ok, status: r.status, data: data };
+    return { ok: r.ok, status: r.status, data: data, headers: r ? r.headers : null };
   }
 
   async function probeConnectedLocalNode() {
@@ -1915,10 +2237,12 @@
     loadChatThreads().then(function () { if (state.historyOpen) draw(); });
     // Signed-out visitors: NEVER hammer private endpoints (zero 401/404 request storm on home page)
     if (!ctx.signedIn) {
+      fetchServerQuota();
       state.installedSlugs = {};
       state.tasks = [];
       state.docs = [];
       state.wsFiles = [];
+      state.wsMembers = [];
       state.localNode = null;
       state.fleetNodes = [];
       state.wsDecisions = [];
@@ -1945,9 +2269,17 @@
       state.compute === "local" ? probeConnectedLocalNode() : Promise.resolve(null),
       apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/decisions"),
       apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/mail/overview?folder=approval"),
-      apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/files?limit=40")
+      (state.ctx && state.ctx.signedIn)
+        ? apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/files?limit=40")
+        : Promise.resolve({ ok: false, data: null }),
+      apiJson("/api/projects/" + encodeURIComponent(slug) + "/members")
     ];
     var res = await Promise.allSettled(reqs);
+    if (res[8] && res[8].status === "fulfilled" && res[8].value.ok && res[8].value.data) {
+      state.wsMembers = Array.isArray(res[8].value.data.members) ? res[8].value.data.members : [];
+    } else {
+      state.wsMembers = [];
+    }
     if (res[7] && res[7].status === "fulfilled" && res[7].value.ok && res[7].value.data) {
       state.wsFiles = Array.isArray(res[7].value.data.files) ? res[7].value.data.files : [];
     }
@@ -2037,6 +2369,7 @@
           var qEl = document.getElementById("oaw3Q");
           if (qEl) {
             qEl.value = String(o.prompt).slice(0, 2000);
+            syncComposerHeight(qEl);
             try { qEl.focus(); } catch (_) {}
           }
         }, 40);
@@ -2610,7 +2943,7 @@
       { id: "sophidora_wiki", label: "Sophidora Wiki", icon: "❖", module: "sophidora" },
       { id: "serenehr_people", label: "SereneHR People", icon: "👥", module: "serenehr" },
       { id: "web_research", label: "Web Research", icon: "⌕", module: "aither-search" },
-      { id: "daily_reminders", label: "Daily Reminders", icon: "⏰", module: "workloads" }
+      { id: "daily_reminders", label: "Daily Reminders (Coming soon)", icon: "⏰", module: "workloads" }
     ],
     templates: [
       {
@@ -2619,7 +2952,7 @@
         default_agent_name: "Sunny Ops",
         default_goal: "Summarize my overnight updates, flag anything urgent, and draft quick replies for my 60-second morning review.",
         default_tier: "t1_morning_brief",
-        default_superpowers: ["morning_brief", "servidora_helpdesk", "whisperwell_chat", "daily_reminders"]
+        default_superpowers: ["morning_brief", "servidora_helpdesk", "whisperwell_chat"]
       },
       {
         id: "personal-research", icon: "⌕", name: "Personal Research & Writer",
@@ -2638,12 +2971,12 @@
         default_superpowers: ["morning_brief", "servidora_helpdesk", "sophidora_wiki", "serenehr_people"]
       },
       {
-        id: "life-schedule", icon: "🌿", name: "Life & Schedule Companion",
-        tagline: "Household tasks, appointments & gentle nudges.",
+        id: "life-schedule", icon: "🌿", name: "Life & Schedule Companion (Reminders coming soon)",
+        tagline: "Organize household tasks, notes & family planning (automated reminders coming soon).",
         default_agent_name: "Clover Guide",
-        default_goal: "Keep track of my weekly reminders, travel details, and to-dos in one calm daily check-in.",
+        default_goal: "Help organize household tasks, travel notes, and research in one calm workspace.",
         default_tier: "t2_ask_first",
-        default_superpowers: ["morning_brief", "daily_reminders", "web_research"]
+        default_superpowers: ["web_research"]
       },
       {
         id: "community-space", icon: "✦", name: "Community & Space Helper",
@@ -2659,7 +2992,7 @@
         default_agent_name: "Forge Buddy",
         default_goal: "Capture product ideas, organize launch checklists, research competitors, and keep weekly milestones moving.",
         default_tier: "t1_morning_brief",
-        default_superpowers: ["web_research", "sophidora_wiki", "daily_reminders", "morning_brief"]
+        default_superpowers: ["web_research", "sophidora_wiki", "morning_brief"]
       }
     ]
   };
@@ -2742,7 +3075,7 @@
         openaw_origin: window.location.origin,
         import_commands: {
           awdk_cli: "pip install awdk && adk agent import " + slug + ".aither-agent.json",
-          android_release: "https://github.com/Aitherium/awdk/releases/tag/aither-android-v1.9.44",
+          android_release: "https://github.com/Aitherium/awdk/releases/tag/aither-android-v1.9.50",
           desktop_release: "https://github.com/Aitherium/awdesk/releases"
         }
       }
@@ -2863,7 +3196,7 @@
       { id: "servidora_helpdesk", label: "Servidora Help Desk", re: /\b(servidora|help\s*desk|support|tickets?)\b/i },
       { id: "sophidora_wiki", label: "Sophidora Wiki", re: /\b(sophidora|wiki|handbook|knowledge\s*base|\bkb\b)\b/i },
       { id: "serenehr_people", label: "SereneHR People", re: /\b(serenehr|\bhr\b|people|onboard)\b/i },
-      { id: "daily_reminders", label: "Daily Reminders", re: /\b(reminders?|schedule|nudges?)\b/i }
+      { id: "daily_reminders", label: "Daily Reminders (Coming soon)", re: /\b(reminders?|schedule|nudges?)\b/i }
     ];
     if (!isFirstGoal && /\b(remove|disable|turn\s+off|drop|without)\b/i.test(low)) {
       powerPatterns.forEach(function (pp) {
@@ -3319,7 +3652,7 @@
       return;
     }
 
-    if (!ctx.signedIn && state.compute !== "local" && !isBrowserLinuxRoute && guestUsed() >= GUEST_LIMIT) {
+    if (!ctx.signedIn && state.compute !== "local" && !isBrowserLinuxRoute && state.serverQuotaLoaded && typeof state.serverQuotaRemaining === "number" && state.serverQuotaRemaining <= 0) {
       try { sessionStorage.setItem("openaw.saved_q", q); } catch (_) {}
       state.chat.push({ me: q });
       state.chat.push({ sign: true, savedQ: q });
@@ -3623,12 +3956,46 @@
         var isCodeTask = /\b(write|build|code|script|scraper|api|fix|debug|refactor|function|python|js|typescript|rust|sql|html|css|app)\b/i.test(q);
         var isResearchTask = /\b(research|compare|analyze|audit|benchmark|report|market|competitor)\b/i.test(q);
         var targetAgent = isCodeTask ? "demiurge" : isResearchTask ? "lyra" : "aither";
-        var fromHandle = ((ctx.user && ctx.user.login) ? ctx.user.login : "david") + "-twin";
+        var realLogin = (ctx.me && ctx.me.login) || (ctx.user && ctx.user.login) || "member";
+        var fromHandle = realLogin + "-twin";
+        // Ensure a server thread exists before dispatching so deleting the chat cascade-deletes its A2A tasks
+        if (!state.activeThreadId) {
+          try {
+            var preScope = "space:" + (state.wsScoped === false ? "openaw" : agentSlug);
+            var preThr = await apiJson("/api/os/chat/threads", {
+              method: "POST",
+              body: JSON.stringify({ scope: preScope, title: q.slice(0, 60) })
+            });
+            if (preThr.ok && preThr.data && preThr.data.thread && preThr.data.thread.id) {
+              state.activeThreadId = preThr.data.thread.id;
+              state.threads.unshift(preThr.data.thread);
+            }
+          } catch (_) {}
+        }
+        // Carry recent conversation turns so Assistant remembers earlier messages in the same chat
+        var agentHistory = [];
+        for (var ahi = Math.max(0, state.chat.length - 10); ahi < state.chat.length - 1; ahi++) {
+          var acm = state.chat[ahi];
+          if (!acm) continue;
+          if (acm.me) agentHistory.push({ role: "user", content: String(acm.me).slice(0, 400) });
+          else if (acm.text && !acm.sign && !acm.pairPc) agentHistory.push({ role: "assistant", content: String(acm.text).slice(0, 400) });
+        }
+        var agentAttNote = "";
+        if (state.attachments && state.attachments.length) {
+          var aStaged = state.attachments.slice();
+          state.attachments = [];
+          agentAttNote = "\n\nAttached files:\n" + aStaged.map(function (a) {
+            return "- " + String((a && a.name) || "file") + (a && a.content ? (":\n" + String(a.content).slice(0, 1200)) : "");
+          }).join("\n");
+        }
         var aRes = await apiJson("/api/workspaces/" + encodeURIComponent(agentSlug) + "/a2a/tasks", {
           method: "POST",
           body: JSON.stringify({
             title: q.slice(0, 150),
-            input_text: "Execute this task end-to-end with concrete, runnable output (include complete code blocks if writing code, and hand off to a peer workspace twin for verification/review when valuable):\n\n" + q,
+            input_text: q + agentAttNote,
+            history: agentHistory.slice(-8),
+            thread_id: state.activeThreadId || "",
+            private: true,
             from_agent: fromHandle,
             to_agent: targetAgent,
             auto_run: true,
@@ -3660,23 +4027,44 @@
               status: item.status || "completed",
               runtime: String(item.evidence || "").replace(/^a2a_live:/, "").replace(/:a2a_[a-z0-9_]+$/i, ""),
               title: item.title || q.slice(0, 80),
-              output: outTxt || "Completed step."
+              output: outTxt || ""
             });
             if (ci === 0 && outTxt) bestBody = outTxt;
           }
-          var agentAnsObj = {
-            agentSteps: steps,
-            text: bestBody || (steps[0] && steps[0].output) || ("Autonomous agent task completed in w/" + agentSlug + "."),
-            meta: "Agent Mode · w/" + agentSlug + " (" + hops.join(" → ") + " · " + steps.length + " A2A " + (steps.length === 1 ? "step" : "steps") + ")"
+          var actExec = Array.isArray(aRes.data.actions_executed) ? aRes.data.actions_executed : [];
+          var actSummary = actExec.length
+            ? ("\n\n**Updated in Home:** " + actExec.map(function (a) { return String((a && (a.summary || a.title || a.kind)) || "updated"); }).join(" · "))
+            : "";
+          var isEmptyBoilerplate = function (t) {
+            var clean = String(t || "").trim();
+            return !clean || /^completed step\.?$/i.test(clean);
           };
+          var realBody = (!isEmptyBoilerplate(bestBody) ? bestBody : "") ||
+            ((steps.find(function (s) { return !isEmptyBoilerplate(s.output); }) || {}).output || "");
+          var hasRealReply = Boolean(realBody || actExec.length);
+          var agentAnsObj = hasRealReply
+            ? {
+                agentSteps: steps,
+                text: (realBody || "Updated your Home.") + actSummary,
+                meta: "Assistant Preview · w/" + agentSlug + " (" + hops.join(" → ") + " · " + steps.length + " A2A " + (steps.length === 1 ? "step" : "steps") + ")"
+              }
+            : {
+                text: "The assistant timed out before returning a reply. Click Regenerate or try sending your request again.",
+                meta: "Assistant Preview · retry needed"
+              };
           maybeAutoRevealArtifactFromMsg(agentAnsObj, q);
           state.chat.push(agentAnsObj);
           persistTurnToThread(q, agentAnsObj);
           draw();
           return;
         }
+        var errCode = (aRes.data && aRes.data.error && aRes.data.error.code) || "";
+        var errMsg = (aRes.data && aRes.data.error && aRes.data.error.message) || "";
         state.chat.push({
-          text: "Agent Mode could not dispatch in w/" + agentSlug + " (HTTP " + aRes.status + ": " + ((aRes.data && aRes.data.error && aRes.data.error.message) || "check workspace twins") + "). Open Workspace → Swarms & Compute to verify active twins."
+          text: (aRes.status === 503 || errCode === "assistant_temporarily_unavailable")
+            ? (errMsg || "Assistant is temporarily busy and could not finish this request. Click Regenerate to try again.")
+            : ("Assistant Preview could not run in w/" + agentSlug + " (HTTP " + aRes.status + ": " + (errMsg || "check workspace twins") + ")."),
+          meta: "Assistant Preview · " + (aRes.status === 503 ? "temporary error (retryable)" : ("HTTP " + aRes.status))
         });
         draw();
         return;
@@ -3801,7 +4189,7 @@
                   var bodySw = flSw && flSw.querySelector(".oaw3-streaming-body");
                   if (bodySw) {
                     bodySw.innerHTML = formatAnswerHtml(liveSwMsg.text) + '<span class="oaw3-stream-cur"></span>';
-                    flSw.scrollTop = flSw.scrollHeight;
+                    followStreamingAnswer(flSw);
                   } else {
                     draw();
                   }
@@ -3889,6 +4277,7 @@
       var webContextBlock = "";
       var hasAttNow = Boolean(state.attachments && state.attachments.length);
       var askT0 = Date.now();
+      var searchQuotaNotice = "";
       if (state.useWeb && !hasAttNow) {
         startLiveTrace(
           "AitherSearch + Streaming Synthesis",
@@ -3901,14 +4290,22 @@
         );
         draw();
         try {
+          var recentHist = buildRecentSearchHistory(q);
           var wantCustomStream = (state.chatPersona && state.chatPersona !== "aither") || (state.chatModel && state.chatModel !== "aither-auto");
           if (!wantCustomStream) {
             var sRes = await fetch("/api/search", {
               method: "POST",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json", "Accept": "text/event-stream, application/json", "X-OpenAW-CSRF": "1" },
-              body: JSON.stringify({ query: q, max_results: 6, synthesize: true, stream: true })
+              body: JSON.stringify({ query: q, history: recentHist, max_results: 6, synthesize: true, stream: true })
             });
+            if (sRes && sRes.headers) syncQuotaFromHeaders(sRes.headers, { redraw: false });
+            if (sRes && (sRes.status === 402 || sRes.status === 429)) {
+              var qErr = await sRes.json().catch(function () { return null; });
+              applyServerQuota(qErr, { exhausted: true, redraw: false });
+              searchQuotaNotice = (qErr && qErr.error && qErr.error.message) || "You've reached today's free limit (5 web searches and 1 Deep Research per day; resets at midnight UTC).";
+              stopLiveTrace();
+            }
             var sCt = String((sRes && sRes.headers && sRes.headers.get("content-type")) || "").toLowerCase();
             if (sRes && sRes.ok && sRes.body && sCt.indexOf("text/event-stream") !== -1) {
               stopLiveTrace();
@@ -3940,7 +4337,7 @@
                   try {
                     var sEv = JSON.parse(sPayload);
                     if (sEv.type === "sources" && Array.isArray(sEv.sources)) {
-                      streamObj.sources = sEv.sources.slice(0, 6);
+                      streamObj.sources = filterClientSources(sEv.sources, q).slice(0, 6);
                       draw();
                     } else if (sEv.type === "delta" && sEv.text) {
                       streamObj.text += sEv.text;
@@ -3951,13 +4348,14 @@
                         var srBot = srFlow && srFlow.querySelector(".oaw3-streaming-body");
                         if (srBot) {
                           srBot.innerHTML = formatAnswerHtml(streamObj.text) + '<span class="oaw3-stream-cur"></span>';
-                          srFlow.scrollTop = srFlow.scrollHeight;
+                          followStreamingAnswer(srFlow);
                         } else {
                           draw();
                         }
                       }
                     } else if (sEv.type === "done") {
                       srDoneMeta = sEv;
+                      if (sEv.quota) applyServerQuota(sEv.quota, { redraw: false });
                     }
                   } catch (_) {}
                 }
@@ -3975,16 +4373,21 @@
               state.chat.pop();
             }
           }
+          if (!searchQuotaNotice) {
           var sr = await apiJson("/api/search", {
             method: "POST",
-            body: JSON.stringify({ query: q, max_results: 6, synthesize: true })
+            body: JSON.stringify({ query: q, history: recentHist, max_results: 6, synthesize: true })
           });
           stopLiveTrace();
-          if (sr.ok && sr.data) {
+          if (sr.status === 402 || sr.status === 429) {
+            applyServerQuota(sr.data, { exhausted: true, redraw: false });
+            searchQuotaNotice = (sr.data && sr.data.error && sr.data.error.message) || "You've reached today's free limit (5 web searches and 1 Deep Research per day; resets at midnight UTC).";
+          } else if (sr.ok && sr.data) {
             var sd = sr.data;
+            if (sd.quota) applyServerQuota(sd.quota, { redraw: false });
             var askElapsed = Date.now() - askT0;
             var sItems = sd.results || sd.web || sd.sources || sd.citations || [];
-            webSources = Array.isArray(sItems) ? sItems.slice(0, 5) : [];
+            webSources = filterClientSources(Array.isArray(sItems) ? sItems : [], q).slice(0, 5);
             var sAns = cleanDisplayText(sd.answer || sd.synthesis || sd.summary || "");
             if (sAns && (!wantCustomStream || sd.cache_hit)) {
               state.loading = false;
@@ -4022,7 +4425,20 @@
                 }).join("\n\n");
             }
           }
+          }
         } catch (_) { stopLiveTrace(); }
+      }
+      if (searchQuotaNotice && !hasAttNow) {
+        state.loading = false;
+        var qMsg = {
+          text: searchQuotaNotice + "\n\nFree beta accounts include 5 web searches and 1 Deep Research per day (resets at midnight UTC). You can still chat without web sources or connect a local model for unlimited local search.",
+          sources: [],
+          meta: "Daily free search limit reached (5 searches & 1 Deep Research/day)"
+        };
+        state.chat.push(qMsg);
+        persistTurnToThread(q, qMsg);
+        draw();
+        return;
       }
       try {
         var ac = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -4037,10 +4453,48 @@
         }
         var attContext = "";
         if (state.attachments && state.attachments.length) {
-          attContext = "\n\nAttached workspace files:\n" + state.attachments.map(function (a) {
-            return "--- " + a.name + " ---\n" + a.content.slice(0, 12000);
-          }).join("\n\n");
+          var stagedAtts = state.attachments.slice();
           state.attachments = [];
+          draw();
+          var resolvedAtts = await Promise.all(stagedAtts.map(async function (a) {
+            if (!a || !a.pendingFile) return a;
+            var file = a.pendingFile;
+            if (state.ctx && state.ctx.signedIn) {
+              try {
+                var fd = new FormData();
+                fd.append("file", file, file.name || "file");
+                fd.append("scope", "private");
+                if (state.activeThreadId) fd.append("thread_id", String(state.activeThreadId));
+                var upRes = await fetch("/api/me/files", {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: { "X-OpenAW-CSRF": "1", Accept: "application/json" },
+                  body: fd
+                });
+                var upJson = await upRes.json().catch(function () { return null; });
+                if (upRes.ok && upJson && upJson.file) {
+                  var f = upJson.file;
+                  return {
+                    name: f.filename || file.name,
+                    file_id: f.id,
+                    url: f.url || f.download_url,
+                    scope: "private",
+                    byte_size: f.byte_size || file.size,
+                    content: "[Private chat attachment (owner-only): " + (f.filename || file.name) + " (" + (f.content_type || file.type || "file") + ", " + (f.byte_size || file.size) + " bytes) at " + (f.url || "") + "]"
+                  };
+                }
+              } catch (_) {}
+            }
+            return {
+              name: a.name || file.name,
+              byte_size: a.byte_size || file.size,
+              scope: "private",
+              content: "[Attached file (local only — not uploaded): " + (a.name || file.name) + " (" + (file.type || "binary") + ", " + (a.byte_size || file.size) + " bytes)]"
+            };
+          }));
+          attContext = "\n\nAttached files (private to your account):\n" + resolvedAtts.map(function (a) {
+            return "--- " + a.name + " ---\n" + String(a.content || "").slice(0, 12000);
+          }).join("\n\n");
         }
         var extraCtx = attContext + webContextBlock;
         if (!historyMsgs.length || historyMsgs[historyMsgs.length - 1].role !== "user") {
@@ -4112,7 +4566,7 @@
                       var activeBot = flLive && flLive.querySelector(".oaw3-streaming-body");
                       if (activeBot) {
                         activeBot.innerHTML = formatAnswerHtml(liveMsg.text) + '<span class="oaw3-stream-cur"></span>';
-                        flLive.scrollTop = flLive.scrollHeight;
+                        followStreamingAnswer(flLive);
                       } else {
                         draw();
                       }
@@ -4159,6 +4613,7 @@
     }
 
     try {
+      var gRecentHist = buildRecentSearchHistory(q);
       var endpoint = (state.mode === "research" || state.mode === "agent") ? "/api/research" : "/api/search";
       if (endpoint === "/api/search") {
         var gStreamT0 = Date.now();
@@ -4166,11 +4621,27 @@
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json", "Accept": "text/event-stream, application/json", "X-OpenAW-CSRF": "1" },
-          body: JSON.stringify({ query: q, max_results: 6, synthesize: true, stream: true })
+          body: JSON.stringify({ query: q, history: gRecentHist, max_results: 6, synthesize: true, stream: true })
         });
+        if (gsRes && gsRes.headers) syncQuotaFromHeaders(gsRes.headers, { redraw: false });
         if (gsRes.status === 401) {
+          var gq401 = await gsRes.json().catch(function () { return null; });
+          if ((gq401 && gq401.quota) || (gq401 && gq401.error && gq401.error.code === "guest_trial_exhausted")) {
+            applyServerQuota(gq401, { exhausted: true, redraw: false });
+          }
           state.loading = false;
           state.chat.push({ sign: true, savedQ: q });
+          draw();
+          return;
+        }
+        if (gsRes.status === 402 || gsRes.status === 429) {
+          var gqErr = await gsRes.json().catch(function () { return null; });
+          applyServerQuota(gqErr, { exhausted: true, redraw: false });
+          state.loading = false;
+          state.chat.push({
+            text: ((gqErr && gqErr.error && gqErr.error.message) || "You've reached today's free limit (5 web searches and 1 Deep Research per day; resets at midnight UTC)."),
+            meta: "Daily free search limit reached (5 searches & 1 Deep Research/day)"
+          });
           draw();
           return;
         }
@@ -4199,7 +4670,7 @@
               try {
                 var gEv = JSON.parse(gPay);
                 if (gEv.type === "sources" && Array.isArray(gEv.sources)) {
-                  gMsg.sources = gEv.sources.slice(0, 5);
+                  gMsg.sources = filterClientSources(gEv.sources, q).slice(0, 5);
                   draw();
                 } else if (gEv.type === "delta" && gEv.text) {
                   gMsg.text += gEv.text;
@@ -4210,16 +4681,20 @@
                     var gBot = gFlow && gFlow.querySelector(".oaw3-streaming-body");
                     if (gBot) {
                       gBot.innerHTML = formatAnswerHtml(gMsg.text) + '<span class="oaw3-stream-cur"></span>';
-                      gFlow.scrollTop = gFlow.scrollHeight;
+                      followStreamingAnswer(gFlow);
                     } else {
                       draw();
                     }
                   }
                 } else if (gEv.type === "done") {
                   gMeta = gEv;
+                  if (gEv.quota) applyServerQuota(gEv.quota, { redraw: false });
                 }
               } catch (_) {}
             }
+          }
+          if (!ctx.signedIn && !(gMeta && gMeta.quota) && state.serverQuotaLoaded && typeof state.serverQuotaRemaining === "number") {
+            state.serverQuotaRemaining = Math.max(0, state.serverQuotaRemaining - 1);
           }
           gMsg.streaming = false;
           gMsg.text = cleanDisplayText(gMsg.text || "");
@@ -4236,18 +4711,36 @@
         }
       }
       var payload = (state.mode === "research" || state.mode === "agent")
-        ? { query: q, depth: state.depth === "standard" ? "standard" : "quick" }
-        : { query: q, max_results: 6, synthesize: true };
+        ? { query: q, history: gRecentHist, depth: state.depth === "standard" ? "standard" : "quick" }
+        : { query: q, history: gRecentHist, max_results: 6, synthesize: true };
       var res = await apiJson(endpoint, { method: "POST", body: JSON.stringify(payload) });
       state.loading = false;
       if (res.status === 401) {
+        if (endpoint === "/api/search" && ((res.data && res.data.quota) || (res.data && res.data.error && res.data.error.code === "guest_trial_exhausted"))) {
+          applyServerQuota(res.data, { exhausted: true, redraw: false });
+        }
         state.chat.push({ sign: true, savedQ: q });
+      } else if (res.status === 402 || res.status === 429) {
+        if (endpoint === "/api/search") {
+          applyServerQuota(res.data, { exhausted: true, redraw: false });
+        } else if (res.data && res.data.quota) {
+          applyServerQuota(res.data.quota, { redraw: false });
+        }
+        state.chat.push({
+          text: (res.data && res.data.error && res.data.error.message) || "You've reached today's free limit (5 web searches and 1 Deep Research per day; resets at midnight UTC).",
+          meta: "Daily free limit reached (5 searches & 1 Deep Research/day)"
+        });
       } else if (!res.ok || !res.data) {
         state.chat.push({ text: (res.data && res.data.error && res.data.error.message) || ("Search returned HTTP " + res.status + ".") });
       } else {
         var d = res.data;
+        if (d.quota) {
+          applyServerQuota(d.quota, { redraw: false });
+        } else if (endpoint === "/api/search" && !ctx.signedIn && state.serverQuotaLoaded && typeof state.serverQuotaRemaining === "number") {
+          state.serverQuotaRemaining = Math.max(0, state.serverQuotaRemaining - 1);
+        }
         var ans = cleanDisplayText(d.answer || d.synthesis || d.summary || d.report || "");
-        var items = d.results || d.web || d.sources || d.citations || [];
+        var items = filterClientSources(d.results || d.web || d.sources || d.citations || [], q);
         if (!ans && items.length) {
           ans = "Here are the top " + items.length + " sources found for \"" + q + "\". Open any link below for details.";
         } else if (!ans) {
@@ -5013,7 +5506,7 @@
   }
 
   function renderChatMessage(m, idx) {
-    if (m.me) return '<div class="oaw3-me">' + esc(m.me) + '</div>';
+    if (m.me) return '<div class="oaw3-me" id="oaw3Turn_' + idx + '" data-turn-idx="' + idx + '">' + esc(m.me) + '</div>';
     var h = '<div class="oaw3-bot">';
     if (m.agentBuilder) {
       h += renderAgentBuilderCard(m);
@@ -5031,8 +5524,9 @@
       if (!m.streaming && m.text && !m.sign && !m.pairPc) {
         h += '<div class="oaw3-msg-acts">' +
           (m.artifact ? '<button type="button" class="oaw3-msg-act" data-3openartifact="' + esc(m.artifact.id) + '">Open Artifact</button>' : '') +
-          '<button type="button" class="oaw3-msg-act" data-3copymsg="' + idx + '">Copy</button>' +
-          '<button type="button" class="oaw3-msg-act" data-3regen="' + idx + '">Regenerate</button>' +
+          '<button type="button" class="oaw3-msg-act" data-3copymsg="' + idx + '" title="Copy">Copy</button>' +
+          '<button type="button" class="oaw3-msg-act" data-3fork="' + idx + '" title="Fork Conversation">⑂ Fork</button>' +
+          '<button type="button" class="oaw3-msg-act" data-3regen="' + idx + '" title="Regenerate">Regenerate</button>' +
           '<button type="button" class="oaw3-msg-act" data-3toapp="' + idx + '">Build Live App</button>' +
         '</div>';
       }
@@ -5051,7 +5545,7 @@
           '<span class="oaw3-linux-cmd">$ ' + esc(lr.command || "") + '</span>' +
           '<span class="oaw3-linux-badges">' + exitPill + msPill + distroPill + awzealPill + '<span class="oaw3-linux-pill priv">0 bytes sent to server</span></span>' +
         '</div>' +
-        '<pre tabindex="0" class="oaw3-code"><div class="oaw3-code-hd"><span>' + esc(lr.uname || "Linux 7.3.4+ aarch64") + '</span><span class="oaw3-code-acts"><button type="button" class="oaw3-code-cp" data-3copycode="1">Copy</button></span></div><code>' + esc(lr.running ? "Waiting for awnix Linux 7 output..." : (lr.stdout || "(no output)")) + '</code></pre>' +
+        '<pre class="oaw3-code"><div class="oaw3-code-hd"><span>' + esc(lr.uname || "Linux 7.3.4+ aarch64") + '</span><span class="oaw3-code-acts"><button type="button" class="oaw3-code-cp" data-3copycode="1">Copy</button></span></div><code>' + esc(lr.running ? "Waiting for awnix Linux 7 output..." : (lr.stdout || "(no output)")) + '</code></pre>' +
         (m.meta ? '<div class="oaw3-ans-meta">' + esc(m.meta) + '</div>' : '') +
         (!lr.running
           ? '<div class="oaw3-msg-acts">' +
@@ -5094,8 +5588,9 @@
       if (!m.streaming && m.text && !m.sign && !m.pairPc) {
         h += '<div class="oaw3-msg-acts">' +
           (m.artifact ? '<button type="button" class="oaw3-msg-act" data-3openartifact="' + esc(m.artifact.id) + '">Open Artifact</button>' : '') +
-          '<button type="button" class="oaw3-msg-act" data-3copymsg="' + idx + '">Copy</button>' +
-          '<button type="button" class="oaw3-msg-act" data-3regen="' + idx + '">Regenerate</button>' +
+          '<button type="button" class="oaw3-msg-act" data-3copymsg="' + idx + '" title="Copy">Copy</button>' +
+          '<button type="button" class="oaw3-msg-act" data-3fork="' + idx + '" title="Fork Conversation">⑂ Fork</button>' +
+          '<button type="button" class="oaw3-msg-act" data-3regen="' + idx + '" title="Regenerate">Regenerate</button>' +
           '<button type="button" class="oaw3-msg-act" data-3toapp="' + idx + '">Build Live App</button>' +
         '</div>';
       }
@@ -5108,21 +5603,36 @@
           (m.streaming ? '<span class="oaw3-stream-cur"></span>' : '') +
         '</div>';
       if (Array.isArray(m.sources) && m.sources.length) {
-        h += '<div class="oaw3-srcs"><div class="oaw3-srcs-hd">Sources (' + m.sources.length + ')</div>' + m.sources.map(function (s, sIdx) {
-          var u = s.url || s.href || "#";
-          var title = cleanSnippetTextUi(s.title || s.name || u);
-          var dom = formatDomain(u);
-          var snip = cleanSnippetTextUi(s.snippet || s.description || "");
-          var pBadge = providerBadgeHtml(s.provider);
-          return '<a class="oaw3-src" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><b>' + pBadge + (sIdx + 1) + '. ' + esc(title) + '</b><span>' + esc(dom ? (dom + (snip ? " — " + snip : "")) : (snip || u)) + '</span></a>';
-        }).join("") + '</div>';
+        var srcDoms = [];
+        for (var dIdx = 0; dIdx < m.sources.length && srcDoms.length < 3; dIdx++) {
+          var dm = formatDomain(m.sources[dIdx].url || m.sources[dIdx].href || "");
+          if (dm && srcDoms.indexOf(dm) === -1) srcDoms.push(dm);
+        }
+        var domSummary = srcDoms.length ? srcDoms.join(" · ") + (m.sources.length > srcDoms.length ? " +" + (m.sources.length - srcDoms.length) : "") : "";
+        h += '<details class="oaw3-srcs" data-3srcs-idx="' + idx + '"' + (m._sourcesOpen ? ' open' : '') + '>' +
+          '<summary class="oaw3-srcs-pill" data-3togglesrcs="' + idx + '">' +
+            '<span class="oaw3-srcs-ic" aria-hidden="true">◈</span>' +
+            '<span class="oaw3-srcs-lbl">Sources (' + m.sources.length + ')</span>' +
+            (domSummary ? '<span class="oaw3-srcs-doms">' + esc(domSummary) + '</span>' : '') +
+            '<span class="oaw3-srcs-chev" aria-hidden="true">▸</span>' +
+          '</summary>' +
+          '<div class="oaw3-srcs-list">' + m.sources.map(function (s, sIdx) {
+            var u = s.url || s.href || "#";
+            var title = cleanSnippetTextUi(s.title || s.name || u);
+            var dom = formatDomain(u);
+            var snip = cleanSnippetTextUi(s.snippet || s.description || "");
+            var pBadge = providerBadgeHtml(s.provider);
+            return '<a class="oaw3-src" data-3src-num="' + (sIdx + 1) + '" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><b>' + pBadge + (sIdx + 1) + '. ' + esc(title) + '</b><span>' + esc(dom ? (dom + (snip ? " — " + snip : "")) : (snip || u)) + '</span></a>';
+          }).join("") + '</div></details>';
       }
       if (m.meta) h += '<div class="oaw3-ans-meta">' + esc(m.meta) + '</div>';
       if (!m.streaming && m.text && !m.sign && !m.pairPc) {
         h += '<div class="oaw3-msg-acts">' +
+          '<button type="button" class="oaw3-msg-act oaw3-msg-act-home" data-3savetohome="' + idx + '" title="Save answer and sources to a Home as a Page or Task">🏡 Save to Home</button>' +
           (m.artifact ? '<button type="button" class="oaw3-msg-act" data-3openartifact="' + esc(m.artifact.id) + '">Open Artifact</button>' : '') +
-          '<button type="button" class="oaw3-msg-act" data-3copymsg="' + idx + '">Copy</button>' +
-          '<button type="button" class="oaw3-msg-act" data-3regen="' + idx + '">Regenerate</button>' +
+          '<button type="button" class="oaw3-msg-act" data-3copymsg="' + idx + '" title="Copy">Copy</button>' +
+          '<button type="button" class="oaw3-msg-act" data-3fork="' + idx + '" title="Fork Conversation">⑂ Fork</button>' +
+          '<button type="button" class="oaw3-msg-act" data-3regen="' + idx + '" title="Regenerate">Regenerate</button>' +
           '<button type="button" class="oaw3-msg-act" data-3toapp="' + idx + '">Build Live App</button>' +
         '</div>';
       }
@@ -5146,6 +5656,75 @@
     }
     h += '</div>';
     return h;
+  }
+
+  function bindFlowScrollGuard(fl) {
+    if (!fl || fl._oaw3ScrollGuardBound) return;
+    fl._oaw3ScrollGuardBound = true;
+    fl.addEventListener("scroll", function () {
+      if (fl._oaw3ProgrammaticScroll) {
+        fl._oaw3ProgrammaticScroll = false;
+        return;
+      }
+      var distFromBottom = fl.scrollHeight - fl.scrollTop - fl.clientHeight;
+      fl._oaw3UserScrolledUp = distFromBottom > 48;
+    }, { passive: true });
+  }
+
+  function followStreamingAnswer(fl) {
+    if (!fl || fl._oaw3UserScrolledUp) return;
+    var activeBody = fl.querySelector(".oaw3-streaming-body");
+    var card = activeBody ? activeBody.closest(".oaw3-bot") : null;
+    if (!card) return;
+    var cardTop = Math.max(0, card.offsetTop - 16);
+    var bodyBottom = activeBody.offsetTop + activeBody.offsetHeight + 28;
+    if (bodyBottom <= fl.scrollTop + fl.clientHeight) return;
+    var desired = Math.max(0, bodyBottom - fl.clientHeight);
+    var clamped = Math.min(desired, cardTop);
+    if (clamped > fl.scrollTop) {
+      fl._oaw3ProgrammaticScroll = true;
+      fl.scrollTop = clamped;
+    }
+  }
+
+  function syncFlowViewportAfterDraw(fl) {
+    if (!fl) return;
+    bindFlowScrollGuard(fl);
+    var prevScrollTop = fl.scrollTop;
+    var userCount = 0;
+    for (var ci = 0; ci < state.chat.length; ci++) {
+      if (state.chat[ci] && state.chat[ci].me) userCount++;
+    }
+    var prevUserCount = typeof fl._oaw3SeenUserCount === "number" ? fl._oaw3SeenUserCount : 0;
+    var prevThreadId = fl._oaw3SeenThreadId || "";
+    var curThreadId = state.activeThreadId || "";
+    var isNewUserTurn = userCount > prevUserCount;
+    var isThreadSwitch = curThreadId !== prevThreadId && state.chat.length > 0;
+    fl._oaw3SeenUserCount = userCount;
+    fl._oaw3SeenThreadId = curThreadId;
+
+    if (!state.chat.length) {
+      fl._oaw3UserScrolledUp = false;
+      return;
+    }
+    if (isNewUserTurn) {
+      fl._oaw3UserScrolledUp = false;
+      var meBubbles = fl.querySelectorAll(".oaw3-me");
+      var lastMe = meBubbles.length ? meBubbles[meBubbles.length - 1] : null;
+      fl._oaw3ProgrammaticScroll = true;
+      fl.scrollTop = lastMe ? Math.max(0, lastMe.offsetTop - 12) : fl.scrollHeight;
+    } else if (isThreadSwitch) {
+      fl._oaw3UserScrolledUp = false;
+      var allBots = fl.querySelectorAll(".oaw3-bot");
+      var lastBot = allBots.length ? allBots[allBots.length - 1] : null;
+      fl._oaw3ProgrammaticScroll = true;
+      fl.scrollTop = lastBot ? Math.max(0, lastBot.offsetTop - 16) : fl.scrollHeight;
+    } else {
+      // Same turn (e.g., sources arrived, streaming finished, or toggle clicked):
+      // preserve exact reading scroll position instead of yanking past the text.
+      fl._oaw3ProgrammaticScroll = true;
+      fl.scrollTop = prevScrollTop;
+    }
   }
 
   function syncTabOverflowCue() {
@@ -5189,6 +5768,41 @@
     if (optBtn) {
       optBtn.setAttribute("aria-expanded", state.optionsOpen ? "true" : "false");
       optBtn.classList.toggle("on", Boolean(state.optionsOpen));
+    }
+    var addPop = document.getElementById("oaw3AddPop");
+    var addBtn = document.querySelector("[data-3addmenu]");
+    if (addPop) addPop.hidden = !state.addMenuOpen;
+    if (addBtn) {
+      addBtn.setAttribute("aria-expanded", state.addMenuOpen ? "true" : "false");
+      addBtn.classList.toggle("on", Boolean(state.addMenuOpen));
+    }
+    var modePop = document.getElementById("oaw3ModePop");
+    var modeBtn = document.querySelector("[data-3modemenu]");
+    if (modePop) modePop.hidden = !state.modeMenuOpen;
+    if (modeBtn) {
+      modeBtn.setAttribute("aria-expanded", state.modeMenuOpen ? "true" : "false");
+      modeBtn.classList.toggle("on", Boolean(state.modeMenuOpen));
+    }
+    var hostPop = document.getElementById("oaw3HostPop");
+    var hostBtn = document.querySelector("[data-3hostmenu]");
+    if (hostPop) hostPop.hidden = !state.hostMenuOpen;
+    if (hostBtn) {
+      hostBtn.setAttribute("aria-expanded", state.hostMenuOpen ? "true" : "false");
+      hostBtn.classList.toggle("on", Boolean(state.hostMenuOpen));
+    }
+    var wsPop = document.getElementById("oaw3WsPop");
+    var wsBtn = document.querySelector("[data-3wsmenu]");
+    if (wsPop) wsPop.hidden = !state.wsMenuOpen;
+    if (wsBtn) {
+      wsBtn.setAttribute("aria-expanded", state.wsMenuOpen ? "true" : "false");
+      wsBtn.classList.toggle("on", Boolean(state.wsMenuOpen));
+    }
+    var wsActPop = document.getElementById("oaw3WsActPop");
+    var wsActBtn = document.querySelector("[data-3wsactmenu]");
+    if (wsActPop) wsActPop.hidden = !state.wsActMenuOpen;
+    if (wsActBtn) {
+      wsActBtn.setAttribute("aria-expanded", state.wsActMenuOpen ? "true" : "false");
+      wsActBtn.classList.toggle("on", Boolean(state.wsActMenuOpen));
     }
   }
 
@@ -5317,6 +5931,16 @@
     return dock;
   }
 
+  function syncComposerHeight(ta) {
+    if (!ta) return;
+    var minH = 52;
+    var maxH = 240;
+    ta.style.height = "auto";
+    var sh = ta.scrollHeight || minH;
+    ta.style.height = Math.min(maxH, Math.max(minH, sh)) + "px";
+    ta.style.overflowY = "auto";
+  }
+
   function ensureShell() {
     if (!state.container) return null;
     var root = state.container.querySelector("#oaw3Root");
@@ -5329,16 +5953,22 @@
           '<div class="oaw3-suite-bar" id="oaw3SuiteBar" hidden></div>' +
           '<aside class="oaw3-hist-drawer" id="oaw3HistDrawer" aria-label="Conversation history" hidden></aside>' +
           '<div class="oaw3-stage" id="oaw3Stage">' +
+            '<div class="oaw3-tl-rail" id="oaw3TlRail" aria-label="Conversation turn timeline" hidden></div>' +
             '<div class="oaw3-flow" id="oaw3Flow"></div>' +
             '<div class="oaw3-ask" id="oaw3AskHost">' +
+              '<div class="oaw3-home-starters" id="oaw3HomeStarters" hidden></div>' +
               '<div class="oaw3-att-bar" id="oaw3AttBar" hidden></div>' +
-              '<form class="oaw3-box" id="oaw3Form" autocomplete="off">' +
-                '<input id="oaw3FileIn" type="file" multiple hidden>' +
-                '<button type="button" class="oaw3-att-btn" id="oaw3AttBtn" data-3attach="1" title="Attach any file (PDF, doc, spreadsheet, image, code, data)">+ File</button>' +
-                '<textarea id="oaw3Q" rows="1" aria-label="Ask anything or search workspaces" placeholder="Ask anything or search…"></textarea>' +
-                '<button type="submit" class="oaw3-go" id="oaw3GoBtn">Send</button>' +
-              '</form>' +
-              '<div class="oaw3-foot" id="oaw3FootHost"></div>' +
+              '<div class="oaw3-capsule" id="oaw3Capsule">' +
+                '<div class="oaw3-slash-pop" id="oaw3SlashPop" role="listbox" aria-label="Slash commands" hidden></div>' +
+                '<div class="oaw3-mention-pop" id="oaw3MentionPop" role="listbox" aria-label="Mention members and agents" hidden></div>' +
+                '<div class="oaw3-cap-top" id="oaw3CapTop"></div>' +
+                '<form class="oaw3-box" id="oaw3Form" autocomplete="off">' +
+                  '<input id="oaw3FileIn" type="file" multiple hidden>' +
+                  '<textarea id="oaw3Q" rows="2" aria-label="Ask anything, @ to mention, / for actions" placeholder="Ask anything, @ to mention, / for actions"></textarea>' +
+                  '<div class="oaw3-box-bar" id="oaw3BoxBar"></div>' +
+                '</form>' +
+              '</div>' +
+              '<div class="oaw3-foot" id="oaw3FootHost" hidden></div>' +
               '<div id="oaw3EmptyBelow"></div>' +
             '</div>' +
           '</div>' +
@@ -5616,23 +6246,32 @@
     if (!state.container || !document.body.contains(state.container)) return;
     ensureStyles();
     var ctx = state.ctx || {};
-    var rem = ctx.signedIn ? null : Math.max(0, GUEST_LIMIT - guestUsed());
+    var quotaPending = !ctx.signedIn && !state.serverQuotaLoaded;
+    var rem = ctx.signedIn
+      ? null
+      : (state.serverQuotaLoaded && typeof state.serverQuotaRemaining === "number"
+        ? Math.max(0, state.serverQuotaRemaining)
+        : null);
     try { document.body.classList.add("oaw3-active"); } catch (_) {}
 
     var root = ensureShell();
     if (!root) return;
 
-    var guestLineHtml = rem === null
-      ? ' Free to start · '
-      : (rem === 0
-        ? ' <button type="button" class="oaw3-cta-link" data-3signup="1">Create a free account to keep asking</button> · '
-        : (' ' + rem + ' free ' + (rem === 1 ? 'question' : 'questions') + ' without signing up · '));
+    var guestLineHtml = ctx.signedIn
+      ? ' Free beta · 5 searches &amp; 1 Deep Research/day · '
+      : (quotaPending
+        ? ' Free tier · 5 searches &amp; 1 Deep Research/day · '
+        : (rem === 0
+          ? ' <button type="button" class="oaw3-cta-link" data-3signup="1">Create a free account to keep asking</button> · '
+          : (' ' + rem + ' free ' + (rem === 1 ? 'question' : 'questions') + ' without signing up (5 searches &amp; 1 Deep Research/day) · ')));
 
-    var footRemHtml = rem === null
+    var footRemHtml = ctx.signedIn
       ? ''
-      : (rem === 0
-        ? '<button type="button" class="oaw3-cta-link oaw3-hide-mob" data-3signup="1">Create a free account to keep asking</button>'
-        : '<span class="oaw3-hide-mob">' + rem + ' free left</span>');
+      : (quotaPending
+        ? '<span class="oaw3-hide-mob">Free tier</span>'
+        : (rem === 0
+          ? '<button type="button" class="oaw3-cta-link oaw3-hide-mob" data-3signup="1">Create a free account to keep asking</button>'
+          : '<span class="oaw3-hide-mob">' + rem + ' free left</span>'));
 
     var isEmpty = state.chat.length === 0;
     var midEl = root.querySelector("#oaw3Mid");
@@ -5649,22 +6288,159 @@
           }, true) +
         '</div></div>'
       : '';
+    var greetingName = (ctx.signedIn && ctx.login)
+      ? ("Hey " + esc(ctx.login) + ", what would you like to know?")
+      : "Ask anything — get sourced answers.";
     var flowHtml = !isEmpty
       ? '<div class="oaw3-col">' + state.chat.map(renderChatMessage).join("") + loadingHtml + '</div>'
-      : '<div class="oaw3-hello"><h1>What are you working on?</h1></div>';
+      : '<div class="oaw3-home-stage">' +
+          '<img class="oaw3-home-emblem" src="/logos/openaw.svg" alt="" aria-hidden="true">' +
+          '<h1>' + greetingName + '</h1>' +
+          '<p class="oaw3-home-sub">Fast web answers with clickable sources, plus private Homes for family, teams, and projects.</p>' +
+        '</div>';
+
+    var startersEl = root.querySelector("#oaw3HomeStarters");
+    if (startersEl) {
+      startersEl.hidden = !isEmpty;
+      if (isEmpty) {
+        startersEl.innerHTML =
+          '<button type="button" class="oaw3-starter-row" data-3ask="When is the federal tax filing deadline this year and how do extensions work?">' +
+            '<span class="oaw3-starter-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>' +
+            '<span>When is the federal tax filing deadline this year and how do extensions work?</span>' +
+          '</button>' +
+          '<button type="button" class="oaw3-starter-row" data-3ask="Compare heat pump vs. gas furnace costs and rebates for a home">' +
+            '<span class="oaw3-starter-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-2 6h4l-2-6z"/><path d="M19 7l-2 6h4l-2-6z"/></svg></span>' +
+            '<span>Compare heat pump vs. gas furnace costs and rebates for a home</span>' +
+          '</button>' +
+          '<button type="button" class="oaw3-starter-row" data-3ask="Summarize the latest research on sleep quality and caffeine timing with sources">' +
+            '<span class="oaw3-starter-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>' +
+            '<span>Summarize the latest research on sleep quality and caffeine timing with sources</span>' +
+          '</button>';
+      }
+    }
+
+    var tlRail = root.querySelector("#oaw3TlRail");
+    if (tlRail) {
+      var turns = [];
+      for (var ti = 0; ti < state.chat.length; ti++) {
+        if (state.chat[ti] && state.chat[ti].me) {
+          if (!state.chat[ti].ts) {
+            try { state.chat[ti].ts = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (_) { state.chat[ti].ts = "#" + (turns.length + 1); }
+          }
+          turns.push({ idx: ti, text: String(state.chat[ti].me), ts: state.chat[ti].ts });
+        }
+      }
+      tlRail.hidden = turns.length === 0;
+      if (turns.length) {
+        var dotsHtml = turns.map(function (tr, k) {
+          var isLast = k === turns.length - 1;
+          return '<button type="button" class="oaw3-tl-dot' + (isLast ? ' on' : '') + '" data-3jumpturn="' + tr.idx + '" title="' + esc(tr.text.slice(0, 64)) + '" aria-label="Jump to turn ' + (k + 1) + '"></button>';
+        }).join("");
+        var rowsHtml = turns.map(function (tr, k) {
+          return '<button type="button" class="oaw3-tl-row" data-3jumpturn="' + tr.idx + '">' +
+            '<span class="oaw3-tl-time">' + esc(tr.ts || ("#" + (k + 1))) + '</span>' +
+            '<span class="oaw3-tl-txt">' + esc(tr.text.slice(0, 60)) + '</span>' +
+          '</button>';
+        }).join("");
+        tlRail.innerHTML = dotsHtml +
+          '<div class="oaw3-tl-card">' +
+            '<div class="oaw3-tl-hd"><b>Active Conversation</b><span>' + turns.length + (turns.length === 1 ? ' turn' : ' turns') + '</span></div>' +
+            rowsHtml +
+          '</div>';
+      }
+    }
+
+    var capTop = root.querySelector("#oaw3CapTop");
+    if (capTop) {
+      var hostLbl = state.compute === "local"
+        ? (state.localNode && state.localNode.online ? state.localNode.name : "My PC")
+        : (state.compute === "browser-linux" ? "awnix (In-Browser)" : "Aitherium Cloud");
+      var wsList = Array.isArray(ctx.workspaces) ? ctx.workspaces : [];
+      var wsQ = String(state.wsFilterQ || "").trim().toLowerCase();
+      var wsShown = wsQ
+        ? wsList.filter(function (w) { return ((w.name || "") + " " + (w.slug || "")).toLowerCase().indexOf(wsQ) !== -1; }).slice(0, 20)
+        : wsList.slice(0, 20);
+      var curWsLbl = state.wsScoped === false ? "No Workspace" : (state.wsName || state.slug || "openAW");
+      var CAP_IC = {
+        pc: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+        cloud: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>',
+        term: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+        folder: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+        grid: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+        agent: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><line x1="10.4" y1="7.5" x2="6.6" y2="16.5"/><line x1="13.6" y1="7.5" x2="17.4" y2="16.5"/></svg>',
+        plus: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+        none: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="5" y1="5" x2="19" y2="19"/></svg>'
+      };
+      var hostPop =
+        '<div class="oaw3-cap-pop" id="oaw3HostPop"' + (state.hostMenuOpen ? '' : ' hidden') + '>' +
+          '<button type="button" class="oaw3-ag-it' + (state.compute !== "local" && state.compute !== "browser-linux" ? ' on' : '') + '" data-3sethost="cloud"><span class="oaw3-ag-it-ic">' + CAP_IC.cloud + '</span><span class="oaw3-ag-it-txt"><b>Aitherium Cloud</b><small>Runs in sovereign cloud</small></span>' + (state.compute !== "local" && state.compute !== "browser-linux" ? '<span class="oaw3-ag-it-chk">✓</span>' : '') + '</button>' +
+          '<button type="button" class="oaw3-ag-it' + (state.compute === "local" ? ' on' : '') + '" data-3sethost="local"><span class="oaw3-ag-it-ic">' + CAP_IC.pc + '</span><span class="oaw3-ag-it-txt"><b>My own PC</b><small>Local GPU / awdk · 0 cloud egress</small></span>' + (state.compute === "local" ? '<span class="oaw3-ag-it-chk">✓</span>' : '') + '</button>' +
+          '<button type="button" class="oaw3-ag-it' + (state.compute === "browser-linux" ? ' on' : '') + '" data-3sethost="browser-linux"><span class="oaw3-ag-it-ic">' + CAP_IC.term + '</span><span class="oaw3-ag-it-txt"><b>awnix Linux (In-Browser)</b><small>Sandboxed WebAssembly shell</small></span>' + (state.compute === "browser-linux" ? '<span class="oaw3-ag-it-chk">✓</span>' : '') + '</button>' +
+          '<div class="oaw3-ag-pop-div"></div>' +
+          '<button type="button" class="oaw3-ag-it" data-3connectmodal="1"><span class="oaw3-ag-it-ic">' + CAP_IC.term + '</span><span class="oaw3-ag-it-txt"><b>Connect PC / MCP Host</b></span><span style="opacity:.5">›</span></button>' +
+        '</div>';
+      // Pure Workspace selector popover (strictly picking active workspace — workspace tools live in separate Workspace Tools menu!)
+      var wsPop =
+        '<div class="oaw3-cap-pop" id="oaw3WsPop" style="display:flex;flex-direction:column;max-height:min(320px,50dvh);overflow:hidden"' + (state.wsMenuOpen ? '' : ' hidden') + '>' +
+          '<div class="oaw3-ag-pop-hd">Select Workspace</div>' +
+          (wsList.length > 5
+            ? '<div style="padding:4px 6px 6px"><input type="search" id="oaw3WsFilter" value="' + esc(state.wsFilterQ || "") + '" placeholder="Filter workspaces…" aria-label="Filter workspaces" style="width:100%;padding:6px 8px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:12px"></div>'
+            : '') +
+          '<div style="overflow-y:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:1px">' +
+            (wsShown.length
+              ? wsShown.map(function (w) {
+                  var on = state.wsScoped !== false && w.slug === state.slug;
+                  return '<button type="button" class="oaw3-ag-it' + (on ? ' on' : '') + '" data-3pickws="' + esc(w.slug) + '"><span class="oaw3-ag-it-ic">' + CAP_IC.folder + '</span><span class="oaw3-ag-it-txt"><b>' + esc(w.name) + '</b></span>' + (on ? '<span class="oaw3-ag-it-chk">✓</span>' : '') + '</button>';
+                }).join("")
+              : '<div style="padding:10px 8px;font-size:12px;color:var(--muted)">No matching workspaces</div>') +
+          '</div>' +
+          '<div class="oaw3-ag-pop-div"></div>' +
+          '<button type="button" class="oaw3-ag-it' + (state.wsScoped === false ? ' on' : '') + '" data-3pickws="__none__"><span class="oaw3-ag-it-ic">' + CAP_IC.none + '</span><span class="oaw3-ag-it-txt"><b>No Workspace</b></span>' + (state.wsScoped === false ? '<span class="oaw3-ag-it-chk">✓</span>' : '') + '</button>' +
+        '</div>';
+      // Dedicated Workspace Tools & Creation menu (separate from workspace selection!)
+      var wsActPop =
+        '<div class="oaw3-cap-pop" id="oaw3WsActPop"' + (state.wsActMenuOpen ? '' : ' hidden') + '>' +
+          '<div class="oaw3-ag-pop-hd">' + esc(state.wsScoped !== false && state.wsName ? (state.wsName + " · Tools") : "Workspace Tools") + '</div>' +
+          (state.wsScoped !== false && state.wsName
+            ? '<button type="button" class="oaw3-ag-it" data-act="project" data-p="' + esc(state.wsName) + '"><span class="oaw3-ag-it-ic">' + CAP_IC.folder + '</span><span class="oaw3-ag-it-txt"><b>Open ' + esc(state.wsName) + ' Space →</b><small>Updates, Docs, Tasks, Apps &amp; OS</small></span></button>' +
+              '<button type="button" class="oaw3-ag-it" data-3openwb="docs" data-3docsrc="1"><span class="oaw3-ag-it-ic">' + CAP_IC.cloud + '</span><span class="oaw3-ag-it-txt"><b>Docs &amp; GitHub Sync</b><small>Import &amp; mirror repository docs</small></span></button>' +
+              '<button type="button" class="oaw3-ag-it" data-3openwb="artifact"><span class="oaw3-ag-it-ic">' + CAP_IC.grid + '</span><span class="oaw3-ag-it-txt"><b>Artifacts</b><small>Plans &amp; walkthroughs</small></span></button>' +
+              '<button type="button" class="oaw3-ag-it" data-3openwb="automations"><span class="oaw3-ag-it-ic">' + CAP_IC.term + '</span><span class="oaw3-ag-it-txt"><b>Automations</b><small>Scheduled prompts &amp; repo sync</small></span></button>' +
+              '<div class="oaw3-ag-pop-div"></div>'
+            : '') +
+          '<button type="button" class="oaw3-ag-it" data-act="openworkspaceshub"><span class="oaw3-ag-it-ic">' + CAP_IC.folder + '</span><span class="oaw3-ag-it-txt"><b>Browse All Workspaces…</b></span><span style="opacity:.5">›</span></button>' +
+          '<button type="button" class="oaw3-ag-it" data-act="newproject"><span class="oaw3-ag-it-ic">' + CAP_IC.plus + '</span><span class="oaw3-ag-it-txt"><b>New Workspace</b></span></button>' +
+          '<button type="button" class="oaw3-ag-it" data-3createhome="1"><span class="oaw3-ag-it-ic">' + CAP_IC.plus + '</span><span class="oaw3-ag-it-txt"><b>Create Private Home (HomeOS)</b></span></button>' +
+          '<button type="button" class="oaw3-ag-it" data-3connectmodal="1"><span class="oaw3-ag-it-ic">' + CAP_IC.cloud + '</span><span class="oaw3-ag-it-txt"><b>Connect GitHub / Mesh</b></span><span style="opacity:.5">›</span></button>' +
+        '</div>';
+      capTop.innerHTML =
+        '<div class="oaw3-cap-wrap">' +
+          '<button type="button" class="oaw3-cap-pill' + (state.hostMenuOpen ? ' on' : '') + '" data-3hostmenu="1" aria-expanded="' + (state.hostMenuOpen ? 'true' : 'false') + '">' +
+            (state.compute === "local" ? CAP_IC.pc : state.compute === "browser-linux" ? CAP_IC.term : CAP_IC.cloud) +
+            '<span>' + esc(hostLbl) + '</span><span style="opacity:.55;font-size:10px">▾</span>' +
+          '</button>' + hostPop +
+        '</div>' +
+        '<div class="oaw3-cap-wrap">' +
+          '<button type="button" class="oaw3-cap-pill' + (state.wsMenuOpen ? ' on' : '') + '" data-3wsmenu="1" aria-expanded="' + (state.wsMenuOpen ? 'true' : 'false') + '" title="Select active workspace">' +
+            CAP_IC.folder + '<span>' + esc(curWsLbl) + '</span><span style="opacity:.55;font-size:10px">▾</span>' +
+          '</button>' + wsPop +
+        '</div>' +
+        '<div class="oaw3-cap-wrap">' +
+          '<button type="button" class="oaw3-cap-pill' + (state.wsActMenuOpen ? ' on' : '') + '" data-3wsactmenu="1" aria-expanded="' + (state.wsActMenuOpen ? 'true' : 'false') + '" title="Workspace tools, Docs sync, Automations &amp; New Workspace">' +
+            CAP_IC.grid + '<span>Workspace</span><span style="opacity:.55;font-size:10px">▾</span>' +
+          '</button>' + wsActPop +
+        '</div>' +
+        '<button type="button" class="oaw3-cap-pill oaw3-cap-byoa" data-3connectmodal="1" aria-label="+ Connect Your Own Agent" title="Connect Claude Code, Codex, Cursor, Antigravity, Hermes, awdk, MCP, or A2A agent">' +
+          CAP_IC.agent + '<span>+ Connect Your Own Agent</span>' +
+        '</button>';
+    }
 
     var emptyBelow = root.querySelector("#oaw3EmptyBelow");
     if (emptyBelow) {
       emptyBelow.innerHTML = isEmpty
-        ? '<div class="oaw3-empty-chips">' +
-            '<button type="button" class="oaw3-chip oaw3-chip-portal" data-3createagent="1">✦ Create Your Agent</button>' +
-            '<button type="button" class="oaw3-chip" data-3createhome="1">🏡 Create a Family Home</button>' +
-            '<button type="button" class="oaw3-chip" data-3say="Research open-source local AI agents in 2026">Research a topic</button>' +
-            '<button type="button" class="oaw3-chip" data-3build="">Build a live app</button>' +
-            '<button type="button" class="oaw3-chip" data-3tab="Linux OS">Open awnix</button>' +
-            '<button type="button" class="oaw3-chip" data-3tab="Apps">Find an app</button>' +
-          '</div>' +
-          '<p class="oaw3-empty-sub">Run on our cloud or your own PC.' + guestLineHtml + 'openAW is open-source (AGPL-3.0) · HomeOS is free for personal use (BSL 1.1).</p>'
+        ? ((!ctx.signedIn && state.serverQuotaLoaded && rem === 0)
+          ? '<p class="oaw3-empty-sub" data-3quotastate="exhausted" style="margin:6px auto 0;font-size:11.5px"><button type="button" class="oaw3-cta-link" data-3signup="1">Create a free account to keep asking</button> · 0 free searches left today.</p>'
+          : '<p class="oaw3-empty-sub" style="margin:6px auto 0;font-size:11px;opacity:.7">openAW is open-source (AGPL-3.0) · HomeOS is free for personal use (BSL 1.1).</p>')
         : '';
     }
 
@@ -5729,24 +6505,72 @@
     var barHost = root.querySelector("#oaw3BarHost");
     if (barHost) {
       var decOpenCount = allOpenDecisions().length + Number((state.wsMailCounts && state.wsMailCounts.unread) || 0) + Number((state.wsMailCounts && state.wsMailCounts.awaiting_awdecide) || 0);
+      var askTitle = (state.chat.length && state.chat[0] && state.chat[0].text)
+        ? String(state.chat[0].text).slice(0, 44)
+        : String(state.wsName || "openAW");
+      var askMenuItems =
+        '<div class="space-more-sec">Conversation &amp; Artifacts</div>' +
+        '<button type="button" class="space-more-it" data-3saveart="1"><span>📄 Save Chat as Artifact</span><span class="m-ext">MD</span></button>' +
+        '<button type="button" class="space-more-it" data-3openwb="artifact"><span>📖 Open Artifacts</span><span class="m-ext">Pane</span></button>' +
+        '<button type="button" class="space-more-it" data-3openwb="automations"><span>⏱ Automations &amp; Routines</span><span class="m-ext">Cron</span></button>' +
+        '<button type="button" class="space-more-it" data-3feedback="1"><span>💬 Send Feedback</span><span class="m-ext">Report</span></button>' +
+        '<div class="space-more-sec">Ask &amp; Agents</div>' +
+        '<button type="button" class="space-more-it" id="oaw3ConnectBtn" data-3connectmodal="1"><span>+ Connect Agents &amp; MCP</span><span class="m-ext">MCP</span></button>' +
+        '<button type="button" class="space-more-it" data-3createagent="1"><span>✦ Create Your Agent</span><span class="m-ext">Twin</span></button>' +
+        '<button type="button" class="space-more-it" data-3installmodal="1"><span>⬇ Install AitherOS / My PC</span></button>' +
+        (ctx.signedIn || decOpenCount > 0 ? '<button type="button" class="space-more-it" data-3tab="Mailbox"><span>✉ Workspace Mailbox</span>' + (decOpenCount > 0 ? '<span class="m-ext">' + decOpenCount + '</span>' : '') + '</button>' : '') +
+        '<div class="space-more-sec">Developer</div>' +
+        '<a class="space-more-it" href="/developers"><span>&lt;/&gt; Developer Docs</span><span class="m-ext">API</span></a>' +
+        '<a class="space-more-it" href="/docs/agents"><span>📖 Agent Docs</span><span class="m-ext">Docs</span></a>' +
+        '<a class="space-more-it" href="/mesh"><span>🌐 Sovereign Mesh &amp; A2A</span><span class="m-ext">Mesh</span></a>' +
+        '<div class="space-more-sec">Appearance &amp; Account</div>' +
+        '<button type="button" class="space-more-it" data-act="theme"><span>◐ Themes &amp; Colors</span><span class="m-ext">Theme</span></button>' +
+        (ctx.signedIn
+          ? '<button type="button" class="space-more-it" data-act="account"><span>⚙ Settings (@' + esc(userLogin || "account") + ')</span></button>' +
+            '<button type="button" class="space-more-it" data-act="mcp"><span>🔑 API / MCP Tokens</span><span class="m-ext">PAT</span></button>' +
+            '<button type="button" class="space-more-it" data-act="signout"><span>⎋ Sign out</span></button>'
+          : '<button type="button" class="space-more-it" data-act="signin"><span>→ Sign in</span></button>' +
+            '<button type="button" class="space-more-it" data-act="signup"><span>+ Create free account</span></button>');
       barHost.innerHTML =
         '<button type="button" class="ibtn only-m" data-act="drawer" aria-label="Open navigation">☰</button>' +
-        '<button type="button" class="oaw3-ib" data-3hist="1" title="Conversation history" aria-label="Conversation history">◷' + (state.threads.length ? ' <span class="oaw3-hide-mob">' + state.threads.length + '</span>' : '') + '</button>' +
-        (state.chat.length ? '<button type="button" class="oaw3-ib" data-3newchat="1" title="New conversation" aria-label="New conversation">+ <span class="oaw3-hide-mob">New</span></button>' : '') +
-        '<span class="oaw3-ws-title">' + esc(state.wsName) + '</span>' +
-        '<span class="oaw3-ws-tag">' + esc(state.wsTag) + '</span>' +
+        '<button type="button" class="ibtn space-side-unpin" data-act="togglesidepin" title="Show sidebar" aria-label="Show sidebar">◧</button>' +
+        '<button type="button" class="oaw3-ws-title" style="border:0;background:transparent;padding:0;cursor:pointer;text-align:left" data-act="project" data-p="' + esc(state.wsName || "openAW") + '" title="Open ' + esc(state.wsName || "openAW") + ' Space">' + esc(askTitle) + '</button>' +
         '<span style="margin-left:auto"></span>' +
-        '<a class="oaw3-ib oaw3-devdocs-link oaw3-hide-mob" href="/developers" style="text-decoration:none" title="Developer Docs, OpenAPI 3.1 &amp; MCP Reference">&lt;/&gt; Dev Docs</a>' +
-        (ctx.signedIn || decOpenCount > 0 ? '<button type="button" class="oaw3-ib" data-3tab="Mailbox" title="Open Workspace Mailbox &amp; Decision Cards" aria-label="Mailbox">✉ <span class="oaw3-hide-mob">Mailbox</span>' + (decOpenCount > 0 ? ' <span style="padding:1px 6px;border-radius:999px;background:var(--accent);color:var(--accent-ink,#05090D);font:700 10.5px var(--mono,monospace)">' + decOpenCount + '</span>' : '') + '</button>' : '') +
-        '<button type="button" class="oaw3-btn oaw3-conn-trigger" id="oaw3ConnectBtn" data-3connectmodal="1" title="Connect coding agents, Remote MCP, local mcp.json, or A2A/ACP agents">+ Connect</button>' +
-        acctControlsHtml +
-        (!state.rightOpen ? '<button type="button" class="oaw3-ib" data-3show="1" aria-label="Show Workspace panel">◧ <span class="oaw3-show-lbl">Workspace</span></button>' : '');
+        '<button type="button" class="oaw3-ib" data-act="openmessages" title="Messages &amp; A2A Agents (Monitor 2)" aria-label="Messages"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></button>' +
+        '<details class="space-more"><summary class="oaw3-ib" aria-label="Connect, Docs and Account" title="Connect, Docs &amp; Account">⋮</summary><div class="space-more-menu" role="menu">' + askMenuItems + '</div></details>' +
+        '<button type="button" class="oaw3-ib" data-act="wboverview" title="Overview" aria-label="Overview"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="16" x2="12" y2="16"/></svg></button>' +
+        '<button type="button" class="oaw3-ib" data-act="wbtoggle" title="Toggle Right Workbench" aria-label="Toggle Right Workbench"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg></button>' +
+        '<button type="button" class="oaw3-ib" data-3feedback="1" title="Send feedback" aria-label="Send feedback"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="15" r=".6" fill="currentColor"/></svg></button>';
     }
 
     var suiteBar = root.querySelector("#oaw3SuiteBar");
     if (suiteBar) {
-      suiteBar.hidden = true;
-      suiteBar.innerHTML = "";
+      var showWsCtx = Boolean(state.wsScoped !== false && state.slug);
+      suiteBar.hidden = !showWsCtx;
+      if (showWsCtx) {
+        var isHomeCtx = String(state.wsTag || "").indexOf("h/") === 0;
+        var wsDocsCt = Array.isArray(state.wsDocs) ? state.wsDocs.length : 0;
+        var wsTasksOpen = Array.isArray(state.wsTasks)
+          ? state.wsTasks.filter(function (tk) { return tk && tk.status !== "done"; }).length
+          : 0;
+        var ctxBtn = function (nav, ic, lbl, ct) {
+          return '<button type="button" class="oaw3-cap-pill" style="flex:none" data-3wsnav="' + nav + '"><span aria-hidden="true">' + ic + '</span><span>' + esc(lbl) + '</span>' + (ct ? '<span style="opacity:.65;font-size:10.5px">' + ct + '</span>' : '') + '</button>';
+        };
+        suiteBar.innerHTML =
+          '<button type="button" class="oaw3-cap-pill" style="flex:none;font-weight:700" data-3wsnav="space" title="Open ' + esc(state.wsName || state.slug) + ' Space">' + esc(state.wsTag || ("w/" + state.slug)) + '</button>' +
+          ctxBtn("space", "☰", "Updates", 0) +
+          ctxBtn("os", isHomeCtx ? "✿" : "⊞", isHomeCtx ? "HomeOS" : "Apps & OS", 0) +
+          ctxBtn("docs", "≡", isHomeCtx ? "Pages" : "Docs", wsDocsCt) +
+          ctxBtn("tasks", "☑", "Tasks", wsTasksOpen) +
+          ctxBtn("a2a", "✦", "Agents", 0) +
+          ctxBtn("artifact", "📄", "Artifacts", 0) +
+          ctxBtn("automations", "⏱", "Automations", 0) +
+          ctxBtn("channels", "#", "Channels", 0) +
+          (!isHomeCtx ? ctxBtn("chatter", "⇄", "Crosstalk", 0) : '') +
+          '<button type="button" class="oaw3-cap-pill" style="flex:none" data-3wsactmenu="1" title="More workspace tools">More ▾</button>';
+      } else {
+        suiteBar.innerHTML = "";
+      }
     }
 
     var attBar = root.querySelector("#oaw3AttBar");
@@ -5757,25 +6581,28 @@
         attBar.innerHTML = state.attachments.map(function (a, ai) {
           var bytes = Number(a.byte_size || (a.content ? a.content.length : 0));
           var szLbl = bytes >= 1048576 ? ((bytes / 1048576).toFixed(1) + "MB") : (Math.max(1, Math.round(bytes / 1024)) + "KB");
-          return '<span class="oaw3-att-pill"><span>' + (a.url ? '📄 ' : '') + esc(a.name) + ' (' + szLbl + ')</span><button type="button" data-3rmatt="' + ai + '" aria-label="Remove attachment">×</button></span>';
+          var privTag = a.pendingFile ? ' · private on send' : ' · private';
+          return '<span class="oaw3-att-pill" title="Private to your account — uploaded only when you send"><span>🔒 ' + esc(a.name) + ' (' + szLbl + privTag + ')</span><button type="button" data-3rmatt="' + ai + '" aria-label="Remove attachment">×</button></span>';
         }).join("");
       }
     }
 
     var fl = root.querySelector("#oaw3Flow");
     if (fl) {
+      var savedFlowTop = fl.scrollTop;
       fl.innerHTML = flowHtml;
-      if (state.chat.length) fl.scrollTop = fl.scrollHeight;
+      fl._oaw3ProgrammaticScroll = true;
+      fl.scrollTop = savedFlowTop;
+      syncFlowViewportAfterDraw(fl);
     }
 
     var qInp = root.querySelector("#oaw3Q");
     if (qInp) {
       if (state.prefillQ && !qInp.value) {
         qInp.value = state.prefillQ;
-        qInp.style.height = "auto";
-        qInp.style.height = Math.min(180, Math.max(38, qInp.scrollHeight)) + "px";
         state.prefillQ = "";
       }
+      if (qInp.value) syncComposerHeight(qInp);
       qInp.placeholder = (state.agentCreator && state.agentCreator.active)
         ? (state.agentCreator.step === "goal"
           ? "What should your agent handle…"
@@ -5788,33 +6615,20 @@
             ? "Give your agent an autonomous task…"
             : state.mode === "build"
               ? (state.activeWfpApp ? ("Change " + state.activeWfpApp.title + "…") : "Describe an app to build & deploy…")
-              : "Ask anything or search…";
-    }
-    var goBtn = root.querySelector("#oaw3GoBtn");
-    if (goBtn) {
-      if (state.streamAbort) {
-        goBtn.type = "button";
-        goBtn.className = "oaw3-stop";
-        goBtn.setAttribute("data-3stop", "1");
-        goBtn.textContent = "Stop";
-      } else {
-        goBtn.type = "submit";
-        goBtn.className = "oaw3-go";
-        goBtn.removeAttribute("data-3stop");
-        goBtn.textContent = state.mode === "research" ? "Research" : state.mode === "agent" ? "Run Agent" : state.mode === "build" ? "Build & Deploy" : state.mode === "swarm" ? "Run Swarm" : "Send";
-      }
+              : "Ask anything, @ to mention, / for actions";
     }
 
+    var boxBar = root.querySelector("#oaw3BoxBar");
     var footHost = root.querySelector("#oaw3FootHost");
-    if (footHost) {
+    if (footHost) { footHost.hidden = true; footHost.innerHTML = ""; }
+    if (boxBar) {
       var baseModelOpts = state.chatModels.length
         ? state.chatModels
         : [
             { id: "aither-auto", label: "Aither Auto (Local)" },
-            { id: "aitherzeal-35b", label: "AitherZeal 35B v3" },
-            { id: "aitherzeal-35b-engineer-mixed", label: "AitherZeal 35B Engineer" },
-            { id: "bonsai2.5-27b", label: "Bonsai 2.5 27B" },
-            { id: "superintelligence-1", label: "Superintelligence 1" }
+            { id: "aitherzeal-35b", label: "AitherZeal 35B" },
+            { id: "superintelligence-1", label: "Superintelligence 1" },
+            { id: "bonsai2.5-27b", label: "Bonsai 2.5 27B" }
           ];
       var byoLlmOpts = allByoConnectors()
         .filter(function (c) { return c.kind === "llm" && c.enabled; })
@@ -5826,13 +6640,42 @@
         });
       var modelOpts = byoLlmOpts.concat(baseModelOpts);
       var activeByoCount = allByoConnectors().filter(function (c) { return c.enabled; }).length;
+      var curMode = state.mode || "ask";
+      var AG_IC = {
+        clip: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
+        folder: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+        at: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>',
+        slash: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="15" x2="15" y2="9"/></svg>',
+        globe: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 3.6 9A14 14 0 0 1 12 21a14 14 0 0 1-3.6-9A14 14 0 0 1 12 3z"/></svg>',
+        spark: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 12l-6.1 3.2L12 21l-1.9-5.8L4 12l6.1-3.2L12 3z"/></svg>',
+        search: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+        swarm: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+        code: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+        cpu: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>',
+        shield: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+      };
+      var MODE_META = {
+        ask: { ic: AG_IC.spark, lbl: "Ask", sub: "AI search that shows its sources" },
+        research: { ic: AG_IC.search, lbl: "Research", sub: "Multi-source synthesis" },
+        swarm: { ic: AG_IC.swarm, lbl: "Swarm", sub: ctx.signedIn ? "Multi-agent team" : "Multi-agent · Account" },
+        build: { ic: AG_IC.code, lbl: "Build App", sub: "Live interactive web app" },
+        agent: { ic: AG_IC.cpu, lbl: "Assistant (Preview)", sub: ctx.signedIn ? "Preview · works inside your Home" : "Preview · Account" }
+      };
+      var cm = MODE_META[curMode] || MODE_META.ask;
       var optSummary = String(state.chatModel || "").indexOf("byo:") === 0
-        ? "Your LLM · Options"
-        : ((ctx.signedIn && state.chatPersona && state.chatPersona !== "aither")
-            ? (state.chatPersona.charAt(0).toUpperCase() + state.chatPersona.slice(1) + " · Options")
-            : (state.compute === "local" ? "My PC · Options" : state.compute === "browser-linux" ? "awnix · Options" : "Options"));
+        ? "BYO LLM"
+        : (state.compute === "local" ? "My PC" : state.compute === "browser-linux" ? "awnix" : "Cloud");
       var optPopover =
         '<div class="oaw3-opt-pop" id="oaw3OptPop"' + (state.optionsOpen ? '' : ' hidden') + '>' +
+          (!ctx.signedIn
+            ? '<div class="oaw3-opt-row"><span style="color:var(--muted);font-weight:600">Usage</span><span>' +
+                (quotaPending
+                  ? 'Checking quota…'
+                  : (rem === 0
+                    ? '<button type="button" class="oaw3-cta-link" data-3signup="1">Create a free account to keep asking</button>'
+                    : (rem + ' free left'))) +
+              '</span></div>'
+            : '') +
           (ctx.signedIn || byoLlmOpts.length
             ? (ctx.signedIn
                 ? '<div class="oaw3-opt-row"><label for="oaw3ChatPersona">Spirit</label>' +
@@ -5860,32 +6703,74 @@
             '</select></div>' +
           '<div class="oaw3-opt-pills">' +
             (ctx.signedIn
-              ? '<button type="button" class="oaw3-depth' + (state.useRag !== "off" && state.useRag !== false ? " on" : "") + '" data-3rag="1" title="Auto-engages Neurons / Nexus RAG when relevant (click to cycle Auto / On / Off)">' + esc(flagLabel("Neurons", state.useRag)) + '</button>' +
-                '<button type="button" class="oaw3-depth' + (state.useMicrosec !== "off" && state.useMicrosec !== false ? " on" : "") + '" data-3microsec="1" title="Auto-engages MicroSec STIX 2.1 on security/geopolitical queries (click to cycle Auto / On / Off)">' + esc(flagLabel("MicroSec", state.useMicrosec)) + '</button>' +
-                '<button type="button" class="oaw3-depth' + (state.useShadowbroker !== "off" && state.useShadowbroker !== false ? " on" : "") + '" data-3sb="1" title="Auto-engages ShadowBroker AitherNet OSINT on region/conflict/flight/vessel queries (click to cycle Auto / On / Off)">' + esc(flagLabel("ShadowBroker", state.useShadowbroker)) + '</button>' +
+              ? '<button type="button" class="oaw3-depth' + (state.useRag !== "off" && state.useRag !== false ? " on" : "") + '" data-3rag="1" title="Auto-engages Neurons / Nexus RAG when relevant">' + esc(flagLabel("Neurons", state.useRag)) + '</button>' +
+                '<button type="button" class="oaw3-depth' + (state.useMicrosec !== "off" && state.useMicrosec !== false ? " on" : "") + '" data-3microsec="1" title="Auto-engages MicroSec STIX 2.1 on security/geopolitical queries">' + esc(flagLabel("MicroSec", state.useMicrosec)) + '</button>' +
+                '<button type="button" class="oaw3-depth' + (state.useShadowbroker !== "off" && state.useShadowbroker !== false ? " on" : "") + '" data-3sb="1" title="Auto-engages ShadowBroker AitherNet OSINT">' + esc(flagLabel("ShadowBroker", state.useShadowbroker)) + '</button>' +
                 '<button type="button" class="oaw3-depth' + (state.useSense ? " on" : "") + '" data-3sense="1">Sense</button>'
               : '') +
             '<button type="button" class="oaw3-depth' + ((state.activeTab === "Connectors" && state.rightOpen) || activeByoCount > 0 ? " on" : "") + '" data-3tab="Connectors">' + (activeByoCount ? ("Your Stack (" + activeByoCount + ")") : "Connect Your Stack") + '</button>' +
             '<button type="button" class="oaw3-depth" data-3installmodal="1">Install AitherOS / My PC</button>' +
           '</div>' +
         '</div>';
-      footHost.innerHTML =
-        '<div class="oaw3-modes">' +
-          '<button type="button" class="oaw3-mode' + (state.mode !== "research" && state.mode !== "agent" && state.mode !== "build" && state.mode !== "swarm" ? " on" : "") + '" aria-pressed="' + (state.mode !== "research" && state.mode !== "agent" && state.mode !== "build" && state.mode !== "swarm" ? "true" : "false") + '" data-3mode="ask">Ask</button>' +
-          '<button type="button" class="oaw3-mode' + (state.mode === "swarm" ? " on" : "") + '" aria-pressed="' + (state.mode === "swarm" ? "true" : "false") + '" data-3mode="swarm"' + (!ctx.signedIn ? ' title="Multi-agent Swarm — requires a free account"' : '') + '>Swarm' + (!ctx.signedIn ? ' · Account' : '') + '</button>' +
-          '<button type="button" class="oaw3-mode' + (state.mode === "build" ? " on" : "") + '" aria-pressed="' + (state.mode === "build" ? "true" : "false") + '" data-3mode="build">Build App</button>' +
-          '<button type="button" class="oaw3-mode' + (state.mode === "agent" ? " on" : "") + '" aria-pressed="' + (state.mode === "agent" ? "true" : "false") + '" data-3mode="agent"' + (!ctx.signedIn ? ' title="Autonomous Agent Mode — requires a free account"' : '') + '>Agent' + (!ctx.signedIn ? ' · Account' : '') + '</button>' +
-          '<button type="button" class="oaw3-mode' + (state.mode === "research" ? " on" : "") + '" aria-pressed="' + (state.mode === "research" ? "true" : "false") + '" data-3mode="research">Research</button>' +
-          (state.mode === "research"
-            ? '<button type="button" class="oaw3-depth' + (state.depth !== "standard" ? " on" : "") + '" aria-pressed="' + (state.depth !== "standard" ? "true" : "false") + '" data-3depth="quick">Quick</button>' +
-              '<button type="button" class="oaw3-depth' + (state.depth === "standard" ? " on" : "") + '" aria-pressed="' + (state.depth === "standard" ? "true" : "false") + '" data-3depth="standard">Standard</button>'
-            : '') +
-        '</div>' +
-        '<div class="oaw3-opt-wrap">' +
-          footRemHtml +
-          '<button type="button" class="oaw3-depth' + (state.optionsOpen ? " on" : "") + '" data-3opts="1" aria-expanded="' + (state.optionsOpen ? "true" : "false") + '">' + esc(optSummary) + ' ▾</button>' +
-          optPopover +
+      var addPopover =
+        '<div class="oaw3-ag-pop" id="oaw3AddPop"' + (state.addMenuOpen ? '' : ' hidden') + '>' +
+          '<div class="oaw3-ag-pop-hd">Add Context</div>' +
+          '<button type="button" class="oaw3-ag-it" data-3attach="1"><span class="oaw3-ag-it-ic">' + AG_IC.clip + '</span><span class="oaw3-ag-it-txt"><b>Files</b><small>Private · uploads on Send</small></span></button>' +
+          '<button type="button" class="oaw3-ag-it" data-3openwb="docs" data-3docsrc="1"><span class="oaw3-ag-it-ic">' + AG_IC.folder + '</span><span class="oaw3-ag-it-txt"><b>Import Docs / Repo</b><small>.md, .docx, .xlsx, GitHub</small></span></button>' +
+          '<button type="button" class="oaw3-ag-it" data-3insert="@' + esc(state.slug || "workspace") + ' "><span class="oaw3-ag-it-ic">' + AG_IC.folder + '</span><span class="oaw3-ag-it-txt"><b>Folder / Workspace</b></span></button>' +
+          '<button type="button" class="oaw3-ag-it" data-3insert="@"><span class="oaw3-ag-it-ic">' + AG_IC.at + '</span><span class="oaw3-ag-it-txt"><b>Mentions</b></span></button>' +
+          '<button type="button" class="oaw3-ag-it" data-3insert="/"><span class="oaw3-ag-it-ic">' + AG_IC.slash + '</span><span class="oaw3-ag-it-txt"><b>Actions &amp; Skills</b></span></button>' +
+          '<button type="button" class="oaw3-ag-it" data-3openwb="browser"><span class="oaw3-ag-it-ic">' + AG_IC.globe + '</span><span class="oaw3-ag-it-txt"><b>Browser</b></span></button>' +
+          '<button type="button" class="oaw3-ag-it" data-3openwb="artifact"><span class="oaw3-ag-it-ic">' + AG_IC.spark + '</span><span class="oaw3-ag-it-txt"><b>Artifacts</b><small>Plans &amp; Walkthroughs</small></span></button>' +
+          '<div class="oaw3-ag-pop-div"></div>' +
+          '<button type="button" class="oaw3-ag-it" data-3syncgh="1"><span class="oaw3-ag-it-ic">' + AG_IC.code + '</span><span class="oaw3-ag-it-txt"><b>GitHub</b></span><span style="color:var(--accent);font-size:11px;font-weight:600">Sync</span></button>' +
+          '<button type="button" class="oaw3-ag-it" data-3openwb="docs" data-3docsrc="1"><span class="oaw3-ag-it-ic">' + AG_IC.globe + '</span><span class="oaw3-ag-it-txt"><b>Drive &amp; Sources</b></span><span style="color:var(--accent);font-size:11px;font-weight:600">Connect</span></button>' +
         '</div>';
+      var visibleModes = (curMode === "swarm" || state.devModesOpen)
+        ? ["ask", "research", "swarm", "build", "agent"]
+        : ["ask", "research", "build", "agent"];
+      var modePopover =
+        '<div class="oaw3-ag-pop" id="oaw3ModePop"' + (state.modeMenuOpen ? '' : ' hidden') + '>' +
+          '<div class="oaw3-ag-pop-hd">Mode</div>' +
+          visibleModes.map(function (mk) {
+            var mm = MODE_META[mk];
+            var on = (curMode === mk) || (mk === "ask" && !MODE_META[curMode]);
+            return '<button type="button" class="oaw3-ag-it' + (on ? " on" : "") + '" data-3mode="' + mk + '">' +
+              '<span class="oaw3-ag-it-ic">' + mm.ic + '</span>' +
+              '<span class="oaw3-ag-it-txt"><b>' + esc(mm.lbl) + '</b><small>' + esc(mm.sub) + '</small></span>' +
+              (on ? '<span class="oaw3-ag-it-chk">✓</span>' : '') +
+            '</button>';
+          }).join("") +
+          '<div class="oaw3-ag-pop-div"></div>' +
+          '<button type="button" class="oaw3-ag-it" data-3devmodes="1">' +
+            '<span class="oaw3-ag-it-ic">' + AG_IC.swarm + '</span>' +
+            '<span class="oaw3-ag-it-txt"><b>' + (state.devModesOpen ? 'Hide Developer Modes' : 'Developer Modes') + '</b><small>' + (state.devModesOpen ? 'Swarm visible (or type /swarm)' : 'Unlock Swarm mode (or type /swarm)') + '</small></span>' +
+          '</button>' +
+          (curMode === "research"
+            ? '<div class="oaw3-ag-pop-div"></div><div style="display:flex;gap:6px;padding:4px 8px">' +
+                '<button type="button" class="oaw3-depth' + (state.depth !== "standard" ? " on" : "") + '" data-3depth="quick">Quick</button>' +
+                '<button type="button" class="oaw3-depth' + (state.depth === "standard" ? " on" : "") + '" data-3depth="standard">Standard</button>' +
+              '</div>'
+            : '') +
+        '</div>';
+      var sendBtnHtml = state.streamAbort
+        ? '<button type="button" class="oaw3-go-circle is-stop" id="oaw3GoBtn" data-3stop="1" title="Stop" aria-label="Stop"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>'
+        : '<button type="submit" class="oaw3-go-circle" id="oaw3GoBtn" title="Send" aria-label="Send"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></button>';
+      boxBar.innerHTML =
+        '<div class="oaw3-ag-wrap">' +
+          '<button type="button" class="oaw3-ag-plus' + (state.addMenuOpen ? " on" : "") + '" data-3addmenu="1" aria-expanded="' + (state.addMenuOpen ? "true" : "false") + '" title="Add Context" aria-label="Add Context">+</button>' +
+          addPopover +
+        '</div>' +
+        '<div class="oaw3-ag-wrap">' +
+          '<button type="button" class="oaw3-ag-trig' + (state.modeMenuOpen ? " on" : "") + '" data-3modemenu="1" aria-expanded="' + (state.modeMenuOpen ? "true" : "false") + '" title="Switch Mode"><span style="display:inline-flex">' + cm.ic + '</span><span>' + esc(cm.lbl) + '</span><span style="opacity:.55;font-size:10px">▾</span></button>' +
+          modePopover +
+        '</div>' +
+        '<span style="flex:1"></span>' +
+        '<div class="oaw3-opt-wrap">' +
+          '<button type="button" class="oaw3-ag-trig oaw3-ag-trig-dim' + (state.optionsOpen ? " on" : "") + '" data-3opts="1" data-3quotapill="1" aria-expanded="' + (state.optionsOpen ? "true" : "false") + '" title="Compute, Model &amp; Options"><span style="display:inline-flex">' + AG_IC.shield + '</span><span>' + esc(optSummary) + (rem !== null ? (' · ' + rem + ' left') : '') + '</span></button>' +
+          optPopover +
+        '</div>' +
+        sendBtnHtml;
     }
     syncMenusOnly();
   }
@@ -5957,11 +6842,16 @@
     }
     if (_globalBound) return;
     _globalBound = true;
-    window.addEventListener("resize", function () { syncTabOverflowCue(); syncGlobalAskBounds(); }, { passive: true });
+    window.addEventListener("resize", function () { syncTabOverflowCue(); syncGlobalAskBounds(); syncComposerHeight(document.getElementById("oaw3Q")); }, { passive: true });
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") {
         var changed = false;
         if (state.optionsOpen) { state.optionsOpen = false; changed = true; }
+        if (state.addMenuOpen) { state.addMenuOpen = false; changed = true; }
+        if (state.modeMenuOpen) { state.modeMenuOpen = false; changed = true; }
+        if (state.hostMenuOpen) { state.hostMenuOpen = false; changed = true; }
+        if (state.wsMenuOpen) { state.wsMenuOpen = false; changed = true; }
+        if (state.wsActMenuOpen) { state.wsActMenuOpen = false; changed = true; }
         if (state.acctMenuOpen) { state.acctMenuOpen = false; changed = true; }
         if (state.menuOpen) { state.menuOpen = false; changed = true; }
         if (state.historyOpen) { state.historyOpen = false; changed = true; draw(); return; }
@@ -5973,6 +6863,26 @@
       var changed = false;
       if (state.optionsOpen && (!t || !t.closest || !t.closest(".oaw3-opt-wrap"))) {
         state.optionsOpen = false;
+        changed = true;
+      }
+      if (state.addMenuOpen && (!t || !t.closest || !t.closest(".oaw3-ag-wrap"))) {
+        state.addMenuOpen = false;
+        changed = true;
+      }
+      if (state.modeMenuOpen && (!t || !t.closest || !t.closest(".oaw3-ag-wrap"))) {
+        state.modeMenuOpen = false;
+        changed = true;
+      }
+      if (state.hostMenuOpen && (!t || !t.closest || !t.closest(".oaw3-cap-wrap"))) {
+        state.hostMenuOpen = false;
+        changed = true;
+      }
+      if (state.wsMenuOpen && (!t || !t.closest || !t.closest(".oaw3-cap-wrap"))) {
+        state.wsMenuOpen = false;
+        changed = true;
+      }
+      if (state.wsActMenuOpen && (!t || !t.closest || !t.closest(".oaw3-cap-wrap"))) {
+        state.wsActMenuOpen = false;
         changed = true;
       }
       if (state.acctMenuOpen && (!t || !t.closest || !t.closest(".oaw3-acct"))) {
@@ -6153,6 +7063,36 @@
   }
 
   function handleActionClick(e) {
+    var srcSum = e.target.closest && e.target.closest("summary[data-3togglesrcs]");
+    if (srcSum) {
+      var sIdxToggle = parseInt(srcSum.getAttribute("data-3togglesrcs"), 10);
+      var detEl = srcSum.closest("details.oaw3-srcs");
+      if (state.chat[sIdxToggle] && detEl) {
+        state.chat[sIdxToggle]._sourcesOpen = !detEl.open;
+      }
+      return;
+    }
+    var citEl = e.target.closest && e.target.closest(".oaw3-cit");
+    if (citEl) {
+      var ansCard = citEl.closest(".oaw3-ans");
+      var detCard = ansCard && ansCard.querySelector("details.oaw3-srcs");
+      if (detCard) {
+        var cIdx = parseInt(detCard.getAttribute("data-3srcs-idx"), 10);
+        detCard.open = true;
+        if (state.chat[cIdx]) state.chat[cIdx]._sourcesOpen = true;
+        var numMatch = /\[(\d{1,2})\]/.exec(citEl.textContent || "");
+        if (numMatch) {
+          var prevHls = detCard.querySelectorAll(".oaw3-src.hl");
+          for (var hi = 0; hi < prevHls.length; hi++) prevHls[hi].classList.remove("hl");
+          var targetSrc = detCard.querySelector('.oaw3-src[data-3src-num="' + numMatch[1] + '"]');
+          if (targetSrc) {
+            targetSrc.classList.add("hl");
+            try { targetSrc.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (_) {}
+          }
+        }
+      }
+      return;
+    }
     var btn = e.target.closest("button");
     if (!btn) {
       if (state.menuOpen || state.acctMenuOpen) { state.menuOpen = false; state.acctMenuOpen = false; syncMenusOnly(); }
@@ -6209,12 +7149,77 @@
       var qGo = inpGo ? inpGo.value.trim() : "";
       if (qGo) {
         inpGo.value = "";
-        inpGo.style.height = "38px";
+        syncComposerHeight(inpGo);
         submitQuestion(qGo);
       }
     } else if (btn.hasAttribute("data-3attach")) {
+      state.addMenuOpen = false;
+      syncMenusOnly();
       var fin = document.getElementById("oaw3FileIn");
       if (fin) fin.click();
+    } else if (btn.hasAttribute("data-3devmodes")) {
+      state.devModesOpen = !state.devModesOpen;
+      draw();
+      return;
+    } else if (btn.hasAttribute("data-3insert")) {
+      state.addMenuOpen = false;
+      syncMenusOnly();
+      var insTxt = btn.getAttribute("data-3insert") || "";
+      var qBox = document.getElementById("oaw3Q");
+      if (qBox) {
+        qBox.value = (qBox.value ? (qBox.value + (/\s$/.test(qBox.value) ? "" : " ")) : "") + insTxt;
+        syncComposerHeight(qBox);
+        qBox.focus();
+        if (insTxt === "@") {
+          mentionActiveIdx = 0;
+          renderMentionPop(qBox.value, qBox.value.length);
+        } else if (insTxt === "/") {
+          slashActiveIdx = 0;
+          renderSlashPop(qBox.value);
+        }
+      }
+    } else if (btn.hasAttribute("data-3wsnav")) {
+      var navKind = btn.getAttribute("data-3wsnav") || "space";
+      var navSlug = state.slug || "openaw";
+      var navName = state.wsName || navSlug;
+      var navHome = String(state.wsTag || "").indexOf("h/") === 0;
+      if (window.OpenAWWorkbench && typeof window.OpenAWWorkbench.openTab === "function") {
+        if (navKind === "channels") {
+          window.OpenAWWorkbench.openTab({ kind: "space", title: navName + (navHome ? " · Home" : " · Space"), slug: navSlug, channel: "general", isHome: navHome });
+        } else if (navKind === "space") {
+          window.OpenAWWorkbench.openTab({ kind: "space", title: navName + (navHome ? " · Home" : " · Space"), slug: navSlug, channel: "updates", isHome: navHome });
+        } else if (navKind === "os") {
+          window.OpenAWWorkbench.openTab({ kind: "os", title: navName + (navHome ? " · HomeOS" : " · OS"), slug: navSlug, isHome: navHome, osTier: navHome ? "homeos" : undefined });
+        } else if (navKind === "docs") {
+          window.OpenAWWorkbench.openTab({ kind: "docs", title: navName + (navHome ? " · Pages" : " · Docs"), slug: navSlug, isHome: navHome });
+        } else if (navKind === "tasks") {
+          window.OpenAWWorkbench.openTab({ kind: "tasks", title: navName + " · Tasks", slug: navSlug, isHome: navHome });
+        } else if (navKind === "a2a") {
+          window.OpenAWWorkbench.openTab({ kind: "a2a", title: navName + " · Agents", slug: navSlug, a2aScope: "workspace" });
+        } else if (navKind === "artifact") {
+          window.OpenAWWorkbench.openTab({ kind: "artifact", title: "Artifacts · " + navName, slug: navSlug });
+        } else if (navKind === "automations") {
+          window.OpenAWWorkbench.openTab({ kind: "automations", title: "Automations", slug: navSlug });
+        } else if (navKind === "chatter") {
+          window.OpenAWWorkbench.openTab({ kind: "chatter", title: navName + " · Crosstalk", slug: navSlug });
+        }
+      }
+    } else if (btn.hasAttribute("data-3openwb")) {
+      state.addMenuOpen = false;
+      syncMenusOnly();
+      var wbKind = btn.getAttribute("data-3openwb") || "browser";
+      var wbTitles = { feed: "Feed", messenger: "Messenger", a2a: "A2A Agent Threads", os: "AitherOS Living Desktop", terminal: "Terminal (awnix)", browser: "Browser", docs: "Docs · w/" + (state.slug || "openaw"), artifact: "Artifacts", automations: "Automations" };
+      if (window.OpenAWWorkbench && typeof window.OpenAWWorkbench.openTab === "function") {
+        window.OpenAWWorkbench.openTab({ kind: wbKind, title: wbTitles[wbKind] || wbKind, slug: state.slug || "openaw", openSources: btn.hasAttribute("data-3docsrc") });
+      }
+    } else if (btn.hasAttribute("data-3syncgh")) {
+      state.addMenuOpen = false;
+      syncMenusOnly();
+      executeSlashCommand("sync-github", "");
+    } else if (btn.hasAttribute("data-3feedback")) {
+      openFeedbackModal();
+    } else if (btn.hasAttribute("data-3saveart")) {
+      saveConversationAsArtifact("");
     } else if (btn.hasAttribute("data-3wsupload")) {
       var wsFin = document.getElementById("oaw3WsFileIn");
       if (wsFin) wsFin.click();
@@ -6265,6 +7270,9 @@
           setTimeout(function () { btn.textContent = "Copy"; }, 1400);
         }).catch(function () {});
       }
+    } else if (btn.hasAttribute("data-3savetohome")) {
+      var sIdx = parseInt(btn.getAttribute("data-3savetohome"), 10);
+      openSaveToHomeModal(sIdx);
     } else if (btn.hasAttribute("data-3copymsg")) {
       var mIdx = parseInt(btn.getAttribute("data-3copymsg"), 10);
       var msgObj = state.chat[mIdx];
@@ -6273,6 +7281,35 @@
           btn.textContent = "Copied";
           setTimeout(function () { btn.textContent = "Copy"; }, 1400);
         }).catch(function () {});
+      }
+    } else if (btn.hasAttribute("data-3fork")) {
+      var fIdx = parseInt(btn.getAttribute("data-3fork"), 10);
+      if (!isNaN(fIdx) && fIdx >= 0) {
+        var sliced = state.chat.slice(0, fIdx + 1).map(function (item) { return Object.assign({}, item); });
+        var firstU = sliced.find(function (item) { return item && item.me; });
+        var baseTitle = (firstU && firstU.me ? String(firstU.me) : "Conversation").slice(0, 48);
+        var forkTitle = "Fork: " + baseTitle;
+        var forkId = "g_fork_" + Date.now().toString(36);
+        var wsSlug = state.wsScoped === false ? "" : (state.slug || "openaw");
+        var forkObj = {
+          id: forkId,
+          title: forkTitle,
+          workspace: wsSlug,
+          workspace_name: state.wsScoped === false ? "" : (state.wsName || wsSlug),
+          workspace_tag: state.wsScoped === false ? "" : (state.wsTag || ("w/" + wsSlug)),
+          updated_at: new Date().toISOString(),
+          messages: sliced
+        };
+        var gList = readGuestThreads();
+        gList.unshift(forkObj);
+        writeGuestThreads(gList);
+        state.threads = [forkObj].concat((state.threads || []).filter(function (t) { return t && t.id !== forkId; }));
+        state.activeThreadId = forkId;
+        state.chat = sliced;
+        draw();
+        notifyThreadsChanged();
+        var qFk = document.getElementById("oaw3Q");
+        if (qFk) setTimeout(function () { qFk.focus(); }, 20);
       }
     } else if (btn.hasAttribute("data-3regen")) {
       var rIdx = parseInt(btn.getAttribute("data-3regen"), 10);
@@ -6307,7 +7344,81 @@
     } else if (btn.hasAttribute("data-3opts")) {
       e.stopPropagation();
       state.optionsOpen = !state.optionsOpen;
+      state.addMenuOpen = false;
+      state.modeMenuOpen = false;
       syncMenusOnly();
+    } else if (btn.hasAttribute("data-3addmenu")) {
+      e.stopPropagation();
+      state.addMenuOpen = !state.addMenuOpen;
+      state.modeMenuOpen = false;
+      state.optionsOpen = false;
+      syncMenusOnly();
+    } else if (btn.hasAttribute("data-3modemenu")) {
+      e.stopPropagation();
+      state.modeMenuOpen = !state.modeMenuOpen;
+      state.addMenuOpen = false;
+      state.optionsOpen = false;
+      state.hostMenuOpen = false;
+      state.wsMenuOpen = false;
+      syncMenusOnly();
+    } else if (btn.hasAttribute("data-3hostmenu")) {
+      e.stopPropagation();
+      state.hostMenuOpen = !state.hostMenuOpen;
+      state.wsMenuOpen = false;
+      state.wsActMenuOpen = false;
+      state.addMenuOpen = false;
+      state.modeMenuOpen = false;
+      state.optionsOpen = false;
+      syncMenusOnly();
+    } else if (btn.hasAttribute("data-3sethost")) {
+      var nextHost = btn.getAttribute("data-3sethost") || "cloud";
+      state.compute = nextHost;
+      try { localStorage.setItem("openaw.compute", nextHost); } catch (_) {}
+      state.hostMenuOpen = false;
+      draw();
+    } else if (btn.hasAttribute("data-3wsmenu")) {
+      e.stopPropagation();
+      state.wsMenuOpen = !state.wsMenuOpen;
+      state.wsActMenuOpen = false;
+      state.hostMenuOpen = false;
+      state.addMenuOpen = false;
+      state.modeMenuOpen = false;
+      state.optionsOpen = false;
+      syncMenusOnly();
+      if (state.wsMenuOpen) {
+        var wf = document.getElementById("oaw3WsFilter");
+        if (wf) setTimeout(function () { wf.focus(); }, 10);
+      }
+    } else if (btn.hasAttribute("data-3wsactmenu")) {
+      e.stopPropagation();
+      state.wsActMenuOpen = !state.wsActMenuOpen;
+      state.wsMenuOpen = false;
+      state.hostMenuOpen = false;
+      state.addMenuOpen = false;
+      state.modeMenuOpen = false;
+      state.optionsOpen = false;
+      syncMenusOnly();
+    } else if (btn.hasAttribute("data-3pickws")) {
+      var pSlug = btn.getAttribute("data-3pickws") || "";
+      state.wsMenuOpen = false;
+      state.wsActMenuOpen = false;
+      state.wsFilterQ = "";
+      if (pSlug === "__none__") {
+        state.wsScoped = false;
+        draw();
+      } else if (pSlug) {
+        state.wsScoped = true;
+        var hitWs = (state.ctx && Array.isArray(state.ctx.workspaces) ? state.ctx.workspaces : []).find(function (w) { return w.slug === pSlug; });
+        state.slug = pSlug;
+        state.wsName = (hitWs && hitWs.name) || pSlug;
+        state.wsTag = (hitWs && hitWs.tag) || ("w/" + pSlug);
+        draw();
+      }
+    } else if (btn.hasAttribute("data-3jumpturn")) {
+      var tEl = document.getElementById("oaw3Turn_" + btn.getAttribute("data-3jumpturn"));
+      if (tEl && typeof tEl.scrollIntoView === "function") {
+        tEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     } else if (btn.hasAttribute("data-3launchos")) {
       state.forceWsOs = true;
       state.rightOpen = true;
@@ -6322,16 +7433,12 @@
     } else if (btn.hasAttribute("data-3microsec")) {
       state.useMicrosec = cycleAutoFlag(state.useMicrosec);
       draw();
+    } else if (btn.hasAttribute("data-3createhome")) {
+      if (state.ctx && typeof state.ctx.onCreateHome === "function") state.ctx.onCreateHome();
+      else { var npBtn = document.querySelector('[data-act="newproject"]'); if (npBtn) npBtn.click(); }
     } else if (btn.hasAttribute("data-3sb")) {
       state.useShadowbroker = cycleAutoFlag(state.useShadowbroker);
       draw();
-    } else if (btn.hasAttribute("data-3createhome")) {
-      if (state.ctx && typeof state.ctx.onCreateHome === "function") {
-        state.ctx.onCreateHome();
-      } else {
-        var npBtn = document.querySelector('[data-act="newproject"]');
-        if (npBtn) npBtn.click();
-      }
     } else if (btn.hasAttribute("data-3newapp")) {
       state.activeWfpApp = null;
       draw();
@@ -6665,7 +7772,7 @@
       var bPrompt = btn.getAttribute("data-3build") || "";
       draw();
       var bInp = root.querySelector("#oaw3Q");
-      if (bInp) { if (bPrompt) bInp.value = bPrompt; bInp.focus(); }
+      if (bInp) { if (bPrompt) { bInp.value = bPrompt; syncComposerHeight(bInp); } bInp.focus(); }
     } else if (btn.hasAttribute("data-3artmode")) {
       state.artifactMode = btn.getAttribute("data-3artmode") === "source" ? "source" : "preview";
       drawDock();
@@ -6727,7 +7834,7 @@
       state.acctMenuOpen = false;
       state.menuOpen = false;
       syncMenusOnly();
-      openConnectModal(btn.getAttribute("data-3connecttab") || "stack");
+      openConnectModal(btn.getAttribute("data-3connecttab") || "");
     } else if (btn.hasAttribute("data-3navmain")) {
       var navUrl = btn.getAttribute("data-3navmain") || "/feed";
       try { window.location.assign(navUrl); } catch (_) { window.location.href = navUrl; }
@@ -6754,6 +7861,7 @@
       }
     } else if (btn.hasAttribute("data-3mode")) {
       state.mode = btn.getAttribute("data-3mode");
+      state.modeMenuOpen = false;
       if (state.mode === "build") {
         state.hasEphemeralWork = true;
         state.userPickedTab = true;
@@ -6763,8 +7871,15 @@
       draw();
       var inp = document.getElementById("oaw3Q"); if (inp) inp.focus();
     } else if (btn.hasAttribute("data-3depth")) {
-      state.depth = btn.getAttribute("data-3depth"); draw();
+      state.depth = btn.getAttribute("data-3depth"); state.modeMenuOpen = false; draw();
+    } else if (btn.hasAttribute("data-3ask")) {
+      state.addMenuOpen = false;
+      state.modeMenuOpen = false;
+      state.mode = "ask";
+      if (state.agentCreator) state.agentCreator.active = false;
+      submitQuestion(btn.getAttribute("data-3ask"));
     } else if (btn.hasAttribute("data-3say")) {
+      state.addMenuOpen = false;
       submitQuestion(btn.getAttribute("data-3say"));
     } else if (btn.hasAttribute("data-3get")) {
       installApp(btn.getAttribute("data-3get"), btn.getAttribute("data-3name") || btn.getAttribute("data-3get"));
@@ -6826,16 +7941,465 @@
     });
   }
 
+  function openFeedbackModal() {
+    var existing = document.getElementById("oaw3FeedbackModal");
+    if (existing) existing.remove();
+    var ov = document.createElement("div");
+    ov.id = "oaw3FeedbackModal";
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-modal", "true");
+    ov.setAttribute("aria-label", "Send feedback");
+    ov.style.cssText = "position:fixed;inset:0;z-index:260;background:rgba(4,5,8,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px";
+    ov.innerHTML =
+      '<form id="oaw3FbForm" style="width:min(440px,100%);background:var(--sheet,var(--side));border:1px solid var(--line-strong,var(--line));border-radius:16px;padding:20px;box-shadow:0 24px 64px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px;color:var(--ink)">' +
+        '<h3 style="margin:0;font-size:18px;font-weight:700">Send feedback</h3>' +
+        '<select name="fb_cat" required aria-label="What is the issue?" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit">' +
+          '<option value="">What\'s the issue?</option>' +
+          '<option value="bug">Bug or broken UI</option>' +
+          '<option value="chat_quality">Answer or agent quality</option>' +
+          '<option value="mobile">Mobile layout or navigation</option>' +
+          '<option value="docs_sync">Docs, GitHub sync, or connectors</option>' +
+          '<option value="privacy">Privacy or permissions</option>' +
+          '<option value="feature">Feature request</option>' +
+        '</select>' +
+        '<textarea name="fb_details" rows="5" required maxlength="4000" placeholder="Tell us more" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;resize:vertical"></textarea>' +
+        '<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer"><input type="checkbox" name="fb_email"><span>We may email you for more information or updates</span></label>' +
+        '<div style="padding:10px 12px;border-radius:10px;background:var(--hover);font-size:11.5px;color:var(--muted);line-height:1.45">Details of this conversation (workspace w/' + esc(state.slug || "openaw") + ', mode ' + esc(state.mode || "ask") + ', route ' + esc(location.pathname || "/") + ') will be included in the report.</div>' +
+        '<div id="oaw3FbStatus" style="font-size:12px;color:var(--muted);min-height:16px"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:8px">' +
+          '<button type="button" class="oaw3-btn" data-fbclose="1">Cancel</button>' +
+          '<button type="submit" class="oaw3-btn pri">Send</button>' +
+        '</div>' +
+      '</form>';
+    document.body.appendChild(ov);
+    ov.addEventListener("click", function (ev) {
+      if (ev.target === ov || ev.target.closest("[data-fbclose]")) ov.remove();
+    });
+    var form = ov.querySelector("#oaw3FbForm");
+    if (form) {
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        var cat = (form.querySelector('[name="fb_cat"]') || {}).value || "";
+        var det = ((form.querySelector('[name="fb_details"]') || {}).value || "").trim();
+        var allowEmail = Boolean((form.querySelector('[name="fb_email"]') || {}).checked);
+        var stEl = ov.querySelector("#oaw3FbStatus");
+        var subBtn = form.querySelector('button[type="submit"]');
+        if (!cat || !det) return;
+        if (subBtn) subBtn.disabled = true;
+        if (stEl) stEl.textContent = "Sending feedback…";
+        fetch("/api/feedback", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json", "X-OpenAW-CSRF": "1", Accept: "application/json" },
+          body: JSON.stringify({
+            category: cat,
+            details: det,
+            allow_email: allowEmail,
+            context: { workspace: state.slug || "openaw", mode: state.mode || "ask", model: state.chatModel || "", compute: state.compute || "cloud", path: location.pathname + location.hash }
+          })
+        }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, data: j }; }); })
+          .then(function (res) {
+            if (res.ok) {
+              if (stEl) stEl.textContent = "Feedback sent — thank you!";
+              setTimeout(function () { ov.remove(); }, 900);
+            } else {
+              if (subBtn) subBtn.disabled = false;
+              if (stEl) stEl.textContent = (res.data && res.data.error && res.data.error.message) || "Could not submit feedback.";
+            }
+          }).catch(function () {
+            if (subBtn) subBtn.disabled = false;
+            if (stEl) stEl.textContent = "Network error sending feedback.";
+          });
+      });
+    }
+  }
+
+  function saveConversationAsArtifact(titleOverride) {
+    if (!(state.ctx && state.ctx.signedIn)) {
+      state.chat.push({ text: "Sign in to save conversation and workspace artifacts." });
+      draw();
+      return;
+    }
+    var title = String(titleOverride || "").trim() || ((state.chat[0] && (state.chat[0].me || state.chat[0].text)) ? String(state.chat[0].me || state.chat[0].text).slice(0, 72) : ("Conversation Artifact · w/" + (state.slug || "openaw")));
+    var mdLines = ["# " + title, ""];
+    (state.chat || []).forEach(function (m) {
+      if (m && m.me) mdLines.push("## Prompt\n\n" + m.me + "\n");
+      else if (m && m.text) mdLines.push("## Response\n\n" + m.text + "\n");
+    });
+    fetch("/api/artifacts", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", "X-OpenAW-CSRF": "1", Accept: "application/json" },
+      body: JSON.stringify({
+        title: title,
+        kind: "walkthrough",
+        project_slug: state.slug || "openaw",
+        thread_id: state.activeThreadId || "",
+        content_md: mdLines.join("\n")
+      })
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, data: j }; }); })
+      .then(function (res) {
+        if (res.ok && res.data && res.data.artifact && window.OpenAWWorkbench && typeof window.OpenAWWorkbench.openTab === "function") {
+          window.OpenAWWorkbench.openTab({ kind: "artifact", title: res.data.artifact.title || "Artifact", slug: state.slug || "openaw", artifactId: res.data.artifact.id });
+        }
+      }).catch(function () {});
+  }
+
+  var SLASH_COMMANDS = [
+    { cmd: "btw", desc: "Ask a quick side question without interrupting the main conversation.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><line x1="12" y1="8.5" x2="12" y2="14.5"/><line x1="9" y1="11.5" x2="15" y2="11.5"/></svg>' },
+    { cmd: "goal", desc: "Run until the specified goal is completely finished.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/></svg>' },
+    { cmd: "compact", desc: "Compact the conversation now (summarize history to free context).", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>' },
+    { cmd: "schedule", desc: "Run an instruction or GitHub sync on a recurring schedule (Automations).", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>' },
+    { cmd: "browser", desc: "Invoke a browser agent in Monitor 2 for web tasks.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 3.6 9A14 14 0 0 1 12 21a14 14 0 0 1-3.6-9A14 14 0 0 1 12 3z"/></svg>' },
+    { cmd: "plan", desc: "Plan carefully before executing a task.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="12" y2="17"/></svg>' },
+    { cmd: "grill-me", desc: "Interview me to align on a plan and design decisions.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' },
+    { cmd: "teamwork", desc: "Invoke a team of agents to autonomously tackle large projects.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>' },
+    { cmd: "artifact", desc: "Open Artifacts pane or save this conversation as an Artifact.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>' },
+    { cmd: "import-docs", desc: "Import .md, .docx, .xlsx, .pdf or connect GitHub/Drive into Workspace Docs.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>' },
+    { cmd: "sync-github", desc: "Pull README and docs/*.md from the connected GitHub repo into this workspace.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>' },
+    { cmd: "mirror-github", desc: "Back up all Workspace Docs to the connected GitHub repository.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>' },
+    { cmd: "terminal", desc: "Open the live awsh / awdk + awnix Terminal in Monitor 2.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>' },
+    { cmd: "research", desc: "Run multi-source deep research with live citations.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' },
+    { cmd: "build", desc: "Build and deploy an interactive web app live.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>' },
+    { cmd: "connect", desc: "Connect your PC, awsh / awdk, MCP server, or external A2A agent.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>' },
+    { cmd: "fork", desc: "Fork the current conversation into a new branch.", ic: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M6 8.5v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3v-2M12 13.5v2"/></svg>' }
+  ];
+  var slashActiveIdx = 0;
+  var mentionActiveIdx = 0;
+
+  var DEFAULT_MENTION_AGENTS = [
+    { handle: "aither", label: "Aither", desc: "General flagship assistant & coordinator", kind: "Agent" },
+    { handle: "atlas", label: "Atlas", desc: "Systems, ops & infrastructure specialist", kind: "Agent" },
+    { handle: "lyra", label: "Lyra", desc: "Deep research & citation verifier", kind: "Agent" },
+    { handle: "vesta", label: "Vesta", desc: "Nonprofit grant & compliance specialist", kind: "Agent" },
+    { handle: "demiurge", label: "Demiurge", desc: "Software architecture & code forge", kind: "Agent" },
+    { handle: "iris", label: "Iris", desc: "Design, media & creative studio", kind: "Agent" },
+    { handle: "aeon", label: "Aeon", desc: "Long-horizon planning & memory", kind: "Agent" },
+    { handle: "hera", label: "Hera", desc: "Newsroom & communications brief", kind: "Agent" },
+    { handle: "saga", label: "Saga", desc: "Interactive narrative & storytelling", kind: "Agent" },
+    { handle: "vera", label: "Vera", desc: "API specs & verification", kind: "Agent" }
+  ];
+
+  function getMentionCandidates() {
+    var seen = Object.create(null);
+    var out = [];
+    var push = function (handle, label, desc, kind) {
+      var h = String(handle || "").trim().replace(/^@+/, "").toLowerCase();
+      if (!h || seen[h]) return;
+      seen[h] = true;
+      out.push({ handle: h, label: String(label || h), desc: String(desc || ""), kind: String(kind || "Member") });
+    };
+    if (Array.isArray(state.wsMembers)) {
+      state.wsMembers.forEach(function (m) {
+        if (!m) return;
+        var login = m.login || m.username || m.handle || "";
+        if (!login) return;
+        var nm = m.name || m.display_name || login;
+        var role = m.role ? String(m.role) : "member";
+        push(login, nm, role + " in w/" + (state.slug || "openaw"), "Member");
+      });
+    }
+    try {
+      if (window.OpenAWWorkforceStore && typeof window.OpenAWWorkforceStore.getPacks === "function") {
+        var packs = window.OpenAWWorkforceStore.getPacks() || [];
+        packs.forEach(function (p) {
+          if (!p || !p.id) return;
+          push(p.id, p.name || p.id, p.role || p.tagline || "Workforce agent", "Agent");
+        });
+      }
+    } catch (_) {}
+    DEFAULT_MENTION_AGENTS.forEach(function (a) {
+      push(a.handle, a.label, a.desc, a.kind);
+    });
+    push("here", "here", "Notify active members in this workspace", "Broadcast");
+    push("channel", "channel", "Notify everyone in this channel", "Broadcast");
+    return out;
+  }
+
+  function findActiveMention(val, caretPos) {
+    var s = String(val || "");
+    var pos = (typeof caretPos === "number" && caretPos >= 0 && caretPos <= s.length) ? caretPos : s.length;
+    var before = s.slice(0, pos);
+    var m = /(^|\s)@([a-z0-9._-]*)$/i.exec(before);
+    if (!m) return null;
+    var atStart = pos - m[2].length - 1;
+    return { start: atStart, end: pos, query: m[2].toLowerCase() };
+  }
+
+  function renderMentionPop(val, caretPos) {
+    var pop = document.getElementById("oaw3MentionPop");
+    if (!pop) return;
+    var slashPop = document.getElementById("oaw3SlashPop");
+    if (slashPop && !slashPop.hidden) { pop.hidden = true; return; }
+    var tok = findActiveMention(val, caretPos);
+    if (!tok) { pop.hidden = true; return; }
+    var q = tok.query;
+    var all = getMentionCandidates();
+    var hits = all.filter(function (c) {
+      if (!q) return true;
+      return c.handle.indexOf(q) === 0 || c.handle.indexOf(q) !== -1 || c.label.toLowerCase().indexOf(q) !== -1 || c.desc.toLowerCase().indexOf(q) !== -1;
+    }).slice(0, 12);
+    if (!hits.length) { pop.hidden = true; return; }
+    if (mentionActiveIdx >= hits.length) mentionActiveIdx = 0;
+    pop.innerHTML = hits.map(function (c, i) {
+      var av = c.kind === "Broadcast" ? "@" : c.label.slice(0, 2).toUpperCase();
+      return '<button type="button" role="option" aria-selected="' + (i === mentionActiveIdx ? "true" : "false") + '" class="oaw3-mention-it' + (i === mentionActiveIdx ? ' on' : '') + '" data-3mentionpick="' + esc(c.handle) + '">' +
+        '<span class="oaw3-mention-av" aria-hidden="true">' + esc(av) + '</span>' +
+        '<span class="oaw3-mention-handle">@' + esc(c.handle) + '</span>' +
+        '<span class="oaw3-mention-desc">' + esc(c.desc) + '</span>' +
+        '<span class="oaw3-mention-tag">' + esc(c.kind) + '</span>' +
+      '</button>';
+    }).join("");
+    pop.hidden = false;
+  }
+
+  function applyMentionPick(inp, handle) {
+    if (!inp || !handle) return;
+    var val = String(inp.value || "");
+    var pos = typeof inp.selectionStart === "number" ? inp.selectionStart : val.length;
+    var tok = findActiveMention(val, pos);
+    var insert = "@" + String(handle).replace(/^@+/, "") + " ";
+    if (tok) {
+      inp.value = val.slice(0, tok.start) + insert + val.slice(tok.end);
+      var nextPos = tok.start + insert.length;
+      try { inp.setSelectionRange(nextPos, nextPos); } catch (_) {}
+    } else {
+      inp.value = val + (val && !/\s$/.test(val) ? " " : "") + insert;
+    }
+    var pop = document.getElementById("oaw3MentionPop");
+    if (pop) pop.hidden = true;
+    inp.focus();
+  }
+
+  function renderSlashPop(val) {
+    var pop = document.getElementById("oaw3SlashPop");
+    if (!pop) return;
+    var s = String(val || "");
+    if (!s.startsWith("/") || s.indexOf(" ") !== -1 || s.indexOf("\n") !== -1) {
+      pop.hidden = true;
+      return;
+    }
+    var q = s.slice(1).toLowerCase();
+    var hits = SLASH_COMMANDS.filter(function (c) { return !q || c.cmd.indexOf(q) === 0 || c.desc.toLowerCase().indexOf(q) !== -1; });
+    if (!hits.length) { pop.hidden = true; return; }
+    if (slashActiveIdx >= hits.length) slashActiveIdx = 0;
+    pop.innerHTML = hits.map(function (c, i) {
+      return '<button type="button" class="oaw3-slash-it' + (i === slashActiveIdx ? ' on' : '') + '" data-3slashpick="' + c.cmd + '">' +
+        '<span class="oaw3-slash-ic">' + c.ic + '</span>' +
+        '<span class="oaw3-slash-cmd">' + esc(c.cmd) + '</span>' +
+        '<span class="oaw3-slash-desc">' + esc(c.desc) + '</span>' +
+      '</button>';
+    }).join("");
+    pop.hidden = false;
+  }
+
+  function executeSlashCommand(cmd, rest) {
+    var pop = document.getElementById("oaw3SlashPop");
+    if (pop) pop.hidden = true;
+    var c = String(cmd || "").toLowerCase();
+    var arg = String(rest || "").trim();
+    if (c === "btw") {
+      if (window.OpenAWWorkbench && typeof window.OpenAWWorkbench.askSideQuestion === "function") {
+        window.OpenAWWorkbench.askSideQuestion(arg);
+      }
+      return true;
+    }
+    if (c === "terminal") {
+      if (window.OpenAWWorkbench && typeof window.OpenAWWorkbench.openTerminal === "function") {
+        window.OpenAWWorkbench.openTerminal();
+      }
+      return true;
+    }
+    if (c === "browser") {
+      if (window.OpenAWWorkbench && typeof window.OpenAWWorkbench.openTab === "function") {
+        window.OpenAWWorkbench.openTab({ kind: "browser", title: "Browser" });
+      }
+      return true;
+    }
+    if (c === "connect") {
+      openConnectModal("");
+      return true;
+    }
+    if (c === "fork") {
+      if (state.chat.length) {
+        var lastBtn = document.querySelector("[data-3fork]");
+        if (lastBtn) lastBtn.click();
+      }
+      return true;
+    }
+    if (c === "swarm" || c === "research" || c === "build") {
+      state.mode = c;
+      draw();
+      if (arg) submitQuestion(arg);
+      return true;
+    }
+    if (c === "plan") {
+      if (arg) submitQuestion("Create a clear step-by-step plan before executing: " + arg);
+      return true;
+    }
+    if (c === "goal") {
+      state.mode = "agent";
+      draw();
+      if (arg) submitQuestion("Autonomous goal (execute thoroughly until verified complete): " + arg);
+      return true;
+    }
+    if (c === "grill-me") {
+      submitQuestion("Interview me with focused multiple-choice questions to align on a plan before building" + (arg ? (": " + arg) : "."));
+      return true;
+    }
+    if (c === "teamwork") {
+      state.mode = "swarm";
+      draw();
+      if (arg) submitQuestion(arg);
+      return true;
+    }
+    if (c === "compact") {
+      if (state.chat.length > 2) {
+        submitQuestion("Summarize our conversation so far into a compact, actionable handoff checkpoint with key decisions, current state, and next steps.");
+      }
+      return true;
+    }
+    if (c === "schedule") {
+      if (window.OpenAWWorkbench && typeof window.OpenAWWorkbench.openTab === "function") {
+        window.OpenAWWorkbench.openTab({ kind: "automations", title: "Automations", slug: state.slug || "openaw", prefillPrompt: arg });
+      }
+      return true;
+    }
+    if (c === "artifact") {
+      if (arg || state.chat.length) {
+        saveConversationAsArtifact(arg);
+      } else if (window.OpenAWWorkbench && typeof window.OpenAWWorkbench.openTab === "function") {
+        window.OpenAWWorkbench.openTab({ kind: "artifact", title: "Artifacts", slug: state.slug || "openaw" });
+      }
+      return true;
+    }
+    if (c === "import-docs") {
+      if (window.OpenAWWorkbench && typeof window.OpenAWWorkbench.openTab === "function") {
+        window.OpenAWWorkbench.openTab({ kind: "docs", title: "Docs · w/" + (state.slug || "openaw"), slug: state.slug || "openaw", openSources: true });
+      }
+      return true;
+    }
+    if (c === "sync-github") {
+      var syncSlug = state.slug || "openaw";
+      state.chat.push({ me: "/sync-github" + (arg ? (" " + arg) : "") });
+      draw();
+      fetch("/api/projects/" + encodeURIComponent(syncSlug) + "/docs/sync-github", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json", "X-OpenAW-CSRF": "1", Accept: "application/json" },
+        body: JSON.stringify(arg ? { repo: arg } : {})
+      }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, data: j }; }); })
+        .then(function (res) {
+          if (res.ok) {
+            state.chat.push({ text: "Synced **" + Number((res.data && res.data.docs_synced) || 0) + " doc(s)** from `" + ((res.data && res.data.repo) || "GitHub") + "` into **w/" + syncSlug + "**." });
+          } else {
+            state.chat.push({ text: "GitHub sync failed: " + ((res.data && res.data.error && res.data.error.message) || "Link a GitHub repo in Docs → Data Sources first.") });
+          }
+          draw();
+        }).catch(function () {
+          state.chat.push({ text: "Network error syncing GitHub docs." });
+          draw();
+        });
+      return true;
+    }
+    if (c === "mirror-github") {
+      var mirSlug = state.slug || "openaw";
+      state.chat.push({ me: "/mirror-github" + (arg ? (" " + arg) : "") });
+      draw();
+      fetch("/api/projects/" + encodeURIComponent(mirSlug) + "/docs/mirror-github", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json", "X-OpenAW-CSRF": "1", Accept: "application/json" },
+        body: JSON.stringify(arg ? { repo: arg } : {})
+      }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, data: j }; }); })
+        .then(function (res) {
+          if (res.ok) {
+            state.chat.push({ text: "Mirrored **" + Number((res.data && res.data.mirrored_count) || 0) + " doc(s)** to `" + ((res.data && res.data.repo) || "GitHub") + "` (" + Number((res.data && res.data.failed_count) || 0) + " failed)." });
+          } else {
+            state.chat.push({ text: "GitHub mirror failed: " + ((res.data && res.data.error && res.data.error.message) || "Configure a GitHub repo mirror & token in Docs → Data Sources first.") });
+          }
+          draw();
+        }).catch(function () {
+          state.chat.push({ text: "Network error mirroring docs to GitHub." });
+          draw();
+        });
+      return true;
+    }
+    return false;
+  }
+
   function bindContainer(el) {
     if (el._oaw3Bound) return;
     el._oaw3Bound = true;
     bindGlobalHandlers(document.getElementById("oaw3GlobalDock"));
 
     el.addEventListener("keydown", function (e) {
-      if (e.target && e.target.id === "oaw3Q" && e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        var form = e.target.closest("#oaw3Form");
-        if (form) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+      if (e.target && e.target.id === "oaw3Q") {
+        var mpop = document.getElementById("oaw3MentionPop");
+        if (mpop && !mpop.hidden) {
+          var mitems = mpop.querySelectorAll("[data-3mentionpick]");
+          if (e.key === "ArrowDown" && mitems.length) {
+            e.preventDefault();
+            mentionActiveIdx = (mentionActiveIdx + 1) % mitems.length;
+            renderMentionPop(e.target.value, e.target.selectionStart);
+            return;
+          }
+          if (e.key === "ArrowUp" && mitems.length) {
+            e.preventDefault();
+            mentionActiveIdx = (mentionActiveIdx - 1 + mitems.length) % mitems.length;
+            renderMentionPop(e.target.value, e.target.selectionStart);
+            return;
+          }
+          if (e.key === "Escape") {
+            e.preventDefault();
+            mpop.hidden = true;
+            return;
+          }
+          if ((e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) && mitems[mentionActiveIdx]) {
+            e.preventDefault();
+            applyMentionPick(e.target, mitems[mentionActiveIdx].getAttribute("data-3mentionpick"));
+            return;
+          }
+        }
+        var pop = document.getElementById("oaw3SlashPop");
+        if (pop && !pop.hidden) {
+          var items = pop.querySelectorAll("[data-3slashpick]");
+          if (e.key === "ArrowDown" && items.length) {
+            e.preventDefault();
+            slashActiveIdx = (slashActiveIdx + 1) % items.length;
+            renderSlashPop(e.target.value);
+            return;
+          }
+          if (e.key === "ArrowUp" && items.length) {
+            e.preventDefault();
+            slashActiveIdx = (slashActiveIdx - 1 + items.length) % items.length;
+            renderSlashPop(e.target.value);
+            return;
+          }
+          if (e.key === "Escape") {
+            e.preventDefault();
+            pop.hidden = true;
+            return;
+          }
+          if ((e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) && items[slashActiveIdx]) {
+            e.preventDefault();
+            var picked = items[slashActiveIdx].getAttribute("data-3slashpick");
+            if (picked === "terminal" || picked === "browser" || picked === "connect" || picked === "fork") {
+              e.target.value = "";
+              executeSlashCommand(picked, "");
+            } else {
+              e.target.value = "/" + picked + " ";
+              pop.hidden = true;
+              e.target.focus();
+            }
+            return;
+          }
+        }
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          var form = e.target.closest("#oaw3Form");
+          if (form) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+        }
       }
     });
 
@@ -6847,7 +8411,11 @@
       var q = inp ? inp.value.trim() : "";
       if (q) {
         inp.value = "";
-        inp.style.height = "38px";
+        syncComposerHeight(inp);
+        renderSlashPop("");
+        renderMentionPop("", 0);
+        var sm = q.match(/^\/([a-z-]+)(?:\s+([\s\S]*))?$/i);
+        if (sm && executeSlashCommand(sm[1], sm[2] || "")) return;
         submitQuestion(q);
       }
     });
@@ -6877,56 +8445,23 @@
           if (isTextLike(file) && file.size <= 512 * 1024) {
             var fr = new FileReader();
             fr.onload = function () {
-              state.attachments.push({ name: file.name, byte_size: file.size, content: String(fr.result || "").slice(0, 48000) });
+              state.attachments.push({ name: file.name, byte_size: file.size, scope: "private", content: String(fr.result || "").slice(0, 48000) });
               draw();
             };
             fr.readAsText(file);
             return;
           }
-          if (state.ctx && state.ctx.signedIn) {
-            var fd = new FormData();
-            fd.append("file", file, file.name || "file");
-            fetch("/api/workspaces/" + encodeURIComponent(state.slug || "openaw") + "/files", {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "X-OpenAW-CSRF": "1", Accept: "application/json" },
-              body: fd
-            }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
-              .then(function (res) {
-                if (res.ok && res.data && res.data.file) {
-                  var f = res.data.file;
-                  state.wsFiles = [f].concat((state.wsFiles || []).filter(function (x) { return x.id !== f.id; }));
-                  state.attachments.push({
-                    name: f.filename || file.name,
-                    file_id: f.id,
-                    url: f.url || f.download_url,
-                    byte_size: f.byte_size || file.size,
-                    content: "[Uploaded workspace file: " + (f.filename || file.name) + " (" + (f.content_type || file.type || "file") + ", " + (f.byte_size || file.size) + " bytes) at " + (f.url || "") + "]"
-                  });
-                } else {
-                  state.attachments.push({
-                    name: file.name,
-                    byte_size: file.size,
-                    content: "[Attached file: " + file.name + " (" + (file.type || "binary") + ", " + file.size + " bytes)]"
-                  });
-                }
-                draw();
-              }).catch(function () {
-                state.attachments.push({
-                  name: file.name,
-                  byte_size: file.size,
-                  content: "[Attached file: " + file.name + " (" + (file.type || "binary") + ", " + file.size + " bytes)]"
-                });
-                draw();
-              });
-          } else {
-            state.attachments.push({
-              name: file.name,
-              byte_size: file.size,
-              content: "[Attached file: " + file.name + " (" + (file.type || "binary") + ", " + file.size + " bytes) — sign in to save binary files to Workspace Strata]"
-            });
-            draw();
-          }
+          // Stage binary files locally in memory — NEVER upload to any shared workspace before Send.
+          // On Send, signed-in users' staged files upload strictly to identity-private /api/me/files.
+          state.attachments.push({
+            name: file.name,
+            byte_size: file.size,
+            content_type: file.type || "application/octet-stream",
+            scope: "private",
+            pendingFile: file,
+            content: "[Staged private file: " + file.name + " (" + (file.type || "binary") + ", " + file.size + " bytes)]"
+          });
+          draw();
         });
       } else if (t.id === "oaw3WsFileIn" && t.files && t.files.length) {
         handleWorkspaceFilesUploadInput(t);
@@ -6954,15 +8489,34 @@
     });
 
     el.addEventListener("input", function (e) {
+      if (e.target && e.target.id === "oaw3WsFilter") {
+        state.wsFilterQ = e.target.value || "";
+        var fPos = e.target.selectionStart;
+        draw();
+        var wf2 = document.getElementById("oaw3WsFilter");
+        if (wf2) { wf2.focus(); try { wf2.setSelectionRange(fPos, fPos); } catch (_) {} }
+        return;
+      }
       if (e.target && e.target.id === "oaw3Q") {
         state.prefillQ = "";
-        e.target.style.height = "auto";
-        e.target.style.height = Math.min(180, Math.max(38, e.target.scrollHeight)) + "px";
+        syncComposerHeight(e.target);
+        slashActiveIdx = 0;
+        renderSlashPop(e.target.value);
+        mentionActiveIdx = 0;
+        renderMentionPop(e.target.value, e.target.selectionStart);
       } else if (e.target && e.target.id === "oaw3HistSearch") {
         state.historySearch = e.target.value || "";
         draw();
         var sInp = document.getElementById("oaw3HistSearch");
         if (sInp) { sInp.focus(); sInp.setSelectionRange(sInp.value.length, sInp.value.length); }
+      }
+    });
+
+    el.addEventListener("paste", function (e) {
+      if (e.target && e.target.id === "oaw3Q") {
+        var targetEl = e.target;
+        var raf = window.requestAnimationFrame || function (fn) { setTimeout(fn, 0); };
+        raf(function () { syncComposerHeight(targetEl); });
       }
     });
 
@@ -6978,18 +8532,48 @@
       }, true);
     }
 
-    el.addEventListener("click", handleActionClick);
+    el.addEventListener("click", function (ev) {
+      var mb = ev.target && ev.target.closest ? ev.target.closest("[data-3mentionpick]") : null;
+      if (mb) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        applyMentionPick(document.getElementById("oaw3Q"), mb.getAttribute("data-3mentionpick"));
+        return;
+      }
+      var sb = ev.target && ev.target.closest ? ev.target.closest("[data-3slashpick]") : null;
+      if (sb) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var picked = sb.getAttribute("data-3slashpick");
+        var inp = document.getElementById("oaw3Q");
+        if (picked === "terminal" || picked === "browser" || picked === "connect" || picked === "fork") {
+          if (inp) inp.value = "";
+          executeSlashCommand(picked, "");
+        } else if (inp) {
+          inp.value = "/" + picked + " ";
+          renderSlashPop("");
+          inp.focus();
+        }
+        return;
+      }
+      handleActionClick(ev);
+    });
   }
 
   function syncGlobalDock(ctx) {
     if (ctx && typeof ctx === "object") {
       state.ctx = Object.assign({}, state.ctx || {}, ctx);
-      var prevSlug = state.slug;
       var nextSlug = String(ctx.slug || state.slug || "openaw").toLowerCase();
       state.slug = nextSlug;
       if (ctx.wsName) state.wsName = ctx.wsName;
       if (ctx.wsTag) state.wsTag = ctx.wsTag;
-      if (prevSlug && prevSlug !== nextSlug) resetConversationForWorkspaceSwitch(prevSlug, nextSlug);
+      if (ctx.signedIn) {
+        state.serverQuotaAuthKey = "in";
+      } else if (state.serverQuotaAuthKey !== "out") {
+        state.serverQuotaLoaded = false;
+        state.serverQuotaRemaining = null;
+        fetchServerQuota();
+      }
       if (state.loadedAuthKey !== (nextSlug + ":" + (ctx.signedIn ? "in" : "out"))) loadWorkspaceLiveData(nextSlug);
     }
     drawDock();
@@ -7000,13 +8584,21 @@
     if (!container) return;
     state.container = container;
     state.ctx = ctx || {};
-    var prevSlug = state.slug;
     var nextSlug = String((ctx && ctx.slug) || "openaw").toLowerCase();
     state.slug = nextSlug;
     state.wsName = (ctx && ctx.wsName) || nextSlug;
     state.wsTag = (ctx && ctx.wsTag) || ("w/" + nextSlug);
-    if (prevSlug && prevSlug !== nextSlug) resetConversationForWorkspaceSwitch(prevSlug, nextSlug);
+    if (ctx && ctx.signedIn) {
+      state.serverQuotaAuthKey = "in";
+    } else {
+      if (state.serverQuotaAuthKey === "in") {
+        state.serverQuotaLoaded = false;
+        state.serverQuotaRemaining = null;
+      }
+      fetchServerQuota();
+    }
     bindContainer(container);
+    loadChatThreads();
     draw();
     syncGlobalAskBar();
     if (pendingGlobalQ) {
@@ -7122,7 +8714,8 @@
     var hasInlineAsk = Boolean(document.getElementById("oaw3Root"));
     var signinEl = document.getElementById("signin");
     var signinOpen = Boolean(signinEl && !signinEl.hidden && signinEl.innerHTML.trim());
-    var show = !isEmbed && !hasInlineAsk && !signinOpen && !(state.wide && state.rightOpen);
+    var isWorkspaceOrSocial = document.body.classList.contains("oaw-view-workspace") || document.body.classList.contains("oaw-view-messenger") || document.body.classList.contains("oaw-view-feed");
+    var show = !isEmbed && !hasInlineAsk && !signinOpen && !isWorkspaceOrSocial && !(state.wide && state.rightOpen);
     wrap.classList.toggle("on", show);
     try {
       document.body.classList.toggle("oaw3-gask-on", show);
@@ -7184,7 +8777,7 @@
       homeos: {
         name: "HomeOS",
         badge: "Jan 1 Beta Release",
-        desc: "Personal & Family sovereign AI workspace — private by default, free for personal use (BSL 1.1).",
+        desc: "Personal & Family sovereign AI workspace — private by default, free & open-source.",
         deepLink: "/?os=homeos"
       },
       aitheros: {
@@ -7445,32 +9038,234 @@
     }
   });
 
+  function openSaveToHomeModal(msgIdx) {
+    ensureStyles();
+    var msgObj = state.chat[msgIdx];
+    if (!msgObj || !msgObj.text) return;
+    var ctx = state.ctx || {};
+    if (!ctx.signedIn) {
+      var sBtn = document.querySelector('[data-act="signup"], [data-act="signin"]');
+      if (sBtn) sBtn.click();
+      return;
+    }
+    var prevQ = "";
+    for (var qi = msgIdx - 1; qi >= 0; qi--) {
+      if (state.chat[qi] && state.chat[qi].me) { prevQ = String(state.chat[qi].me).trim(); break; }
+    }
+    var defaultTitle = (prevQ || String(msgObj.text).split("\n")[0] || "Saved Answer").replace(/^#+\s*/, "").slice(0, 110);
+    var cleanSrcs = sanitizeSourcesForStorage(msgObj.sources || []);
+    var allWs = Array.isArray(ctx.workspaces) ? ctx.workspaces.slice() : [];
+    var isHomeWs = function (w) {
+      if (!w) return false;
+      var gk = String(w.group_kind || "").toLowerCase();
+      return gk === "family" || gk === "home" || w.entity_prefix === "h" || String(w.tag || "").indexOf("h/") === 0;
+    };
+    allWs.sort(function (a, b) {
+      var ah = isHomeWs(a) ? 0 : (a && a.visibility === "private" ? 1 : 2);
+      var bh = isHomeWs(b) ? 0 : (b && b.visibility === "private" ? 1 : 2);
+      if (ah !== bh) return ah - bh;
+      return String((a && a.name) || "").localeCompare(String((b && b.name) || ""));
+    });
+    var existing = document.getElementById("oaw3SaveHomeBd");
+    if (existing) existing.remove();
+    var bd = document.createElement("div");
+    bd.id = "oaw3SaveHomeBd";
+    bd.className = "oaw3-sh-bd";
+    bd.setAttribute("role", "dialog");
+    bd.setAttribute("aria-modal", "true");
+    bd.setAttribute("aria-label", "Save answer to Home");
+    var mState = {
+      kind: "page",
+      slug: (allWs[0] && allWs[0].slug) || state.slug || "openaw",
+      title: defaultTitle,
+      dueDate: "",
+      assignee: "",
+      saving: false,
+      err: "",
+      saved: null
+    };
+    var closeModal = function () { if (bd.parentNode) bd.parentNode.removeChild(bd); };
+    var renderModal = function () {
+      var optsHtml = allWs.length
+        ? allWs.map(function (w) {
+            var sl = String(w.slug || "").toLowerCase();
+            var prefix = isHomeWs(w) ? "[Home] " : (w.visibility === "private" ? "[Private] " : "");
+            return '<option value="' + esc(sl) + '"' + (mState.slug === sl ? ' selected' : '') + '>' + esc(prefix + (w.name || sl) + " (" + (isHomeWs(w) ? "h/" : "w/") + sl + ")") + '</option>';
+          }).join("")
+        : '<option value="' + esc(mState.slug) + '">' + esc(mState.slug) + '</option>';
+      var selWs = allWs.find(function (w) { return String(w.slug || "").toLowerCase() === mState.slug; });
+      var selName = (selWs && selWs.name) || mState.slug;
+      bd.innerHTML =
+        '<div class="oaw3-sh-card">' +
+          '<div class="oaw3-sh-hd"><h3>Save to Home</h3><button type="button" class="oaw3-ib" data-shact="close" aria-label="Close">✕</button></div>' +
+          (mState.saved
+            ? '<div style="padding:10px 12px;border-radius:10px;border:1px solid var(--accent-line,var(--accent));background:var(--accent-soft);font-size:13px">' +
+                '<b>Saved to ' + esc(selName) + '!</b> ' +
+                (mState.saved.kind === "task" ? 'Added to Tasks' : 'Saved as a shared Page') +
+                (cleanSrcs.length ? (' with ' + cleanSrcs.length + ' cited ' + (cleanSrcs.length === 1 ? 'source' : 'sources') + '.') : '.') +
+              '</div>' +
+              '<div class="oaw3-sh-foot">' +
+                '<button type="button" class="oaw3-btn" data-shact="close">Done</button>' +
+                '<button type="button" class="oaw3-btn pri" data-shact="openhome">Open in ' + esc(selName) + ' →</button>' +
+              '</div>'
+            : '<div class="oaw3-sh-seg" role="tablist">' +
+                '<button type="button" class="' + (mState.kind === "page" ? "on" : "") + '" data-shact="kind" data-k="page">≡ Save as Page</button>' +
+                '<button type="button" class="' + (mState.kind === "task" ? "on" : "") + '" data-shact="kind" data-k="task">☑ Save as Task</button>' +
+              '</div>' +
+              '<label class="oaw3-sh-fld"><span>Destination Home or Space</span><select id="oaw3ShSlug">' + optsHtml + '</select></label>' +
+              '<label class="oaw3-sh-fld"><span>Title</span><input type="text" id="oaw3ShTitle" value="' + esc(mState.title) + '" maxlength="160" placeholder="Title…"></label>' +
+              (mState.kind === "task"
+                ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+                    '<label class="oaw3-sh-fld"><span>Due date (optional)</span><input type="date" id="oaw3ShDue" value="' + esc(mState.dueDate) + '"></label>' +
+                    '<label class="oaw3-sh-fld"><span>Assign to @login (optional)</span><input type="text" id="oaw3ShAssign" value="' + esc(mState.assignee) + '" placeholder="@member"></label>' +
+                  '</div>'
+                : '') +
+              '<div style="font-size:12px;color:var(--muted)">' +
+                (cleanSrcs.length ? ('✓ Includes ' + cleanSrcs.length + ' cited ' + (cleanSrcs.length === 1 ? 'source' : 'sources') + ' with clickable links.') : 'Saves the full answer text cleanly.') +
+              '</div>' +
+              (mState.err ? '<div style="padding:8px 10px;border-radius:8px;border:1px solid var(--err,var(--danger));background:var(--surface-2);color:var(--err,var(--danger));font-size:12px">' + esc(mState.err) + '</div>' : '') +
+              '<div class="oaw3-sh-foot">' +
+                '<button type="button" class="oaw3-btn" data-shact="close">Cancel</button>' +
+                '<button type="button" class="oaw3-btn pri" data-shact="save"' + (mState.saving ? ' disabled' : '') + '>' + (mState.saving ? 'Saving…' : (mState.kind === "task" ? 'Save as Task' : 'Save Page')) + '</button>' +
+              '</div>') +
+        '</div>';
+    };
+    bd.addEventListener("click", function (ev) {
+      if (ev.target === bd) { closeModal(); return; }
+      var b = ev.target.closest("[data-shact]");
+      if (!b) return;
+      var a = b.getAttribute("data-shact");
+      if (a === "close") { closeModal(); return; }
+      if (a === "kind") {
+        var tIn = bd.querySelector("#oaw3ShTitle");
+        if (tIn) mState.title = tIn.value;
+        var sIn = bd.querySelector("#oaw3ShSlug");
+        if (sIn) mState.slug = sIn.value;
+        mState.kind = b.getAttribute("data-k") === "task" ? "task" : "page";
+        mState.err = "";
+        renderModal();
+        return;
+      }
+      if (a === "openhome") {
+        var targetSlug = mState.slug;
+        var savedKind = mState.saved && mState.saved.kind;
+        var targetWs = allWs.find(function (w) { return String(w.slug || "").toLowerCase() === targetSlug; });
+        var targetName = (targetWs && targetWs.name) || targetSlug;
+        closeModal();
+        if (window.OpenAWWorkbench && typeof window.OpenAWWorkbench.openTab === "function") {
+          window.OpenAWWorkbench.openTab({
+            kind: savedKind === "task" ? "tasks" : "docs",
+            title: targetName + " · " + (savedKind === "task" ? "Tasks" : "Pages"),
+            slug: targetSlug,
+            isHome: isHomeWs(targetWs)
+          });
+        }
+        return;
+      }
+      if (a === "save" && !mState.saving) {
+        var slEl = bd.querySelector("#oaw3ShSlug");
+        var tiEl = bd.querySelector("#oaw3ShTitle");
+        var duEl = bd.querySelector("#oaw3ShDue");
+        var asEl = bd.querySelector("#oaw3ShAssign");
+        if (slEl) mState.slug = String(slEl.value || "").trim().toLowerCase();
+        if (tiEl) mState.title = String(tiEl.value || "").trim();
+        if (duEl) mState.dueDate = String(duEl.value || "").trim();
+        if (asEl) mState.assignee = String(asEl.value || "").trim().replace(/^@+/, "");
+        if (!mState.title) { mState.err = "Please enter a title."; renderModal(); return; }
+        mState.saving = true;
+        mState.err = "";
+        renderModal();
+        var srcMd = cleanSrcs.length
+          ? ("\n\n## Sources\n" + cleanSrcs.map(function (s, i) { return (i + 1) + ". [" + (s.title || s.url) + "](" + s.url + ")" + (s.domain ? (" — " + s.domain) : ""); }).join("\n"))
+          : "";
+        var mdBody = (prevQ ? ("**Question:** " + prevQ + "\n\n") : "") + String(msgObj.text || "").trim() + srcMd;
+        var ep = mState.kind === "task"
+          ? ("/api/projects/" + encodeURIComponent(mState.slug) + "/tasks")
+          : ("/api/projects/" + encodeURIComponent(mState.slug) + "/docs");
+        var body = mState.kind === "task"
+          ? {
+              title: mState.title,
+              description: mdBody,
+              sources: cleanSrcs,
+              status: "todo",
+              priority: "p2",
+              due_date: mState.dueDate || null,
+              assignee_login: mState.assignee || null
+            }
+          : {
+              title: mState.title,
+              content_md: mdBody,
+              sources: cleanSrcs
+            };
+        apiJson(ep, { method: "POST", body: JSON.stringify(body) }).then(function (r) {
+          mState.saving = false;
+          if (!r.ok) {
+            mState.err = (r.data && r.data.error && r.data.error.message) || ("Save failed (HTTP " + r.status + ")");
+            renderModal();
+            return;
+          }
+          mState.saved = { kind: mState.kind, data: r.data };
+          renderModal();
+        }).catch(function (err) {
+          mState.saving = false;
+          mState.err = (err && err.message) || "Network error saving to Home.";
+          renderModal();
+        });
+      }
+    });
+    document.body.appendChild(bd);
+    renderModal();
+  }
+
+  function clearUserCache() {
+    state.chat = [];
+    state.threads = [];
+    state.activeThreadId = "";
+    state.attachments = [];
+    state.activeWfpApp = null;
+    state.historyOpen = false;
+    var lsKeys = [
+      GUEST_THREADS_KEY,
+      PINNED_THREADS_KEY,
+      "openaw.thread_sources_v1",
+      "openaw.custom_mcp_v1",
+      "openaw.byo_local_v1",
+      AGENT_DRAFT_KEY
+    ];
+    for (var i = 0; i < lsKeys.length; i++) {
+      try { localStorage.removeItem(lsKeys[i]); } catch (_) {}
+    }
+    var ssKeys = [
+      TABS_SESSION_KEY,
+      "openaw.byo_secrets_v1",
+      "openaw.local_harness_tok_v1",
+      "openaw.local_dec_snooze_v1",
+      "openaw.saved_q"
+    ];
+    for (var j = 0; j < ssKeys.length; j++) {
+      try { sessionStorage.removeItem(ssKeys[j]); } catch (_) {}
+    }
+    notifyThreadsChanged();
+  }
+
   function openConnectModal(initialTab) {
     ensureStyles();
     var prev = document.getElementById("oaw3ConnectModal");
     if (prev) prev.remove();
 
     var slug = String(state.slug || "openaw").toLowerCase().replace(/[^a-z0-9_-]/g, "") || "openaw";
-    var validTabs = { stack: 1, agents: 1, remote: 1, local: 1, external: 1 };
-    var activeTab = validTabs[initialTab] ? initialTab : "stack";
+    var initMap = { stack: "pc", agents: "harness", remote: "mcp", local: "mcp", external: "a2a" };
+    var chosenKind = initMap[initialTab] || "";
+    var wizStep = chosenKind ? 2 : 1; // 1 = Choose what to connect, 2 = Configure, 3 = Connected
+    var chosenHarness = "antigravity";
+    var mcpMode = "url"; // url | json
+    var showInstallCmd = false;
     var serverKey = "aitherium-w-" + slug;
     var defaultMcpUrl = "https://mcp.aitherium.com/w/" + slug + "/mcp";
-    var defaultDaemons = [
-      { id: "awdesk", name: "awdesk", port: 47931, role: "Desktop bridge & local app launcher" },
-      { id: "aither-desktop", name: "aither-desktop", port: 47936, role: "Living Desktop & spirit stage bridge" },
-      { id: "awnix-bridge", name: "awnix-bridge", port: 47942, role: "awnix platform & connect control plane" },
-      { id: "aither-mcpgateway", name: "AitherMCPGateway", port: 8182, role: "2-hop routed MCP gateway (2,022+ tools)" },
-      { id: "aither-worldmodel", name: "AitherWorldModel", port: 8197, role: "Sovereign world-model & intent router" },
-      { id: "aither-microsec", name: "AitherMicroSec", port: 8240, role: "Zero-libc security & threat gate" }
-    ];
     var info = {
       workspace: slug,
       workspace_name: state.wsName || slug,
       mcp_url: defaultMcpUrl,
-      routed_mode: true,
-      meta_tools: ["aither_find_tools", "aither_call", "aither_status"],
-      max_schema_cap: 8,
-      max_read_hops: 4,
       device_pair_url: "https://a30.link/pair?workspace=" + encodeURIComponent(slug),
       device_pair_command: "adk login && adk connect w/" + slug + " --all",
       commands: {
@@ -7484,44 +9279,21 @@
         hermes: "adk connect w/" + slug + " --hermes"
       },
       aither_stack: {
-        workspace: slug,
-        mcp_url: defaultMcpUrl,
         command: "adk connect w/" + slug + " --stack",
-        install_command: "curl -fsSL https://a30.sh/install -o aither-install.sh && sh aither-install.sh",
-        store_path: "~/.aither/stack_bindings.json",
-        workspace_config_path: "~/.aither/workspaces/" + slug + ".json",
-        routed_mode: true,
-        max_schema_cap: 8,
-        zero_secrets_on_disk: true,
-        total: 4,
-        components: [
-          { id: "awdk", name: "awdk (Aither Dev Kit)", role: "Workspace CLI, routed MCP auto-wirer, packs & skills", port: 8099, ports: [8099], config_path: "~/.aither/workspaces/" + slug + ".json", command: "adk connect w/" + slug + " --awdk" },
-          { id: "awsh", name: "awsh (Aither Shell)", role: "Unified terminal & multi-harness session bridge", port: 8362, ports: [8362], config_path: "~/.aither/stack_bindings.json", command: "adk connect w/" + slug + " --awsh" },
-          { id: "awnode", name: "awnode (Sovereign Mesh & GPU Node)", role: "AitherMesh, local LLM router (:8150) & awzeal (:8126)", port: 8150, ports: [8150, 8126], config_path: "~/.aither/stack_bindings.json", command: "adk connect w/" + slug + " --awnode" },
-          { id: "awdaemons", name: "awdaemons (Sovereign Fleet Daemons)", role: "awdesk, aither-desktop, awnix-bridge, Gateway, WorldModel & MicroSec", port: 8182, ports: [47931, 47936, 47942, 8182, 8197, 8240], config_path: "~/.aither/stack_bindings.json", command: "adk connect w/" + slug + " --awdaemons", daemons: defaultDaemons }
-        ],
-        daemons: defaultDaemons
+        install_command: "curl -fsSL https://a30.sh/install -o aither-install.sh && sh aither-install.sh"
       },
       harnesses: [
-        { id: "antigravity", name: "Google Antigravity", config_path: "~/.gemini/antigravity/mcp_config.json", command: "adk connect w/" + slug + " --antigravity" },
-        { id: "claude", name: "Claude Code", config_path: "~/.claude.json", command: "claude mcp add --transport http " + serverKey + " " + defaultMcpUrl },
-        { id: "codex", name: "OpenAI Codex", config_path: "~/.codex/config.toml", command: "adk connect w/" + slug + " --codex" },
-        { id: "cursor", name: "Cursor", config_path: "~/.cursor/mcp.json", command: "adk connect w/" + slug + " --cursor" },
-        { id: "windsurf", name: "Windsurf", config_path: "~/.codeium/windsurf/mcp_config.json", command: "adk connect w/" + slug + " --windsurf" },
-        { id: "hermes", name: "Hermes Agent", config_path: "~/.hermes/config.yaml", command: "adk connect w/" + slug + " --hermes" }
+        { id: "antigravity", name: "Antigravity", command: "adk connect w/" + slug + " --antigravity" },
+        { id: "claude", name: "Claude Code", command: "claude mcp add --transport http " + serverKey + " " + defaultMcpUrl },
+        { id: "cursor", name: "Cursor", command: "adk connect w/" + slug + " --cursor" },
+        { id: "codex", name: "Codex", command: "adk connect w/" + slug + " --codex" },
+        { id: "windsurf", name: "Windsurf", command: "adk connect w/" + slug + " --windsurf" },
+        { id: "hermes", name: "Hermes", command: "adk connect w/" + slug + " --hermes" }
       ],
       mcp_json_snippet: {
         mcpServers: (function () {
           var o = {};
-          o[serverKey] = {
-            type: "http",
-            transport: "streamable-http",
-            url: defaultMcpUrl,
-            routed: true,
-            meta_tools: ["aither_find_tools", "aither_call", "aither_status"],
-            max_schema_cap: 8,
-            auth: { mode: "oauth2.1_rfc8707", resource: "https://mcp.aitherium.com", issuer: "https://idp.aitherium.com/identity" }
-          };
+          o[serverKey] = { type: "http", transport: "streamable-http", url: defaultMcpUrl };
           return o;
         })()
       },
@@ -7530,7 +9302,6 @@
         { id: "notion", name: "Notion", url: "https://mcp.notion.com/mcp" },
         { id: "figma", name: "Figma", url: "https://mcp.figma.com/mcp" },
         { id: "stripe", name: "Stripe", url: "https://mcp.stripe.com" },
-        { id: "sentry", name: "Sentry", url: "https://mcp.sentry.dev/mcp" },
         { id: "github", name: "GitHub", url: "https://api.githubcopilot.com/mcp/" }
       ],
       connected_mcps: [],
@@ -7545,7 +9316,7 @@
     bd.className = "oaw3-conn-bd";
     bd.setAttribute("role", "dialog");
     bd.setAttribute("aria-modal", "true");
-    bd.setAttribute("aria-label", "Connect Workspace");
+    bd.setAttribute("aria-label", "Connect Wizard");
 
     function closeModal() {
       document.removeEventListener("keydown", onEsc);
@@ -7553,196 +9324,177 @@
     }
     function onEsc(ev) { if (ev.key === "Escape") closeModal(); }
     document.addEventListener("keydown", onEsc);
-    bd.addEventListener("click", function (ev) { if (ev.target === bd) closeModal(); });
 
-    function refreshInfo() {
+    function refreshInfo(goStep3) {
       apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/connect/info", { method: "GET" })
         .then(function (r) {
           if (r && r.ok && r.data && r.data.ok) {
             info = Object.assign({}, info, r.data);
+            if (goStep3) wizStep = 3;
             render();
           }
         }).catch(function () {});
-    }
-
-    function renderConnectedMcpList() {
-      var list = Array.isArray(info.connected_mcps) ? info.connected_mcps : [];
-      if (!list.length) {
-        return '<div class="oaw3-conn-mono">No workspace BYO MCP servers registered yet.</div>';
-      }
-      return list.map(function (m) {
-        var meta = m.transport === "stdio"
-          ? ("stdio · " + (m.command || "") + " · awrun+awwall via awnode")
-          : ("http · " + (m.url || ""));
-        return '<div class="oaw3-conn-item">' +
-          '<div class="oaw3-conn-row">' +
-            '<b>' + esc(m.name) + '</b>' +
-            '<div style="display:flex;gap:6px;align-items:center">' +
-              '<span class="oaw3-conn-badge">READ ' + Number(m.read_tools_count || 0) + '</span>' +
-              '<span class="oaw3-conn-badge gold">WRITE-GATED ' + Number(m.write_tools_count || 0) + '</span>' +
-              '<button type="button" class="oaw3-btn" data-c-rm-kind="mcp" data-c-rm-id="' + esc(m.id) + '">Remove</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="oaw3-conn-mono">' + esc(meta) + (m.secret_hint ? (" · vault " + esc(m.secret_hint)) : "") + '</div>' +
-        '</div>';
-      }).join("");
-    }
-
-    function renderConnectedAgentList() {
-      var list = Array.isArray(info.connected_agents) ? info.connected_agents : [];
-      if (!list.length) {
-        return '<div class="oaw3-conn-mono">No external A2A or ACP agents registered in w/' + esc(slug) + ' yet.</div>';
-      }
-      return list.map(function (a) {
-        var target = a.protocol === "a2a" ? (a.agent_card_url || "") : (a.command || "");
-        var ns = Array.isArray(a.allowed_namespaces) ? a.allowed_namespaces.join(", ") : "";
-        return '<div class="oaw3-conn-item">' +
-          '<div class="oaw3-conn-row">' +
-            '<b>' + esc(a.name) + '</b>' +
-            '<div style="display:flex;gap:6px;align-items:center">' +
-              '<span class="oaw3-conn-badge">' + esc(String(a.protocol || "a2a").toUpperCase()) + ' · <= ' + Number(a.max_read_hops || 4) + ' HOPS</span>' +
-              '<span class="oaw3-conn-badge gold">WRITE-GATED</span>' +
-              '<button type="button" class="oaw3-btn" data-c-rm-kind="agent" data-c-rm-id="' + esc(a.id) + '">Remove</button>' +
-            '</div>' +
-          '</div>' +
-          '<div class="oaw3-conn-mono">' + esc(target) + ' · envelope: ' + esc(ns || (slug + ".*")) + '</div>' +
-        '</div>';
-      }).join("");
     }
 
     function render() {
       var noticeHtml = statusMsg
         ? '<div class="oaw3-conn-msg ' + (statusErr ? 'err' : 'ok') + '">' + esc(statusMsg) + '</div>'
         : '';
+      var stepDots =
+        '<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted)">' +
+          '<span style="color:' + (wizStep >= 1 ? 'var(--ink)' : 'var(--muted)') + ';font-weight:' + (wizStep === 1 ? '700' : '500') + '">1. Choose</span>' +
+          '<span>›</span>' +
+          '<span style="color:' + (wizStep >= 2 ? 'var(--ink)' : 'var(--muted)') + ';font-weight:' + (wizStep === 2 ? '700' : '500') + '">2. Connect</span>' +
+          '<span>›</span>' +
+          '<span style="color:' + (wizStep >= 3 ? 'var(--ink)' : 'var(--muted)') + ';font-weight:' + (wizStep === 3 ? '700' : '500') + '">3. Done</span>' +
+        '</div>';
 
       var bodyHtml = "";
-      if (activeTab === "stack") {
-        var st = info.aither_stack || {};
-        var stackCmd = st.command || ("adk connect w/" + slug + " --stack");
-        var installCmd = st.install_command || "curl -fsSL https://a30.sh/install -o aither-install.sh && sh aither-install.sh";
-        var stackStore = st.store_path || "~/.aither/stack_bindings.json";
-        var comps = Array.isArray(st.components) ? st.components : [];
-        var daemons = Array.isArray(st.daemons) ? st.daemons : defaultDaemons;
-        var compCards = comps.map(function (c) {
-          var portLbl = Array.isArray(c.ports) && c.ports.length > 1
-            ? (":" + c.ports.slice(0, 2).join("/:"))
-            : (":" + Number(c.port || 0));
-          return '<div class="oaw3-conn-item">' +
-            '<div class="oaw3-conn-row"><b>' + esc(c.name || c.id) + '</b><span class="oaw3-conn-badge">' + esc(portLbl) + '</span></div>' +
-            '<div class="oaw3-conn-mono">' + esc(c.role || "") + '</div>' +
-            '<div class="oaw3-conn-mono">' + esc(c.config_path || stackStore) + '</div>' +
-            '<div class="oaw3-inst-cmd"><code>' + esc(c.command || ("adk connect w/" + slug + " --" + c.id)) + '</code><button type="button" class="oaw3-btn" data-c-copy="' + esc(c.command || "") + '">Copy</button></div>' +
-          '</div>';
-        }).join("");
-        var daemonPills = daemons.map(function (d) {
-          return '<span class="oaw3-conn-badge">' + esc(d.name || d.id) + ' :' + Number(d.port || 0) + '</span>';
-        }).join("");
+      var footLeft = wizStep > 1
+        ? '<button type="button" class="oaw3-btn" data-w-back="1">← Back</button>'
+        : '<span style="font-size:11.5px;color:var(--muted)">Workspace: w/' + esc(slug) + '</span>';
+      var footRight = '<button type="button" class="oaw3-btn" data-c-close="1">Close</button>';
+
+      if (wizStep === 1) {
+        var choices = [
+          { id: "harness", title: "A Coding Agent", desc: "Connect Antigravity, Claude Code, Cursor, Codex, Windsurf, or Hermes in 1 command." },
+          { id: "a2a", title: "An External Agent (A2A)", desc: "Link your personal agent or a teammate's agent via Google A2A Agent Card or ACP." },
+          { id: "pc", title: "My Computer / Local GPU", desc: "Pair your PC, Mac, or Linux machine via awdk / awsh to run local models and tools." },
+          { id: "mcp", title: "An MCP Server", desc: "Attach Linear, Notion, GitHub, Figma, any HTTPS MCP URL, or mcp.json." }
+        ];
         bodyHtml =
-          '<div class="oaw3-inst-card">' +
-            '<div class="oaw3-conn-row">' +
-              '<div><b>Connect Local Aither Stack (awdk · awsh · awnode · awdaemons)</b><div class="oaw3-conn-mono">Writes ' + esc(stackStore) + ' (mode 0600, --routed top-8 cap, zero secrets on disk)</div></div>' +
-              '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                '<button type="button" class="oaw3-btn pri" data-c-copy="' + esc(stackCmd) + '">Copy Full Stack Cmd</button>' +
-                '<button type="button" class="oaw3-btn" data-c-copy="' + esc(installCmd) + '">Copy Install</button>' +
+          '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' +
+            choices.map(function (ch) {
+              return '<button type="button" class="oaw3-conn-item" data-w-pick="' + ch.id + '" style="cursor:pointer;text-align:left;padding:14px;transition:border-color .12s,transform .12s">' +
+                '<b style="font-size:13.5px;color:var(--ink)">' + esc(ch.title) + '</b>' +
+                '<span style="font-size:12px;color:var(--muted);line-height:1.4">' + esc(ch.desc) + '</span>' +
+              '</button>';
+            }).join("") +
+          '</div>';
+        var totalConn = (info.connected_mcps || []).length + (info.connected_agents || []).length;
+        if (totalConn > 0) {
+          footRight = '<button type="button" class="oaw3-btn" data-w-step="3">View Connected (' + totalConn + ')</button>' + footRight;
+        }
+      } else if (wizStep === 2) {
+        if (chosenKind === "pc") {
+          var stackCmd = (info.aither_stack && info.aither_stack.command) || ("adk connect w/" + slug + " --stack");
+          var installCmd = (info.aither_stack && info.aither_stack.install_command) || "curl -fsSL https://a30.sh/install -o aither-install.sh && sh aither-install.sh";
+          bodyHtml =
+            '<div class="oaw3-inst-card">' +
+              '<b style="font-size:14px">Run this in your terminal</b>' +
+              '<span style="font-size:12px;color:var(--muted)">Pairs your machine with w/' + esc(slug) + ' using OAuth device flow — no keys to copy-paste.</span>' +
+              '<div class="oaw3-inst-cmd"><code>' + esc(stackCmd) + '</code><button type="button" class="oaw3-btn pri" data-c-copy="' + esc(stackCmd) + '">Copy</button></div>' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+                '<button type="button" class="oaw3-cta-link" data-w-toggleinst="1">' + (showInstallCmd ? 'Hide installer' : "Don't have adk installed yet?") + '</button>' +
+                '<a class="oaw3-cta-link" href="' + esc(info.device_pair_url) + '" target="_blank" rel="noopener noreferrer">Open browser pairing ↗</a>' +
               '</div>' +
-            '</div>' +
-            '<div class="oaw3-inst-cmd"><code>' + esc(stackCmd) + '</code><button type="button" class="oaw3-btn" data-c-copy="' + esc(stackCmd) + '">Copy</button></div>' +
-            '<div class="oaw3-inst-cmd"><code>' + esc(installCmd) + '</code><button type="button" class="oaw3-btn" data-c-copy="' + esc(installCmd) + '">Copy Install</button></div>' +
-          '</div>' +
-          '<div class="oaw3-conn-grid">' + compCards + '</div>' +
-          '<div class="oaw3-inst-card">' +
-            '<div class="oaw3-conn-row"><b>Sovereign Daemons Health Surface</b><span class="oaw3-conn-mono">Loopback only · zero cloud shell exec</span></div>' +
-            '<div style="display:flex;gap:6px;flex-wrap:wrap">' + daemonPills + '</div>' +
-          '</div>';
-      } else if (activeTab === "agents") {
-        var harnessCards = (info.harnesses || []).map(function (h) {
-          return '<div class="oaw3-conn-item">' +
-            '<div class="oaw3-conn-row"><b>' + esc(h.name) + '</b><span class="oaw3-conn-badge">--routed</span></div>' +
-            '<div class="oaw3-conn-mono">' + esc(h.config_path || "") + '</div>' +
-            '<div class="oaw3-inst-cmd"><code>' + esc(h.command || "") + '</code><button type="button" class="oaw3-btn" data-c-copy="' + esc(h.command || "") + '">Copy</button></div>' +
-          '</div>';
-        }).join("");
-        bodyHtml =
-          '<div class="oaw3-inst-card">' +
-            '<div class="oaw3-conn-row">' +
-              '<div><b>Scoped Workspace MCP Endpoint (OAuth 2.1 / RFC 8707)</b><div class="oaw3-conn-mono">3 meta-tools only (aither_find_tools, aither_call, aither_status) · Top 5-8 schema cap · zero raw tokens</div></div>' +
-              '<button type="button" class="oaw3-btn pri" data-c-dljson="1">Download .mcp.json</button>' +
-            '</div>' +
-            '<div class="oaw3-inst-cmd"><code>' + esc(info.mcp_url) + '</code><button type="button" class="oaw3-btn" data-c-copy="' + esc(info.mcp_url) + '">Copy URL</button></div>' +
-            '<div class="oaw3-inst-cmd"><code>' + esc((info.commands && info.commands.all) || ("adk connect w/" + slug + " --all")) + '</code><button type="button" class="oaw3-btn" data-c-copy="' + esc((info.commands && info.commands.all) || ("adk connect w/" + slug + " --all")) + '">Copy All-in-One</button></div>' +
-          '</div>' +
-          '<div class="oaw3-conn-grid">' + harnessCards + '</div>';
-      } else if (activeTab === "remote") {
-        var presetBtns = (info.remote_presets || []).map(function (pr) {
-          return '<button type="button" class="oaw3-btn" data-c-preset-name="' + esc(pr.name) + '" data-c-preset-url="' + esc(pr.url) + '">' + esc(pr.name) + '</button>';
-        }).join("");
-        bodyHtml =
-          '<div class="oaw3-inst-card">' +
-            '<div class="oaw3-conn-row"><b>Connect Remote Streamable-HTTP MCP Server</b><span class="oaw3-conn-badge">SSRF-Guarded · HTTPS Only</span></div>' +
-            '<div style="display:flex;gap:6px;flex-wrap:wrap">' + presetBtns + '</div>' +
-            '<div class="oaw3-conn-grid">' +
-              '<div class="oaw3-conn-field"><label for="oaw3ConnName">Server Name</label><input id="oaw3ConnName" type="text" placeholder="Linear / Stripe / Custom MCP"></div>' +
-              '<div class="oaw3-conn-field"><label for="oaw3ConnUrl">Streamable-HTTP URL</label><input id="oaw3ConnUrl" type="url" placeholder="https://mcp.example.com/mcp"></div>' +
-            '</div>' +
-            '<div class="oaw3-conn-grid">' +
-              '<div class="oaw3-conn-field"><label for="oaw3ConnAuth">Auth Mode</label><select id="oaw3ConnAuth"><option value="oauth2_pkce">OAuth 2.1 / PKCE (Recommended)</option><option value="aither_secrets">Encrypted AitherSecrets Bearer</option><option value="none">Public / None</option></select></div>' +
-              '<div class="oaw3-conn-field"><label for="oaw3ConnSec">Optional Bearer Secret (AES-256-GCM Encrypted, Never Echoed)</label><input id="oaw3ConnSec" type="password" placeholder="Leave blank for OAuth 2.1"></div>' +
-            '</div>' +
-            '<div class="oaw3-conn-row"><span class="oaw3-conn-mono">Read tools auto-run (&lt;= 4 hops); mutating tools stage a Decision Card.</span><button type="button" class="oaw3-btn pri" data-c-addremote="1">Connect Remote MCP</button></div>' +
-          '</div>' +
-          '<div style="display:flex;flex-direction:column;gap:8px">' + renderConnectedMcpList() + '</div>';
-      } else if (activeTab === "local") {
-        var sampleJson = '{\n  "mcpServers": {\n    "github": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-github"],\n      "env": { "GITHUB_TOKEN": "vault:AitherSecrets" }\n    }\n  }\n}';
-        bodyHtml =
-          '<div class="oaw3-inst-card">' +
-            '<div class="oaw3-conn-row"><b>Pair Local PC via awnode (RFC 8628 Device Flow)</b><span class="oaw3-conn-badge">awrun + awwall confined</span></div>' +
-            '<div class="oaw3-inst-cmd"><code>' + esc(info.device_pair_command || ("adk login && adk connect w/" + slug + " --all")) + '</code><button type="button" class="oaw3-btn" data-c-copy="' + esc(info.device_pair_command || ("adk login && adk connect w/" + slug + " --all")) + '">Copy</button></div>' +
-            '<div class="oaw3-inst-links"><a href="' + esc(info.device_pair_url) + '" target="_blank" rel="noopener noreferrer">Open a30.link Device Pairing -&gt;</a></div>' +
-          '</div>' +
-          '<div class="oaw3-inst-card">' +
-            '<div class="oaw3-conn-row"><b>Paste Local mcp.json (stdio / npx / uvx)</b><span class="oaw3-conn-badge gold">Zero Cloud Shell Exec · Env Keys Only</span></div>' +
-            '<div class="oaw3-conn-field"><label for="oaw3ConnMcpJson">mcp.json payload</label><textarea id="oaw3ConnMcpJson" placeholder="' + esc(sampleJson) + '"></textarea></div>' +
-            '<div class="oaw3-conn-row"><span class="oaw3-conn-mono">Env secret values are stripped immediately; execution delegates to your paired awnode.</span><button type="button" class="oaw3-btn pri" data-c-addlocal="1">Import mcp.json</button></div>' +
-          '</div>' +
-          '<div style="display:flex;flex-direction:column;gap:8px">' + renderConnectedMcpList() + '</div>';
+              (showInstallCmd ? '<div class="oaw3-inst-cmd"><code>' + esc(installCmd) + '</code><button type="button" class="oaw3-btn" data-c-copy="' + esc(installCmd) + '">Copy</button></div>' : '') +
+            '</div>';
+          footRight = '<button type="button" class="oaw3-btn pri" data-w-step="3">I ran it →</button>';
+        } else if (chosenKind === "harness") {
+          var hList = info.harnesses || [];
+          var selH = hList.find(function (x) { return x.id === chosenHarness; }) || hList[0] || { id: "antigravity", name: "Antigravity", command: "adk connect w/" + slug + " --antigravity" };
+          bodyHtml =
+            '<div class="oaw3-inst-card">' +
+              '<b style="font-size:14px">Pick your coding agent</b>' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+                hList.map(function (h) {
+                  return '<button type="button" class="oaw3-conn-tab' + (h.id === selH.id ? ' on' : '') + '" data-w-harness="' + esc(h.id) + '">' + esc(h.name) + '</button>';
+                }).join("") +
+              '</div>' +
+              '<div class="oaw3-inst-cmd"><code>' + esc(selH.command) + '</code><button type="button" class="oaw3-btn pri" data-c-copy="' + esc(selH.command) + '">Copy</button></div>' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)">' +
+                '<span>Endpoint: <code style="color:var(--ink)">' + esc(info.mcp_url) + '</code></span>' +
+                '<button type="button" class="oaw3-btn" data-c-dljson="1">Download .mcp.json</button>' +
+              '</div>' +
+            '</div>';
+          footRight = '<button type="button" class="oaw3-btn pri" data-w-step="3">Done →</button>';
+        } else if (chosenKind === "mcp") {
+          var presetBtns = (info.remote_presets || []).map(function (pr) {
+            return '<button type="button" class="oaw3-conn-tab" data-c-preset-name="' + esc(pr.name) + '" data-c-preset-url="' + esc(pr.url) + '">' + esc(pr.name) + '</button>';
+          }).join("");
+          bodyHtml =
+            '<div class="oaw3-inst-card">' +
+              '<div class="oaw3-conn-row">' +
+                '<b style="font-size:14px">Add MCP Server</b>' +
+                '<div style="display:flex;gap:4px">' +
+                  '<button type="button" class="oaw3-conn-tab' + (mcpMode === "url" ? " on" : "") + '" data-w-mcpmode="url">HTTPS URL</button>' +
+                  '<button type="button" class="oaw3-conn-tab' + (mcpMode === "json" ? " on" : "") + '" data-w-mcpmode="json">Paste mcp.json</button>' +
+                '</div>' +
+              '</div>' +
+              (mcpMode === "url"
+                ? '<div style="display:flex;gap:5px;flex-wrap:wrap">' + presetBtns + '</div>' +
+                  '<div class="oaw3-conn-grid">' +
+                    '<div class="oaw3-conn-field"><label for="oaw3ConnName">Name</label><input id="oaw3ConnName" type="text" placeholder="Linear, Notion, Custom…"></div>' +
+                    '<div class="oaw3-conn-field"><label for="oaw3ConnUrl">MCP URL</label><input id="oaw3ConnUrl" type="url" placeholder="https://mcp.example.com/mcp"></div>' +
+                  '</div>' +
+                  '<input id="oaw3ConnAuth" type="hidden" value="oauth2_pkce">' +
+                  '<input id="oaw3ConnSec" type="hidden" value="">'
+                : '<div class="oaw3-conn-field"><label for="oaw3ConnMcpJson">Paste mcp.json</label><textarea id="oaw3ConnMcpJson" placeholder="{ &quot;mcpServers&quot;: { ... } }"></textarea></div>') +
+            '</div>';
+          footRight = mcpMode === "url"
+            ? '<button type="button" class="oaw3-btn pri" data-c-addremote="1">Connect Server →</button>'
+            : '<button type="button" class="oaw3-btn pri" data-c-addlocal="1">Import mcp.json →</button>';
+        } else {
+          bodyHtml =
+            '<div class="oaw3-inst-card">' +
+              '<b style="font-size:14px">Connect External Agent (Google A2A)</b>' +
+              '<div class="oaw3-conn-grid">' +
+                '<div class="oaw3-conn-field"><label for="oaw3AgName">Agent Name</label><input id="oaw3AgName" type="text" placeholder="Partner Agent"></div>' +
+                '<div class="oaw3-conn-field"><label for="oaw3AgProto">Protocol</label><select id="oaw3AgProto"><option value="a2a">Google A2A (HTTPS Card)</option><option value="acp">Local ACP Binary</option></select></div>' +
+              '</div>' +
+              '<div class="oaw3-conn-field"><label for="oaw3AgTarget">Agent Card URL</label><input id="oaw3AgTarget" type="text" placeholder="https://agent.example.com/.well-known/agent.json"></div>' +
+              '<input id="oaw3AgNs" type="hidden" value="' + esc(slug + ".*") + '">' +
+              '<input id="oaw3AgHops" type="hidden" value="4">' +
+            '</div>';
+          footRight = '<button type="button" class="oaw3-btn pri" data-c-addagent="1">Connect Agent →</button>';
+        }
       } else {
+        var mcps = Array.isArray(info.connected_mcps) ? info.connected_mcps : [];
+        var ags = Array.isArray(info.connected_agents) ? info.connected_agents : [];
+        var connRows = mcps.map(function (m) {
+          return '<div class="oaw3-conn-item"><div class="oaw3-conn-row"><b>' + esc(m.name) + '</b><button type="button" class="oaw3-btn" data-c-rm-kind="mcp" data-c-rm-id="' + esc(m.id) + '">Remove</button></div><div class="oaw3-conn-mono">' + esc(m.url || m.command || "MCP") + '</div></div>';
+        }).concat(ags.map(function (a) {
+          return '<div class="oaw3-conn-item"><div class="oaw3-conn-row"><b>' + esc(a.name) + '</b><button type="button" class="oaw3-btn" data-c-rm-kind="agent" data-c-rm-id="' + esc(a.id) + '">Remove</button></div><div class="oaw3-conn-mono">' + esc(a.agent_card_url || a.command || "A2A") + '</div></div>';
+        })).join("");
         bodyHtml =
           '<div class="oaw3-inst-card">' +
-            '<div class="oaw3-conn-row"><b>Connect External Agent (A2A v0.3 / ACP)</b><span class="oaw3-conn-badge">Tight Capability Envelope · &lt;= 4 Hops</span></div>' +
-            '<div class="oaw3-conn-grid">' +
-              '<div class="oaw3-conn-field"><label for="oaw3AgName">Agent Name</label><input id="oaw3AgName" type="text" placeholder="Security Auditor / Partner Bot"></div>' +
-              '<div class="oaw3-conn-field"><label for="oaw3AgProto">Protocol</label><select id="oaw3AgProto"><option value="a2a">A2A (/.well-known/agent.json HTTPS)</option><option value="acp">ACP (Local Binary via awnode)</option></select></div>' +
-            '</div>' +
-            '<div class="oaw3-conn-field"><label for="oaw3AgTarget">Agent Card HTTPS URL or ACP Binary Command</label><input id="oaw3AgTarget" type="text" placeholder="https://agent.example.com/.well-known/agent.json"></div>' +
-            '<div class="oaw3-conn-grid">' +
-              '<div class="oaw3-conn-field"><label for="oaw3AgNs">Allowed Namespaces (comma-separated, no *)</label><input id="oaw3AgNs" type="text" value="' + esc(slug + ".*") + '"></div>' +
-              '<div class="oaw3-conn-field"><label for="oaw3AgHops">Max Read-Auto Hops (1-4)</label><input id="oaw3AgHops" type="number" min="1" max="4" value="4"></div>' +
-            '</div>' +
-            '<div class="oaw3-conn-row"><span class="oaw3-conn-mono">All external agent mutations remain Write-Gated behind owner Decision Cards.</span><button type="button" class="oaw3-btn pri" data-c-addagent="1">Connect Agent</button></div>' +
-          '</div>' +
-          '<div style="display:flex;flex-direction:column;gap:8px">' + renderConnectedAgentList() + '</div>';
+            '<b style="font-size:14px">Connected to w/' + esc(slug) + '</b>' +
+            (connRows || '<span style="font-size:12.5px;color:var(--muted)">Ready — run the command in your terminal or add a server to see live connections here.</span>') +
+          '</div>';
+        footLeft = '<button type="button" class="oaw3-btn" data-w-step="1">+ Connect another</button>';
+        footRight = '<button type="button" class="oaw3-btn pri" data-c-close="1">Done</button>';
       }
 
       bd.innerHTML =
-        '<div class="oaw3-conn-dlg">' +
+        '<div class="oaw3-conn-dlg" style="width:min(620px,100%)">' +
           '<div class="oaw3-inst-hd">' +
-            '<div><h2>Connect Workspace · w/' + esc(slug) + '</h2><p class="oaw3-inst-sub">Wire the local Aither Stack (awdk, awsh, awnode, awdaemons), coding agents, remote MCP servers, local mcp.json, or external A2A/ACP agents into this workspace.</p></div>' +
-            '<button type="button" class="oaw3-inst-x" data-c-close="1" aria-label="Close">X</button>' +
-          '</div>' +
-          '<div class="oaw3-conn-tabs" role="tablist">' +
-            '<button type="button" class="oaw3-conn-tab' + (activeTab === "stack" ? " on" : "") + '" data-c-tab="stack">1. Aither Stack</button>' +
-            '<button type="button" class="oaw3-conn-tab' + (activeTab === "agents" ? " on" : "") + '" data-c-tab="agents">2. Coding Agents</button>' +
-            '<button type="button" class="oaw3-conn-tab' + (activeTab === "remote" ? " on" : "") + '" data-c-tab="remote">3. Remote MCP</button>' +
-            '<button type="button" class="oaw3-conn-tab' + (activeTab === "local" ? " on" : "") + '" data-c-tab="local">4. Local mcp.json / awnode</button>' +
-            '<button type="button" class="oaw3-conn-tab' + (activeTab === "external" ? " on" : "") + '" data-c-tab="external">5. External Agents (A2A / ACP)</button>' +
+            '<div><h2>Connect Your Own Agent · w/' + esc(slug) + '</h2><div style="font-size:12px;color:var(--muted);margin:2px 0 6px">Bring Claude Code, Codex, Cursor, Antigravity, Hermes, awdk, or any MCP / Google A2A agent into this workspace.</div>' + stepDots + '</div>' +
+            '<button type="button" class="oaw3-inst-x" data-c-close="1" aria-label="Close">&times;</button>' +
           '</div>' +
           noticeHtml +
           bodyHtml +
+          '<div class="oaw3-inst-ft"><div>' + footLeft + '</div><div class="oaw3-inst-ft-acts">' + footRight + '</div></div>' +
         '</div>';
 
       bd.querySelectorAll("[data-c-close]").forEach(function (b) { b.onclick = closeModal; });
-      bd.querySelectorAll("[data-c-tab]").forEach(function (b) {
-        b.onclick = function () { activeTab = b.getAttribute("data-c-tab"); statusMsg = ""; statusErr = false; render(); };
+      bd.querySelectorAll("[data-w-pick]").forEach(function (b) {
+        b.onclick = function () { chosenKind = b.getAttribute("data-w-pick"); wizStep = 2; statusMsg = ""; statusErr = false; render(); };
+      });
+      bd.querySelectorAll("[data-w-back]").forEach(function (b) {
+        b.onclick = function () { wizStep = Math.max(1, wizStep - 1); statusMsg = ""; statusErr = false; render(); };
+      });
+      bd.querySelectorAll("[data-w-step]").forEach(function (b) {
+        b.onclick = function () { wizStep = Number(b.getAttribute("data-w-step") || 1); statusMsg = ""; statusErr = false; render(); };
+      });
+      bd.querySelectorAll("[data-w-toggleinst]").forEach(function (b) {
+        b.onclick = function () { showInstallCmd = !showInstallCmd; render(); };
+      });
+      bd.querySelectorAll("[data-w-harness]").forEach(function (b) {
+        b.onclick = function () { chosenHarness = b.getAttribute("data-w-harness") || "antigravity"; render(); };
+      });
+      bd.querySelectorAll("[data-w-mcpmode]").forEach(function (b) {
+        b.onclick = function () { mcpMode = b.getAttribute("data-w-mcpmode") || "url"; render(); };
       });
       bd.querySelectorAll("[data-c-copy]").forEach(function (b) {
         b.onclick = function () {
@@ -7780,20 +9532,19 @@
         b.onclick = function () {
           var nameVal = String((bd.querySelector("#oaw3ConnName") || {}).value || "").trim();
           var urlVal = String((bd.querySelector("#oaw3ConnUrl") || {}).value || "").trim();
-          var authVal = String((bd.querySelector("#oaw3ConnAuth") || {}).value || "oauth2_pkce");
-          var secVal = String((bd.querySelector("#oaw3ConnSec") || {}).value || "").trim();
+          if (!urlVal) { statusErr = true; statusMsg = "Enter an MCP HTTPS URL first."; render(); return; }
           b.disabled = true;
           apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/connect/mcp", {
             method: "POST",
-            body: JSON.stringify({ name: nameVal, transport: "http", url: urlVal, auth_mode: authVal, secret: secVal || undefined })
+            body: JSON.stringify({ name: nameVal || urlVal.replace(/^https?:\/\//i, "").split("/")[0], transport: "http", url: urlVal, auth_mode: "oauth2_pkce" })
           }).then(function (r) {
             if (r && r.ok && r.data && r.data.ok) {
               statusErr = false;
-              statusMsg = "Connected remote MCP '" + (r.data.mcp && r.data.mcp.name || nameVal) + "'.";
-              refreshInfo();
+              statusMsg = "Connected " + (r.data.mcp && r.data.mcp.name || nameVal || "MCP server") + ".";
+              refreshInfo(true);
             } else {
               statusErr = true;
-              statusMsg = (r && r.data && r.data.error && r.data.error.message) || ("Connect failed (HTTP " + (r && r.status) + "). Sign in as workspace owner.");
+              statusMsg = (r && r.data && r.data.error && r.data.error.message) || ("Sign in as workspace owner to add MCP servers.");
               render();
             }
           }).catch(function (err) {
@@ -7804,6 +9555,7 @@
       bd.querySelectorAll("[data-c-addlocal]").forEach(function (b) {
         b.onclick = function () {
           var rawJson = String((bd.querySelector("#oaw3ConnMcpJson") || {}).value || "").trim();
+          if (!rawJson) { statusErr = true; statusMsg = "Paste your mcp.json first."; render(); return; }
           b.disabled = true;
           apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/connect/mcp", {
             method: "POST",
@@ -7811,11 +9563,11 @@
           }).then(function (r) {
             if (r && r.ok && r.data && r.data.ok) {
               statusErr = false;
-              statusMsg = "Imported " + (r.data.added_count || 1) + " local MCP server(s) for paired awnode delegation.";
-              refreshInfo();
+              statusMsg = "Imported " + (r.data.added_count || 1) + " local MCP server(s).";
+              refreshInfo(true);
             } else {
               statusErr = true;
-              statusMsg = (r && r.data && r.data.error && r.data.error.message) || ("Import failed (HTTP " + (r && r.status) + ").");
+              statusMsg = (r && r.data && r.data.error && r.data.error.message) || ("Import failed.");
               render();
             }
           }).catch(function (err) {
@@ -7828,11 +9580,10 @@
           var nameVal = String((bd.querySelector("#oaw3AgName") || {}).value || "").trim();
           var protoVal = String((bd.querySelector("#oaw3AgProto") || {}).value || "a2a");
           var targetVal = String((bd.querySelector("#oaw3AgTarget") || {}).value || "").trim();
-          var nsVal = String((bd.querySelector("#oaw3AgNs") || {}).value || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-          var hopsVal = Number((bd.querySelector("#oaw3AgHops") || {}).value || 4);
+          if (!targetVal) { statusErr = true; statusMsg = "Enter the Agent Card URL first."; render(); return; }
           var payload = protoVal === "a2a"
-            ? { name: nameVal, protocol: "a2a", agent_card_url: targetVal, allowed_namespaces: nsVal, max_read_hops: hopsVal }
-            : { name: nameVal, protocol: "acp", command: targetVal, allowed_namespaces: nsVal, max_read_hops: hopsVal };
+            ? { name: nameVal || "External Agent", protocol: "a2a", agent_card_url: targetVal, allowed_namespaces: [slug + ".*"], max_read_hops: 4 }
+            : { name: nameVal || "External Agent", protocol: "acp", command: targetVal, allowed_namespaces: [slug + ".*"], max_read_hops: 4 };
           b.disabled = true;
           apiJson("/api/workspaces/" + encodeURIComponent(slug) + "/connect/agent", {
             method: "POST",
@@ -7840,11 +9591,11 @@
           }).then(function (r) {
             if (r && r.ok && r.data && r.data.ok) {
               statusErr = false;
-              statusMsg = "Connected external " + protoVal.toUpperCase() + " agent '" + nameVal + "'.";
-              refreshInfo();
+              statusMsg = "Connected " + (nameVal || "agent") + ".";
+              refreshInfo(true);
             } else {
               statusErr = true;
-              statusMsg = (r && r.data && r.data.error && r.data.error.message) || ("Connect agent failed (HTTP " + (r && r.status) + ").");
+              statusMsg = (r && r.data && r.data.error && r.data.error.message) || ("Sign in as workspace owner to connect agents.");
               render();
             }
           }).catch(function (err) {
@@ -7861,8 +9612,8 @@
             method: "DELETE"
           }).then(function () {
             statusErr = false;
-            statusMsg = "Removed " + kind + " connection.";
-            refreshInfo();
+            statusMsg = "Removed connection.";
+            refreshInfo(false);
           }).catch(function () { b.disabled = false; });
         };
       });
@@ -7875,6 +9626,8 @@
 
   window.OpenAW3Pane = {
     mount: mount,
+    clearUserCache: clearUserCache,
+    openSaveToHomeModal: openSaveToHomeModal,
     syncGlobalDock: syncGlobalDock,
     startAgentCreator: startAgentCreator,
     openInstallModal: openInstallModal,
@@ -7918,14 +9671,284 @@
       syncGlobalAskBar();
     },
     setWorkspace: function (slug, name, tag) {
-      var prevSlug = state.slug;
-      var nextSlug = String(slug || "openaw").toLowerCase();
-      state.slug = nextSlug;
+      state.slug = String(slug || "openaw").toLowerCase();
       if (name) state.wsName = name;
       if (tag) state.wsTag = tag;
-      if (prevSlug && prevSlug !== nextSlug) resetConversationForWorkspaceSwitch(prevSlug, nextSlug);
       loadWorkspaceLiveData(state.slug);
       drawDock();
+    },
+    submitPrompt: function (prompt, opts) {
+      if (opts && opts.mode) state.mode = opts.mode;
+      if (opts && opts.compute) state.compute = opts.compute;
+      draw();
+      if (prompt) submitQuestion(prompt);
+    },
+    setMode: function (m) {
+      if (m) state.mode = m;
+      draw();
+    },
+    getThreads: function () {
+      var list = (state.threads && state.threads.length) ? state.threads : readGuestThreads();
+      return {
+        threads: list.slice(),
+        activeId: state.activeThreadId || "",
+        loading: Boolean(state.loading),
+        pinnedIds: readPinnedThreads()
+      };
+    },
+    refreshThreads: function () {
+      return loadChatThreads();
+    },
+    refreshQuota: function () {
+      return fetchServerQuota(true);
+    },
+    openThread: function (tid) {
+      return openChatThread(tid);
+    },
+    newChat: function (wsSlug, wsName, wsTag) {
+      state.activeThreadId = "";
+      state.chat = [];
+      state.attachments = [];
+      state.historyOpen = false;
+      if (state.agentCreator) state.agentCreator.active = false;
+      if (wsSlug === "__none__") {
+        state.wsScoped = false;
+      } else if (wsSlug) {
+        state.wsScoped = true;
+        state.slug = String(wsSlug).toLowerCase();
+        if (wsName) state.wsName = wsName;
+        state.wsTag = wsTag || ("w/" + state.slug);
+      }
+      draw();
+      notifyThreadsChanged();
+      var qNew = document.getElementById("oaw3Q");
+      if (qNew) setTimeout(function () { qNew.focus(); }, 20);
+    },
+    togglePinThread: function (tid) {
+      if (!tid) return;
+      var pins = readPinnedThreads();
+      var idx = pins.indexOf(tid);
+      if (idx >= 0) pins.splice(idx, 1);
+      else pins.unshift(tid);
+      writePinnedThreads(pins);
+      notifyThreadsChanged();
+    },
+    deleteThread: function (tid) {
+      return deleteChatThread(tid);
+    },
+    renameThread: function (tid) {
+      return renameChatThread(tid);
+    }
+  };
+
+  /* =====================================================================
+   * NATIVE 12-AGENT WORKFORCE STORE (LEFT SIDEBAR + 3-PANE WORKBENCH)
+   * Strictly non-commercial: zero dollar prices, zero checkout flows.
+   * ===================================================================== */
+  var WF_DEPARTMENTS = [
+    { id: "executive", label: "Executive" },
+    { id: "research", label: "Research" },
+    { id: "growth", label: "Growth" },
+    { id: "revenue", label: "Revenue" },
+    { id: "engineering", label: "Engineering" },
+    { id: "security", label: "Security" }
+  ];
+  var WF_FALLBACK_PACKS = [
+    { id: "atlas", name: "Atlas", role: "Platform Brain & Executive Orchestrator", department: "executive", department_label: "Executive & Ops", visibility: "public", skill: "executive-decision-routing.md", install_cmd: "adk hire atlas" },
+    { id: "lyra", name: "Lyra", role: "Research & Knowledge Synthesis Lead", department: "research", department_label: "Research & Knowledge", visibility: "public", skill: "evidence-research-brief.md", install_cmd: "adk hire lyra" },
+    { id: "hera", name: "Hera", role: "Chief Marketing Officer & Growth Strategist", department: "growth", department_label: "Growth & Content", visibility: "public", skill: "campaign-gtm-planning.md", install_cmd: "adk hire hera" },
+    { id: "saga", name: "Saga", role: "Storytelling, Narrative & Content Lead", department: "growth", department_label: "Growth & Content", visibility: "public", skill: "narrative-draft-staging.md", install_cmd: "adk hire saga" },
+    { id: "iris", name: "Iris", role: "Creative Director & Media Forge", department: "growth", department_label: "Growth & Content", visibility: "public", skill: "creative-direction-pipeline.md", install_cmd: "adk hire iris" },
+    { id: "prospero", name: "Prospero", role: "VP Sales & Revenue Pipeline", department: "revenue", department_label: "Finance & Revenue", visibility: "public", skill: "pipeline-qualification.md", install_cmd: "adk hire prospero" },
+    { id: "plutus", name: "Plutus", role: "Chief Finance Officer & Financial Governance", department: "revenue", department_label: "Finance & Revenue", visibility: "private", skill: "ledger-watchdog.md", install_cmd: "adk hire plutus" },
+    { id: "vesta", name: "Vesta", role: "Grants & Nonprofit Compliance Specialist", department: "revenue", department_label: "Finance & Revenue", visibility: "public", skill: "grant-compliance-desk.md", install_cmd: "adk hire vesta" },
+    { id: "demiurge", name: "Demiurge", role: "Code Architect & Software Craftsman", department: "engineering", department_label: "Engineering & QA", visibility: "public", skill: "architecture-code-craft.md", install_cmd: "adk hire demiurge" },
+    { id: "hydra", name: "Hydra", role: "QA & Code Review Guardian", department: "engineering", department_label: "Engineering & QA", visibility: "public", skill: "qa-regression-audit.md", install_cmd: "adk hire hydra" },
+    { id: "vera", name: "Vera", role: "Technical Documentation & Release Writer", department: "engineering", department_label: "Engineering & QA", visibility: "public", skill: "docs-spec-gardening.md", install_cmd: "adk hire vera" },
+    { id: "athena", name: "Athena", role: "Security & Compliance Oracle", department: "security", department_label: "Security & Infra", visibility: "public", skill: "security-audit-dlp.md", install_cmd: "adk hire athena" },
+    { id: "prometheus", name: "Prometheus", role: "Infrastructure & DevOps Titan", department: "security", department_label: "Security & Infra", visibility: "public", skill: "infra-topology-ops.md", install_cmd: "adk hire prometheus" }
+  ];
+  var wfCache = {
+    loaded: false,
+    loading: false,
+    packs: WF_FALLBACK_PACKS.slice(),
+    presets: [
+      { id: "all_12", label: "All 12 Workforce Agents" },
+      { id: "engineering_team", label: "Engineering Team" },
+      { id: "growth_studio", label: "Growth Studio" },
+      { id: "revenue_desk", label: "Revenue Desk" },
+      { id: "executive_ops", label: "Executive Ops" },
+      { id: "security_infra", label: "Security & Infra" }
+    ],
+    roomHired: {},
+    roomFetching: {},
+    listeners: []
+  };
+
+  function wfNotify() {
+    wfCache.listeners.forEach(function (fn) {
+      try { fn(); } catch (_) {}
+    });
+    try { window.dispatchEvent(new CustomEvent("openaw:workforce-updated")); } catch (_) {}
+  }
+
+  function wfDeepStudioUrl(id) {
+    var k = String(id || "").toLowerCase();
+    if (k === "iris") return "https://eusyra.com/";
+    if (k === "athena") return "https://studio.aitherium.com/microsec";
+    if (k === "vesta") return "https://www.openaw.org/grants";
+    return "https://studio.aitherium.com/" + encodeURIComponent(k);
+  }
+
+  function wfA2aCardUrl(id, slug) {
+    var k = String(id || "").toLowerCase();
+    var origin = window.location.origin || "https://www.openaw.org";
+    var roomInfo = slug ? wfCache.roomHired[String(slug).toLowerCase()] : null;
+    if (roomInfo && roomInfo.cards && roomInfo.cards[k]) return roomInfo.cards[k];
+    return origin + "/.well-known/a2a/aitherium/" + encodeURIComponent(k) + "/agent.json";
+  }
+
+  function wfLoadCatalog() {
+    if (wfCache.loaded || wfCache.loading) return Promise.resolve(wfCache.packs);
+    wfCache.loading = true;
+    return fetch("/api/workforce", { headers: { Accept: "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        wfCache.loading = false;
+        if (d && Array.isArray(d.packs) && d.packs.length) {
+          var specialists = Array.isArray(d.specialist_packs) ? d.specialist_packs : [];
+          wfCache.packs = d.packs.concat(specialists);
+          if (Array.isArray(d.presets) && d.presets.length) wfCache.presets = d.presets;
+          wfCache.loaded = true;
+          wfNotify();
+        }
+        return wfCache.packs;
+      })
+      .catch(function () {
+        wfCache.loading = false;
+        return wfCache.packs;
+      });
+  }
+
+  function wfLoadRoom(slug, force) {
+    var clean = String(slug || "").trim().toLowerCase();
+    if (!clean) return Promise.resolve({ ids: [], cards: {} });
+    if (!force && wfCache.roomHired[clean]) return Promise.resolve(wfCache.roomHired[clean]);
+    if (wfCache.roomFetching[clean]) return wfCache.roomFetching[clean];
+    var p = fetch("/api/workspaces/" + encodeURIComponent(clean) + "/workforce/bundle.json", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" }
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        delete wfCache.roomFetching[clean];
+        var ids = [];
+        var cards = {};
+        if (d && Array.isArray(d.packs)) {
+          d.packs.forEach(function (pk) {
+            if (pk && pk.id) {
+              var pid = String(pk.id).toLowerCase();
+              ids.push(pid);
+              if (pk.a2a_card_url) cards[pid] = pk.a2a_card_url;
+            }
+          });
+        }
+        if (d && Array.isArray(d.twins)) {
+          d.twins.forEach(function (tw) {
+            var pid = String((tw && (tw.pack_id || tw.slug)) || "").toLowerCase();
+            if (pid && ids.indexOf(pid) === -1) ids.push(pid);
+            if (pid && tw && tw.a2a_card_url) cards[pid] = tw.a2a_card_url;
+          });
+        }
+        wfCache.roomHired[clean] = { ids: ids, cards: cards };
+        wfNotify();
+        return wfCache.roomHired[clean];
+      })
+      .catch(function () {
+        delete wfCache.roomFetching[clean];
+        wfCache.roomHired[clean] = { ids: [], cards: {} };
+        return wfCache.roomHired[clean];
+      });
+    wfCache.roomFetching[clean] = p;
+    return p;
+  }
+
+  function wfProvisionIntoRoom(slug, payload) {
+    var clean = String(slug || "").trim().toLowerCase();
+    if (!clean) return Promise.resolve({ ok: false, status: 400, error: "Select a Company Room first." });
+    return fetch("/api/workspaces/" + encodeURIComponent(clean) + "/workforce/provision", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload || {})
+    })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (r.ok) {
+            return wfLoadRoom(clean, true).then(function () {
+              return { ok: true, status: r.status, data: data };
+            });
+          }
+          return {
+            ok: false,
+            status: r.status,
+            error: (data && (data.message || (data.error && data.error.message) || data.error)) || ("HTTP " + r.status)
+          };
+        });
+      })
+      .catch(function (err) {
+        return { ok: false, status: 0, error: String((err && err.message) || "Network error") };
+      });
+  }
+
+  function wfDispatchA2a(agentId, promptText, slug) {
+    var k = String(agentId || "").trim().toLowerCase();
+    var clean = String(slug || "").trim().toLowerCase();
+    return fetch("/api/mesh/a2a/agents/wf_" + encodeURIComponent(k) + "/rpc", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: "wf_" + Date.now(),
+        method: "tasks/send",
+        params: {
+          message: { role: "user", parts: [{ type: "text", text: String(promptText || "") }] },
+          metadata: { room_slug: clean || null, execution_mode: "managed_cloud_twin" }
+        }
+      })
+    })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          return { ok: r.ok && !data.error, status: r.status, data: data };
+        });
+      })
+      .catch(function (err) {
+        return { ok: false, status: 0, error: String((err && err.message) || "Network error") };
+      });
+  }
+
+  window.OpenAWWorkforceStore = {
+    departments: WF_DEPARTMENTS,
+    getPacks: function () { return wfCache.packs; },
+    getPack: function (id) {
+      var k = String(id || "").toLowerCase();
+      return wfCache.packs.find(function (p) { return p && p.id === k; }) || null;
+    },
+    getPresets: function () { return wfCache.presets; },
+    getRoomHiredIds: function (slug) {
+      var clean = String(slug || "").trim().toLowerCase();
+      var info = clean ? wfCache.roomHired[clean] : null;
+      return info && Array.isArray(info.ids) ? info.ids : [];
+    },
+    deepStudioUrl: wfDeepStudioUrl,
+    a2aCardUrl: wfA2aCardUrl,
+    loadCatalog: wfLoadCatalog,
+    loadRoom: wfLoadRoom,
+    provisionIntoRoom: wfProvisionIntoRoom,
+    dispatchA2a: wfDispatchA2a,
+    subscribe: function (fn) {
+      if (typeof fn === "function") wfCache.listeners.push(fn);
     }
   };
 })();

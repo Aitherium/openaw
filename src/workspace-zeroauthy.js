@@ -537,6 +537,12 @@ export async function handleZeroAuthyStart(req, env, deps) {
   if (normHint === "signup" || normHint === "register" || normHint === "create") {
     params.set("screen_hint", "signup");
   }
+  const forceCookieName = deps.FORCE_LOGIN_COOKIE || "__Host-oaw_force_login";
+  const reqCookies = deps.parseCookies ? deps.parseCookies(req) : {};
+  const explicitPrompt = String(reqUrl.searchParams.get("prompt") || "").trim().toLowerCase();
+  if (reqCookies[forceCookieName] === "1" || explicitPrompt === "login" || explicitPrompt === "select_account") {
+    params.set("prompt", explicitPrompt === "select_account" ? "select_account" : "login");
+  }
 
   const cookie = deps.setCookie(stateCookieName, `${STATE_PREFIX}.${state}.${verifier}.${Date.now()}`, { maxAge: 600 });
   return deps.redirect(`${discovery.authorization_endpoint}?${params}`, 303, { "set-cookie": cookie });
@@ -636,6 +642,9 @@ export async function handleZeroAuthyCallback(req, env, url, deps) {
 
   const headers = new Headers({ location: "/", "cache-control": "no-store" });
   headers.append("set-cookie", clear["set-cookie"]);
+  if (deps.clearCookie && deps.FORCE_LOGIN_COOKIE) {
+    headers.append("set-cookie", deps.clearCookie(deps.FORCE_LOGIN_COOKIE));
+  }
   headers.append("set-cookie", await deps.createSession(env, user.id));
   return new Response(null, { status: 303, headers });
 }

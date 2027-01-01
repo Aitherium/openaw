@@ -8,7 +8,36 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function safeHref(url) {
+    const raw = String(url ?? "").trim();
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return "";
+  }
+
+  function formatCheckedStamp(isoOrDate) {
+    const d = isoOrDate ? new Date(isoOrDate) : new Date();
+    const valid = Number.isFinite(d.getTime()) ? d : new Date();
+    const y = valid.getUTCFullYear();
+    const m = String(valid.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(valid.getUTCDate()).padStart(2, "0");
+    const hh = String(valid.getUTCHours()).padStart(2, "0");
+    const mm = String(valid.getUTCMinutes()).padStart(2, "0");
+    return `${y}-${m}-${day} ${hh}:${mm} UTC`;
+  }
+
+  function deadlineNoticeHtml(checkedAt) {
+    const stamp = formatCheckedStamp(checkedAt);
+    return `<div class="gd-notice-bar"><strong>Always confirm deadline on the funder's own page</strong><span class="gd-notice-time">· checked ${esc(stamp)}</span></div>`;
+  }
+
+  function formatUsd(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return "";
+    return `$${Math.round(n).toLocaleString("en-US")}`;
   }
 
   async function apiJson(url, opts = {}) {
@@ -18,301 +47,335 @@
     return { ok: res.ok, status: res.status, data };
   }
 
-  const VALID_TABS = new Set(["radar", "law", "osint", "ontology", "audit", "kb"]);
-  let ontologyAutoRan = false;
+  const VALID_TABS = new Set(["find", "verify", "audit"]);
+  const TAB_ALIASES = {
+    find: "find",
+    radar: "find",
+    grants: "find",
+    verify: "verify",
+    ein: "verify",
+    charity: "verify",
+    audit: "audit",
+    check: "audit",
+    draft: "audit"
+  };
+
+  function resolveTab(target) {
+    const key = String(target || "").trim().toLowerCase();
+    const mapped = TAB_ALIASES[key] || key;
+    return VALID_TABS.has(mapped) ? mapped : "find";
+  }
 
   function activateTab(target, updateHash = true) {
-    const tab = VALID_TABS.has(target) ? target : "radar";
+    const tab = resolveTab(target);
     document.querySelectorAll(".gd-tab").forEach((b) => {
       const on = b.dataset.tab === tab;
       b.classList.toggle("active", on);
       b.setAttribute("aria-selected", on ? "true" : "false");
       if (on && typeof b.scrollIntoView === "function") {
-        try { b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (_) {}
+        try {
+          b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        } catch (_) {}
       }
     });
-    document.querySelectorAll(".gd-mob-item[data-tab], .gd-mob-pop [data-tab]").forEach((b) => {
+    document.querySelectorAll(".gd-mob-item[data-tab]").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
     });
-    const more = document.querySelector(".gd-mob-more");
-    if (more) {
-      const hasMoreTab = ["osint", "audit", "kb"].includes(tab);
-      const sum = more.querySelector("summary");
-      if (sum) sum.classList.toggle("active", hasMoreTab);
-    }
     document.querySelectorAll(".gd-panel").forEach((p) => {
       p.classList.toggle("active", p.id === `panel-${tab}`);
     });
     if (updateHash) {
-      const nextHash = tab === "radar" ? "" : `#${tab}`;
+      const nextHash = tab === "find" ? "" : `#${tab}`;
       if (location.hash !== nextHash) {
-        try { history.replaceState(null, "", nextHash || location.pathname); } catch (_) {}
+        try {
+          history.replaceState(null, "", nextHash || location.pathname);
+        } catch (_) {}
       }
-    }
-    if (tab === "ontology" && !ontologyAutoRan) {
-      ontologyAutoRan = true;
-      runOntologyQuery($("inp-ont-q").value.trim() || "501c3 opportunities");
     }
   }
 
   function syncTabFromHash() {
     const raw = (location.hash || "").replace(/^#/, "").trim().toLowerCase();
-    activateTab(VALID_TABS.has(raw) ? raw : "radar", false);
+    activateTab(raw || "find", false);
   }
 
-  // Tab switching (top bar + mobile bottom bar + More menu)
   document.querySelectorAll(".gd-tab, [data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       activateTab(btn.dataset.tab, true);
-      document.querySelectorAll("details.gd-mob-more[open], details.gd-apps-menu[open]").forEach((d) => d.removeAttribute("open"));
+      document.querySelectorAll("details.gd-apps-menu[open]").forEach((d) => d.removeAttribute("open"));
     });
   });
+
   document.addEventListener("click", (ev) => {
-    document.querySelectorAll("details.gd-mob-more[open], details.gd-apps-menu[open]").forEach((d) => {
+    document.querySelectorAll("details.gd-apps-menu[open]").forEach((d) => {
       if (!d.contains(ev.target)) d.removeAttribute("open");
     });
   });
+
   window.addEventListener("hashchange", syncTabFromHash);
 
-  // Boot status, KB, Ossie YAML, and MCP tool list
-  async function boot() {
-    const [st, kb, yamlRes] = await Promise.all([
-      apiJson("/api/grantdesk/status"),
-      apiJson("/api/grantdesk/kb?limit=25"),
-      fetch("/api/grantdesk/ontology?format=yaml").then((r) => r.text()).catch(() => "")
-    ]);
-    if (st.ok && st.data && st.data.agent) {
-      $("st-agent").textContent = `${st.data.agent.name} · ${st.data.kb_cards || 0} KB cards`;
-    }
-    if (kb.ok && kb.data && Array.isArray(kb.data.cards)) {
-      renderKb(kb.data.cards);
-    }
-    $("out-ont-yaml").textContent = yamlRes || "Unable to load Ossie YAML.";
-    const tools = [
-      "law_jurisdictions", "law_find_provision", "law_read", "law_compare_dates",
-      "law_search", "law_resolve_citations", "osint_news", "osint_telemetry",
-      "grant_search_opportunities", "grant_verify_nonprofit", "grant_funder_dossier",
-      "grant_run_investigation", "grant_audit_draft", "grant_knowledge_search",
-      "grant_ontology_inspect", "grant_ontology_query", "vesta_profile"
-    ];
-    $("out-mcp-tools").innerHTML = tools.map((t) => `<li>${esc(t)}</li>`).join("");
-  }
-
-  function renderKb(cards) {
-    const el = $("out-kb");
-    if (!cards.length) {
-      el.innerHTML = `<div class="gd-item">No knowledge base cards matched.</div>`;
-      return;
-    }
-    el.innerHTML = cards
-      .map(
-        (c) => `
-      <div class="gd-item">
-        <div class="gd-item-title">${esc(c.title)}</div>
-        <div class="gd-item-meta">
-          <span class="gd-pill gd-pill-ok">${esc(c.category)}</span>
-          <span class="gd-pill">${esc(c.jurisdiction || "global")}</span>
-          <span>${esc(c.license || "CC0-1.0")}</span>
-        </div>
-        <p class="gd-muted" style="margin:6px 0 0">${esc(c.snippet || "")}</p>
-      </div>`
-      )
-      .join("");
-  }
-
-  // 1. Grants.gov Opportunities
-  $("form-opps").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const q = $("inp-opp-q").value.trim();
-    const elig = $("inp-opp-elig").value.trim();
-    const out = $("out-opps");
-    out.innerHTML = `<div class="gd-item">Searching Grants.gov &amp; Federal Register…</div>`;
-    const res = await apiJson(`/api/grantdesk/opportunities?q=${encodeURIComponent(q)}&eligibility_code=${encodeURIComponent(elig)}&limit=10`);
-    const opps = (res.data && res.data.grants_gov && res.data.grants_gov.opportunities) || [];
-    if (!opps.length) {
-      out.innerHTML = `<div class="gd-item">No matching posted opportunities (${esc((res.data && res.data.grants_gov && res.data.grants_gov.error) || "0 hits")}).</div>`;
-      return;
-    }
-    out.innerHTML = opps
-      .map(
-        (o) => `
-      <div class="gd-item">
-        <div class="gd-item-title"><a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.title || o.number)}</a></div>
-        <div class="gd-item-meta">
-          <span class="gd-pill gd-pill-ok">${esc(o.status || "open")}</span>
-          <span>${esc(o.agency)} · #${esc(o.number)} · Close: ${esc(o.close_date || "n/a")}</span>
-        </div>
-      </div>`
-      )
-      .join("");
-  });
-
-  // 2. Nonprofit EIN verification
-  $("form-ein").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const ein = $("inp-ein").value.trim();
-    const out = $("out-ein");
-    out.innerHTML = `<div class="gd-item">Checking IRS / ProPublica standing…</div>`;
-    const res = await apiJson(`/api/grantdesk/nonprofit/${encodeURIComponent(ein)}`);
-    const org = res.data && res.data.organization;
-    if (!org) {
-      out.innerHTML = `<div class="gd-item">${esc((res.data && res.data.error) || "Organization not found.")}</div>`;
-      return;
-    }
-    const pill = org.is_501c3
-      ? `<span class="gd-pill gd-pill-ok">501(c)(3) VERIFIED</span>`
-      : `<span class="gd-pill gd-pill-warn">SUBSECTION ${esc(org.subsection_code || "?")}</span>`;
-    out.innerHTML = `
-      <div class="gd-item">
-        <div class="gd-item-title"><a href="${esc(org.url)}" target="_blank" rel="noopener">${esc(org.name)}</a></div>
-        <div class="gd-item-meta">${pill} EIN ${esc(org.ein)} · ${esc(org.city)}, ${esc(org.state)} · NTEE ${esc(org.ntee_code || "n/a")} · Filings: ${esc(org.filing_count)}</div>
-      </div>`;
-  });
-
-  // 3. Funder dossier
-  $("form-funders").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const q = $("inp-funder-q").value.trim();
-    const st = $("inp-funder-state").value.trim();
-    const out = $("out-funders");
-    out.innerHTML = `<div class="gd-item">Querying ProPublica 990-PF &amp; USAspending…</div>`;
-    const res = await apiJson(`/api/grantdesk/funders?q=${encodeURIComponent(q)}&state=${encodeURIComponent(st)}&limit=6`);
-    const fnds = (res.data && res.data.foundations_990 && res.data.foundations_990.organizations) || [];
-    const awds = (res.data && res.data.federal_awards && res.data.federal_awards.awards) || [];
-    const html = [
-      ...fnds.map((f) => `<div class="gd-item"><div class="gd-item-title"><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a></div><div class="gd-item-meta"><span class="gd-pill">990</span> EIN ${esc(f.ein)} · ${esc(f.city)}, ${esc(f.state)}</div></div>`),
-      ...awds.map((a) => `<div class="gd-item"><div class="gd-item-title">${esc(a.recipient)}</div><div class="gd-item-meta"><span class="gd-pill gd-pill-ok">USAspending</span> ${esc(a.agency)} · $${Number(a.amount || 0).toLocaleString()} · ALN ${esc(a.aln || "n/a")}</div></div>`)
-    ].join("");
-    out.innerHTML = html || `<div class="gd-item">No funders or awards returned.</div>`;
-  });
-
-  // 4. Global Law Find
-  $("form-law-find").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const q = $("inp-law-q").value.trim();
-    const jur = $("inp-law-jur").value.trim();
-    const out = $("out-law-find");
-    out.innerHTML = `<div class="gd-item">Querying Global Law corpus…</div>`;
-    const qs = new URLSearchParams({ q });
-    if (jur) qs.set("jurisdiction", jur);
-    const res = await apiJson(`/api/law/find?${qs.toString()}`);
-    out.innerHTML = `<pre class="gd-pre">${esc(JSON.stringify(res.data, null, 2))}</pre>`;
-  });
-
-  // 5. Global Law Citation Verifier
-  $("form-law-cite").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const text = $("inp-law-text").value.trim();
-    const date = $("inp-law-date").value.trim();
-    $("out-law-cite").textContent = "Resolving statutory citations against lexifina/global-law…";
-    const res = await apiJson("/api/law/resolve-citations", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text, date: date || null })
+  // 1. Primary Grant Finder: Search web & foundations with Ask
+  const askForm = $("form-ask-grants");
+  if (askForm) {
+    askForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rawQ = $("inp-ask-q").value.trim();
+      const out = $("out-ask-grants");
+      if (!rawQ) return;
+      out.innerHTML = `<div class="gd-item">Searching the web and foundation pages with Ask…</div>`;
+      const query = /\b(grant|grants|funding|foundation|funders?)\b/i.test(rawQ)
+        ? rawQ
+        : `${rawQ} nonprofit grants funding deadlines`;
+      const checkedAt = new Date().toISOString();
+      try {
+        const res = await apiJson("/api/search", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "content-type": "application/json",
+            "X-OpenAW-CSRF": "1"
+          },
+          body: JSON.stringify({ query, max_results: 8, synthesize: true })
+        });
+        if (res.status === 401) {
+          out.innerHTML = `<div class="gd-item"><div class="gd-item-title">Sign in for more free Ask grant searches</div><p class="gd-item-snippet">You've used today's guest search preview. <a href="/">Sign in free on openAW</a> to continue searching foundations and community grants.</p></div>`;
+          return;
+        }
+        if (res.status === 402 || res.status === 429) {
+          const msg = (res.data && res.data.error && res.data.error.message) || "You've reached today's free Ask search limit. Try again tomorrow or search federal grants below.";
+          out.innerHTML = `<div class="gd-item">${esc(msg)}</div>`;
+          return;
+        }
+        const d = (res.ok && res.data && typeof res.data === "object") ? res.data : {};
+        const answer = String(d.answer || d.synthesis || d.summary || "").trim();
+        const rawSources = Array.isArray(d.results)
+          ? d.results
+          : Array.isArray(d.web)
+            ? d.web
+            : Array.isArray(d.sources)
+              ? d.sources
+              : Array.isArray(d.citations)
+                ? d.citations
+                : [];
+        if (!answer && !rawSources.length) {
+          out.innerHTML = `${deadlineNoticeHtml(checkedAt)}<div class="gd-item">No web or foundation matches came back for that query right now. Try adding your city/state or cause, or check federal grants below.</div>`;
+          return;
+        }
+        const parts = [deadlineNoticeHtml(checkedAt)];
+        if (answer) {
+          parts.push(
+            `<div class="gd-item"><div class="gd-item-title">Summary from Ask</div><p class="gd-item-body">${esc(answer)}</p></div>`
+          );
+        }
+        for (const s of rawSources.slice(0, 8)) {
+          const href = safeHref(s.url || s.link || s.href || "");
+          const title = String(s.title || s.name || href || "Grant source");
+          const snippet = String(s.snippet || s.description || s.content || "").slice(0, 260);
+          let host = "";
+          if (href) {
+            try {
+              host = new URL(href).hostname.replace(/^www\./, "");
+            } catch (_) {}
+          }
+          const titleHtml = href
+            ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>`
+            : esc(title);
+          parts.push(
+            `<div class="gd-item">
+              <div class="gd-item-title">${titleHtml}</div>
+              ${host ? `<div class="gd-item-meta"><span class="gd-pill gd-pill-ok">Web / Foundation</span><span>${esc(host)}</span></div>` : ""}
+              ${snippet ? `<p class="gd-item-snippet">${esc(snippet)}</p>` : ""}
+            </div>`
+          );
+        }
+        out.innerHTML = parts.join("");
+      } catch (_) {
+        out.innerHTML = `<div class="gd-item">Could not reach Ask search right now. Please try again in a moment or search federal grants below.</div>`;
+      }
     });
-    $("out-law-cite").textContent = JSON.stringify(res.data, null, 2);
-  });
-
-  // 6. ShadowBroker OSINT
-  $("form-osint").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const q = $("inp-osint-q").value.trim();
-    const kind = $("sel-osint-kind").value;
-    const out = $("out-osint");
-    out.innerHTML = `<div class="gd-item">Scanning ShadowBroker (${esc(kind)})…</div>`;
-    const res = await apiJson(`/api/osint/${encodeURIComponent(kind)}?q=${encodeURIComponent(q)}&limit=10`);
-    const rows = (res.data && res.data.results) || [];
-    if (!rows.length) {
-      out.innerHTML = `<div class="gd-item">No live leads returned (${esc((res.data && res.data.error) || "0 hits")}).</div>`;
-      return;
-    }
-    out.innerHTML = rows
-      .map(
-        (r) => `
-      <div class="gd-item">
-        <div class="gd-item-title">${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.title || r.label)}</a>` : esc(r.title || r.label)}</div>
-        <div class="gd-item-meta">
-          <span class="gd-pill gd-pill-warn">LEAD — VERIFY SOURCE</span>
-          <span>${esc(r.source || r.type || "OSINT")} ${r.time ? `· ${esc(r.time)}` : ""}</span>
-        </div>
-      </div>`
-      )
-      .join("");
-  });
-
-  // 7. Auto Ontology Query
-  async function runOntologyQuery(q) {
-    const out = $("out-ont-query");
-    out.innerHTML = `<div class="gd-item">Running semantic pre-flight…</div>`;
-    const res = await apiJson(`/api/grantdesk/ontology/query?q=${encodeURIComponent(q)}`);
-    const d = res.data || {};
-    const terms = d.terms || d.matched_terms || [];
-    const sqls = d.verified_sql_templates || [];
-    const pill = d.answerable
-      ? `<span class="gd-pill gd-pill-ok">ANSWERABLE (${terms.length} terms)</span>`
-      : `<span class="gd-pill gd-pill-warn">OUT OF ONTOLOGY SCOPE</span>`;
-    out.innerHTML = `
-      <div class="gd-item">
-        <div class="gd-item-title">${pill}</div>
-        <div class="gd-item-meta">Model: ${esc((d.model && d.model.name) || "grantdesk_nonprofit_ontology")}</div>
-      </div>
-      ${terms.map((t) => `<div class="gd-item"><div class="gd-item-title">${esc(t.name)} (<code>${esc(t.id)}</code>)</div><div class="gd-item-meta">Tables: ${esc((t.mapped_tables || []).join(", "))}</div><p class="gd-muted" style="margin:4px 0 0">${esc(t.description || "")}</p></div>`).join("")}
-      ${sqls.map((s) => `<div class="gd-item"><div class="gd-item-title">Verified SQL: ${esc(s.attribute)}</div><pre class="gd-pre">${esc(s.sql)}</pre></div>`).join("")}`;
   }
 
-  $("form-ont-query").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const q = $("inp-ont-q").value.trim();
-    ontologyAutoRan = true;
-    await runOntologyQuery(q);
-  });
-
-  // 8. Compliance Audit Gate
-  $("form-audit").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const md = $("inp-audit-md").value;
-    const maxW = Number($("inp-audit-words").value || 0) || null;
-    const out = $("out-audit");
-    out.innerHTML = `<div class="gd-item">Running Vesta adversarial compliance audit…</div>`;
-    const res = await apiJson("/api/grantdesk/audit", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ draft_markdown: md, max_words: maxW })
+  // 2. Secondary Grant Finder: Federal Grants (Grants.gov)
+  const oppsForm = $("form-opps");
+  if (oppsForm) {
+    oppsForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = $("inp-opp-q").value.trim();
+      const elig = $("inp-opp-elig").value.trim() || "12";
+      const out = $("out-opps");
+      if (!q) return;
+      out.innerHTML = `<div class="gd-item">Searching open federal grants on Grants.gov…</div>`;
+      try {
+        const res = await apiJson(
+          `/api/grantdesk/opportunities?q=${encodeURIComponent(q)}&eligibility_code=${encodeURIComponent(elig)}&limit=10`
+        );
+        const gg = (res.data && res.data.grants_gov) || {};
+        const opps = Array.isArray(gg.opportunities) ? gg.opportunities : [];
+        const checkedAt = (res.data && res.data.checked_at) || gg.checked_at || new Date().toISOString();
+        const notice = deadlineNoticeHtml(checkedAt);
+        if (!opps.length) {
+          const reason = gg.error
+            ? `Federal grant feed returned an error (${gg.error}).`
+            : "No close federal grant matches found for those keywords and eligibility type.";
+          out.innerHTML = `${notice}<div class="gd-item">${esc(reason)} Try broader wording or use the Ask web &amp; foundations search above.</div>`;
+          return;
+        }
+        out.innerHTML =
+          notice +
+          opps
+            .map((o) => {
+              const href = safeHref(o.url) || "https://www.grants.gov/search-grants";
+              const stLow = String(o.status || "").toLowerCase();
+              const statusLabel = stLow === "posted" ? "Open" : stLow === "forecasted" ? "Upcoming" : (o.status || "Open");
+              const statusCls = stLow === "posted" ? "gd-pill-ok" : "gd-pill-warn";
+              const closeText = o.close_date ? `Closes: ${o.close_date}` : "See funder page for deadline";
+              return `
+                <div class="gd-item">
+                  <div class="gd-item-title"><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(o.title || o.number || "Federal grant listing")}</a></div>
+                  <div class="gd-item-meta">
+                    <span class="gd-pill ${statusCls}">${esc(statusLabel)}</span>
+                    <span>${esc(o.agency || "Federal agency")} · #${esc(o.number || "n/a")} · ${esc(closeText)}</span>
+                  </div>
+                </div>`;
+            })
+            .join("");
+      } catch (_) {
+        out.innerHTML = `<div class="gd-item">Could not load federal grants right now. Please try again in a moment.</div>`;
+      }
     });
-    const d = res.data || {};
-    const cls = d.verdict === "READY_FOR_HUMAN_SIGN_OFF" ? "gd-pill-ok" : d.verdict === "BLOCKED" ? "gd-pill-bad" : "gd-pill-warn";
-    out.innerHTML = `
-      <div class="gd-item">
-        <div class="gd-item-title"><span class="gd-pill ${cls}">${esc(d.verdict || "ERROR")}</span> ${esc((d.decision_card && d.decision_card.summary) || "")}</div>
-        <div class="gd-item-meta">Words: ${esc(d.word_count)} · Citations: ${esc((d.extracted_citations || []).join(", ") || "none")} · PII Clean: ${esc(d.pii_clean)}</div>
-      </div>
-      ${(d.blockers || []).map((b) => `<div class="gd-item"><span class="gd-pill gd-pill-bad">BLOCKER</span> ${esc(b)}</div>`).join("")}
-      ${(d.warnings || []).map((w) => `<div class="gd-item"><span class="gd-pill gd-pill-warn">WARNING</span> ${esc(w)}</div>`).join("")}
-      ${(d.applicant_data_gaps || []).map((g) => `<div class="gd-item"><span class="gd-pill">DATA GAP</span> ${esc(g)}</div>`).join("")}`;
-  });
-
-  // 9. KB search
-  $("form-kb").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const q = $("inp-kb-q").value.trim();
-    const res = await apiJson(`/api/grantdesk/kb?q=${encodeURIComponent(q)}&limit=25`);
-    renderKb((res.data && res.data.cards) || []);
-  });
-
-  function syncDesktopDetails(selector, query = "(min-width: 761px)") {
-    const el = document.querySelector(selector);
-    if (!el || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia(query);
-    const apply = () => {
-      if (mq.matches) el.setAttribute("open", "");
-      else el.removeAttribute("open");
-    };
-    apply();
-    if (typeof mq.addEventListener === "function") mq.addEventListener("change", apply);
-    else if (typeof mq.addListener === "function") mq.addListener(apply);
   }
 
-  syncDesktopDetails(".gd-status-wrap", "(min-width: 761px)");
+  // 3. 1-Box Human-Checked 10-Grant List Pilot Intake
+  const intakeForm = $("form-intake");
+  if (intakeForm) {
+    intakeForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const brief = $("inp-intake-brief").value.trim();
+      const emailEl = $("inp-intake-email");
+      const contactEmail = emailEl ? emailEl.value.trim() : "";
+      const out = $("out-intake");
+      if (brief.length < 10) {
+        out.innerHTML = `<div class="gd-item">Please add a sentence about what your nonprofit does and where you work.</div>`;
+        return;
+      }
+      out.innerHTML = `<div class="gd-item">Saving your request…</div>`;
+      try {
+        const res = await apiJson("/api/grantdesk/intake", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "content-type": "application/json",
+            "X-OpenAW-CSRF": "1"
+          },
+          body: JSON.stringify({ brief, contact_email: contactEmail })
+        });
+        if (!res.ok || !res.data || !res.data.ok) {
+          const errMsg = (res.data && res.data.error && res.data.error.message) || "Could not submit your request right now. You can also email licensing@aitherium.com directly.";
+          out.innerHTML = `<div class="gd-item"><span class="gd-pill gd-pill-warn">Check input</span> ${esc(errMsg)}</div>`;
+          return;
+        }
+        out.innerHTML = `
+          <div class="gd-item">
+            <div class="gd-item-title"><span class="gd-pill gd-pill-ok">Request Received</span> Confirmation #${esc(res.data.request_id)}</div>
+            <p class="gd-item-snippet">${esc(res.data.message || "We received your nonprofit brief. Expected turnaround: 3 business days ($149 pilot).")}</p>
+          </div>`;
+        $("inp-intake-brief").value = "";
+        if (emailEl) emailEl.value = "";
+      } catch (_) {
+        out.innerHTML = `<div class="gd-item">Connection issue while submitting. You can email your brief directly to <a href="mailto:licensing@aitherium.com?subject=GrantDesk%2010-Grant%20List%20Pilot">licensing@aitherium.com</a>.</div>`;
+      }
+    });
+  }
+
+  // 4. Verify Charity (EIN)
+  const einForm = $("form-ein");
+  if (einForm) {
+    einForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const ein = $("inp-ein").value.trim();
+      const out = $("out-ein");
+      if (!ein) return;
+      out.innerHTML = `<div class="gd-item">Checking IRS &amp; ProPublica public charity records…</div>`;
+      try {
+        const res = await apiJson(`/api/grantdesk/nonprofit/${encodeURIComponent(ein)}`);
+        const org = res.data && res.data.organization;
+        if (!org) {
+          out.innerHTML = `<div class="gd-item">${esc((res.data && res.data.error) || "No nonprofit matched that 9-digit EIN.")}</div>`;
+          return;
+        }
+        const href = safeHref(org.url);
+        const titleHtml = href
+          ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(org.name)}</a>`
+          : esc(org.name);
+        const pill = org.is_501c3
+          ? `<span class="gd-pill gd-pill-ok">501(c)(3) Verified</span>`
+          : `<span class="gd-pill gd-pill-warn">Tax-Exempt Subsection ${esc(org.subsection_code || "?")}</span>`;
+        const financials = [
+          org.latest_revenue != null ? `Latest Revenue: ${formatUsd(org.latest_revenue)}` : "",
+          org.latest_assets != null ? `Assets: ${formatUsd(org.latest_assets)}` : "",
+          org.ruling_date ? `IRS Ruling: ${org.ruling_date}` : "",
+          `Form 990 Filings: ${org.filing_count ?? 0}`
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        out.innerHTML = `
+          <div class="gd-item">
+            <div class="gd-item-title">${titleHtml}</div>
+            <div class="gd-item-meta">${pill}<span>EIN ${esc(org.ein)} · ${esc(org.city)}, ${esc(org.state)}</span></div>
+            <p class="gd-item-snippet">${esc(financials)} · Checked ${esc(formatCheckedStamp(new Date()))}</p>
+          </div>`;
+      } catch (_) {
+        out.innerHTML = `<div class="gd-item">Could not verify that EIN right now. Please check the 9 digits and try again.</div>`;
+      }
+    });
+  }
+
+  // 5. Check Draft
+  const auditForm = $("form-audit");
+  if (auditForm) {
+    auditForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const md = $("inp-audit-md").value;
+      const maxW = Number($("inp-audit-words").value || 0) || null;
+      const out = $("out-audit");
+      out.innerHTML = `<div class="gd-item">Checking your grant draft…</div>`;
+      try {
+        const res = await apiJson("/api/grantdesk/audit", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ draft_markdown: md, max_words: maxW })
+        });
+        const d = res.data || {};
+        if (!res.ok || !d.ok) {
+          out.innerHTML = `<div class="gd-item">${esc((d.error && d.error.message) || "Please paste at least 10 characters of draft text to check.")}</div>`;
+          return;
+        }
+        const verdictMap = {
+          READY_FOR_HUMAN_SIGN_OFF: { cls: "gd-pill-ok", label: "Ready for Final Review" },
+          NEEDS_HUMAN_INPUT: { cls: "gd-pill-warn", label: "Needs Details Filled In" },
+          BLOCKED: { cls: "gd-pill-bad", label: "Fix Issues Before Submitting" }
+        };
+        const v = verdictMap[d.verdict] || { cls: "gd-pill-warn", label: "Review Needed" };
+        const piiText = d.pii_clean ? "No personal SSN, email, or phone found" : "Personal contact info or SSN detected — remove before sharing";
+        out.innerHTML = `
+          <div class="gd-item">
+            <div class="gd-item-title"><span class="gd-pill ${v.cls}">${esc(v.label)}</span></div>
+            <div class="gd-item-meta"><span>Words: ${esc(d.word_count)}${d.max_words ? ` / ${esc(d.max_words)} max` : ""}</span> · <span>Privacy check: ${esc(piiText)}</span></div>
+          </div>
+          ${(d.blockers || [])
+            .map((b) => `<div class="gd-item"><span class="gd-pill gd-pill-bad">Must Fix</span> ${esc(b)}</div>`)
+            .join("")}
+          ${(d.warnings || [])
+            .map((w) => `<div class="gd-item"><span class="gd-pill gd-pill-warn">Check</span> ${esc(w)}</div>`)
+            .join("")}
+          ${(d.applicant_data_gaps || [])
+            .map((g) => `<div class="gd-item"><span class="gd-pill">Fill In</span> ${esc(g)}</div>`)
+            .join("")}`;
+      } catch (_) {
+        out.innerHTML = `<div class="gd-item">Could not check your draft right now. Please try again.</div>`;
+      }
+    });
+  }
+
   syncTabFromHash();
-  boot();
 })();

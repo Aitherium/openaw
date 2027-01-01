@@ -30,7 +30,7 @@
   position: fixed;
   inset: 0;
   background: rgba(10, 10, 9, 0.58);
-  z-index: 48;
+  z-index: 420;
   display: none;
 }
 .oaw-soc-scrim.show {
@@ -39,11 +39,11 @@
 
 .oaw-soc-modal {
   position: fixed;
-  z-index: 50;
+  z-index: 430;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: min(640px, 95vw);
+  width: min(640px, calc(100vw - 24px));
   max-height: 88dvh;
   background: var(--soc-surface);
   color: var(--soc-ink);
@@ -332,20 +332,22 @@
 }
 .oaw-feed-list {
   display: grid;
-  gap: 10px;
+  gap: 9px;
 }
 .oaw-feed-card {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  gap: 12px;
-  border: 1px solid var(--soc-line);
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 10px;
+  border: 1px solid var(--line, var(--soc-line));
   border-radius: 12px;
-  background: var(--soc-surface);
-  padding: 12px;
-  transition: border-color 0.14s;
+  background: var(--sheet, var(--soc-surface));
+  box-shadow: inset 0 1px 0 var(--glass-rim, rgba(255, 255, 255, 0.06)), var(--glass-shadow, 0 4px 16px rgba(0, 0, 0, 0.14));
+  padding: 11px 13px;
+  transition: border-color 0.14s, transform 0.14s, box-shadow 0.14s;
 }
 .oaw-feed-card:hover {
-  border-color: var(--soc-acc);
+  border-color: var(--accent-line, var(--soc-acc));
+  transform: translateY(-1px);
 }
 .oaw-vote-col {
   display: flex;
@@ -399,7 +401,8 @@
   text-align: left;
   text-decoration: none;
   color: var(--soc-ink);
-  font: 700 15.5px/1.3 var(--soc-sans);
+  font: 680 14px/1.32 var(--soc-sans);
+  letter-spacing: -0.01em;
   cursor: pointer;
 }
 .oaw-feed-title:hover {
@@ -438,9 +441,9 @@
   text-decoration: none;
 }
 .oaw-feed-body {
-  font-size: 14px;
+  font-size: 12.8px;
   line-height: 1.5;
-  color: var(--soc-ink);
+  color: var(--soc-ink2);
   word-break: break-word;
   overflow-wrap: anywhere;
 }
@@ -722,16 +725,18 @@
 }
 .oaw-dm-new {
   display: flex;
-  gap: 6px;
-  padding: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 9px;
   border-bottom: 1px solid var(--soc-line);
   flex: none;
 }
 .oaw-dm-new input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 9px;
-  font-size: 12.5px;
+  flex: 1 1 120px;
+  min-width: 96px;
+  padding: 5px 8px;
+  font-size: 12px;
 }
 .oaw-dm-list {
   flex: 1;
@@ -743,10 +748,14 @@
   align-content: start;
 }
 .oaw-dm-conv {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 9px;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   text-align: left;
   border: 1px solid transparent;
   background: transparent;
@@ -763,17 +772,26 @@
 }
 .oaw-dm-conv-meta {
   min-width: 0;
-  flex: 1;
-  display: grid;
+  max-width: 100%;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
   gap: 2px;
+  overflow: hidden;
 }
 .oaw-dm-conv-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 .oaw-dm-conv-name {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
   font-weight: 650;
   font-size: 13px;
   overflow: hidden;
@@ -781,6 +799,9 @@
   white-space: nowrap;
 }
 .oaw-dm-conv-prev {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
   font-size: 12px;
   color: var(--soc-ink2);
   overflow: hidden;
@@ -858,6 +879,8 @@
 /* ---------- 4b. Dedicated Full-Viewport openAW Messenger ---------- */
 .oaw-msgr-shell {
   box-sizing: border-box;
+  container-type: inline-size;
+  container-name: oaw-msgr;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -887,9 +910,10 @@
   max-width: 100%;
   min-width: 0;
   overflow-x: hidden;
-  padding: 10px 16px;
+  min-height: 48px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--soc-line, rgba(255,255,255,0.09));
-  background: var(--soc-bg, #07080b);
+  background: var(--paper, var(--soc-bg, #07080b));
   flex: none;
   flex-wrap: wrap;
 }
@@ -945,19 +969,25 @@
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(248px, 304px) minmax(0, 1fr);
+  grid-template-columns: var(--oaw-msgr-side-w, 288px) minmax(0, 1fr);
   overflow: hidden;
   overflow-x: hidden;
 }
 .oaw-msgr-rail {
+  position: relative;
   box-sizing: border-box;
   border-right: 1px solid var(--soc-line, rgba(255,255,255,0.09));
   background: var(--soc-bg, #07080b);
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-width: 100%;
   min-height: 0;
   overflow: hidden;
+}
+.oaw-msgr-rail > .oaw-msgr-resizer {
+  right: 0;
+  width: 6px;
 }
 .oaw-msgr-rail-body {
   flex: 1;
@@ -1634,7 +1664,21 @@ body.oaw-in-os-view .oaw-dock-drawer:not(.is-open) {
   flex: none;
 }
 .oaw-msgr-rail .oaw-dock-tabs {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 2px;
+  padding: 4px 6px 0;
+}
+.oaw-msgr-rail .oaw-dock-tabs::-webkit-scrollbar {
+  display: none;
+}
+.oaw-msgr-rail .oaw-dock-tab {
+  flex: 1 0 auto;
+  padding: 7px 6px 8px;
+  font-size: 11.5px;
+  text-align: center;
 }
 .oaw-dock-room-head {
   padding: 8px 8px 4px;
@@ -2287,14 +2331,368 @@ body.oaw-in-os-view .oaw-dock-drawer:not(.is-open) {
   color: var(--soc-acc);
 }
 
+/* ---------- LinkedIn x Reddit 2-Column Spatial Feed & Streamlined Messenger ---------- */
+.oaw-feed-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 16px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 12px 16px 104px;
+  align-items: start;
+}
+.oaw-feed-rail {
+  position: sticky;
+  top: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 1020px) {
+  .oaw-feed-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .oaw-feed-rail {
+    display: none;
+  }
+}
+.oaw-rail-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.015) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 6px 20px rgba(0, 0, 0, 0.36);
+  padding: 11px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.oaw-rail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.oaw-rail-head h4 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--soc-ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oaw-rail-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+.oaw-rail-row,
+.oaw-rail-person-main {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  padding: 6px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--soc-ink);
+  cursor: pointer;
+}
+.oaw-rail-row:hover,
+.oaw-rail-person-main:hover {
+  background: var(--soc-hover);
+}
+.oaw-rail-person {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.oaw-rail-person-main {
+  flex: 1;
+  min-width: 0;
+}
+.oaw-rail-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font: 700 11px var(--soc-mono);
+  background: var(--soc-active);
+  color: var(--soc-acc);
+  flex: none;
+}
+.oaw-rail-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1;
+  overflow: hidden;
+}
+.oaw-rail-meta b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oaw-rail-meta span {
+  display: block;
+  font-size: 11px;
+  color: var(--soc-ink3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oaw-rail-empty {
+  font-size: 12px;
+  color: var(--soc-ink3);
+}
+.oaw-feed-composer--anon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--soc-ink3);
+}
+.oaw-feed-composer--li {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--soc-surface);
+  border: 1px solid var(--soc-line);
+}
+.oaw-feed-composer-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.oaw-feed-composer-top textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  min-height: 46px;
+  background: var(--soc-bg);
+  border: 1px solid var(--soc-line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: var(--soc-ink);
+  font: 14px/1.45 var(--soc-sans);
+}
+.oaw-feed-card--li {
+  display: block;
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--soc-surface);
+  border: 1px solid var(--soc-line);
+  transition: border-color 0.14s ease;
+}
+.oaw-feed-card--li:hover {
+  border-color: color-mix(in srgb, var(--soc-acc) 40%, var(--soc-line));
+}
+.oaw-feed-author-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.oaw-feed-author-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.oaw-feed-author-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.oaw-vote-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--soc-bg);
+  border: 1px solid var(--soc-line);
+  border-radius: 999px;
+  padding: 2px 6px;
+}
+.oaw-msgr-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 12px 0 8px;
+}
+.oaw-msgr-day span {
+  font: 600 11px var(--soc-mono);
+  color: var(--soc-ink3);
+  background: var(--soc-bg);
+  border: 1px solid var(--soc-line);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.oaw-a2a-av {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--soc-hover);
+  border: 1px solid var(--soc-line);
+  color: var(--soc-acc);
+  font-size: 14px;
+  font-weight: 700;
+  flex: none;
+}
+.oaw-a2a-arts {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--soc-line);
+  background: var(--soc-bg);
+  display: grid;
+  gap: 6px;
+}
+.oaw-a2a-art {
+  font-size: 12.5px;
+  color: var(--soc-ink2);
+  display: grid;
+  gap: 3px;
+}
+.oaw-a2a-art b {
+  color: var(--soc-ink);
+  font-size: 12.5px;
+}
+.oaw-a2a-rail-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 4px;
+}
+.oaw-a2a-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.oaw-a2a-acts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.oaw-a2a-new {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--soc-line);
+  background: var(--sheet, var(--soc-surface));
+}
+/* Sleek integrated Messenger inside Monitor 2 Workbench (zero redundant chrome) */
+.oaw-wb .oaw-msgr-head {
+  display: none !important;
+}
+.oaw-wb-msgr-util {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  flex: none;
+  padding-bottom: 4px;
+}
+.oaw-wb .oaw-wb-msgr-util {
+  display: inline-flex;
+}
+.oaw-wb-msgr-ref {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--soc-ink2);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 13px;
+  cursor: pointer;
+}
+.oaw-wb-msgr-ref:hover {
+  background: var(--soc-hover);
+  color: var(--soc-ink);
+}
+/* Container-responsive single-pane drill-down when Messenger is inside a split pane (< 820px) */
+@container oaw-msgr (max-width: 819px) {
+  .oaw-msgr-shell .oaw-msgr-grid,
+  .oaw-wb .oaw-msgr-shell .oaw-msgr-grid,
+  .oaw-msgr-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .oaw-msgr-shell:not(.has-active) .oaw-msgr-thread {
+    display: none !important;
+  }
+  .oaw-msgr-shell.has-active .oaw-msgr-rail {
+    display: none !important;
+  }
+  .oaw-msgr-shell .oaw-msgr-rail {
+    border-right: 0 !important;
+  }
+  .oaw-msgr-shell .oaw-msgr-resizer {
+    display: none !important;
+  }
+  .oaw-msgr-shell.has-active .oaw-dm-back {
+    display: inline-flex !important;
+  }
+  .oaw-msgr-shell .oaw-dm-pane-head {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .oaw-msgr-shell .oaw-a2a-acts {
+    width: 100%;
+    margin-left: 0;
+  }
+}
+
 /* ---------- Mobile Responsive ---------- */
 @media (max-width: 740px) {
   .oaw-soc-modal {
     top: auto;
     bottom: 0;
     left: 0;
+    right: 0;
     transform: none;
     width: 100%;
+    z-index: 430;
     max-height: 92dvh;
     border-radius: 16px 16px 0 0;
   }

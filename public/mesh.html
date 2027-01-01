@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="/openaw-themes.css?v=832b2484" />
   <link rel="stylesheet" href="/mesh.css?v=f995badd" />
   <script defer src="/openaw-themes.js?v=9d4cb6e1"></script>
-  <script type="module" src="/mesh.js?v=00f1b115"></script>
+  <script type="module" src="/mesh.js?v=3a3d2007"></script>
   <script src="/webmcp.js" defer></script>
 </head>
 <body>
@@ -156,8 +156,16 @@
 
         <aside class="quickstart-card" id="quickstart-selfhost-card" aria-labelledby="quickstart-heading">
           <div class="quickstart-head">
-            <h3 id="quickstart-heading">Create Self-Hosted Headscale Mesh</h3>
-            <p>Spin up an independent WireGuard control plane in under two minutes, then register its <code>https://</code> URL on the left.</p>
+            <h3 id="quickstart-heading">1-Command Onboarding &amp; Self-Hosted Headscale</h3>
+            <p>Join any openAW mesh share or two-sided trust in one command, or spin up an independent WireGuard control plane.</p>
+          </div>
+
+          <div class="qs-step">
+            <div class="qs-step-head">
+              <span class="qs-step-label">0. 1-Command Join (Recommended)</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-qs-adk-join-url" data-copy-cmd="adk join https://www.openaw.org/mesh/trust/&lt;token&gt;">Copy</button>
+            </div>
+            <pre class="qs-code">adk join https://www.openaw.org/mesh/trust/&lt;token&gt;</pre>
           </div>
 
           <div class="qs-step">

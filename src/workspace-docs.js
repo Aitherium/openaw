@@ -1,10 +1,56 @@
 // src/workspace-docs.js — Native Notion-Grade Workspace Docs, Nested Pages, Version History & GitHub Sync
 // Modular D1 + REST + MCP backend for openAW workspaces (Notion / Confluence parity).
 import { emitWorkspaceEvent } from "./workspace-realtime.js";
+import { isInternalDiagnosticSource } from "./a30-search-client.js";
 
 const docsTableReady = new WeakSet();
 const autoDocsSyncAt = new Map();
 const AUTO_DOCS_COOLDOWN_MS = 10 * 60 * 1000;
+
+export function normalizeSavedSources(rawSources, max = 20) {
+  if (!Array.isArray(rawSources)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const raw of rawSources) {
+    let item = raw;
+    if (typeof raw === "string") {
+      const s = raw.trim();
+      if (!s) continue;
+      item = { url: s, title: s };
+    }
+    if (!item || typeof item !== "object") continue;
+    if (isInternalDiagnosticSource(item)) continue;
+    const url = cleanUrl(item.url || item.href || "");
+    if (!url) continue;
+    const key = url.toLowerCase().replace(/\/+$/, "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    let fallbackHost = url;
+    try {
+      fallbackHost = new URL(url).hostname.replace(/^www\./, "");
+    } catch {}
+    const title = String(item.title || item.name || fallbackHost).replace(/[\r\n[\]]+/g, " ").trim().slice(0, 180) || fallbackHost;
+    out.push({ title, url });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export function formatSourcesMarkdown(rawSources, existingMd = "") {
+  const sources = normalizeSavedSources(rawSources);
+  if (!sources.length) return { markdown: String(existingMd || ""), sources_saved: 0, first_url: null };
+  const base = String(existingMd || "").trimEnd();
+  const baseLow = base.toLowerCase();
+  const missing = sources.filter((s) => !baseLow.includes(s.url.toLowerCase()));
+  if (!missing.length) {
+    return { markdown: base, sources_saved: sources.length, first_url: sources[0].url };
+  }
+  const hasHeading = /(?:^|\n)#{1,3}\s+sources\b/i.test(base);
+  const lines = missing.map((s, idx) => `${idx + 1}. [${s.title}](${s.url})`).join("\n");
+  const block = hasHeading ? `\n${lines}` : `\n\n## Sources\n${lines}`;
+  const combined = base ? `${base}${block}` : `## Sources\n${lines}`;
+  return { markdown: combined, sources_saved: sources.length, first_url: sources[0].url };
+}
 
 export async function ensureDocsTables(env) {
   if (!env || !env.DB || docsTableReady.has(env.DB)) return;
@@ -40,7 +86,75 @@ export async function ensureDocsTables(env) {
       summary TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     )`,
-    `CREATE INDEX IF NOT EXISTS idx_ws_doc_rev_doc ON workspace_doc_revisions(doc_id, version DESC)`
+    `CREATE INDEX IF NOT EXISTS idx_ws_doc_rev_doc ON workspace_doc_revisions(doc_id, version DESC)`,
+    `CREATE TABLE IF NOT EXISTS workspace_doc_mirrors (
+      project_id TEXT PRIMARY KEY,
+      repo TEXT NOT NULL,
+      branch TEXT NOT NULL DEFAULT 'main',
+      docs_dir TEXT NOT NULL DEFAULT 'docs',
+      auto_mirror INTEGER NOT NULL DEFAULT 1,
+      last_sync_at TEXT,
+      last_mirror_at TEXT,
+      updated_by TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS openaw_automations (
+      id TEXT PRIMARY KEY,
+      owner_user_id TEXT NOT NULL,
+      owner_login TEXT NOT NULL DEFAULT '',
+      project_id TEXT NOT NULL DEFAULT '',
+      project_slug TEXT NOT NULL DEFAULT 'openaw',
+      name TEXT NOT NULL,
+      schedule TEXT NOT NULL DEFAULT '0 9 * * *',
+      action_kind TEXT NOT NULL DEFAULT 'prompt',
+      prompt TEXT NOT NULL DEFAULT '',
+      enabled INTEGER NOT NULL DEFAULT 1,
+      last_run_at TEXT,
+      last_status TEXT NOT NULL DEFAULT '',
+      last_summary TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_auto_owner ON openaw_automations(owner_user_id, updated_at DESC)`,
+    `CREATE TABLE IF NOT EXISTS openaw_automation_runs (
+      id TEXT PRIMARY KEY,
+      automation_id TEXT NOT NULL,
+      owner_user_id TEXT NOT NULL,
+      project_slug TEXT NOT NULL DEFAULT 'openaw',
+      status TEXT NOT NULL DEFAULT 'ok',
+      summary TEXT NOT NULL DEFAULT '',
+      artifact_id TEXT NOT NULL DEFAULT '',
+      started_at TEXT NOT NULL,
+      finished_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_auto_runs ON openaw_automation_runs(automation_id, started_at DESC)`,
+    `CREATE TABLE IF NOT EXISTS openaw_artifacts (
+      id TEXT PRIMARY KEY,
+      owner_user_id TEXT NOT NULL,
+      owner_login TEXT NOT NULL DEFAULT '',
+      project_id TEXT NOT NULL DEFAULT '',
+      project_slug TEXT NOT NULL DEFAULT 'openaw',
+      thread_id TEXT NOT NULL DEFAULT '',
+      scope TEXT NOT NULL DEFAULT 'private',
+      kind TEXT NOT NULL DEFAULT 'markdown',
+      title TEXT NOT NULL,
+      content_md TEXT NOT NULL DEFAULT '',
+      doc_slug TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_art_owner ON openaw_artifacts(owner_user_id, updated_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_art_proj ON openaw_artifacts(project_id, scope, updated_at DESC)`,
+    `CREATE TABLE IF NOT EXISTS openaw_feedback (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL DEFAULT '',
+      user_login TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL,
+      details TEXT NOT NULL,
+      allow_email INTEGER NOT NULL DEFAULT 0,
+      context_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    )`
   ];
   for (const sql of stmts) {
     await env.DB.prepare(sql).run();
@@ -70,16 +184,43 @@ function cleanUrl(v) {
   return s;
 }
 
-function repoForProject(project) {
-  const direct = String((project && project.repo_full_name) || "")
+function normalizeGithubRepo(raw) {
+  const cleaned = String(raw || "")
     .trim()
     .replace(/^https?:\/\/github\.com\//i, "")
     .replace(/\.git$/i, "")
     .replace(/^\/+|\/+$/g, "");
-  if (/^[\w.-]+\/[\w.-]+$/.test(direct)) return direct;
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleaned)) return null;
+  if (cleaned.includes("..")) return null;
+  return cleaned;
+}
+
+function normalizeMirrorBranch(raw) {
+  const s = String(raw || "main").trim().replace(/^refs\/heads\//, "");
+  if (!s || s.length > 80 || s.includes("..") || !/^[A-Za-z0-9._/-]+$/.test(s)) return null;
+  return s;
+}
+
+function normalizeMirrorDir(raw) {
+  const s = String(raw ?? "docs").trim().replace(/^\/+|\/+$/g, "");
+  if (!s) return "";
+  if (s.length > 120 || s.includes("..") || !/^[A-Za-z0-9._/-]+$/.test(s)) return null;
+  return s;
+}
+
+function encodeUtf8Base64(text) {
+  const bytes = new TextEncoder().encode(String(text || ""));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function repoForProject(project) {
+  const direct = normalizeGithubRepo(project && project.repo_full_name);
+  if (direct) return direct;
   const desc = String((project && project.description) || "");
   const m = /github\.com\/([\w.-]+\/[\w.-]+)/i.exec(desc);
-  if (m && m[1]) return m[1].replace(/[.,;)]+$/, "").replace(/\.git$/i, "");
+  if (m && m[1]) return normalizeGithubRepo(m[1].replace(/[.,;)]+$/, ""));
   return null;
 }
 
@@ -186,8 +327,92 @@ export function createDocRoutes(deps) {
     return `${base.slice(0, 60)}-${Date.now().toString(36)}`;
   }
 
-  async function fetchRawGithubDoc(repo, file, headers) {
-    for (const branch of ["main", "master"]) {
+  async function getDocMirrorConfig(env, projectId) {
+    if (!env || !env.DB || !projectId) return null;
+    await ensureDocsTables(env);
+    const row = await one(env, "SELECT * FROM workspace_doc_mirrors WHERE project_id = ?", projectId);
+    if (!row) return null;
+    return {
+      project_id: row.project_id,
+      repo: row.repo,
+      branch: row.branch || "main",
+      docs_dir: row.docs_dir ?? "docs",
+      auto_mirror: Number(row.auto_mirror || 0) === 1,
+      last_sync_at: row.last_sync_at || null,
+      last_mirror_at: row.last_mirror_at || null,
+      updated_by: row.updated_by || null,
+      updated_at: row.updated_at || null
+    };
+  }
+
+  async function mirrorDocToGithub(env, project, doc, actorLogin, cfgOverride = null) {
+    const cfg = cfgOverride || await getDocMirrorConfig(env, project.id);
+    if (!cfg || !cfg.repo) return { mirrored: false, reason: "no_mirror_configured" };
+    const tok = typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
+    if (!tok) return { mirrored: false, reason: "github_token_required", repo: cfg.repo };
+
+    const relPath = cfg.docs_dir ? `${cfg.docs_dir}/${doc.slug}.md` : `${doc.slug}.md`;
+    const encPath = relPath.split("/").map(encodeURIComponent).join("/");
+    const apiHeaders = {
+      "accept": "application/vnd.github+json",
+      "authorization": `Bearer ${tok}`,
+      "user-agent": "openAW-DocsSync/1.0",
+      "x-github-api-version": "2022-11-28"
+    };
+
+    let existingSha = null;
+    try {
+      const getRes = await fetch(
+        `https://api.github.com/repos/${cfg.repo}/contents/${encPath}?ref=${encodeURIComponent(cfg.branch)}`,
+        { headers: apiHeaders, redirect: "error", signal: AbortSignal.timeout(6000) }
+      );
+      if (getRes.ok) {
+        const cur = await getRes.json().catch(() => null);
+        if (cur && typeof cur.sha === "string") existingSha = cur.sha;
+      }
+    } catch {}
+
+    try {
+      const putRes = await fetch(
+        `https://api.github.com/repos/${cfg.repo}/contents/${encPath}`,
+        {
+          method: "PUT",
+          headers: { ...apiHeaders, "content-type": "application/json" },
+          redirect: "error",
+          signal: AbortSignal.timeout(8000),
+          body: JSON.stringify({
+            message: `docs(openaw): sync ${String(doc.title || doc.slug).slice(0, 72)} from w/${project.slug} (@${actorLogin || "member"})`,
+            content: encodeUtf8Base64(doc.content_md || ""),
+            branch: cfg.branch,
+            ...(existingSha ? { sha: existingSha } : {})
+          })
+        }
+      );
+      if (!putRes.ok) {
+        return { mirrored: false, reason: "github_write_failed", status: putRes.status, repo: cfg.repo, path: relPath };
+      }
+      const data = await putRes.json().catch(() => ({}));
+      const now = nowIso();
+      await run(env, "UPDATE workspace_doc_mirrors SET last_mirror_at = ? WHERE project_id = ?", now, project.id);
+      return {
+        mirrored: true,
+        repo: cfg.repo,
+        branch: cfg.branch,
+        path: relPath,
+        html_url: (data && data.content && data.content.html_url) || `https://github.com/${cfg.repo}/blob/${cfg.branch}/${relPath}`,
+        commit_url: (data && data.commit && data.commit.html_url) || null
+      };
+    } catch {
+      return { mirrored: false, reason: "github_network_error", repo: cfg.repo, path: relPath };
+    }
+  }
+
+  async function fetchRawGithubDoc(repo, file, headers, preferredBranch = null) {
+    const branches = [];
+    for (const b of [preferredBranch, "main", "master", "develop"]) {
+      if (b && !branches.includes(b)) branches.push(b);
+    }
+    for (const branch of branches) {
       try {
         const res = await fetch(`https://raw.githubusercontent.com/${repo}/${branch}/${file}`, {
           headers,
@@ -207,23 +432,72 @@ export function createDocRoutes(deps) {
     return null;
   }
 
-  async function syncGithubIntoDocs(env, project, actorLogin, { throwOnError = false } = {}) {
-    const repo = repoForProject(project);
+  async function fetchGithubDirDocs(repo, docsDir, branch, headers) {
+    if (!docsDir) return [];
+    const encDir = docsDir.split("/").map(encodeURIComponent).join("/");
+    try {
+      const res = await fetch(
+        `https://api.github.com/repos/${repo}/contents/${encDir}?ref=${encodeURIComponent(branch || "main")}`,
+        {
+          headers: { ...headers, "accept": "application/vnd.github+json", "x-github-api-version": "2022-11-28" },
+          signal: AbortSignal.timeout(5000)
+        }
+      );
+      if (!res.ok) return [];
+      const items = await res.json().catch(() => null);
+      if (!Array.isArray(items)) return [];
+      const mdFiles = items
+        .filter((it) => it && it.type === "file" && /\.(md|markdown)$/i.test(String(it.name || "")) && Number(it.size || 0) <= 120000)
+        .slice(0, 25);
+      const fetched = await Promise.all(
+        mdFiles.map(async (it) => {
+          const filePath = String(it.path || `${docsDir}/${it.name}`);
+          const baseName = String(it.name || "").replace(/\.(md|markdown)$/i, "");
+          const slug = slugifyDoc(baseName);
+          const got = await fetchRawGithubDoc(repo, filePath, headers, branch);
+          if (!got) return null;
+          return {
+            cand: { file: filePath, slug, title: baseName.replace(/[_-]+/g, " "), icon: "📄", pinned: 0, pos: 50 },
+            got
+          };
+        })
+      );
+      return fetched.filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
+
+  async function syncGithubIntoDocs(env, project, actorLogin, { throwOnError = false, repoOverride = null, branchOverride = null, docsDirOverride = null } = {}) {
+    await ensureDocsTables(env);
+    const mirrorCfg = await getDocMirrorConfig(env, project.id);
+    const repo = normalizeGithubRepo(repoOverride) || (mirrorCfg && mirrorCfg.repo) || repoForProject(project);
     if (!repo) {
       if (throwOnError) fail(400, "no_repo_linked", `No GitHub repository is linked to ${project.name} yet.`);
       return { ok: false, repo: null, docs_synced: 0, note: "no_repo_linked" };
     }
-    await ensureDocsTables(env);
+    const preferredBranch = normalizeMirrorBranch(branchOverride || (mirrorCfg && mirrorCfg.branch) || "main") || "main";
+    const docsDir = docsDirOverride !== null ? normalizeMirrorDir(docsDirOverride) : ((mirrorCfg && mirrorCfg.docs_dir) || "docs");
     const rawHeaders = { "user-agent": "openAW-DocsSync/1.0" };
     const projTok = typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
     if (projTok) rawHeaders.authorization = `Bearer ${projTok}`;
 
-    const results = await Promise.all(
-      GITHUB_DOC_CANDIDATES.map(async (cand) => {
-        const got = await fetchRawGithubDoc(repo, cand.file, rawHeaders);
-        return got ? { cand, got } : null;
-      })
-    );
+    const [rootResults, dirResults] = await Promise.all([
+      Promise.all(
+        GITHUB_DOC_CANDIDATES.map(async (cand) => {
+          const got = await fetchRawGithubDoc(repo, cand.file, rawHeaders, preferredBranch);
+          return got ? { cand, got } : null;
+        })
+      ),
+      docsDir ? fetchGithubDirDocs(repo, docsDir, preferredBranch, rawHeaders) : Promise.resolve([])
+    ]);
+    const seenSlugs = new Set();
+    const results = [];
+    for (const item of [...rootResults, ...dirResults]) {
+      if (!item || seenSlugs.has(item.cand.slug)) continue;
+      seenSlugs.add(item.cand.slug);
+      results.push(item);
+    }
 
     const now = nowIso();
     let synced = 0;
@@ -273,11 +547,16 @@ export function createDocRoutes(deps) {
     }
 
     autoDocsSyncAt.set(project.id, Date.now());
+    if (mirrorCfg) {
+      await run(env, "UPDATE workspace_doc_mirrors SET last_sync_at = ? WHERE project_id = ?", now, project.id);
+    }
     return {
       ok: true,
       repo,
+      branch: preferredBranch,
+      docs_dir: docsDir,
       docs_synced: synced,
-      note: synced === 0 ? `No root Markdown docs (README.md/ROADMAP.md/ARCHITECTURE.md) found in github.com/${repo}` : null
+      note: synced === 0 ? `No Markdown docs found in github.com/${repo} (root or /${docsDir || "docs"})` : null
     };
   }
 
@@ -367,7 +646,7 @@ export function createDocRoutes(deps) {
   }
 
   return [
-    ["GET", /^\/api\/projects\/([\w-]+)\/docs$/, async ({ env, url, user }, slug) => {
+    ["GET", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/docs$/, async ({ env, url, user }, slug) => {
       const { project, membership } = await requireRead(env, user, slug);
       await ensureDocsTables(env);
       await seedPlatformDocsIfNeeded(env, project).catch(() => null);
@@ -393,13 +672,109 @@ export function createDocRoutes(deps) {
       return json(payload);
     }],
 
-    ["POST", /^\/api\/projects\/([\w-]+)\/docs\/sync-github$/, async ({ env, user }, slug) => {
+    ["GET", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/docs\/github-mirror$/, async ({ env, user }, slug) => {
+      const { project } = await requireRead(env, user, slug);
+      await ensureDocsTables(env);
+      const mirror = await getDocMirrorConfig(env, project.id);
+      const projTok = typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
+      return json({
+        ok: true,
+        project: project.slug,
+        mirror,
+        default_repo: (mirror && mirror.repo) || repoForProject(project),
+        has_github_token: Boolean(projTok)
+      });
+    }],
+
+    ["POST", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/docs\/github-mirror$/, async ({ req, env, user }, slug) => {
+      const { project } = await requireEdit(env, user, slug);
+      await ensureDocsTables(env);
+      const body = await readJson(req);
+      const repo = normalizeGithubRepo(body.repo);
+      if (!repo) fail(400, "invalid_repo", "Provide a valid GitHub repository as owner/repo");
+      const branch = normalizeMirrorBranch(body.branch || "main");
+      if (!branch) fail(400, "invalid_branch", "Invalid branch name");
+      const docsDir = normalizeMirrorDir(body.docs_dir ?? "docs");
+      if (docsDir === null) fail(400, "invalid_docs_dir", "Invalid docs folder path");
+      const autoMirror = body.auto_mirror === false ? 0 : 1;
+      const now = nowIso();
+      const actor = user.login || user.id;
+
+      await run(
+        env,
+        `INSERT INTO workspace_doc_mirrors (project_id, repo, branch, docs_dir, auto_mirror, updated_by, updated_at)
+         VALUES (?,?,?,?,?,?,?)
+         ON CONFLICT(project_id) DO UPDATE SET
+           repo = excluded.repo,
+           branch = excluded.branch,
+           docs_dir = excluded.docs_dir,
+           auto_mirror = excluded.auto_mirror,
+           updated_by = excluded.updated_by,
+           updated_at = excluded.updated_at`,
+        project.id, repo, branch, docsDir, autoMirror, actor, now
+      );
+      if (!project.repo_full_name) {
+        await run(env, "UPDATE projects SET repo_full_name = ? WHERE id = ?", repo, project.id).catch(() => {});
+      }
+      await audit(env, { projectId: project.id, actorId: user.id, action: "doc.mirror_config", targetId: repo, detail: `${branch}:${docsDir || "/"} auto=${autoMirror}` });
+      const mirror = await getDocMirrorConfig(env, project.id);
+      const projTok = typeof projectGithubToken === "function" ? await projectGithubToken(env, project.id) : null;
+      return json({ ok: true, mirror, has_github_token: Boolean(projTok) });
+    }],
+
+    ["POST", /^\/api\/projects\/([\w-]+)\/docs\/mirror-github$/, async ({ req, env, user }, slug) => {
+      const { project } = await requireEdit(env, user, slug);
+      await ensureDocsTables(env);
+      const body = (await readJson(req).catch(() => ({}))) || {};
+      const mirrorCfg = await getDocMirrorConfig(env, project.id);
+      const effectiveCfg = mirrorCfg || (repoForProject(project) ? {
+        repo: repoForProject(project),
+        branch: normalizeMirrorBranch(body.branch || "main") || "main",
+        docs_dir: normalizeMirrorDir(body.docs_dir ?? "docs") ?? "docs",
+        auto_mirror: true
+      } : null);
+      if (!effectiveCfg || !effectiveCfg.repo) {
+        fail(400, "no_mirror_configured", "Configure a GitHub repo for this workspace first.");
+      }
+      const actor = user.login || user.id;
+      const targetDocs = body.doc_slug
+        ? [await findDoc(env, project.id, body.doc_slug)].filter(Boolean)
+        : (await all(env, "SELECT * FROM workspace_docs WHERE project_id = ? ORDER BY pinned DESC, position ASC, updated_at DESC LIMIT 50", project.id));
+
+      const results = [];
+      let mirroredCount = 0;
+      let failedCount = 0;
+      for (const d of targetDocs) {
+        const out = await mirrorDocToGithub(env, project, d, actor, effectiveCfg);
+        results.push({ slug: d.slug, title: d.title, ...out });
+        if (out.mirrored) mirroredCount++;
+        else failedCount++;
+      }
+      await audit(env, { projectId: project.id, actorId: user.id, action: "doc.mirror_github", targetId: effectiveCfg.repo, detail: `mirrored=${mirroredCount} failed=${failedCount}` });
+      return json({
+        ok: true,
+        repo: effectiveCfg.repo,
+        branch: effectiveCfg.branch,
+        docs_dir: effectiveCfg.docs_dir,
+        mirrored_count: mirroredCount,
+        failed_count: failedCount,
+        results
+      });
+    }],
+
+    ["POST", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/docs\/sync-github$/, async ({ req, env, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to sync GitHub docs");
       const { project, membership } = await requireRead(env, user, slug);
       if (project.visibility !== "public" && !canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env })) {
         fail(403, "forbidden", "Join this workspace to sync GitHub docs");
       }
-      const sr = await syncGithubIntoDocs(env, project, user.login || user.id, { throwOnError: true });
+      const body = (await readJson(req).catch(() => ({}))) || {};
+      const sr = await syncGithubIntoDocs(env, project, user.login || user.id, {
+        throwOnError: true,
+        repoOverride: body.repo || null,
+        branchOverride: body.branch || null,
+        docsDirOverride: body.docs_dir !== void 0 ? body.docs_dir : null
+      });
       await audit(env, {
         projectId: project.id,
         actorId: user.id,
@@ -421,17 +796,19 @@ export function createDocRoutes(deps) {
       return json({ ...sr, ...payload });
     }],
 
-    ["POST", /^\/api\/projects\/([\w-]+)\/docs$/, async ({ req, env, user }, slug) => {
+    ["POST", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/docs$/, async ({ req, env, user }, slug) => {
       const { project } = await requireEdit(env, user, slug);
       await ensureDocsTables(env);
       const body = await readJson(req);
       const title = String(body.title || "").trim().slice(0, 160);
       if (!title) fail(400, "invalid", "Document title is required");
 
-      const content_md = String(body.content_md ?? body.content ?? "").slice(0, 120000);
+      const rawBody = body.content_md ?? body.markdown ?? body.body ?? body.content ?? "";
+      const formatted = formatSourcesMarkdown(body.sources ?? body.citations, String(rawBody || ""));
+      const content_md = formatted.markdown.slice(0, 120000);
       const icon = cleanIcon(body.icon);
       const pinned = body.pinned ? 1 : 0;
-      const source_url = cleanUrl(body.source_url);
+      const source_url = cleanUrl(body.source_url) || formatted.first_url;
       let parent_id = body.parent_id ? String(body.parent_id).trim() : null;
       if (parent_id) {
         const parent = await one(env, "SELECT id FROM workspace_docs WHERE id = ? AND project_id = ?", parent_id, project.id);
@@ -463,6 +840,10 @@ export function createDocRoutes(deps) {
       );
       await audit(env, { projectId: project.id, actorId: user.id, action: "doc.create", targetId: id, detail: docSlug });
       const created = await one(env, "SELECT * FROM workspace_docs WHERE id = ?", id);
+      const mirrorCfg = await getDocMirrorConfig(env, project.id);
+      const github_mirror = (mirrorCfg && mirrorCfg.auto_mirror)
+        ? await mirrorDocToGithub(env, project, created, actor, mirrorCfg)
+        : null;
       await emitWorkspaceEvent(env, {
         projectId: project.id,
         projectSlug: project.slug,
@@ -473,10 +854,10 @@ export function createDocRoutes(deps) {
         actor: user,
         payload: { doc_id: id, slug: docSlug, title, version: 1 }
       });
-      return json({ doc: formatDocFull(created) }, 201);
+      return json({ ok: true, doc: formatDocFull(created), sources_saved: formatted.sources_saved, ...(github_mirror ? { github_mirror } : {}) }, 201);
     }],
 
-    ["GET", /^\/api\/projects\/([\w-]+)\/docs\/([\w-]+)$/, async ({ env, user }, slug, docKey) => {
+    ["GET", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/docs\/([\w-]+)$/, async ({ env, user }, slug, docKey) => {
       const { project, membership } = await requireRead(env, user, slug);
       await ensureDocsTables(env);
       const doc = await findDoc(env, project.id, docKey);
@@ -494,12 +875,34 @@ export function createDocRoutes(deps) {
       });
     }],
 
-    ["PATCH", /^\/api\/projects\/([\w-]+)\/docs\/([\w-]+)$/, async ({ req, env, user }, slug, docKey) => {
+    ["PATCH", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/docs\/([\w-]+)$/, async ({ req, env, user }, slug, docKey) => {
       const { project } = await requireEdit(env, user, slug);
       await ensureDocsTables(env);
       const existing = await findDoc(env, project.id, docKey);
       if (!existing) fail(404, "not_found", "Document not found");
       const body = await readJson(req);
+
+      // Optimistic concurrency guard: prevent silent overwrite when two family/team members edit the same page
+      const expectedVerRaw = body.expected_version !== void 0 ? body.expected_version : body.base_version;
+      const currentVer = Number(existing.version || 1);
+      if (expectedVerRaw !== void 0 && expectedVerRaw !== null && body.force !== true) {
+        const expectedVer = Number(expectedVerRaw);
+        if (Number.isFinite(expectedVer) && expectedVer !== currentVer) {
+          return json(
+            {
+              ok: false,
+              error: {
+                code: "version_conflict",
+                message: `This page was updated to v${currentVer}${existing.updated_by ? ` by @${existing.updated_by}` : ""} since you opened it. Reload the latest version or save anyway to keep a revision.`
+              },
+              server_version: currentVer,
+              server_updated_by: existing.updated_by || "",
+              server_doc: formatDocFull(existing)
+            },
+            409
+          );
+        }
+      }
 
       const title = body.title !== void 0 ? String(body.title || "").trim().slice(0, 160) : existing.title;
       if (!title) fail(400, "invalid", "Document title cannot be empty");
@@ -553,15 +956,19 @@ export function createDocRoutes(deps) {
         payload: { doc_id: existing.id, slug: existing.slug, title, version: nextVer, summary }
       });
       const updated = await one(env, "SELECT * FROM workspace_docs WHERE id = ?", existing.id);
+      const mirrorCfg = await getDocMirrorConfig(env, project.id);
+      const github_mirror = (changedContent && mirrorCfg && mirrorCfg.auto_mirror)
+        ? await mirrorDocToGithub(env, project, updated, actor, mirrorCfg)
+        : null;
       const revisions = await all(
         env,
         "SELECT id, version, title, edited_by, summary, created_at FROM workspace_doc_revisions WHERE doc_id = ? ORDER BY version DESC LIMIT 20",
         existing.id
       );
-      return json({ doc: formatDocFull(updated), revisions });
+      return json({ doc: formatDocFull(updated), revisions, ...(github_mirror ? { github_mirror } : {}) });
     }],
 
-    ["POST", /^\/api\/projects\/([\w-]+)\/docs\/([\w-]+)\/restore$/, async ({ req, env, user }, slug, docKey) => {
+    ["POST", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/docs\/([\w-]+)\/restore$/, async ({ req, env, user }, slug, docKey) => {
       const { project } = await requireEdit(env, user, slug);
       await ensureDocsTables(env);
       const existing = await findDoc(env, project.id, docKey);
@@ -598,15 +1005,19 @@ export function createDocRoutes(deps) {
         payload: { doc_id: existing.id, slug: existing.slug, restored_from: rev.version, version: nextVer }
       });
       const updated = await one(env, "SELECT * FROM workspace_docs WHERE id = ?", existing.id);
+      const mirrorCfg = await getDocMirrorConfig(env, project.id);
+      const github_mirror = (mirrorCfg && mirrorCfg.auto_mirror)
+        ? await mirrorDocToGithub(env, project, updated, actor, mirrorCfg)
+        : null;
       const revisions = await all(
         env,
         "SELECT id, version, title, edited_by, summary, created_at FROM workspace_doc_revisions WHERE doc_id = ? ORDER BY version DESC LIMIT 20",
         existing.id
       );
-      return json({ doc: formatDocFull(updated), revisions });
+      return json({ doc: formatDocFull(updated), revisions, ...(github_mirror ? { github_mirror } : {}) });
     }],
 
-    ["DELETE", /^\/api\/projects\/([\w-]+)\/docs\/([\w-]+)$/, async ({ env, user }, slug, docKey) => {
+    ["DELETE", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/docs\/([\w-]+)$/, async ({ env, user }, slug, docKey) => {
       const { project, membership } = await requireEdit(env, user, slug);
       await ensureDocsTables(env);
       const existing = await findDoc(env, project.id, docKey);
@@ -632,6 +1043,427 @@ export function createDocRoutes(deps) {
         payload: { doc_id: existing.id, slug: existing.slug, title: existing.title }
       });
       return json({ ok: true, deleted: existing.slug });
+    }],
+
+    // =========================================================================
+    // Automations & Routines (Identity-Scoped, Real Execution)
+    // =========================================================================
+    ["GET", /^\/api\/automations\/?$/, async ({ url, env, user }) => {
+      if (!user) fail(401, "auth_required", "Sign in to view your automations");
+      await ensureDocsTables(env);
+      const projFilter = String(url.searchParams.get("project") || "").trim().toLowerCase();
+      const rows = projFilter
+        ? await all(
+            env,
+            "SELECT * FROM openaw_automations WHERE owner_user_id = ? AND LOWER(project_slug) = ? ORDER BY updated_at DESC LIMIT 80",
+            String(user.id), projFilter
+          )
+        : await all(
+            env,
+            "SELECT * FROM openaw_automations WHERE owner_user_id = ? ORDER BY updated_at DESC LIMIT 80",
+            String(user.id)
+          );
+      const runRows = await all(
+        env,
+        "SELECT * FROM openaw_automation_runs WHERE owner_user_id = ? ORDER BY started_at DESC LIMIT 60",
+        String(user.id)
+      );
+      const runsByAuto = new Map();
+      for (const r of (runRows || [])) {
+        const list = runsByAuto.get(r.automation_id) || [];
+        if (list.length < 5) list.push(r);
+        runsByAuto.set(r.automation_id, list);
+      }
+      return json({
+        ok: true,
+        automations: (rows || []).map((a) => ({
+          ...a,
+          enabled: Number(a.enabled || 0) === 1,
+          recent_runs: runsByAuto.get(a.id) || []
+        }))
+      });
+    }],
+
+    ["POST", /^\/api\/automations\/?$/, async ({ req, env, user }) => {
+      if (!user) fail(401, "auth_required", "Sign in to create an automation");
+      await ensureDocsTables(env);
+      const body = await readJson(req);
+      const name = String(body.name || "").trim().slice(0, 120);
+      if (!name) fail(400, "invalid", "Automation name is required");
+      const rawKind = String(body.action_kind || "prompt").trim().toLowerCase();
+      const allowedKinds = new Set(["prompt", "github_sync", "github_mirror", "agent_brief"]);
+      if (!allowedKinds.has(rawKind)) fail(400, "invalid", "Unsupported action_kind");
+      const schedule = String(body.schedule || "0 9 * * *").trim().slice(0, 64) || "0 9 * * *";
+      const prompt = String(body.prompt || "").trim().slice(0, 8000);
+      if ((rawKind === "prompt" || rawKind === "agent_brief") && !prompt) {
+        fail(400, "invalid", "Prompt or instructions are required for prompt routines");
+      }
+      const rawSlug = String(body.project_slug || body.workspace || "openaw").trim().toLowerCase();
+      let projectId = "";
+      let projectSlug = rawSlug || "openaw";
+      try {
+        const { project } = await requireRead(env, user, projectSlug);
+        projectId = project.id;
+        projectSlug = project.slug;
+      } catch {
+        projectId = "";
+      }
+      const now = nowIso();
+      const id = newId("auto");
+      const enabled = body.enabled === false ? 0 : 1;
+      await run(
+        env,
+        `INSERT INTO openaw_automations
+           (id, owner_user_id, owner_login, project_id, project_slug, name, schedule, action_kind, prompt, enabled, last_status, last_summary, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        id, String(user.id), String(user.login || ""), projectId, projectSlug, name, schedule, rawKind, prompt, enabled, "", "", now, now
+      );
+      const created = await one(env, "SELECT * FROM openaw_automations WHERE id = ?", id);
+      return json({ ok: true, automation: { ...created, enabled: Number(created.enabled || 0) === 1, recent_runs: [] } }, 201);
+    }],
+
+    ["PATCH", /^\/api\/automations\/([\w-]+)\/?$/, async ({ req, env, user }, autoId) => {
+      if (!user) fail(401, "auth_required", "Sign in to edit automations");
+      await ensureDocsTables(env);
+      const existing = await one(env, "SELECT * FROM openaw_automations WHERE id = ?", autoId);
+      const isAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
+      if (!existing || (String(existing.owner_user_id) !== String(user.id) && !isAdmin)) {
+        fail(404, "not_found", "Automation not found");
+      }
+      const body = await readJson(req);
+      const name = body.name !== void 0 ? String(body.name || "").trim().slice(0, 120) : existing.name;
+      if (!name) fail(400, "invalid", "Automation name cannot be empty");
+      const schedule = body.schedule !== void 0 ? String(body.schedule || "").trim().slice(0, 64) : existing.schedule;
+      const prompt = body.prompt !== void 0 ? String(body.prompt || "").trim().slice(0, 8000) : existing.prompt;
+      const enabled = body.enabled !== void 0 ? (body.enabled ? 1 : 0) : Number(existing.enabled || 0);
+      const now = nowIso();
+      await run(
+        env,
+        "UPDATE openaw_automations SET name = ?, schedule = ?, prompt = ?, enabled = ?, updated_at = ? WHERE id = ?",
+        name, schedule || "0 9 * * *", prompt, enabled, now, existing.id
+      );
+      const updated = await one(env, "SELECT * FROM openaw_automations WHERE id = ?", existing.id);
+      return json({ ok: true, automation: { ...updated, enabled: Number(updated.enabled || 0) === 1 } });
+    }],
+
+    ["DELETE", /^\/api\/automations\/([\w-]+)\/?$/, async ({ env, user }, autoId) => {
+      if (!user) fail(401, "auth_required", "Sign in to delete automations");
+      await ensureDocsTables(env);
+      const existing = await one(env, "SELECT * FROM openaw_automations WHERE id = ?", autoId);
+      const isAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
+      if (!existing || (String(existing.owner_user_id) !== String(user.id) && !isAdmin)) {
+        fail(404, "not_found", "Automation not found");
+      }
+      await run(env, "DELETE FROM openaw_automation_runs WHERE automation_id = ?", existing.id);
+      await run(env, "DELETE FROM openaw_automations WHERE id = ?", existing.id);
+      return json({ ok: true, deleted: existing.id });
+    }],
+
+    ["POST", /^\/api\/automations\/([\w-]+)\/run\/?$/, async ({ env, user }, autoId) => {
+      if (!user) fail(401, "auth_required", "Sign in to run automations");
+      await ensureDocsTables(env);
+      const auto = await one(env, "SELECT * FROM openaw_automations WHERE id = ?", autoId);
+      const isAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
+      if (!auto || (String(auto.owner_user_id) !== String(user.id) && !isAdmin)) {
+        fail(404, "not_found", "Automation not found");
+      }
+      const startedAt = nowIso();
+      let status = "ok";
+      let summary = "";
+      let artifactId = "";
+      const actor = String(user.login || user.id);
+
+      if (auto.action_kind === "github_sync") {
+        try {
+          const { project } = await requireEdit(env, user, auto.project_slug || "openaw");
+          const sr = await syncGithubIntoDocs(env, project, actor, { throwOnError: true });
+          summary = `Synced ${sr.docs_synced} doc(s) from ${sr.repo} (${sr.branch}) into w/${project.slug}.`;
+        } catch (err) {
+          status = "error";
+          summary = String((err && err.message) || "GitHub sync failed");
+        }
+      } else if (auto.action_kind === "github_mirror") {
+        try {
+          const { project } = await requireEdit(env, user, auto.project_slug || "openaw");
+          const cfg = await getDocMirrorConfig(env, project.id);
+          const repo = (cfg && cfg.repo) || repoForProject(project);
+          if (!repo) fail(400, "no_repo_linked", "No GitHub repo configured for mirror");
+          const effCfg = { repo, branch: (cfg && cfg.branch) || "main", docs_dir: (cfg && cfg.docs_dir !== void 0) ? cfg.docs_dir : "docs", auto_mirror: true };
+          const docs = await all(env, "SELECT * FROM workspace_docs WHERE project_id = ? ORDER BY position ASC LIMIT 40", project.id);
+          let okCount = 0;
+          let failCount = 0;
+          for (const d of (docs || [])) {
+            const mr = await mirrorDocToGithub(env, project, d, actor, effCfg);
+            if (mr.mirrored) okCount++; else failCount++;
+          }
+          summary = `Mirrored ${okCount} doc(s) to ${repo} (${failCount} failed).`;
+          if (okCount === 0 && failCount > 0) status = "error";
+        } catch (err) {
+          status = "error";
+          summary = String((err && err.message) || "GitHub mirror failed");
+        }
+      } else {
+        // Record a real private Automation Run Artifact capturing the workspace state & prompt
+        // Re-verify live workspace read permission (fail closed if user was removed/banned)
+        const artId = newId("art");
+        let docRows = [];
+        if (auto.project_id && auto.project_slug) {
+          try {
+            const { project: liveProj } = await requireRead(env, user, auto.project_slug);
+            if (liveProj && String(liveProj.id) === String(auto.project_id)) {
+              docRows = await all(env, "SELECT title, slug, updated_at FROM workspace_docs WHERE project_id = ? ORDER BY updated_at DESC LIMIT 8", liveProj.id);
+            }
+          } catch {
+            docRows = [];
+          }
+        }
+        const bodyMd = [
+          `# ${auto.name}`,
+          ``,
+          `- **Schedule:** \`${auto.schedule}\``,
+          `- **Workspace:** \`w/${auto.project_slug}\``,
+          `- **Triggered by:** @${actor} at ${startedAt}`,
+          ``,
+          `## Routine Prompt`,
+          ``,
+          auto.prompt || "_No prompt body._",
+          ``,
+          `## Workspace Snapshot (${(docRows || []).length} recent docs)`,
+          ``,
+          ...(docRows && docRows.length
+            ? docRows.map((d) => `- **${d.title}** (\`${d.slug}\`) — updated ${String(d.updated_at || "").slice(0, 16)}`)
+            : [`- No docs indexed yet in \`w/${auto.project_slug}\`.`])
+        ].join("\n");
+        await run(
+          env,
+          `INSERT INTO openaw_artifacts
+             (id, owner_user_id, owner_login, project_id, project_slug, thread_id, scope, kind, title, content_md, doc_slug, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          artId, String(user.id), actor, auto.project_id || "", auto.project_slug || "openaw", "", "private", "automation_run",
+          `${auto.name} · ${startedAt.slice(0, 10)}`, bodyMd, "", startedAt, startedAt
+        );
+        artifactId = artId;
+        summary = `Executed routine "${auto.name}" and saved private run artifact (${artId}).`;
+      }
+
+      const finishedAt = nowIso();
+      const runId = newId("arun");
+      await run(
+        env,
+        `INSERT INTO openaw_automation_runs (id, automation_id, owner_user_id, project_slug, status, summary, artifact_id, started_at, finished_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+        runId, auto.id, String(user.id), auto.project_slug || "openaw", status, summary.slice(0, 400), artifactId, startedAt, finishedAt
+      );
+      await run(
+        env,
+        "UPDATE openaw_automations SET last_run_at = ?, last_status = ?, last_summary = ?, updated_at = ? WHERE id = ?",
+        finishedAt, status, summary.slice(0, 400), finishedAt, auto.id
+      );
+      return json({
+        ok: status === "ok",
+        run: { id: runId, automation_id: auto.id, status, summary, artifact_id: artifactId, started_at: startedAt, finished_at: finishedAt }
+      });
+    }],
+
+    // =========================================================================
+    // Conversation & Workspace Artifacts (Identity + Workspace Scoped)
+    // =========================================================================
+    ["GET", /^\/api\/artifacts\/?$/, async ({ url, env, user }) => {
+      if (!user) fail(401, "auth_required", "Sign in to view artifacts");
+      await ensureDocsTables(env);
+      const projSlug = String(url.searchParams.get("project") || "").trim().toLowerCase();
+      const threadId = String(url.searchParams.get("thread_id") || "").trim();
+      let projectId = "";
+      if (projSlug) {
+        try {
+          const { project, membership } = await requireRead(env, user, projSlug);
+          if ((membership && !membership.banned_at) || (typeof isSiteAdmin === "function" && isSiteAdmin(user, env))) {
+            projectId = project.id;
+          }
+        } catch {}
+      }
+      let rows = [];
+      if (threadId) {
+        rows = await all(
+          env,
+          "SELECT * FROM openaw_artifacts WHERE owner_user_id = ? AND thread_id = ? ORDER BY updated_at DESC LIMIT 60",
+          String(user.id), threadId
+        );
+      } else if (projectId) {
+        rows = await all(
+          env,
+          `SELECT * FROM openaw_artifacts
+            WHERE (owner_user_id = ? AND (project_id = ? OR LOWER(project_slug) = ?))
+               OR (project_id = ? AND scope = 'workspace')
+            ORDER BY updated_at DESC LIMIT 80`,
+          String(user.id), projectId, projSlug, projectId
+        );
+      } else {
+        rows = await all(
+          env,
+          "SELECT * FROM openaw_artifacts WHERE owner_user_id = ? ORDER BY updated_at DESC LIMIT 80",
+          String(user.id)
+        );
+      }
+      return json({ ok: true, artifacts: rows || [] });
+    }],
+
+    ["POST", /^\/api\/artifacts\/?$/, async ({ req, env, user }) => {
+      if (!user) fail(401, "auth_required", "Sign in to create artifacts");
+      await ensureDocsTables(env);
+      const body = await readJson(req);
+      const title = String(body.title || "").trim().slice(0, 160);
+      if (!title) fail(400, "invalid", "Artifact title is required");
+      const contentMd = String(body.content_md ?? body.content ?? "").slice(0, 120000);
+      const rawKind = String(body.kind || "markdown").trim().toLowerCase();
+      const kind = new Set(["markdown", "plan", "walkthrough", "spec", "automation_run"]).has(rawKind) ? rawKind : "markdown";
+      const threadId = String(body.thread_id || "").trim().slice(0, 80);
+      const projSlug = String(body.project_slug || body.workspace || "openaw").trim().toLowerCase();
+      let project = null;
+      let membership = null;
+      try {
+        const rr = await requireRead(env, user, projSlug);
+        project = rr.project;
+        membership = rr.membership;
+      } catch {}
+      const wantWorkspaceScope = String(body.scope || "private").toLowerCase() === "workspace";
+      const canEditWs = Boolean(project && canEditWorkspaceDocs({ user, membership, project, can, isSiteAdmin, env }));
+      const scope = (wantWorkspaceScope && canEditWs && project && project.visibility !== "public") ? "workspace" : "private";
+      const now = nowIso();
+      const id = newId("art");
+      const actor = String(user.login || user.id);
+      let docSlug = "";
+      let promotedDoc = null;
+      let githubMirror = null;
+
+      if (body.promote_to_doc && project && canEditWs) {
+        docSlug = await uniqueSlug(env, project.id, title);
+        const docId = newId("doc");
+        await run(
+          env,
+          `INSERT INTO workspace_docs (id, project_id, parent_id, slug, title, icon, content_md, pinned, source_url, position, version, created_by, updated_by, created_at, updated_at)
+           VALUES (?,?,NULL,?,?,'📄',?,0,NULL,0,1,?,?,?,?)`,
+          docId, project.id, docSlug, title, contentMd, actor, actor, now, now
+        );
+        await run(
+          env,
+          `INSERT INTO workspace_doc_revisions (id, doc_id, project_id, version, title, content_md, edited_by, summary, created_at)
+           VALUES (?,?,?,?,1,?,?,?,?)`,
+          newId("drev"), docId, project.id, title, contentMd, actor, "Promoted from Artifact", now
+        );
+        promotedDoc = await one(env, "SELECT * FROM workspace_docs WHERE id = ?", docId);
+        const mirrorCfg = await getDocMirrorConfig(env, project.id);
+        if (mirrorCfg && mirrorCfg.auto_mirror && promotedDoc) {
+          githubMirror = await mirrorDocToGithub(env, project, promotedDoc, actor, mirrorCfg);
+        }
+      }
+
+      await run(
+        env,
+        `INSERT INTO openaw_artifacts
+           (id, owner_user_id, owner_login, project_id, project_slug, thread_id, scope, kind, title, content_md, doc_slug, created_at, updated_at)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        id, String(user.id), actor, (project && project.id) || "", (project && project.slug) || projSlug, threadId, scope, kind, title, contentMd, docSlug, now, now
+      );
+      const created = await one(env, "SELECT * FROM openaw_artifacts WHERE id = ?", id);
+      return json({
+        ok: true,
+        artifact: created,
+        ...(promotedDoc ? { doc: formatDocSummary(promotedDoc) } : {}),
+        ...(githubMirror ? { github_mirror: githubMirror } : {})
+      }, 201);
+    }],
+
+    ["PATCH", /^\/api\/artifacts\/([\w-]+)\/?$/, async ({ req, env, user }, artId) => {
+      if (!user) fail(401, "auth_required", "Sign in to edit artifacts");
+      await ensureDocsTables(env);
+      const existing = await one(env, "SELECT * FROM openaw_artifacts WHERE id = ?", artId);
+      const isAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
+      if (!existing || (String(existing.owner_user_id) !== String(user.id) && !isAdmin)) {
+        fail(404, "not_found", "Artifact not found");
+      }
+      const body = await readJson(req);
+      const title = body.title !== void 0 ? String(body.title || "").trim().slice(0, 160) : existing.title;
+      if (!title) fail(400, "invalid", "Artifact title cannot be empty");
+      const contentMd = body.content_md !== void 0
+        ? String(body.content_md || "").slice(0, 120000)
+        : (body.content !== void 0 ? String(body.content || "").slice(0, 120000) : existing.content_md);
+      const now = nowIso();
+      const actor = String(user.login || user.id);
+      let docSlug = existing.doc_slug || "";
+      let promotedDoc = null;
+      let githubMirror = null;
+
+      if (body.promote_to_doc) {
+        const targetSlug = String(body.project_slug || existing.project_slug || "openaw").trim().toLowerCase();
+        const { project } = await requireEdit(env, user, targetSlug);
+        const exDoc = docSlug ? await findDoc(env, project.id, docSlug) : null;
+        if (exDoc) {
+          const nextVer = Number(exDoc.version || 1) + 1;
+          await run(env, "UPDATE workspace_docs SET title = ?, content_md = ?, version = ?, updated_by = ?, updated_at = ? WHERE id = ?", title, contentMd, nextVer, actor, now, exDoc.id);
+          await run(env, "INSERT INTO workspace_doc_revisions (id, doc_id, project_id, version, title, content_md, edited_by, summary, created_at) VALUES (?,?,?,?,?,?,?,?,?)", newId("drev"), exDoc.id, project.id, nextVer, title, contentMd, actor, "Synced from Artifact", now);
+          promotedDoc = await one(env, "SELECT * FROM workspace_docs WHERE id = ?", exDoc.id);
+        } else {
+          docSlug = await uniqueSlug(env, project.id, title);
+          const docId = newId("doc");
+          await run(env, "INSERT INTO workspace_docs (id, project_id, parent_id, slug, title, icon, content_md, pinned, source_url, position, version, created_by, updated_by, created_at, updated_at) VALUES (?,?,NULL,?,?,'📄',?,0,NULL,0,1,?,?,?,?)", docId, project.id, docSlug, title, contentMd, actor, actor, now, now);
+          await run(env, "INSERT INTO workspace_doc_revisions (id, doc_id, project_id, version, title, content_md, edited_by, summary, created_at) VALUES (?,?,?,?,1,?,?,?,?)", newId("drev"), docId, project.id, title, contentMd, actor, "Promoted from Artifact", now);
+          promotedDoc = await one(env, "SELECT * FROM workspace_docs WHERE id = ?", docId);
+        }
+        const mirrorCfg = await getDocMirrorConfig(env, project.id);
+        if (mirrorCfg && mirrorCfg.auto_mirror && promotedDoc) {
+          githubMirror = await mirrorDocToGithub(env, project, promotedDoc, actor, mirrorCfg);
+        }
+      }
+
+      await run(
+        env,
+        "UPDATE openaw_artifacts SET title = ?, content_md = ?, doc_slug = ?, updated_at = ? WHERE id = ?",
+        title, contentMd, docSlug, now, existing.id
+      );
+      const updated = await one(env, "SELECT * FROM openaw_artifacts WHERE id = ?", existing.id);
+      return json({
+        ok: true,
+        artifact: updated,
+        ...(promotedDoc ? { doc: formatDocSummary(promotedDoc) } : {}),
+        ...(githubMirror ? { github_mirror: githubMirror } : {})
+      });
+    }],
+
+    ["DELETE", /^\/api\/artifacts\/([\w-]+)\/?$/, async ({ env, user }, artId) => {
+      if (!user) fail(401, "auth_required", "Sign in to delete artifacts");
+      await ensureDocsTables(env);
+      const existing = await one(env, "SELECT * FROM openaw_artifacts WHERE id = ?", artId);
+      const isAdmin = typeof isSiteAdmin === "function" && isSiteAdmin(user, env);
+      if (!existing || (String(existing.owner_user_id) !== String(user.id) && !isAdmin)) {
+        fail(404, "not_found", "Artifact not found");
+      }
+      await run(env, "DELETE FROM openaw_artifacts WHERE id = ?", existing.id);
+      return json({ ok: true, deleted: existing.id });
+    }],
+
+    // =========================================================================
+    // Send Feedback (Antigravity [!] button)
+    // =========================================================================
+    ["POST", /^\/api\/feedback\/?$/, async ({ req, env, user }) => {
+      await ensureDocsTables(env);
+      const body = await readJson(req);
+      const category = String(body.category || "").trim().slice(0, 80);
+      const details = String(body.details || "").trim().slice(0, 4000);
+      if (!category) fail(400, "invalid", "Select an issue category");
+      if (!details) fail(400, "invalid", "Tell us a bit more about the issue");
+      const allowEmail = body.allow_email ? 1 : 0;
+      const ctxObj = (body.context && typeof body.context === "object") ? body.context : {};
+      const ctxJson = JSON.stringify(ctxObj).slice(0, 4000);
+      const now = nowIso();
+      const id = newId("fb");
+      await run(
+        env,
+        `INSERT INTO openaw_feedback (id, user_id, user_login, category, details, allow_email, context_json, created_at)
+         VALUES (?,?,?,?,?,?,?,?)`,
+        id, (user && user.id) ? String(user.id) : "", (user && user.login) ? String(user.login) : "", category, details, allowEmail, ctxJson, now
+      );
+      return json({ ok: true, id, created_at: now }, 201);
     }]
   ];
 }

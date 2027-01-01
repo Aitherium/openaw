@@ -89,7 +89,7 @@
     const copyBtn = el("button", {
       type: "button",
       className: "wf-btn wf-btn-primary",
-      text: "Copy Install Command",
+      text: "Copy Hire Command",
       onClick: function () { copyText(pack.install_cmd, copyBtn); },
     });
     const ghLink = el("a", {
@@ -106,7 +106,25 @@
       rel: "noopener noreferrer",
       text: "JSON Manifest",
     });
-    body.appendChild(el("div", { className: "wf-ctas", style: "margin-top:14px" }, [copyBtn, ghLink, apiLink]));
+    const agyLink = pack.agy_url
+      ? el("a", {
+          className: "wf-btn",
+          href: pack.agy_url,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: "Open AGY Workbench ↗",
+        })
+      : null;
+    const a2aLink = pack.a2a_card_url && pack.visibility !== "private"
+      ? el("a", {
+          className: "wf-btn",
+          href: pack.a2a_card_url,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          text: "A2A Card",
+        })
+      : el("span", { className: "wf-tag", text: "Owner-Private A2A" });
+    body.appendChild(el("div", { className: "wf-ctas", style: "margin-top:14px" }, [copyBtn, agyLink, a2aLink, ghLink, apiLink]));
 
     backdrop.hidden = false;
   }
@@ -159,6 +177,31 @@
         text: "Inspect Pack",
         onClick: function () { openPackModal(pack); },
       });
+      const hireBtn = el("button", {
+        type: "button",
+        className: "wf-btn wf-btn-primary",
+        text: pack.install_cmd,
+        title: "Copy " + pack.install_cmd,
+        onClick: function () { copyText(pack.install_cmd, hireBtn); },
+      });
+      const agyLink = pack.agy_url
+        ? el("a", {
+            href: pack.agy_url,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            style: "font-size:12.5px;font-weight:600",
+            text: "Open AGY Workbench ↗",
+          })
+        : null;
+      const a2aLink = pack.a2a_card_url && pack.visibility !== "private"
+        ? el("a", {
+            href: pack.a2a_card_url,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            style: "font-size:12.5px;font-weight:600",
+            text: "A2A Card",
+          })
+        : el("span", { className: "wf-tag", text: "Private" });
       const ghLink = el("a", {
         href: pack.github_url,
         target: "_blank",
@@ -172,14 +215,14 @@
             el("h3", { className: "wf-card-name", text: pack.name }),
             el("div", { className: "wf-card-role", text: pack.role }),
           ]),
-          el("span", { className: "wf-tag wf-tag-free", text: pack.starter ? "Starter" : "Free · v1" }),
+          el("span", { className: "wf-tag wf-tag-free", text: pack.starter ? "Starter" : "Self-Host · v1" }),
         ]),
         el("p", { className: "wf-card-desc", text: pack.description }),
         el("div", { className: "wf-card-meta" }, [
           el("span", { className: "wf-tag", text: pack.department_label }),
           el("span", { className: "wf-tag", text: pack.skill }),
         ]),
-        el("div", { className: "wf-card-actions" }, [inspectBtn, ghLink]),
+        el("div", { className: "wf-card-actions" }, [hireBtn, inspectBtn, agyLink, a2aLink, ghLink]),
       ]);
       grid.appendChild(card);
     });
@@ -292,6 +335,39 @@
     }
     const closeBtn = document.getElementById("wf-modal-close");
     if (closeBtn) closeBtn.addEventListener("click", closePackModal);
+
+    function syncProvisionBuilder() {
+      const presetEl = document.getElementById("wf-preset-select");
+      const modeEl = document.getElementById("wf-mode-select");
+      const roomEl = document.getElementById("wf-room-slug");
+      const preEl = document.getElementById("wf-provision-cmd");
+      const linkEl = document.getElementById("wf-bundle-link");
+      if (!presetEl || !modeEl || !roomEl || !preEl) return;
+      const preset = presetEl.value || "all_12";
+      const mode = modeEl.value || "local_twin";
+      const slug = (roomEl.value || "my-company").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-") || "my-company";
+      const target = preset === "all_12" ? "all" : "--team " + preset;
+      const modeFlag = mode && mode !== "local_twin" ? " --mode " + mode : "";
+      preEl.textContent = "adk hire " + target + " --room " + slug + modeFlag;
+      if (linkEl) {
+        linkEl.setAttribute("href", "/api/workforce/bundle?preset=" + encodeURIComponent(preset) + "&mode=" + encodeURIComponent(mode) + "&room=" + encodeURIComponent(slug));
+      }
+    }
+    ["wf-preset-select", "wf-mode-select", "wf-room-slug"].forEach(function (id) {
+      const node = document.getElementById(id);
+      if (node) {
+        node.addEventListener("change", syncProvisionBuilder);
+        node.addEventListener("input", syncProvisionBuilder);
+      }
+    });
+    const copyProvBtn = document.getElementById("wf-copy-provision");
+    if (copyProvBtn) {
+      copyProvBtn.addEventListener("click", function () {
+        const preEl = document.getElementById("wf-provision-cmd");
+        if (preEl) copyText(preEl.textContent || "", copyProvBtn);
+      });
+    }
+    syncProvisionBuilder();
     const backdrop = document.getElementById("wf-modal-backdrop");
     if (backdrop) {
       backdrop.addEventListener("click", function (ev) {

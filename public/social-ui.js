@@ -287,6 +287,8 @@
       loading: true,
       error: "",
       items: [],
+      railSpaces: [],
+      railPeople: [],
       body: "",
       visibility: "public",
       linkUrl: "",
@@ -324,7 +326,7 @@
         ["top", "Top"],
         ["following", "Following"],
       ];
-      let html = '<div class="oaw-feed-wrap">';
+      let html = '<div class="oaw-feed-shell"><div class="oaw-feed-wrap">';
       html += '<div class="oaw-feed-head">';
       html += '<div class="oaw-soc-tabs" role="tablist" aria-label="Feed sort">';
       for (const [k, label] of sorts) {
@@ -335,15 +337,19 @@
       html += `<div class="oaw-soc-bar"><button type="button" class="btn sm" data-sact="feed-refresh" title="Refresh feed">↻ Refresh</button></div>`;
       html += "</div>";
 
-      // Compact status composer (single Sign-In line when signed out)
-      if (!getMe()) {
-        html += '<div class="oaw-feed-composer" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px">';
-        html += '<span style="font-size:13px;color:var(--muted)">Sign in to post updates, reply, or vote on openAW.</span>';
+      // LinkedIn-style top post composer
+      const meObj = getMe();
+      if (!meObj) {
+        html += '<div class="oaw-feed-composer oaw-feed-composer--anon">';
+        html += '<span>Sign in to share updates, vote, or join discussions across openAW.</span>';
         html += '<button type="button" class="btn sm primary" data-act="signin">Sign in to post</button>';
         html += '</div>';
       } else {
-        html += '<form class="oaw-feed-composer" data-sform="feed-post">';
-        html += `<textarea name="body" rows="2" placeholder="Share a status update, launch note, or link across openAW…" aria-label="Status update">${esc(st.body)}</textarea>`;
+        html += '<form class="oaw-feed-composer oaw-feed-composer--li" data-sform="feed-post">';
+        html += '<div class="oaw-feed-composer-top">';
+        html += avatar(meObj.login || meObj.name || "me", 36);
+        html += `<textarea name="body" rows="2" placeholder="Start a post — share a build update, architecture note, or question…" aria-label="Status update">${esc(st.body)}</textarea>`;
+        html += '</div>';
         if (st.showLink) {
           html += `<input type="url" class="oaw-soc-input" name="link_url" value="${esc(st.linkUrl)}" placeholder="https://… optional link to attach" aria-label="Link URL">`;
         }
@@ -352,7 +358,7 @@
         html += `<option value="public"${st.visibility === "public" ? " selected" : ""}>🌐 Public</option>`;
         html += `<option value="followers"${st.visibility === "followers" ? " selected" : ""}>👥 Followers</option>`;
         html += "</select>";
-        html += `<button type="button" class="btn sm" data-sact="feed-toggle-link">${st.showLink ? "Hide Link" : "+ Link"}</button>`;
+        html += `<button type="button" class="btn sm" data-sact="feed-toggle-link">${st.showLink ? "Hide Link" : "+ Attach Link"}</button>`;
         html += '<span class="sp"></span>';
         html += `<button type="submit" class="btn sm primary"${st.posting ? " disabled" : ""}>${st.posting ? "Posting…" : "Post"}</button>`;
         html += "</div></form>";
@@ -361,12 +367,12 @@
       if (st.error) {
         html += `<div class="oaw-soc-err">${esc(st.error)}</div>`;
       } else if (st.loading) {
-        html += '<div class="oaw-soc-empty">Loading Cross-World Feed…</div>';
+        html += '<div class="oaw-soc-empty">Loading Feed…</div>';
       } else if (!st.items.length) {
         const msg =
           st.sort === "following"
-            ? "No posts from people you follow yet. Follow builders on their profiles or switch to Hot."
-            : "No posts in the feed yet. Share the first status update above!";
+            ? "No posts from people you follow yet. Follow builders on the right or switch to Hot."
+            : "No posts in the feed yet. Share the first update above!";
         html += `<div class="oaw-soc-empty">${esc(msg)}</div>`;
       } else {
         html += '<div class="oaw-feed-list">';
@@ -376,6 +382,46 @@
         html += "</div>";
       }
       html += "</div>";
+
+      // Clean LinkedIn x Reddit Right Discovery Rail
+      html += '<aside class="oaw-feed-rail" aria-label="Communities and builders">';
+      html += '<section class="oaw-rail-card"><div class="oaw-rail-head"><h4>Communities &amp; Worlds</h4><button type="button" class="linkbtn" data-act="openworkspaceshub">All →</button></div>';
+      if (st.railSpaces.length) {
+        html += '<div class="oaw-rail-list">';
+        for (const sp of st.railSpaces.slice(0, 6)) {
+          const sl = String(sp.slug || "").toLowerCase();
+          html += `<button type="button" class="oaw-rail-row" data-sact="open-space" data-slug="${esc(sl)}">` +
+            `<span class="oaw-rail-ico">${esc((sp.name || sl).slice(0, 2).toUpperCase())}</span>` +
+            `<span class="oaw-rail-meta"><b>${esc(sp.name || sl)}</b><span>s/${esc(sl)}${sp.member_count ? ' · ' + sp.member_count + ' members' : ''}</span></span>` +
+            `</button>`;
+        }
+        html += '</div>';
+      } else {
+        html += '<div class="oaw-rail-empty">Explore open-source Worlds &amp; Spaces.</div>';
+      }
+      html += '</section>';
+
+      html += '<section class="oaw-rail-card"><div class="oaw-rail-head"><h4>Builders on openAW</h4><button type="button" class="linkbtn" data-act="openmessenger">Messages →</button></div>';
+      if (st.railPeople.length) {
+        html += '<div class="oaw-rail-list">';
+        for (const pr of st.railPeople.slice(0, 6)) {
+          const pl = cleanHandle(pr.login || "");
+          if (!pl) continue;
+          const sub = String(pr.headline || "").trim() || (Array.isArray(pr.skills) && pr.skills.length ? pr.skills.slice(0, 2).join(" · ") : "openAW builder");
+          html += '<div class="oaw-rail-person">' +
+            `<button type="button" class="oaw-rail-person-main" data-sact="open-profile" data-login="${esc(pl)}">` +
+              avatar(pl, 30) +
+              `<span class="oaw-rail-meta"><b>${esc(pr.name || ("@" + pl))}</b><span>${esc(sub)}</span></span>` +
+            '</button>' +
+            `<button type="button" class="btn sm" data-act="openmessenger" data-peer="${esc(pl)}" title="Message @${esc(pl)}">DM</button>` +
+          '</div>';
+        }
+        html += '</div>';
+      } else {
+        html += '<div class="oaw-rail-empty">Connect with founders &amp; engineers.</div>';
+      }
+      html += '</section>';
+      html += '</aside></div>';
       containerEl.innerHTML = html;
     }
 
@@ -392,22 +438,18 @@
       const tags = Array.isArray(it.tags) ? it.tags : [];
       const busy = st.voting.has(id);
 
-      let h = `<article class="oaw-feed-card" data-id="${esc(id)}" data-kind="${esc(kind)}">`;
-      // Vote column
-      h += '<div class="oaw-vote-col">';
-      h += `<button type="button" class="oaw-vote-btn${myVote === 1 ? " on" : ""}" data-sact="feed-vote" data-id="${esc(id)}" data-kind="${esc(kind)}" data-dir="1" aria-label="Upvote"${busy ? " disabled" : ""}>▲</button>`;
-      h += `<span class="oaw-vote-score">${votes}</span>`;
-      if (kind === "post") {
-        h += `<button type="button" class="oaw-vote-btn down${myVote === -1 ? " on" : ""}" data-sact="feed-vote" data-id="${esc(id)}" data-kind="${esc(kind)}" data-dir="-1" aria-label="Downvote"${busy ? " disabled" : ""}>▼</button>`;
-      }
-      h += "</div>";
-
-      // Main content
+      let h = `<article class="oaw-feed-card oaw-feed-card--li" data-id="${esc(id)}" data-kind="${esc(kind)}">`;
+      // Main content (LinkedIn x Reddit single-column flow with horizontal vote pill)
       h += '<div class="oaw-feed-main">';
-      h += '<div class="oaw-soc-meta">';
-      h += avatar(authorLogin || authorName, 22);
+      h += '<div class="oaw-soc-meta oaw-feed-author-row">';
+      h += avatar(authorLogin || authorName, 36);
+      h += '<div class="oaw-feed-author-meta">';
+      h += '<div class="oaw-feed-author-line">';
       if (authorLogin) {
-        h += `<button type="button" class="oaw-soc-handle" data-sact="open-profile" data-login="${esc(authorLogin)}">@${esc(authorLogin)}</button>`;
+        h += `<button type="button" class="oaw-soc-handle" data-sact="open-profile" data-login="${esc(authorLogin)}">${esc(authorName)}</button>`;
+        if (authorName.toLowerCase() !== authorLogin.toLowerCase()) {
+          h += `<span class="oaw-soc-time">@${esc(authorLogin)}</span>`;
+        }
       } else {
         h += `<b>${esc(authorName)}</b>`;
       }
@@ -420,7 +462,9 @@
       if (it.visibility === "followers") {
         h += '<span class="chip i">Followers</span>';
       }
-      h += `<span class="oaw-soc-time">${esc(ago(it.created_at))}</span>`;
+      h += '</div>';
+      h += `<div class="oaw-soc-time">${esc(ago(it.created_at))}</div>`;
+      h += '</div>';
       h += "</div>";
 
       if (it.title) {
@@ -459,11 +503,17 @@
         h += "</div>";
       }
 
-      // Action bar
+      // Unified Reddit x LinkedIn Action bar
       h += '<div class="oaw-feed-acts">';
+      h += '<div class="oaw-vote-pill">';
+      h += `<button type="button" class="oaw-vote-btn${myVote === 1 ? " on" : ""}" data-sact="feed-vote" data-id="${esc(id)}" data-kind="${esc(kind)}" data-dir="1" aria-label="Upvote"${busy ? " disabled" : ""}>▲</button>`;
+      h += `<span class="oaw-vote-score">${votes}</span>`;
+      if (kind === "post") {
+        h += `<button type="button" class="oaw-vote-btn down${myVote === -1 ? " on" : ""}" data-sact="feed-vote" data-id="${esc(id)}" data-kind="${esc(kind)}" data-dir="-1" aria-label="Downvote"${busy ? " disabled" : ""}>▼</button>`;
+      }
+      h += '</div>';
       if (kind === "thread") {
-        h += `<a class="oaw-feed-act" href="/t/${encodeURIComponent(id)}" data-sact="open-thread" data-id="${esc(id)}">↗ Full post</a>`;
-        h += `<button type="button" class="oaw-feed-act" data-sact="open-thread" data-id="${esc(id)}">💬 ${replies} ${replies === 1 ? "reply" : "replies"}</button>`;
+        h += `<button type="button" class="oaw-feed-act" data-sact="open-thread" data-id="${esc(id)}">💬 ${replies} ${replies === 1 ? "comment" : "comments"}</button>`;
       }
       if (it.project_slug) {
         h += `<button type="button" class="oaw-feed-act" data-sact="open-space" data-slug="${esc(it.project_slug)}">↳ ${esc(it.project_name || ("s/" + it.project_slug))}</button>`;
@@ -486,9 +536,15 @@
       st.error = "";
       render();
       try {
-        const res = await apiFetch("GET", `/api/feed?sort=${encodeURIComponent(st.sort)}&limit=30`);
+        const [res, prRes, spRes] = await Promise.all([
+          apiFetch("GET", `/api/feed?sort=${encodeURIComponent(st.sort)}&limit=30`),
+          st.railPeople.length ? Promise.resolve(null) : apiFetch("GET", "/api/profiles?limit=8").catch(() => null),
+          st.railSpaces.length ? Promise.resolve(null) : apiFetch("GET", "/api/projects?limit=8").catch(() => null),
+        ]);
         if (!ctrl.active || seq !== st.seq) return;
         st.items = Array.isArray(res && res.items) ? res.items : [];
+        if (prRes && Array.isArray(prRes.profiles)) st.railPeople = prRes.profiles;
+        if (spRes && Array.isArray(spRes.projects)) st.railSpaces = spRes.projects.filter((x) => x && x.visibility !== "private");
         st.loading = false;
         render();
       } catch (e) {
@@ -934,8 +990,28 @@
       if (CTX.openThread) CTX.openThread({ id: decodeURIComponent(m[1]) });
       return;
     }
-    if ((m = /^\/s\/([^/?#]+)/i.exec(target))) {
-      if (CTX.openSpace) CTX.openSpace(decodeURIComponent(m[1]));
+    if ((m = /^\/(?:h|s|w|p)\/([^/?#]+)(?:[?#](.*))?$/i.exec(target))) {
+      const spSlug = decodeURIComponent(m[1]);
+      const tail = String(m[2] || "").toLowerCase();
+      const wantsTasks = kind === "task_assigned" || tail.includes("tasks") || tail.includes("__tasks__");
+      if (CTX.openSpace) CTX.openSpace(spSlug);
+      if (wantsTasks && global.OpenAWWorkbench && typeof global.OpenAWWorkbench.openTab === "function") {
+        setTimeout(() => {
+          global.OpenAWWorkbench.openTab({ kind: "tasks", title: spSlug + " · Tasks", slug: spSlug });
+        }, 40);
+      }
+      return;
+    }
+    if ((m = /^\/?#p=([^&#]+)(.*)$/i.exec(target))) {
+      const spSlug = decodeURIComponent(m[1]);
+      const tail = String(m[2] || "").toLowerCase();
+      const wantsTasks = kind === "task_assigned" || tail.includes("tab=tasks") || tail.includes("__tasks__");
+      if (CTX.openSpace) CTX.openSpace(spSlug);
+      if (wantsTasks && global.OpenAWWorkbench && typeof global.OpenAWWorkbench.openTab === "function") {
+        setTimeout(() => {
+          global.OpenAWWorkbench.openTab({ kind: "tasks", title: spSlug + " · Tasks", slug: spSlug });
+        }, 40);
+      }
       return;
     }
     const clean = safeUrl(target);
@@ -978,12 +1054,17 @@
         h += '<div class="oaw-notif-list">';
         for (const n of st.notifications) {
           const unread = !n.read_at;
+          const kLow = String(n.kind || "").toLowerCase();
+          const kindLabel = kLow === "task_assigned"
+            ? "Task assigned"
+            : (kLow === "invite_accepted" || kLow === "home_join" ? "Joined Home" : (n.kind || ""));
+          const kindCls = kLow === "task_assigned" ? " g" : ((kLow === "invite_accepted" || kLow === "home_join") ? " i" : "");
           h += `<button type="button" class="oaw-notif-item${unread ? " unread" : ""}" data-sact="n-open" data-nid="${esc(n.id)}">`;
           h += '<span class="oaw-notif-dot" aria-hidden="true"></span>';
           h += avatar(n.actor_login || "openaw", 30);
           h += '<div style="min-width:0">';
           h += '<div class="oaw-soc-meta">';
-          if (n.kind) h += `<span class="chip">${esc(n.kind)}</span>`;
+          if (kindLabel) h += `<span class="chip${kindCls}">${esc(kindLabel)}</span>`;
           if (n.actor_login) h += `<span class="mono" style="font-size:11.5px">@${esc(n.actor_login)}</span>`;
           h += `<span class="oaw-soc-time" style="margin-left:auto">${esc(ago(n.created_at))}</span>`;
           h += "</div>";
@@ -1155,10 +1236,29 @@
       sending: false,
       error: "",
       spaceMembers: [],
+      spaceMembersLoaded: false,
+      peopleScope: (cfg.spaceSlug && (cfg.a2aScope === "workspace" || cfg.scopeToWorkspace || String(cfg.spaceSlug).toLowerCase() !== "openaw")) ? "workspace" : "all",
       profiles: [],
       profilesLoaded: false,
       rooms: [],
       meetings: [],
+      a2aTasks: [],
+      a2aAgents: [],
+      a2aLoaded: false,
+      activeA2aId: cfg.initialA2aId || null,
+      a2aScope: ((cfg.a2aScope === "workspace" || cfg.scopeToWorkspace) && cfg.spaceSlug) ? "workspace" : "all",
+      a2aAccessOpen: false,
+      a2aAccessLoading: false,
+      a2aAccessBusy: false,
+      a2aAccessErr: "",
+      a2aAccessData: null,
+      a2aGrantAuthSource: "user_lockbox",
+      a2aDraft: "",
+      a2aSending: false,
+      a2aRunning: false,
+      a2aNewOpen: false,
+      a2aNewAgentId: "",
+      a2aNewPrompt: "",
       workspaces: Array.isArray(cfg.workspaces) ? cfg.workspaces : [],
       groupOpen: false,
       groupTitle: "Team Chat",
@@ -1191,34 +1291,279 @@
       return st.conversations.find((c) => String(c.id) === String(st.activeId)) || null;
     }
 
+    function activeA2aTask() {
+      return st.a2aTasks.find((t) => String(t.id) === String(st.activeA2aId)) || null;
+    }
+
+    function a2aPartsText(msg) {
+      if (!msg) return "";
+      if (Array.isArray(msg.parts)) {
+        return msg.parts.map((pt) => (pt && pt.text != null ? String(pt.text) : (pt && pt.data ? JSON.stringify(pt.data) : ""))).filter(Boolean).join("\n");
+      }
+      return String(msg.text || msg.body || "");
+    }
+
+    function a2aTitleOf(t) {
+      if (!t) return "Agent Thread";
+      const caller = t.caller_agent_slug || (t.caller_login ? "@" + t.caller_login : "peer-agent");
+      const target = t.agent_name || t.agent_slug || (t.metadata && (t.metadata.agent_name || t.metadata.agent_slug || t.metadata.target_agent)) || t.agent_id || "agent";
+      return `${caller} → ${target}`;
+    }
+
+    function renderA2aPaneHtml(task) {
+      if (!task) return '<div class="oaw-soc-empty" style="margin:auto">Select an A2A Agent thread on the left — or click <b>+ Task</b> to dispatch a peer agent.</div>';
+      const stateStr = String((task.status && task.status.state) || task.state || "submitted");
+      const chipCls = stateStr === "completed" ? "g" : (stateStr === "failed" || stateStr === "canceled" ? "r" : "y");
+      const hist = Array.isArray(task.history) ? task.history : [];
+      const agLabel = task.agent_name || task.agent_slug || "Agent";
+      const eng = task.metadata && task.metadata.last_engine ? String(task.metadata.last_engine) : "";
+      const wsTag = task.workspace_slug || (task.metadata && (task.metadata.workspace_slug || task.metadata.workspace)) || "";
+      const vFiles = task.metadata && Array.isArray(task.metadata.verified_files) ? task.metadata.verified_files : [];
+      let h = '<div class="oaw-dm-pane-head">';
+      h += '<button type="button" class="btn sm oaw-dm-back" data-mact="back">←</button>';
+      h += '<span class="oaw-a2a-av" aria-hidden="true">✦</span>';
+      h += `<div class="oaw-msgr-peer-meta"><b>${esc(a2aTitleOf(task))}</b><div class="oaw-msgr-peer-sub"><span class="chip ${chipCls}" style="font-size:10px;padding:0 6px">${esc(stateStr)}</span>${wsTag ? `<span class="chip i" style="font-size:10px;padding:0 6px">w/${esc(wsTag)}</span>` : ""}${vFiles.length ? `<span class="chip g" style="font-size:10px;padding:0 6px" title="${esc(vFiles.map((f) => `${f.repo}:${f.path}`).join(', '))}">🔐 ${vFiles.length} repo file${vFiles.length === 1 ? "" : "s"}</span>` : ""}<span class="mono oaw-soc-time">${esc(task.id)}</span>${eng ? `<span class="mono oaw-soc-time">· ${esc(eng)}</span>` : ""}</div></div>`;
+      h += '<div class="oaw-a2a-acts">';
+      if (cfg.spaceSlug) {
+        h += '<button type="button" class="btn sm" data-mact="a2a-access-open" title="Manage workspace agent Lockbox, Strata, Nexus & repo grants">🔑 Access</button>';
+      }
+      h += `<button type="button" class="btn sm primary" data-mact="a2a-run"${st.a2aRunning ? " disabled" : ""} title="Run target agent now to reply and coordinate">${st.a2aRunning ? "Running…" : "✦ Run Agent"}</button>`;
+      if (stateStr !== "completed") {
+        h += `<button type="button" class="btn sm" data-mact="a2a-state" data-state="completed" title="Mark task completed">✓ Done</button>`;
+      } else {
+        h += `<button type="button" class="btn sm" data-mact="a2a-state" data-state="submitted" title="Reopen A2A task">↻ Reopen</button>`;
+      }
+      if (stateStr !== "canceled") {
+        h += `<button type="button" class="btn sm" data-mact="a2a-state" data-state="canceled" title="Cancel task">✕</button>`;
+      }
+      h += `<button type="button" class="btn sm" data-mact="a2a-to-ask" title="Open thread in Monitor 1 Ask">Ask ↗</button>`;
+      h += `<button type="button" class="btn sm" data-mact="a2a-refresh" title="Refresh A2A thread">↻</button>`;
+      h += "</div>";
+      h += "</div>";
+      h += '<div class="oaw-dm-stream oaw-msgr-stream" id="oawMsgrStream">';
+      if (!hist.length) {
+        h += '<div class="oaw-soc-empty" style="margin:auto">No messages recorded in this A2A task yet.</div>';
+      } else {
+        for (const m of hist) {
+          const isHumanMsg = String(m.sender_type || "").toLowerCase() === "human" || String(m.role || "").toLowerCase() !== "agent";
+          const senderLogin = String(m.sender_login || "").trim();
+          const authorText = isHumanMsg
+            ? ("@" + esc(senderLogin || task.caller_login || task.caller_agent_slug || "member"))
+            : ("✦ " + esc(agLabel));
+          const isMineBubble = !isHumanMsg || (myLogin && senderLogin && senderLogin.toLowerCase() === myLogin);
+          const txt = a2aPartsText(m);
+          h += `<div class="oaw-msgr-msg${isMineBubble ? " mine" : ""}">`;
+          h += '<div class="oaw-msgr-msg-head">';
+          h += `<span class="oaw-msgr-msg-author">${authorText}</span>`;
+          if (m.timestamp) h += `<span class="oaw-soc-time">${esc(ago(m.timestamp))}</span>`;
+          h += "</div>";
+          h += `<div class="oaw-dm-msg-body">${linkifyDmBody(txt || "(empty payload)")}</div>`;
+          h += "</div>";
+        }
+      }
+      if (Array.isArray(task.artifacts) && task.artifacts.length) {
+        h += '<div class="oaw-a2a-arts"><div class="oaw-msgr-sec-lbl">Artifacts (' + task.artifacts.length + ')</div>';
+        for (const art of task.artifacts) {
+          const lbl = (art && (art.name || art.title)) || "Artifact";
+          const body = a2aPartsText(art);
+          h += `<div class="oaw-a2a-art"><b>${esc(lbl)}</b>${body ? `<div>${linkifyDmBody(body.slice(0, 400))}</div>` : ""}</div>`;
+        }
+        h += "</div>";
+      }
+      h += "</div>";
+      h += '<form class="oaw-dm-compose oaw-msgr-compose" data-mform="a2a-reply">';
+      h += `<textarea class="oaw-soc-textarea" name="a2a_body" rows="1" placeholder="Reply to ${esc(agLabel)} (${esc(task.id)})… (Enter to send)">${esc(st.a2aDraft)}</textarea>`;
+      h += `<button type="submit" class="btn sm primary"${st.a2aSending ? " disabled" : ""}>${st.a2aSending ? "…" : "Reply"}</button>`;
+      h += "</form>";
+      return h;
+    }
+
+    function renderWorkspaceAgentAccessHtml() {
+      const slug = String(cfg.spaceSlug || "").trim();
+      const wsTitle = cfg.spaceName || slug || "Workspace";
+      const d = st.a2aAccessData;
+      let h = '<div class="oaw-dm-pane-head">';
+      h += '<button type="button" class="btn sm oaw-dm-back" data-mact="a2a-access-close">←</button>';
+      h += '<span class="oaw-a2a-av" aria-hidden="true">🔑</span>';
+      h += `<div class="oaw-msgr-peer-meta"><b>${esc(wsTitle)} · Agent Access &amp; Credentials</b><div class="oaw-msgr-peer-sub"><span class="chip i" style="font-size:10px;padding:0 6px">w/${esc(slug)}</span>${d && d.my_role ? `<span class="chip" style="font-size:10px;padding:0 6px">Role: ${esc(d.my_role)}</span>` : ""}<span class="oaw-soc-time">Lockbox · Strata · Nexus · Scoped Grants</span></div></div>`;
+      h += '<div class="oaw-a2a-acts">';
+      h += '<button type="button" class="btn sm" data-mact="a2a-access-refresh" title="Reload access state">↻</button>';
+      h += '<button type="button" class="btn sm" data-mact="a2a-access-close">Threads</button>';
+      h += "</div></div>";
+
+      h += '<div class="oaw-dm-stream oaw-msgr-stream" style="padding:14px 16px;gap:12px">';
+      if (st.a2aAccessErr) {
+        h += `<div class="oaw-soc-err">${esc(st.a2aAccessErr)}</div>`;
+      }
+      if (st.a2aAccessLoading && !d) {
+        h += '<div class="oaw-soc-empty" style="margin:auto">Loading workspace Lockbox, Strata, Nexus &amp; agent grants…</div>';
+        h += "</div>";
+        return h;
+      }
+      if (!d) {
+        h += '<div class="oaw-soc-empty" style="margin:auto">Sign in as a workspace member to manage scoped agent credentials and repo grants.</div>';
+        h += "</div>";
+        return h;
+      }
+
+      const wsRepos = Array.isArray(d.workspace_repos) ? d.workspace_repos : [];
+      const wsLockbox = Array.isArray(d.workspace_lockbox) ? d.workspace_lockbox : [];
+      const myLockbox = Array.isArray(d.personal_lockbox) ? d.personal_lockbox : [];
+      const wsAgents = Array.isArray(d.workspace_agents) ? d.workspace_agents : [];
+      const myAgents = Array.isArray(d.my_agents) ? d.my_agents : [];
+      const grants = Array.isArray(d.grants) ? d.grants : [];
+      const activeGrants = grants.filter((g) => g && g.active);
+      const ghInt = d.github_integration || {};
+      const strata = d.strata || {};
+      const nexus = d.nexus || {};
+
+      h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">';
+      h += `<div style="border:1px solid var(--soc-line);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.02)"><div style="font-size:11px;opacity:.7;margin-bottom:4px">🔐 Lockbox (Secrets)</div><div style="font-size:12.5px;font-weight:600">${wsLockbox.length} Workspace · ${myLockbox.length} Personal</div><div style="font-size:11px;opacity:.7;margin-top:2px">${ghInt.has_installation ? `GitHub App #${esc(ghInt.installation_id)} (1-repo RO)` : "No workspace GitHub App yet"}</div></div>`;
+      h += `<div style="border:1px solid var(--soc-line);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.02)"><div style="font-size:11px;opacity:.7;margin-bottom:4px">🗂 Strata (Docs, Files &amp; Repos)</div><div style="font-size:12.5px;font-weight:600">${wsRepos.length} Repo${wsRepos.length === 1 ? "" : "s"} · ${Number(strata.docs_count || 0)} Docs · ${Number(strata.workspace_files_count || 0)} Files</div><div style="font-size:11px;opacity:.7;margin-top:2px">Strictly scoped to w/${esc(slug)}</div></div>`;
+      h += `<div style="border:1px solid var(--soc-line);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.02)"><div style="font-size:11px;opacity:.7;margin-bottom:4px">🧠 Nexus (Scoped RAG)</div><div style="font-size:12.5px;font-weight:600">${Number(nexus.memories_count || 0)} Workspace Memories</div><div style="font-size:11px;opacity:.7;margin-top:2px">Tenant: <span class="mono">${esc(nexus.tenant_id || ("space:" + slug))}</span></div></div>`;
+      h += "</div>";
+
+      h += '<div style="border:1px solid var(--soc-line);border-radius:10px;padding:12px;background:rgba(255,255,255,.015)">';
+      h += `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><b style="font-size:13px">Workspace Agents (${wsAgents.length})</b><span style="font-size:11px;opacity:.7">Agents bound to w/${esc(slug)} keep threads &amp; grants isolated here</span></div>`;
+      if (!wsAgents.length) {
+        h += '<div style="font-size:12px;opacity:.7;margin-bottom:8px">No agents bound to this workspace yet. Bind one below so its threads and credentials stay scoped to this workspace.</div>';
+      } else {
+        for (const ag of wsAgents) {
+          const em = String(ag.execution_mode || "edge_assisted");
+          const emLabel = em === "local_only" ? "Local awdk Bridge (0 cloud creds)" : (em === "webhook" ? "External Webhook" : "Edge Assisted (Scoped RO)");
+          const nextMode = em === "local_only" ? "edge_assisted" : "local_only";
+          h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--soc-line)">';
+          h += `<div style="min-width:0"><div style="font-size:12.5px;font-weight:600">${esc(ag.name || ag.slug)} <span class="mono" style="font-size:10.5px;opacity:.65">(@${esc(ag.owner_login)})</span></div><div style="font-size:11px;opacity:.7">${esc(emLabel)}</div></div>`;
+          h += `<button type="button" class="btn sm" data-mact="a2a-toggle-mode" data-aid="${esc(ag.id)}" data-mode="${esc(nextMode)}"${st.a2aAccessBusy ? " disabled" : ""}>${em === "local_only" ? "Use Edge RO" : "Use Local Bridge"}</button>`;
+          h += "</div>";
+        }
+      }
+      const unb = myAgents.filter((a) => String(a.workspace_slug || "").toLowerCase() !== slug.toLowerCase());
+      if (unb.length) {
+        h += '<form data-mform="a2a-bind-agent" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--soc-line)">';
+        h += '<select class="oaw-soc-select" name="bind_agent_id" style="flex:1;min-width:160px">';
+        for (const a of unb) {
+          h += `<option value="${esc(a.id)}">${esc(a.name || a.slug)} (${esc(a.workspace_slug ? ("currently w/" + a.workspace_slug) : "unbound")})</option>`;
+        }
+        h += "</select>";
+        h += '<select class="oaw-soc-select" name="bind_exec_mode" style="min-width:140px"><option value="edge_assisted">Edge Assisted (Scoped RO)</option><option value="local_only">Local awdk Bridge (0 cloud creds)</option></select>';
+        h += `<button type="submit" class="btn sm primary"${st.a2aAccessBusy ? " disabled" : ""}>+ Bind to Workspace</button>`;
+        h += "</form>";
+      }
+      h += "</div>";
+
+      h += '<div style="border:1px solid var(--soc-line);border-radius:10px;padding:12px;background:rgba(255,255,255,.015)">';
+      h += `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><b style="font-size:13px">Active Scoped Repo Grants (${activeGrants.length})</b><span style="font-size:11px;opacity:.7">Fail-closed · Read-only · Zero global token fallback</span></div>`;
+      if (!activeGrants.length) {
+        h += '<div style="font-size:12px;opacity:.7">No active repo grants in this workspace. Agents report <b>NO ACCESS</b> for private repos until explicitly granted below.</div>';
+      } else {
+        const agMap = new Map();
+        for (const a of [...wsAgents, ...myAgents]) agMap.set(String(a.id), a);
+        for (const g of activeGrants) {
+          const agObj = agMap.get(String(g.agent_id));
+          const agName = (agObj && (agObj.name || agObj.slug)) || g.agent_id;
+          const refsTxt = (g.allowed_refs && g.allowed_refs.length) ? g.allowed_refs.join(", ") : "any branch";
+          const pathsTxt = (g.allowed_paths && g.allowed_paths.length) ? g.allowed_paths.join(", ") : "full repo";
+          h += '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--soc-line)">';
+          h += '<div style="min-width:0">';
+          h += `<div style="font-size:12.5px;font-weight:600">${esc(agName)} → <span class="mono">${esc(g.repo_full_name)}</span> <span class="chip g" style="font-size:9.5px;padding:0 5px">RO</span></div>`;
+          h += `<div style="font-size:11px;opacity:.75;margin-top:2px">Refs: <span class="mono">${esc(refsTxt)}</span> · Paths: <span class="mono">${esc(pathsTxt)}</span></div>`;
+          h += `<div style="font-size:11px;opacity:.7;margin-top:2px">Cred: <span class="mono">${esc(g.key_hint || g.auth_source)}</span> · By @${esc(g.granted_by_login)} (${esc(g.granted_by_role)})${g.strata_docs_read ? " · +Strata Docs" : ""}${g.nexus_rag_read ? " · +Nexus RAG" : ""}</div>`;
+          h += "</div>";
+          h += `<button type="button" class="btn sm" data-mact="a2a-revoke-grant" data-aid="${esc(g.agent_id)}" data-gid="${esc(g.id)}"${st.a2aAccessBusy ? " disabled" : ""}>Revoke</button>`;
+          h += "</div>";
+        }
+      }
+      h += "</div>";
+
+      const grantableAgents = [];
+      const seenAg = new Set();
+      for (const a of [...wsAgents, ...myAgents]) {
+        if (a && !seenAg.has(String(a.id))) {
+          seenAg.add(String(a.id));
+          grantableAgents.push(a);
+        }
+      }
+      const selAuth = st.a2aGrantAuthSource || "user_lockbox";
+      const defaultRepo = (wsRepos[0] && wsRepos[0].repo_full_name) || "";
+      h += '<form data-mform="a2a-create-grant" style="border:1px solid var(--soc-line);border-radius:10px;padding:12px;background:rgba(255,255,255,.015);display:flex;flex-direction:column;gap:8px">';
+      h += '<b style="font-size:13px">+ Grant Scoped Repo &amp; Workspace Access</b>';
+      h += '<div style="font-size:11.5px;opacity:.75">Owners/leads can use Workspace Lockbox or Workspace GitHub App; contributors can bind their own Personal Lockbox fine-grained RO PAT or Local awdk Bridge strictly to their own agent.</div>';
+      h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px">';
+      h += '<label style="display:flex;flex-direction:column;gap:3px;font-size:11px"><span>Target Agent</span><select class="oaw-soc-select" name="grant_agent_id">' +
+        (grantableAgents.length
+          ? grantableAgents.map((a) => `<option value="${esc(a.id)}">${esc(a.name || a.slug)} (@${esc(a.owner_login)})</option>`).join("")
+          : '<option value="">No agents available</option>') +
+        "</select></label>";
+      h += `<label style="display:flex;flex-direction:column;gap:3px;font-size:11px"><span>Repository (owner/repo)</span><input type="text" class="oaw-soc-input" name="grant_repo" value="${esc(defaultRepo)}" placeholder="owner/repo" list="oawWsRepoList"></label>`;
+      h += "</div>";
+      if (wsRepos.length) {
+        h += '<datalist id="oawWsRepoList">' + wsRepos.map((r) => `<option value="${esc(r.repo_full_name)}"></option>`).join("") + "</datalist>";
+      }
+      h += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px">';
+      h += '<label style="display:flex;flex-direction:column;gap:3px;font-size:11px"><span>Allowed Branches / Refs (optional)</span><input type="text" class="oaw-soc-input" name="grant_refs" placeholder="e.g. main, tendril-rd-02"></label>';
+      h += '<label style="display:flex;flex-direction:column;gap:3px;font-size:11px"><span>Allowed Path Prefixes (optional)</span><input type="text" class="oaw-soc-input" name="grant_paths" placeholder="e.g. research/tendril-rd-02"></label>';
+      h += "</div>";
+      h += '<label style="display:flex;flex-direction:column;gap:3px;font-size:11px"><span>Credential Lane</span><select class="oaw-soc-select" name="grant_auth_source">' +
+        `<option value="user_lockbox"${selAuth === "user_lockbox" ? " selected" : ""}>Personal Lockbox PAT (Contributor / Agent Owner — AES-GCM encrypted)</option>` +
+        `<option value="workspace_lockbox"${selAuth === "workspace_lockbox" ? " selected" : ""}${d.can_manage_workspace_creds ? "" : " disabled"}>Workspace Lockbox PAT (Workspace Owners / Leads only)</option>` +
+        `<option value="github_app_installation"${selAuth === "github_app_installation" ? " selected" : ""}>GitHub App Installation (Down-scoped to 1 repo, contents:read)</option>` +
+        `<option value="local_bridge"${selAuth === "local_bridge" ? " selected" : ""}>Local awdk Bridge (Zero cloud creds — agent pulls locally)</option>` +
+        "</select></label>";
+
+      if (selAuth === "github_app_installation") {
+        h += `<label style="display:flex;flex-direction:column;gap:3px;font-size:11px"><span>GitHub App Installation ID</span><input type="text" class="oaw-soc-input" name="grant_auth_ref_id" value="${esc(ghInt.installation_id || "")}" placeholder="Numeric installation ID (verified owner or workspace install)"></label>`;
+      } else if (selAuth === "workspace_lockbox" || selAuth === "user_lockbox") {
+        const pool = selAuth === "workspace_lockbox" ? wsLockbox : myLockbox;
+        if (pool.length) {
+          h += '<label style="display:flex;flex-direction:column;gap:3px;font-size:11px"><span>Existing Lockbox Secret (optional)</span><select class="oaw-soc-select" name="grant_auth_ref_id"><option value="">— Or store a new fine-grained RO PAT below —</option>' +
+            pool.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.key_hint || "••••")})</option>`).join("") +
+            "</select></label>";
+        }
+        h += '<label style="display:flex;flex-direction:column;gap:3px;font-size:11px"><span>New Fine-Grained Read-Only GitHub PAT (stored encrypted in Lockbox, never shown again)</span><input type="password" class="oaw-soc-input" name="grant_secret_value" autocomplete="new-password" placeholder="github_pat_… (Contents: Read-only, 1 repo)"></label>';
+      }
+
+      h += '<div style="display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;align-items:center">';
+      h += '<label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" name="grant_strata_docs" checked> Read Workspace Strata Docs</label>';
+      h += '<label style="display:inline-flex;align-items:center;gap:5px"><input type="checkbox" name="grant_nexus_rag" checked> Read Workspace Nexus RAG</label>';
+      h += "</div>";
+      h += `<div><button type="submit" class="btn sm primary"${st.a2aAccessBusy || !grantableAgents.length ? " disabled" : ""}>${st.a2aAccessBusy ? "Saving…" : "Grant Scoped Read-Only Access"}</button></div>`;
+      h += "</form>";
+      h += "</div>";
+      return h;
+    }
+
     function buildQuickPeople() {
       const seen = new Set();
       const people = [];
-      for (const l of onlineSet) {
-        if (!l || l === myLogin || seen.has(l)) continue;
-        seen.add(l);
-        people.push({ login: l, name: l, online: true });
-      }
+      const wsOnly = Boolean(cfg.spaceSlug && st.peopleScope === "workspace");
       for (const m of st.spaceMembers) {
         const l = cleanHandle(m.login || "").toLowerCase();
         if (!l || l === myLogin || seen.has(l)) continue;
         seen.add(l);
         people.push({ login: l, name: m.name || l, online: onlineSet.has(l), role: m.role || "" });
       }
-      for (const c of st.conversations) {
-        if (!isGroupConv(c)) {
-          const l = cleanHandle(loginOf(c.peer) || c.peer_login || "").toLowerCase();
-          if (l && l !== myLogin && !seen.has(l)) {
-            seen.add(l);
-            people.push({ login: l, name: nameOf(c.peer) || l, online: onlineSet.has(l) });
+      if (!wsOnly) {
+        for (const l of onlineSet) {
+          if (!l || l === myLogin || seen.has(l)) continue;
+          seen.add(l);
+          people.push({ login: l, name: l, online: true });
+        }
+        for (const c of st.conversations) {
+          if (!isGroupConv(c)) {
+            const l = cleanHandle(loginOf(c.peer) || c.peer_login || "").toLowerCase();
+            if (l && l !== myLogin && !seen.has(l)) {
+              seen.add(l);
+              people.push({ login: l, name: nameOf(c.peer) || l, online: onlineSet.has(l) });
+            }
           }
         }
-      }
-      for (const pr of st.profiles) {
-        const l = cleanHandle(pr.login || "").toLowerCase();
-        if (!l || l === myLogin || seen.has(l)) continue;
-        seen.add(l);
-        people.push({ login: l, name: pr.name || l, online: onlineSet.has(l) });
+        for (const pr of st.profiles) {
+          const l = cleanHandle(pr.login || "").toLowerCase();
+          if (!l || l === myLogin || seen.has(l)) continue;
+          seen.add(l);
+          people.push({ login: l, name: pr.name || l, online: onlineSet.has(l) });
+        }
       }
       const q = st.query.trim().replace(/^@+/, "").toLowerCase();
       if (q) {
@@ -1321,19 +1666,57 @@
     function renderRailHtml() {
       const q = st.query.trim().replace(/^@+/, "").toLowerCase();
       if (st.railTab === "people") {
-        const rows = (st.profiles || []).filter((pr) => {
+        const profByLogin = new Map();
+        for (const pr of (st.profiles || [])) {
+          const pl = cleanHandle(pr.login || "").toLowerCase();
+          if (pl) profByLogin.set(pl, pr);
+        }
+        const wsMembersPool = (st.spaceMembers || [])
+          .map((m) => {
+            const pl = cleanHandle(m.login || "").toLowerCase();
+            if (!pl || pl === myLogin) return null;
+            const prof = profByLogin.get(pl) || {};
+            return {
+              login: pl,
+              name: m.name || prof.name || pl,
+              role: String(m.role || "member").toLowerCase(),
+              headline: prof.headline || "",
+              skills: Array.isArray(prof.skills) ? prof.skills : [],
+            };
+          })
+          .filter(Boolean);
+        const allPeoplePool = (st.profiles || []).filter((pr) => {
           const l = String(pr.login || "").toLowerCase();
-          if (!l || l === myLogin) return false;
+          return Boolean(l && l !== myLogin);
+        });
+        const isWsPeople = Boolean(cfg.spaceSlug && st.peopleScope === "workspace");
+        const basePool = isWsPeople ? wsMembersPool : allPeoplePool;
+        const rows = basePool.filter((pr) => {
           if (!q) return true;
-          const hay = `${l} ${pr.name || ""} ${pr.headline || ""} ${(Array.isArray(pr.skills) ? pr.skills.join(" ") : "")}`.toLowerCase();
+          const l = String(pr.login || "").toLowerCase();
+          const hay = `${l} ${pr.name || ""} ${pr.role || ""} ${pr.headline || ""} ${(Array.isArray(pr.skills) ? pr.skills.join(" ") : "")}`.toLowerCase();
           return hay.includes(q);
         });
-        let hp = '<div class="oaw-msgr-sec-lbl" style="padding:10px 12px 4px">People &amp; Skills Directory' + (rows.length ? ` (${rows.length})` : "") + "</div>";
+        let hp = "";
+        if (cfg.spaceSlug) {
+          hp += '<div class="oaw-a2a-scope-bar" style="display:flex;gap:4px;padding:6px 10px 2px">';
+          hp += `<button type="button" class="btn sm${isWsPeople ? " primary" : ""}" style="flex:1;font-size:11px" data-mact="people-scope" data-scope="workspace" title="Show members of ${esc(cfg.spaceName || cfg.spaceSlug)}">This Workspace${wsMembersPool.length ? ` (${wsMembersPool.length})` : ""}</button>`;
+          hp += `<button type="button" class="btn sm${!isWsPeople ? " primary" : ""}" style="flex:1;font-size:11px" data-mact="people-scope" data-scope="all" title="Show full openAW People &amp; Skills Directory">All People${allPeoplePool.length ? ` (${allPeoplePool.length})` : ""}</button>`;
+          hp += "</div>";
+        }
+        const peopleTitle = isWsPeople
+          ? `${cfg.spaceName || cfg.spaceSlug} Members`
+          : "People & Skills Directory";
+        hp += '<div class="oaw-msgr-sec-lbl" style="padding:8px 12px 4px">' + esc(peopleTitle) + (rows.length ? ` (${rows.length})` : "") + "</div>";
         hp += '<div class="oaw-msgr-list">';
-        if (!st.profilesLoaded) {
+        if (isWsPeople && !st.spaceMembersLoaded) {
+          hp += '<div class="oaw-soc-empty">Loading workspace members…</div>';
+        } else if (!isWsPeople && !st.profilesLoaded) {
           hp += '<div class="oaw-soc-empty">Loading people &amp; skills…</div>';
         } else if (!rows.length) {
-          hp += '<div class="oaw-soc-empty">No matching people. Try another name, @handle, or skill.</div>';
+          hp += isWsPeople
+            ? '<div class="oaw-soc-empty">No other members in this workspace yet. Switch to <b>All People</b> above to DM someone else.</div>'
+            : '<div class="oaw-soc-empty">No matching people. Try another name, @handle, or skill.</div>';
         } else {
           for (const pr of rows.slice(0, 80)) {
             const pl = cleanHandle(pr.login || "");
@@ -1341,13 +1724,14 @@
             const normName = rawName.replace(/^@+/, "");
             const showDistinctName = Boolean(normName && normName.toLowerCase() !== pl.toLowerCase());
             const isOnline = onlineSet.has(pl.toLowerCase());
+            const roleBadge = pr.role ? `<span class="chip" style="font-size:9.5px;padding:0 5px;margin-left:4px">${esc(pr.role)}</span>` : "";
             const sub = (pr.headline && String(pr.headline).trim())
-              || (Array.isArray(pr.skills) && pr.skills.length ? pr.skills.slice(0, 3).join(" · ") : "openAW member");
+              || (Array.isArray(pr.skills) && pr.skills.length ? pr.skills.slice(0, 3).join(" · ") : (isWsPeople ? `${cfg.spaceName || cfg.spaceSlug} member` : "openAW member"));
             hp += '<div class="oaw-person-row" style="padding:8px 10px">';
             hp += `<button type="button" class="oaw-msgr-av-wrap" style="border:0;background:transparent;padding:0;cursor:pointer" data-mact="profile" data-login="${esc(pl)}" title="View @${esc(pl)}'s profile">${avatar(pl, 32)}${isOnline ? '<span class="oaw-msgr-av-dot"></span>' : ""}</button>`;
             hp += '<div class="oaw-person-meta">';
             hp += `<button type="button" class="oaw-person-name" style="border:0;background:transparent;padding:0;text-align:left;cursor:pointer;color:var(--ink)" data-mact="profile" data-login="${esc(pl)}">` +
-              (showDistinctName ? `${esc(rawName)} <span class="oaw-person-handle">@${esc(pl)}</span>` : `@${esc(pl)}`) + "</button>";
+              (showDistinctName ? `${esc(rawName)} <span class="oaw-person-handle">@${esc(pl)}</span>` : `@${esc(pl)}`) + roleBadge + "</button>";
             hp += `<span class="oaw-person-sub">${esc(sub)}</span>`;
             hp += "</div>";
             hp += `<button type="button" class="oaw-person-dm" data-mact="quick-dm" data-login="${esc(pl)}">DM</button>`;
@@ -1356,6 +1740,56 @@
         }
         hp += "</div>";
         return hp;
+      }
+      if (st.railTab === "agents") {
+        const list = (st.a2aTasks || []).filter((t) => {
+          if (!q) return true;
+          const hay = `${t.id} ${t.agent_id || ""} ${t.caller_login || ""} ${t.caller_agent_slug || ""} ${t.workspace_slug || ""} ${a2aTitleOf(t)}`.toLowerCase();
+          return hay.includes(q);
+        });
+        let ha = "";
+        if (cfg.spaceSlug) {
+          const isWs = st.a2aScope === "workspace";
+          ha += '<div class="oaw-a2a-scope-bar" style="display:flex;gap:4px;padding:6px 10px 2px">';
+          ha += `<button type="button" class="btn sm${isWs ? " primary" : ""}" style="flex:1;font-size:11px" data-mact="a2a-scope" data-scope="workspace" title="Show only agents &amp; A2A threads in ${esc(cfg.spaceName || cfg.spaceSlug)}">This Workspace</button>`;
+          ha += `<button type="button" class="btn sm${!isWs ? " primary" : ""}" style="flex:1;font-size:11px" data-mact="a2a-scope" data-scope="all" title="Show all shared A2A threads across workspaces">All Workspaces</button>`;
+          ha += "</div>";
+        }
+        const railLbl = st.a2aScope === "workspace" && cfg.spaceSlug ? `${cfg.spaceName || cfg.spaceSlug} Threads` : "A2A Agent Threads";
+        ha += '<div class="oaw-a2a-rail-hd"><span class="oaw-msgr-sec-lbl" style="margin:0">' + esc(railLbl) + (list.length ? ` (${list.length})` : "") + '</span><span style="display:inline-flex;gap:4px">' +
+          (cfg.spaceSlug ? `<button type="button" class="btn sm${st.a2aAccessOpen ? " primary" : ""}" data-mact="a2a-access-open" title="Workspace Lockbox, Strata, Nexus &amp; repo grants">🔑 Access</button>` : "") +
+          '<button type="button" class="btn sm" data-mact="a2a-new-toggle">' + (st.a2aNewOpen ? "Close" : "+ Task") + "</button></span></div>";
+        if (st.a2aNewOpen) {
+          const agOpts = (st.a2aAgents || []).map((ag) => `<option value="${esc(ag.id)}"${String(st.a2aNewAgentId) === String(ag.id) ? " selected" : ""}>${esc(ag.name || ag.slug || ag.id)}</option>`).join("");
+          ha += '<form class="oaw-a2a-new" data-mform="a2a-create">';
+          ha += `<select class="oaw-soc-select" name="a2a_agent_id" aria-label="Target A2A agent">${agOpts || '<option value="">No active A2A agents found</option>'}</select>`;
+          ha += `<textarea class="oaw-soc-textarea" name="a2a_new_prompt" rows="2" placeholder="Send a task to coordinate with this agent…">${esc(st.a2aNewPrompt)}</textarea>`;
+          ha += `<button type="submit" class="btn sm primary"${st.a2aSending || !(st.a2aAgents || []).length ? " disabled" : ""}>${st.a2aSending ? "Sending…" : "Send A2A Task →"}</button>`;
+          ha += "</form>";
+        }
+        ha += '<div class="oaw-msgr-list">';
+        if (!st.a2aLoaded) {
+          ha += '<div class="oaw-soc-empty">Loading A2A agent threads…</div>';
+        } else if (!list.length) {
+          ha += '<div class="oaw-soc-empty">No A2A agent threads yet. Click <b>+ Task</b> above or connect an agent under Mesh &amp; A2A.</div>';
+        } else {
+          for (const t of list) {
+            const isOn = String(t.id) === String(st.activeA2aId);
+            const stateStr = String((t.status && t.status.state) || "submitted");
+            const chipCls = stateStr === "completed" ? "g" : (stateStr === "failed" || stateStr === "canceled" ? "r" : "y");
+            const hist = Array.isArray(t.history) ? t.history : [];
+            const lastMsg = hist.length ? a2aPartsText(hist[hist.length - 1]) : "";
+            ha += `<button type="button" class="oaw-dm-conv${isOn ? " on" : ""}" data-mact="select-a2a" data-tid="${esc(t.id)}">`;
+            ha += '<div class="oaw-msgr-av-wrap"><span class="oaw-a2a-av" aria-hidden="true">✦</span></div>';
+            ha += '<div class="oaw-dm-conv-meta">';
+            ha += `<div class="oaw-dm-conv-top"><span class="oaw-dm-conv-name">${esc(a2aTitleOf(t))}</span></div>`;
+            ha += `<div class="oaw-a2a-meta-row"><span class="chip ${chipCls}" style="font-size:9.5px;padding:0 5px">${esc(stateStr)}</span><span class="oaw-soc-time">${esc(ago(t.updated_at || t.created_at))}</span></div>`;
+            ha += `<span class="oaw-dm-conv-prev">${esc(lastMsg || t.id)}</span>`;
+            ha += "</div></button>";
+          }
+        }
+        ha += "</div>";
+        return ha;
       }
       if (st.railTab === "rooms") {
         let hr = renderCompanyRoomsHtml();
@@ -1375,29 +1809,17 @@
         : st.conversations;
 
       const people = buildQuickPeople();
+      const onlinePeople = people.filter((p) => p.online);
       let h = renderGroupCreatorHtml();
-      h += renderCompanyRoomsHtml();
-      if (people.length) {
-        const spaceLbl = cfg.spaceName ? `In ${cfg.spaceName}` : "Online & Team";
-        h += '<div class="oaw-msgr-section">';
-        h += `<div class="oaw-msgr-sec-lbl">${esc(spaceLbl)} · 1-click DM</div>`;
-        h += '<div class="oaw-msgr-people">';
-        for (const p of people.slice(0, 12)) {
-          h += `<button type="button" class="oaw-msgr-person-chip${p.online ? " online" : ""}" data-mact="quick-dm" data-login="${esc(p.login)}" title="Direct message @${esc(p.login)}">`;
-          h += `<span class="oaw-msgr-dot"></span><span>@${esc(p.login)}</span>`;
-          h += "</button>";
-        }
-        h += "</div></div>";
-      }
 
-      h += '<div class="oaw-msgr-sec-lbl" style="padding:10px 12px 4px">Conversations' + (st.conversations.length ? ` (${st.conversations.length})` : "") + "</div>";
+      h += '<div class="oaw-msgr-sec-lbl" style="padding:8px 12px 4px">Direct &amp; Group Chats' + (st.conversations.length ? ` (${st.conversations.length})` : "") + "</div>";
       h += '<div class="oaw-msgr-list">';
       if (st.loadingList) {
         h += '<div class="oaw-soc-empty">Loading conversations…</div>';
       } else if (!filteredConvs.length) {
         h += q
           ? `<div class="oaw-soc-empty">No existing chat matching “${esc(q)}”. Press <b>Start</b> above to message <b>@${esc(q)}</b>.</div>`
-          : '<div class="oaw-soc-empty">No messages yet. Click a teammate above, start a <b>+ Group</b>, or type any @login.</div>';
+          : '<div class="oaw-soc-empty">No messages yet. Type a <b>@login</b> above, click <b>+ Group</b>, or open the <b>People</b> tab.</div>';
       } else {
         for (const c of filteredConvs) {
           const grp = isGroupConv(c);
@@ -1432,12 +1854,37 @@
         }
       }
       h += "</div>";
+      if (onlinePeople.length) {
+        h += '<div class="oaw-msgr-section" style="border-top:1px solid var(--soc-line);border-bottom:0;margin-top:auto">';
+        h += '<div class="oaw-msgr-sec-lbl">Online Now · 1-click DM</div>';
+        h += '<div class="oaw-msgr-people">';
+        for (const p of onlinePeople.slice(0, 6)) {
+          h += `<button type="button" class="oaw-msgr-person-chip online" data-mact="quick-dm" data-login="${esc(p.login)}" title="Direct message @${esc(p.login)}">`;
+          h += `<span class="oaw-msgr-dot"></span><span>@${esc(p.login)}</span>`;
+          h += "</button>";
+        }
+        h += "</div></div>";
+      }
       return h;
+    }
+
+    function isWideTwoCol() {
+      const w = (mountEl && mountEl.clientWidth) ? mountEl.clientWidth : (global.innerWidth || 0);
+      return w >= 820;
     }
 
     function renderStreamHtml(cur) {
       if (!cur) {
-        return '<div class="oaw-soc-empty" style="margin:auto;max-width:360px">Pick a conversation on the left, create a <b>+ Group</b>, join a <b>Company Room</b>, or type a <b>@login</b> to start messaging.</div>';
+        if (st.railTab === "agents") {
+          return '<div class="oaw-soc-empty" style="margin:auto;max-width:360px">Select an A2A agent thread on the left to inspect replies, run the agent, or coordinate tasks.<br><br><button type="button" class="btn sm primary" data-mact="a2a-new-toggle">+ Send A2A Task</button></div>';
+        }
+        if (st.railTab === "rooms") {
+          return '<div class="oaw-soc-empty" style="margin:auto;max-width:360px">Pick a live room on the left or launch a new voice/video Company Room.<br><br><button type="button" class="btn sm primary" data-mact="new-meeting">+ Start or Schedule Room</button></div>';
+        }
+        if (st.railTab === "people") {
+          return '<div class="oaw-soc-empty" style="margin:auto;max-width:360px">Pick any teammate on the left and click <b>DM</b> to start messaging.</div>';
+        }
+        return '<div class="oaw-soc-empty" style="margin:auto;max-width:360px">Pick a conversation on the left, create a <b>+ Group</b>, or type a <b>@login</b> to start messaging.</div>';
       }
       const grp = isGroupConv(cur);
       const peerLogin = loginOf(cur.peer) || String(cur.peer_login || "user");
@@ -1451,6 +1898,7 @@
       let h = "";
       let prevSender = "";
       let prevTs = 0;
+      let prevDay = "";
       for (const m of st.messages) {
         const senderLogin = String(m.sender_login || loginOf(m.sender) || "").toLowerCase();
         const senderName = String(m.sender_name || nameOf(m.sender) || senderLogin || "user");
@@ -1460,7 +1908,16 @@
           (myId && String(m.sender_id || "") === myId) ||
           (myLogin && senderLogin === myLogin);
         const ts = Date.parse(m.created_at || "") || 0;
-        const grouped = !grp && prevSender === senderLogin && prevTs > 0 && ts > 0 && (ts - prevTs) < 240000;
+        const dayStr = ts ? new Date(ts).toDateString() : "";
+        if (dayStr && dayStr !== prevDay) {
+          const todayStr = new Date().toDateString();
+          const yestStr = new Date(Date.now() - 86400000).toDateString();
+          const dayLbl = dayStr === todayStr ? "Today" : dayStr === yestStr ? "Yesterday" : new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+          h += `<div class="oaw-msgr-day"><span>${esc(dayLbl)}</span></div>`;
+          prevDay = dayStr;
+          prevSender = "";
+        }
+        const grouped = prevSender === senderLogin && prevTs > 0 && ts > 0 && (ts - prevTs) < 240000;
         prevSender = senderLogin;
         prevTs = ts;
         const authorLbl = isMine ? "You" : (grp && senderLogin ? "@" + senderLogin : senderName);
@@ -1524,12 +1981,14 @@
     function renderFull(optsRender) {
       if (!isConnected()) return;
       const cur = activeConv();
+      const curA2a = activeA2aTask();
       const peerLogin = cur ? (loginOf(cur.peer) || String(cur.peer_login || "user")) : "";
       const backLabel = cfg.spaceName ? `← ${cfg.spaceName}` : "← Back";
 
-      let h = `<div class="oaw-msgr-shell${(cur || st.activeRoom) ? " has-active" : ""}">`;
+      let h = `<div class="oaw-msgr-shell${(cur || st.activeRoom || curA2a || st.a2aAccessOpen) ? " has-active" : ""}">`;
       h += '<header class="oaw-msgr-head">';
       h += '<div class="oaw-msgr-head-left">';
+      h += '<button type="button" class="ibtn space-side-unpin" data-act="togglesidepin" title="Show sidebar" aria-label="Show sidebar">◧</button>';
       if (typeof cfg.onBack === "function") {
         h += `<button type="button" class="btn sm" data-mact="exit">${esc(backLabel)}</button>`;
       }
@@ -1549,7 +2008,6 @@
           h += '<button type="button" class="btn sm" data-act="openrelaymodal" title="Bind an AitherRelay room">⇄ Bind AitherRelay</button>';
         }
       }
-      h += '<button type="button" class="btn sm" data-act="theme" title="Switch openAW theme">Theme</button>';
       h += '<button type="button" class="btn sm" data-mact="copylink" title="Copy direct Messenger URL">Copy Link</button>';
       h += '<button type="button" class="btn sm" data-mact="refresh" title="Refresh now">↻</button>';
       h += "</div></header>";
@@ -1559,21 +2017,36 @@
       h += '<div class="oaw-dock-tabs" role="tablist" aria-label="Messenger sections" style="padding:6px 8px 0">' +
         `<button type="button" role="tab" class="oaw-dock-tab${st.railTab === "chats" ? " on" : ""}" data-mact="rail-tab" data-tab="chats">Chats${st.conversations.length ? " (" + st.conversations.length + ")" : ""}</button>` +
         `<button type="button" role="tab" class="oaw-dock-tab${st.railTab === "rooms" ? " on" : ""}" data-mact="rail-tab" data-tab="rooms">Rooms${st.rooms.length ? " (" + st.rooms.length + ")" : ""}</button>` +
+        `<button type="button" role="tab" class="oaw-dock-tab${st.railTab === "agents" ? " on" : ""}" data-mact="rail-tab" data-tab="agents">Agents${st.a2aTasks.length ? " (" + st.a2aTasks.length + ")" : ""}</button>` +
         `<button type="button" role="tab" class="oaw-dock-tab${st.railTab === "people" ? " on" : ""}" data-mact="rail-tab" data-tab="people">People${st.profiles.length ? " (" + st.profiles.length + ")" : ""}</button>` +
+        `<span class="oaw-wb-msgr-util"><span class="oaw-msgr-dot" title="${esc(liveLbl)}"></span><button type="button" class="oaw-wb-msgr-ref" data-mact="refresh" title="Refresh" aria-label="Refresh">↻</button></span>` +
         "</div>";
-      h += '<form class="oaw-dm-new" data-mform="start">';
-      const searchPh = st.railTab === "people" ? "Search people, @handle, skills…" : "Search or DM (@login)…";
-      h += `<input type="text" class="oaw-soc-input" name="new_peer" value="${esc(st.query)}" placeholder="${esc(searchPh)}" autocomplete="off" aria-label="Search conversations, people, or enter username">`;
-      h += `<button type="submit" class="btn sm primary"${st.starting ? " disabled" : ""}>${st.starting ? "…" : "Start"}</button>`;
-      h += `<button type="button" class="oaw-group-btn${st.groupOpen ? " is-on" : ""}" data-mact="group-toggle" title="Create multi-person group chat">+ Group</button>`;
-      h += `<button type="button" class="oaw-group-btn${st.activeRoom && st.activeRoom.startWizard ? " is-on" : ""}" data-mact="new-meeting" title="Start or schedule a Company Room meeting">+ Meet</button>`;
-      h += "</form>";
+      if (st.railTab === "rooms") {
+        h += '<div class="oaw-dm-new">';
+        h += `<button type="button" class="btn sm primary" style="width:100%" data-mact="new-meeting">+ Start or Schedule Room</button>`;
+        h += "</div>";
+      } else {
+        h += '<form class="oaw-dm-new" data-mform="start">';
+        const searchPh = st.railTab === "people"
+          ? "Search people, @handle, skills…"
+          : (st.railTab === "agents" ? "Filter A2A agent threads…" : "Search or DM @login…");
+        h += `<input type="text" class="oaw-soc-input" name="new_peer" value="${esc(st.query)}" placeholder="${esc(searchPh)}" autocomplete="off" aria-label="Search conversations, people, or enter username">`;
+        if (st.railTab === "chats") {
+          h += `<button type="submit" class="btn sm primary"${st.starting ? " disabled" : ""}>${st.starting ? "…" : "DM"}</button>`;
+          h += `<button type="button" class="oaw-group-btn${st.groupOpen ? " is-on" : ""}" data-mact="group-toggle" title="Create multi-person group chat">+ Group</button>`;
+        }
+        h += "</form>";
+      }
       h += `<div class="oaw-msgr-rail-body" id="oawMsgrRailBody">${renderRailHtml()}</div>`;
       h += "</aside>";
 
       h += '<section class="oaw-msgr-thread">';
       if (st.activeRoom) {
         h += '<div class="oaw-msgr-room-wrap" id="oawMsgrRoomMount"></div>';
+      } else if (st.a2aAccessOpen && cfg.spaceSlug) {
+        h += renderWorkspaceAgentAccessHtml();
+      } else if (curA2a) {
+        h += renderA2aPaneHtml(curA2a);
       } else {
         if (cur) {
           h += `<div class="oaw-dm-pane-head" id="oawMsgrThreadHead">${renderThreadHeadHtml(cur)}</div>`;
@@ -1634,8 +2107,11 @@
         const res = await apiFetch("GET", `/api/projects/${encodeURIComponent(cfg.spaceSlug)}/members`);
         if (!isConnected()) return;
         st.spaceMembers = Array.isArray(res && res.members) ? res.members : [];
+        st.spaceMembersLoaded = true;
         patchRailOnly();
-      } catch (_) {}
+      } catch (_) {
+        st.spaceMembersLoaded = true;
+      }
     }
 
     async function loadMyRooms() {
@@ -1663,6 +2139,269 @@
         patchRailOnly();
       } catch (_) {
         st.profilesLoaded = true;
+      }
+    }
+
+    async function loadWorkspaceAgentAccess(silent) {
+      if (!cfg.spaceSlug) return;
+      st.a2aAccessLoading = true;
+      st.a2aAccessErr = "";
+      if (!silent) renderFull();
+      try {
+        const res = await apiFetch("GET", `/api/workspaces/${encodeURIComponent(cfg.spaceSlug)}/agents/access`);
+        if (!isConnected()) return;
+        st.a2aAccessData = res || null;
+        st.a2aAccessLoading = false;
+        renderFull();
+      } catch (err) {
+        if (!isConnected()) return;
+        st.a2aAccessLoading = false;
+        st.a2aAccessErr = (err && err.message) || "Could not load workspace agent access.";
+        renderFull();
+      }
+    }
+
+    async function bindWorkspaceAgent(formEl) {
+      if (!cfg.spaceSlug || st.a2aAccessBusy) return;
+      const fd = new FormData(formEl);
+      const aid = String(fd.get("bind_agent_id") || "").trim();
+      const execMode = String(fd.get("bind_exec_mode") || "edge_assisted").trim();
+      if (!aid) return;
+      st.a2aAccessBusy = true;
+      st.a2aAccessErr = "";
+      renderFull();
+      try {
+        await apiFetch("POST", `/api/workspaces/${encodeURIComponent(cfg.spaceSlug)}/agents/${encodeURIComponent(aid)}/bind`, {
+          execution_mode: execMode,
+          backfill_tasks: true,
+        });
+        if (!isConnected()) return;
+        st.a2aAccessBusy = false;
+        await Promise.all([loadWorkspaceAgentAccess(true), loadA2aTasks(true)]);
+        renderFull();
+      } catch (err) {
+        if (!isConnected()) return;
+        st.a2aAccessBusy = false;
+        st.a2aAccessErr = (err && err.message) || "Could not bind agent.";
+        renderFull();
+      }
+    }
+
+    async function toggleWorkspaceAgentMode(aid, nextMode) {
+      if (!cfg.spaceSlug || !aid || st.a2aAccessBusy) return;
+      st.a2aAccessBusy = true;
+      st.a2aAccessErr = "";
+      renderFull();
+      try {
+        await apiFetch("POST", `/api/workspaces/${encodeURIComponent(cfg.spaceSlug)}/agents/${encodeURIComponent(aid)}/bind`, {
+          execution_mode: nextMode,
+          backfill_tasks: false,
+        });
+        if (!isConnected()) return;
+        st.a2aAccessBusy = false;
+        await loadWorkspaceAgentAccess(false);
+      } catch (err) {
+        if (!isConnected()) return;
+        st.a2aAccessBusy = false;
+        st.a2aAccessErr = (err && err.message) || "Could not switch execution mode.";
+        renderFull();
+      }
+    }
+
+    async function createWorkspaceAgentGrant(formEl) {
+      if (!cfg.spaceSlug || st.a2aAccessBusy) return;
+      const fd = new FormData(formEl);
+      const aid = String(fd.get("grant_agent_id") || "").trim();
+      const repo = String(fd.get("grant_repo") || "").trim();
+      const authSource = String(fd.get("grant_auth_source") || st.a2aGrantAuthSource || "user_lockbox").trim();
+      const authRefId = String(fd.get("grant_auth_ref_id") || "").trim();
+      const secretValue = String(fd.get("grant_secret_value") || "").trim();
+      const allowedRefs = String(fd.get("grant_refs") || "").trim();
+      const allowedPaths = String(fd.get("grant_paths") || "").trim();
+      const strataDocs = Boolean(fd.get("grant_strata_docs"));
+      const nexusRag = Boolean(fd.get("grant_nexus_rag"));
+      if (!aid || !repo) {
+        st.a2aAccessErr = "Select an agent and enter a repository (owner/repo).";
+        renderFull();
+        return;
+      }
+      st.a2aAccessBusy = true;
+      st.a2aAccessErr = "";
+      renderFull();
+      try {
+        await apiFetch("POST", `/api/workspaces/${encodeURIComponent(cfg.spaceSlug)}/agents/${encodeURIComponent(aid)}/grants`, {
+          repo_full_name: repo,
+          auth_source: authSource,
+          auth_ref_id: authRefId,
+          secret_value: secretValue,
+          allowed_refs: allowedRefs,
+          allowed_paths: allowedPaths,
+          strata_docs_read: strataDocs,
+          nexus_rag_read: nexusRag,
+        });
+        if (!isConnected()) return;
+        st.a2aAccessBusy = false;
+        await Promise.all([loadWorkspaceAgentAccess(true), loadA2aTasks(true)]);
+        renderFull();
+      } catch (err) {
+        if (!isConnected()) return;
+        st.a2aAccessBusy = false;
+        st.a2aAccessErr = (err && err.message) || "Could not create repo grant.";
+        renderFull();
+      }
+    }
+
+    async function revokeWorkspaceAgentGrant(aid, gid) {
+      if (!cfg.spaceSlug || !aid || !gid || st.a2aAccessBusy) return;
+      st.a2aAccessBusy = true;
+      st.a2aAccessErr = "";
+      renderFull();
+      try {
+        await apiFetch("DELETE", `/api/workspaces/${encodeURIComponent(cfg.spaceSlug)}/agents/${encodeURIComponent(aid)}/grants/${encodeURIComponent(gid)}`);
+        if (!isConnected()) return;
+        st.a2aAccessBusy = false;
+        await loadWorkspaceAgentAccess(false);
+      } catch (err) {
+        if (!isConnected()) return;
+        st.a2aAccessBusy = false;
+        st.a2aAccessErr = (err && err.message) || "Could not revoke grant.";
+        renderFull();
+      }
+    }
+
+    async function loadA2aTasks(silent) {
+      try {
+        const wsScope = (st.a2aScope === "workspace" && cfg.spaceSlug) ? String(cfg.spaceSlug).trim().toLowerCase() : "";
+        const tasksUrl = wsScope
+          ? `/api/mesh/a2a/tasks?role=all&workspace=${encodeURIComponent(wsScope)}`
+          : "/api/mesh/a2a/tasks?role=all";
+        const agentsUrl = wsScope
+          ? `/api/mesh/a2a/agents?workspace=${encodeURIComponent(wsScope)}`
+          : "/api/mesh/a2a/agents";
+        const [res, agRes] = await Promise.all([
+          apiFetch("GET", tasksUrl),
+          apiFetch("GET", agentsUrl).catch(() => null),
+        ]);
+        if (!isConnected()) return;
+        st.a2aTasks = Array.isArray(res && res.tasks) ? res.tasks : [];
+        if (agRes && Array.isArray(agRes.agents)) {
+          st.a2aAgents = agRes.agents;
+          if (!st.a2aNewAgentId && st.a2aAgents[0]) st.a2aNewAgentId = st.a2aAgents[0].id;
+        }
+        st.a2aLoaded = true;
+        if (st.activeA2aId && !st.a2aTasks.some((t) => String(t.id) === String(st.activeA2aId))) {
+          st.activeA2aId = isWideTwoCol() && st.a2aTasks[0] ? st.a2aTasks[0].id : null;
+        } else if (st.railTab === "agents" && !st.activeA2aId && !st.a2aAccessOpen && st.a2aTasks.length && isWideTwoCol()) {
+          st.activeA2aId = st.a2aTasks[0].id;
+        }
+        if (silent) patchRailOnly();
+        else renderFull();
+      } catch (_) {
+        st.a2aLoaded = true;
+        if (!silent) patchRailOnly();
+      }
+    }
+
+    async function runA2aAgentNow() {
+      const task = activeA2aTask();
+      if (!task || st.a2aRunning) return;
+      st.a2aRunning = true;
+      renderFull();
+      try {
+        const res = await apiFetch("POST", `/api/mesh/a2a/tasks/${encodeURIComponent(task.id)}/respond`, {});
+        if (!isConnected()) return;
+        st.a2aRunning = false;
+        if (res && res.task) {
+          const idx = st.a2aTasks.findIndex((t) => String(t.id) === String(task.id));
+          if (idx >= 0) st.a2aTasks[idx] = res.task;
+        } else {
+          await loadA2aTasks(true);
+        }
+        renderFull();
+      } catch (err) {
+        if (!isConnected()) return;
+        st.a2aRunning = false;
+        renderFull();
+        errToast(err);
+      }
+    }
+
+    async function setA2aTaskState(nextState) {
+      const task = activeA2aTask();
+      if (!task || !nextState) return;
+      try {
+        const res = await apiFetch("PATCH", `/api/mesh/a2a/tasks/${encodeURIComponent(task.id)}`, { state: nextState });
+        if (!isConnected()) return;
+        if (res && res.task) {
+          const idx = st.a2aTasks.findIndex((t) => String(t.id) === String(task.id));
+          if (idx >= 0) st.a2aTasks[idx] = res.task;
+        }
+        renderFull();
+      } catch (err) {
+        errToast(err);
+      }
+    }
+
+    async function createA2aTask() {
+      const agId = String(st.a2aNewAgentId || (st.a2aAgents[0] && st.a2aAgents[0].id) || "").trim();
+      const prompt = String(st.a2aNewPrompt || "").trim();
+      if (!agId || !prompt || st.a2aSending) return;
+      st.a2aSending = true;
+      renderFull();
+      try {
+        const res = await apiFetch("POST", `/api/mesh/a2a/agents/${encodeURIComponent(agId)}/rpc`, {
+          jsonrpc: "2.0",
+          id: "ui_" + Date.now(),
+          method: "tasks/send",
+          params: {
+            message: { role: "user", parts: [{ type: "text", text: prompt }] },
+            metadata: { workspace_slug: cfg.spaceSlug || "openaw", auto_respond: true },
+          },
+        });
+        if (!isConnected()) return;
+        st.a2aSending = false;
+        st.a2aNewPrompt = "";
+        st.a2aNewOpen = false;
+        if (res && res.result && res.result.id) {
+          st.activeA2aId = res.result.id;
+        }
+        await loadA2aTasks(false);
+        setTimeout(() => { if (isConnected()) loadA2aTasks(false); }, 3500);
+      } catch (err) {
+        if (!isConnected()) return;
+        st.a2aSending = false;
+        renderFull();
+        errToast(err);
+      }
+    }
+
+    async function sendA2aReply() {
+      const task = activeA2aTask();
+      if (!task || st.a2aSending) return;
+      const ta = mountEl.querySelector('textarea[name="a2a_body"]');
+      const txt = String((ta ? ta.value : st.a2aDraft) || "").trim();
+      if (!txt) return;
+      st.a2aSending = true;
+      renderFull();
+      try {
+        const res = await apiFetch("PATCH", `/api/mesh/a2a/tasks/${encodeURIComponent(task.id)}`, {
+          message: { role: "user", sender_type: "human", parts: [{ type: "text", text: txt }] },
+        });
+        if (!isConnected()) return;
+        st.a2aDraft = "";
+        st.a2aSending = false;
+        if (res && res.task) {
+          const idx = st.a2aTasks.findIndex((t) => String(t.id) === String(task.id));
+          if (idx >= 0) st.a2aTasks[idx] = res.task;
+        } else {
+          await loadA2aTasks(true);
+        }
+        renderFull();
+      } catch (err) {
+        if (!isConnected()) return;
+        st.a2aSending = false;
+        renderFull();
+        errToast(err);
       }
     }
 
@@ -1765,6 +2504,7 @@
 
     async function selectConversation(convId) {
       st.activeRoom = null;
+      st.activeA2aId = null;
       st.activeId = convId;
       st.draft = "";
       st.error = "";
@@ -1864,6 +2604,27 @@
         st.draft = t.value;
         t.style.height = "auto";
         t.style.height = Math.min(140, t.scrollHeight) + "px";
+      } else if (t.name === "a2a_body") {
+        st.a2aDraft = t.value;
+        t.style.height = "auto";
+        t.style.height = Math.min(140, t.scrollHeight) + "px";
+      } else if (t.name === "a2a_new_prompt") {
+        st.a2aNewPrompt = t.value;
+      } else if (t.name === "a2a_agent_id") {
+        st.a2aNewAgentId = t.value;
+      }
+    };
+
+    mountEl.onchange = (e) => {
+      const t = e.target;
+      if (t && t.name === "a2a_agent_id") {
+        st.a2aNewAgentId = t.value;
+        return;
+      }
+      const sel = t && t.closest ? t.closest('select[name="grant_auth_source"]') : null;
+      if (sel) {
+        st.a2aGrantAuthSource = sel.value || "user_lockbox";
+        renderFull();
       }
     };
 
@@ -1871,6 +2632,9 @@
       if (e.target && e.target.name === "dm_body" && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         sendCurrentDm();
+      } else if (e.target && e.target.name === "a2a_body" && e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        sendA2aReply();
       }
     };
 
@@ -1881,6 +2645,10 @@
       const ft = form.getAttribute("data-mform");
       if (ft === "start") startDmWith(st.query);
       else if (ft === "send") sendCurrentDm();
+      else if (ft === "a2a-reply") sendA2aReply();
+      else if (ft === "a2a-create") createA2aTask();
+      else if (ft === "a2a-bind-agent") bindWorkspaceAgent(form);
+      else if (ft === "a2a-create-grant") createWorkspaceAgentGrant(form);
     };
 
     mountEl.onclick = (e) => {
@@ -1893,13 +2661,95 @@
       } else if (act === "rail-tab") {
         const nextTab = btn.getAttribute("data-tab") || "chats";
         st.railTab = nextTab;
-        if (nextTab === "people" && !st.profilesLoaded) loadProfilesForGroup();
-        if (nextTab === "rooms") loadMyRooms();
+        if (nextTab === "agents") {
+          st.activeId = null;
+          st.activeRoom = null;
+          if (!st.activeA2aId && st.a2aTasks.length && isWideTwoCol()) {
+            st.activeA2aId = st.a2aTasks[0].id;
+          }
+          loadA2aTasks(false);
+        } else if (nextTab === "chats") {
+          st.activeA2aId = null;
+          st.activeRoom = null;
+          if (!st.activeId && st.conversations.length && isWideTwoCol()) {
+            selectConversation(st.conversations[0].id);
+            return;
+          }
+        } else {
+          st.activeA2aId = null;
+          if (nextTab === "people" && !st.profilesLoaded) loadProfilesForGroup();
+          if (nextTab === "rooms") loadMyRooms();
+        }
         renderFull();
+      } else if (act === "select-a2a") {
+        const tid = btn.getAttribute("data-tid");
+        if (tid) {
+          st.activeId = null;
+          st.activeRoom = null;
+          st.a2aAccessOpen = false;
+          st.activeA2aId = tid;
+          st.a2aDraft = "";
+          renderFull();
+        }
+      } else if (act === "people-scope") {
+        const nextScope = btn.getAttribute("data-scope") === "workspace" && cfg.spaceSlug ? "workspace" : "all";
+        if (st.peopleScope !== nextScope) {
+          st.peopleScope = nextScope;
+          if (nextScope === "all" && !st.profilesLoaded) loadProfilesForGroup();
+          else if (nextScope === "workspace" && !st.spaceMembersLoaded) loadSpaceMembers();
+          patchRailOnly();
+        }
+      } else if (act === "a2a-scope") {
+        const nextScope = btn.getAttribute("data-scope") === "workspace" && cfg.spaceSlug ? "workspace" : "all";
+        if (st.a2aScope !== nextScope) {
+          st.a2aScope = nextScope;
+          st.activeA2aId = null;
+          st.a2aLoaded = false;
+          renderFull();
+          loadA2aTasks(false);
+        }
+      } else if (act === "a2a-access-open") {
+        st.activeId = null;
+        st.activeRoom = null;
+        st.a2aAccessOpen = true;
+        loadWorkspaceAgentAccess(false);
+      } else if (act === "a2a-access-close") {
+        st.a2aAccessOpen = false;
+        renderFull();
+      } else if (act === "a2a-access-refresh") {
+        loadWorkspaceAgentAccess(false);
+      } else if (act === "a2a-toggle-mode") {
+        toggleWorkspaceAgentMode(btn.getAttribute("data-aid") || "", btn.getAttribute("data-mode") || "edge_assisted");
+      } else if (act === "a2a-revoke-grant") {
+        revokeWorkspaceAgentGrant(btn.getAttribute("data-aid") || "", btn.getAttribute("data-gid") || "");
+      } else if (act === "a2a-refresh") {
+        loadA2aTasks(false);
+      } else if (act === "a2a-run") {
+        runA2aAgentNow();
+      } else if (act === "a2a-state") {
+        setA2aTaskState(btn.getAttribute("data-state") || "");
+      } else if (act === "a2a-new-toggle") {
+        st.a2aNewOpen = !st.a2aNewOpen;
+        if (st.a2aNewOpen && !(st.a2aAgents || []).length) loadA2aTasks(false);
+        else renderFull();
+      } else if (act === "a2a-to-ask") {
+        const tk = activeA2aTask();
+        if (tk) {
+          const hist = Array.isArray(tk.history) ? tk.history : [];
+          const txt = hist.map((m) => `[${m.role || "user"}]: ${a2aPartsText(m)}`).join("\n\n").slice(0, 1800);
+          const askPrompt = `Help coordinate on A2A thread ${tk.id} (${a2aTitleOf(tk)}):\n\n${txt}`;
+          if (global.OpenAW3Pane && typeof global.OpenAW3Pane.ask === "function") {
+            global.OpenAW3Pane.ask(askPrompt);
+          } else {
+            const inp = document.querySelector("#oaw3Q, #oawGBarIn");
+            if (inp) { inp.value = askPrompt; inp.focus(); }
+          }
+        }
       } else if (act === "refresh") {
         loadConversations(true);
         if (st.railTab === "people") loadProfilesForGroup();
-    loadMyRooms();
+        if (st.railTab === "agents" || st.activeA2aId) loadA2aTasks(false);
+        loadMyRooms();
         if (st.activeId) loadMessages(st.activeId, false);
       } else if (act === "group-toggle") {
         st.groupOpen = !st.groupOpen;
@@ -1967,6 +2817,7 @@
         if (login) startDmWith(login);
       } else if (act === "back") {
         st.activeId = null;
+        st.activeA2aId = null;
         if (typeof cfg.onPeerChange === "function") cfg.onPeerChange(null);
         renderFull();
       } else if (act === "profile") {
@@ -2007,6 +2858,7 @@
     renderFull();
     loadSpaceMembers();
     if (st.railTab === "people") loadProfilesForGroup();
+    loadA2aTasks(true);
     loadMyRooms();
 
     (async () => {
@@ -2016,7 +2868,9 @@
         await startDmWith(cfg.initialPeer);
       } else if (st.activeRoom) {
         renderFull();
-      } else if (st.conversations.length && global.innerWidth > 760) {
+      } else if (st.activeA2aId || st.railTab === "agents") {
+        await loadA2aTasks(false);
+      } else if (st.conversations.length && isWideTwoCol()) {
         await selectConversation(st.conversations[0].id);
       }
       msgPollTimer = setInterval(() => {
@@ -2075,6 +2929,8 @@
       rooms: [],
       meetings: [],
       roomsLoaded: false,
+      a2aTasks: [],
+      a2aLoaded: false,
       groupOpen: false,
       groupTitle: "Team Chat",
       groupSelected: new Set(),
@@ -2279,6 +3135,33 @@
       if (st.drawerTab === "tools") {
         return renderToolsTabHtml();
       }
+      if (st.drawerTab === "agents") {
+        let h = '<div class="oaw-dock-list-scroll">';
+        if (!st.a2aLoaded) {
+          h += '<div class="oaw-soc-empty">Loading live A2A Agent threads…</div>';
+        } else if (!st.a2aTasks.length) {
+          h += '<div class="oaw-soc-empty">No live A2A Agent threads yet. Open Mesh &amp; A2A in any Workspace to register an Agent Card.</div>';
+        } else {
+          for (const t of st.a2aTasks.slice(0, 20)) {
+            const stateStr = String((t.status && t.status.state) || "submitted");
+            const chipCls = stateStr === "completed" ? "g" : (stateStr === "failed" || stateStr === "canceled" ? "r" : "y");
+            const caller = t.caller_agent_slug || (t.caller_login ? "@" + t.caller_login : "peer-agent");
+            const target = (t.metadata && (t.metadata.agent_slug || t.metadata.target_agent)) || t.agent_id || "agent";
+            const hist = Array.isArray(t.history) ? t.history : [];
+            const lastPart = hist.length && Array.isArray(hist[hist.length - 1].parts)
+              ? hist[hist.length - 1].parts.map((p) => p && p.text).filter(Boolean).join(" ")
+              : "";
+            h += `<button type="button" class="oaw-dm-conv" data-dact="dock-open-a2a" data-tid="${esc(t.id)}">`;
+            h += '<div class="oaw-msgr-av-wrap"><span class="oaw-a2a-av" aria-hidden="true">✦</span></div>';
+            h += '<div class="oaw-dm-conv-meta">';
+            h += `<div class="oaw-dm-conv-top"><span class="oaw-dm-conv-name" style="font-size:12.5px">${esc(caller)} → ${esc(target)}</span><span class="chip ${chipCls}" style="font-size:9.5px;padding:0 5px">${esc(stateStr)}</span></div>`;
+            h += `<span class="oaw-dm-conv-prev" style="font-size:11.5px">${esc(lastPart || t.id)}</span>`;
+            h += "</div></button>";
+          }
+        }
+        h += "</div>";
+        return h;
+      }
       if (st.drawerTab === "rooms") {
         const wsList = typeof st.cfg.getWorkspaces === "function" ? (st.cfg.getWorkspaces() || []) : [];
         const seenSlugs = new Set();
@@ -2427,7 +3310,9 @@
     }
 
     function renderDock(focusCid) {
-      wrap.hidden = !!st.cfg.hidden;
+      const suppressForWorkbench = Boolean(global.OpenAWWorkbench && (global.innerWidth || 1280) >= 641);
+      wrap.hidden = !!st.cfg.hidden || suppressForWorkbench;
+      if (suppressForWorkbench) { wrap.innerHTML = ""; return; }
       const unreadCount = st.unreadIds.size;
       const { curMeta } = getThemeCatalog();
       let h = "";
@@ -2441,13 +3326,10 @@
       h += '<div class="oaw-dock-head-left">';
       h += '<span class="oaw-msgr-dot"></span>';
       h += '<span class="oaw-dock-title">Messaging</span>';
-      if (rtCount > 0) h += `<span class="oaw-dock-flux-pill" title="${esc(rtModeLbl)}">${rtCount} online</span>`;
       if (unreadCount > 0) h += `<span class="oaw-dock-badge">${unreadCount}</span>`;
       h += "</div>";
       h += '<div class="oaw-dock-head-acts">';
-      h += `<button type="button" class="oaw-dock-ibtn oaw-dock-theme-btn${st.themeOpen ? " is-on" : ""}" data-dact="theme-toggle" title="Theme: ${esc(curMeta.label)} — click to switch"><span class="oaw-swatch s-${esc(curMeta.id)}"></span></button>`;
-      h += `<button type="button" class="oaw-dock-ibtn${st.drawerOpen && st.drawerTab === "tools" ? " is-on" : ""}" data-dact="open-tools" title="AitherOS Tools &amp; Account">${toolSvg('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>')}</button>`;
-      h += '<button type="button" class="oaw-dock-ibtn" data-dact="open-full" title="Open full-page Messenger (/messages)">⤢</button>';
+      h += '<button type="button" class="oaw-dock-ibtn" data-dact="open-full" title="Open full-page Messenger">⤢</button>';
       h += `<button type="button" class="oaw-dock-ibtn" data-dact="drawer-toggle" title="${st.drawerOpen ? "Collapse" : "Expand"}">${st.drawerOpen ? "⌄" : "⌃"}</button>`;
       h += "</div></div>";
       if (st.drawerOpen) {
@@ -2455,8 +3337,8 @@
         h += '<div class="oaw-dock-tabs" role="tablist">' +
           `<button type="button" role="tab" class="oaw-dock-tab${st.drawerTab === "chats" ? " on" : ""}" data-dact="dock-tab" data-tab="chats">Chats${st.conversations.length ? " (" + st.conversations.length + ")" : ""}</button>` +
           `<button type="button" role="tab" class="oaw-dock-tab${st.drawerTab === "rooms" ? " on" : ""}" data-dact="dock-tab" data-tab="rooms">Rooms${st.rooms.length ? " (" + st.rooms.length + ")" : ""}</button>` +
+          `<button type="button" role="tab" class="oaw-dock-tab${st.drawerTab === "agents" ? " on" : ""}" data-dact="dock-tab" data-tab="agents">Agents${st.a2aTasks.length ? " (" + st.a2aTasks.length + ")" : ""}</button>` +
           `<button type="button" role="tab" class="oaw-dock-tab${st.drawerTab === "people" ? " on" : ""}" data-dact="dock-tab" data-tab="people">People${st.profiles.length ? " (" + st.profiles.length + ")" : ""}</button>` +
-          `<button type="button" role="tab" class="oaw-dock-tab${st.drawerTab === "tools" ? " on" : ""}" data-dact="dock-tab" data-tab="tools">Tools</button>` +
           "</div>";
         if (st.drawerTab === "people") {
           h += '<div class="oaw-dm-new" style="padding:8px">';
@@ -2470,19 +3352,6 @@
           h += "</form>";
         }
         h += `<div id="oawDockList" style="flex:1;min-height:0;display:flex;flex-direction:column">${renderDrawerBodyHtml()}</div>`;
-        if (rtMeta) {
-          const bellIc = toolSvg('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>');
-          h += '<div class="oaw-dock-rt-bar">';
-          h += `<span class="oaw-dock-rt-stat"><span class="oaw-msgr-dot"></span>${esc(rtModeLbl)}${rtCount > 0 ? ` · ${rtCount}` : ""}</span>`;
-          h += '<div class="oaw-dock-rt-acts">';
-          h += `<button type="button" class="oaw-dock-rt-btn${rtMeta.alertsOn ? " is-on" : ""}" data-act="togglealerts" title="${rtMeta.alertsOn ? "Desktop alerts active" : "Enable desktop alerts"}">${bellIc}<span>${rtMeta.alertsOn ? "Alerts On" : "Alerts"}</span></button>`;
-          if (rtMeta.relay && rtMeta.relay.enabled) {
-            h += `<button type="button" class="oaw-dock-rt-btn is-on" data-act="openrelaymodal" title="AitherRelay bridge → ${esc(rtMeta.relay.relayUrl || "")}">⇄ ${esc(rtMeta.relay.roomId || "Relay")}</button>`;
-          } else if (rtMeta.relay && rtMeta.relay.canConfigure) {
-            h += '<button type="button" class="oaw-dock-rt-btn" data-act="openrelaymodal" title="Bind an AitherRelay room to this Space">⇄ Bind Relay</button>';
-          }
-          h += "</div></div>";
-        }
         h += "</div>";
       }
       h += "</section>";
@@ -2656,6 +3525,19 @@
       }
     }
 
+    async function loadDockA2aIfNeeded(force) {
+      if (st.a2aLoaded && !force) return;
+      try {
+        const res = await apiFetch("GET", "/api/mesh/a2a/tasks?role=all");
+        if (res && Array.isArray(res.tasks)) st.a2aTasks = res.tasks;
+        st.a2aLoaded = true;
+        if (st.drawerOpen && st.drawerTab === "agents") renderDock();
+      } catch (_) {
+        st.a2aLoaded = true;
+        if (st.drawerOpen && st.drawerTab === "agents") renderDock();
+      }
+    }
+
     wrap.oninput = (e) => {
       const t = e.target;
       if (!t) return;
@@ -2758,12 +3640,23 @@
         setTimeout(() => renderDock(), 0);
       } else if (act === "dock-tab") {
         const rawTab = btn.getAttribute("data-tab");
-        const tab = rawTab === "people" ? "people" : (rawTab === "tools" ? "tools" : (rawTab === "rooms" ? "rooms" : "chats"));
+        const tab = rawTab === "people" ? "people" : (rawTab === "agents" ? "agents" : (rawTab === "tools" ? "tools" : (rawTab === "rooms" ? "rooms" : "chats")));
         st.drawerTab = tab;
         st.themeOpen = false;
         renderDock();
         if (tab === "people") loadProfilesIfNeeded();
         if (tab === "rooms") loadDockRoomsIfNeeded();
+        if (tab === "agents") loadDockA2aIfNeeded(true);
+      } else if (act === "dock-open-a2a") {
+        e.stopPropagation();
+        const tid = btn.getAttribute("data-tid") || "";
+        st.drawerOpen = false;
+        renderDock();
+        if (typeof st.cfg.onOpenMessengerA2a === "function") {
+          st.cfg.onOpenMessengerA2a(tid);
+        } else if (typeof CTX.openMessenger === "function") {
+          CTX.openMessenger(null, "agents", tid);
+        }
       } else if (act === "dock-open-room" || act === "dock-new-meeting") {
         e.stopPropagation();
         const slug = String(btn.getAttribute("data-slug") || "openaw").toLowerCase();
@@ -2886,10 +3779,11 @@
           return;
         }
         st.drawerOpen = true;
-        st.drawerTab = (t === "people" || t === "rooms" || t === "tools") ? t : "chats";
+        st.drawerTab = (t === "people" || t === "rooms" || t === "agents" || t === "tools") ? t : "chats";
         renderDock();
         if (st.drawerTab === "people") loadProfilesIfNeeded();
         else if (st.drawerTab === "rooms") loadDockRoomsIfNeeded(false);
+        else if (st.drawerTab === "agents") loadDockA2aIfNeeded(true);
         else refreshConvs(true);
       },
       toggleDrawer: () => { st.drawerOpen = !st.drawerOpen; renderDock(); if (st.drawerOpen) refreshConvs(true); },
@@ -2920,15 +3814,25 @@
 
   function openDockChat(peerLogin) {
     if (!requireSignIn("direct messages")) return;
+    const clean = peerLogin ? String(peerLogin).trim().replace(/^@+/, "") : "";
+    if (window.OpenAWWorkbench && typeof window.OpenAWWorkbench.openTab === "function" && window.innerWidth >= 641) {
+      window.OpenAWWorkbench.openTab({
+        kind: "messenger",
+        title: clean ? ("@" + clean) : "Messages",
+        peer: clean,
+        initialTab: "chats",
+      });
+      return;
+    }
     if (window.OpenAW3Pane && typeof window.OpenAW3Pane.isDockOpen === "function" && window.OpenAW3Pane.isDockOpen() && typeof window.OpenAW3Pane.openMessenger === "function") {
-      window.OpenAW3Pane.openMessenger(peerLogin || "");
+      window.OpenAW3Pane.openMessenger(clean);
       return;
     }
     if (_dockState && _dockState.api && !_dockState.cfg.hidden) {
-      _dockState.api.openPeer(peerLogin);
+      _dockState.api.openPeer(clean);
       return;
     }
-    if (typeof CTX.openMessenger === "function") CTX.openMessenger(peerLogin || null);
+    if (typeof CTX.openMessenger === "function") CTX.openMessenger(clean || null);
   }
 
   function openDmsModal(initialPeerLogin) {

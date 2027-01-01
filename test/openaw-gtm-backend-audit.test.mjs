@@ -582,3 +582,67 @@ test("11. a30.report and www.a30.report serve JSON 200 on /health (GET + RFC 911
     assert.equal(await headRes.text(), "");
   }
 });
+
+test("12. P0 Post-launch Automations & Artifacts: re-verify private doc read after member removal, enforce requireEdit on github_sync, and block banned members from workspace artifacts", async () => {
+  await seedFixture();
+  const env = makeEnv();
+  // Create a private workspace with a secret doc + workspace-scoped artifact owned by Bob
+  await db.batch([
+    db.prepare("INSERT OR IGNORE INTO projects (id, slug, name, description, visibility, join_policy) VALUES (?,?,?,?,?,?)").bind("p_priv_auto", "priv-auto", "Private Auto", "Private", "private", "invite"),
+    db.prepare("INSERT OR IGNORE INTO memberships (project_id, user_id, role) VALUES (?,?,?)").bind("p_priv_auto", "u_bob", "owner"),
+    db.prepare("INSERT OR IGNORE INTO memberships (project_id, user_id, role) VALUES (?,?,?)").bind("p_priv_auto", "u_alice", "member"),
+  ]);
+  const docRes = await req("POST", "/api/projects/priv-auto/docs", {
+    env,
+    cookie: "sess_bob",
+    body: { title: "Top Secret Q1 Board Plan", content_md: "# Secret" },
+  });
+  assert.equal(docRes.status, 201);
+
+  const artRes = await req("POST", "/api/artifacts", {
+    env,
+    cookie: "sess_bob",
+    body: { title: "Shared Secret Roadmap", content_md: "Private plan", project_slug: "priv-auto", scope: "workspace" },
+  });
+  assert.equal(artRes.status, 201);
+
+  // Alice creates a prompt automation while still a member
+  const autoRes = await req("POST", "/api/automations", {
+    env,
+    cookie: "sess_alice",
+    body: { name: "Daily Snapshot", action_kind: "prompt", prompt: "Summarize docs", project_slug: "priv-auto" },
+  });
+  assert.equal(autoRes.status, 201);
+  const autoId = (await autoRes.json()).automation.id;
+
+  // Alice creates a github_sync automation targeting public 'demo' (where Alice is NOT an editor)
+  const syncAutoRes = await req("POST", "/api/automations", {
+    env,
+    cookie: "sess_alice",
+    body: { name: "Unauthorized Sync", action_kind: "github_sync", project_slug: "demo" },
+  });
+  assert.equal(syncAutoRes.status, 201);
+  const syncAutoId = (await syncAutoRes.json()).automation.id;
+
+  // Running github_sync as non-editor must fail cleanly (not mutate docs)
+  const syncRunRes = await req("POST", `/api/automations/${syncAutoId}/run`, { env, cookie: "sess_alice" });
+  const syncRun = await syncRunRes.json();
+  assert.equal(syncRun.ok, false);
+  assert.equal(syncRun.run.status, "error");
+
+  // Ban Alice from priv-auto — she must NO LONGER see private doc titles when running her automation
+  // AND must NO LONGER see workspace-scoped artifacts on GET /api/artifacts?project=priv-auto
+  await db.prepare("UPDATE memberships SET banned_at = ? WHERE project_id = ? AND user_id = ?")
+    .bind("2027-01-01T12:00:00Z", "p_priv_auto", "u_alice").run();
+
+  const runRes = await req("POST", `/api/automations/${autoId}/run`, { env, cookie: "sess_alice" });
+  assert.equal(runRes.status, 200);
+  const runData = await runRes.json();
+  const aliceArts = await (await req("GET", "/api/artifacts", { env, cookie: "sess_alice" })).json();
+  const snapArt = aliceArts.artifacts.find((a) => a.id === runData.run.artifact_id);
+  assert.ok(snapArt, "Expected private automation run artifact");
+  assert.equal(snapArt.content_md.includes("Top Secret Q1 Board Plan"), false, "Banned member must NOT exfiltrate private workspace doc titles via automation run");
+
+  const bannedWsArts = await (await req("GET", "/api/artifacts?project=priv-auto", { env, cookie: "sess_alice" })).json();
+  assert.equal(bannedWsArts.artifacts.some((a) => a.title === "Shared Secret Roadmap"), false, "Banned member must NOT see workspace-scoped artifacts");
+});

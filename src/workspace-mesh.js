@@ -3,6 +3,12 @@
 // access (SSH, Remote Desktop/Wayland, Local GPU LLM, Console, Agent, Private RAID), mint 1-click share links
 // (/mesh/join/:token), revoke in 1 click, and optionally bridge directly to a live Headscale control plane.
 
+import {
+  buildFirstPartyWorkforceA2aCard,
+  getWorkforcePack,
+  listPublicWorkforceA2aAgents,
+} from "./workspace-workforce.js";
+
 const DEFAULT_HEADSCALE_SERVER = "https://hs.aitherium.com";
 
 const MESH_CAPABILITIES = Object.freeze([
@@ -77,6 +83,18 @@ const VALID_GRANT_ROLES = new Set(["user", "viewer", "operator"]);
 const VALID_DEVICE_STATUSES = new Set(["online", "pending", "offline", "archived"]);
 const VALID_PLANE_ROLES = new Set(["operator", "sovereign"]);
 const VALID_PLANE_STATUSES = new Set(["active", "inactive", "archived"]);
+const VALID_TRUST_DIRECTIONS = new Set(["one_way", "mutual"]);
+const TRUST_INVITE_SCOPES = Object.freeze([
+  { id: "a2a", label: "A2A Agents", ports: ["8790", "8182"] },
+  { id: "mcp", label: "MCP Tools", ports: ["8080", "8488"] },
+  { id: "awbeam", label: "awbeam Remote", ports: ["5900", "9449", "47984-48010"] },
+  { id: "llm", label: "Local LLM", ports: ["8124", "8126", "8199"] },
+  { id: "ssh", label: "SSH", ports: ["22"] }
+]);
+const TRUST_SCOPE_PORTS = Object.freeze(
+  Object.fromEntries(TRUST_INVITE_SCOPES.map((s) => [s.id, s.ports]))
+);
+const DEFAULT_TAG_ADMIN_USER = "aither-tag-admin";
 const VALID_A2A_VISIBILITIES = new Set(["trust", "private", "public"]);
 const VALID_A2A_STATUSES = new Set(["active", "paused", "archived"]);
 const VALID_A2A_TASK_STATES = new Set(["submitted", "working", "input-required", "completed", "failed", "canceled"]);
@@ -154,6 +172,7 @@ async function ensureMeshTables(db) {
       owner_user_id TEXT NOT NULL,
       owner_login TEXT NOT NULL DEFAULT '',
       name TEXT NOT NULL,
+      slug TEXT NOT NULL DEFAULT '',
       server_url TEXT NOT NULL,
       cidr TEXT NOT NULL,
       dns_domain TEXT NOT NULL,
@@ -168,18 +187,50 @@ async function ensureMeshTables(db) {
       id TEXT PRIMARY KEY,
       owner_user_id TEXT NOT NULL,
       owner_login TEXT NOT NULL DEFAULT '',
+      peer_user_id TEXT NOT NULL DEFAULT '',
+      peer_login TEXT NOT NULL DEFAULT '',
       label TEXT NOT NULL DEFAULT '',
       source_plane_id TEXT NOT NULL,
       target_plane_id TEXT NOT NULL,
       direction TEXT NOT NULL DEFAULT 'one_way',
+      invite_id TEXT NOT NULL DEFAULT '',
+      scopes_json TEXT NOT NULL DEFAULT '[]',
       allowed_ports_json TEXT NOT NULL DEFAULT '["22","5900","8199","9443","9449","47984-48010"]',
       killswitch_active INTEGER NOT NULL DEFAULT 0,
+      owner_killswitch INTEGER NOT NULL DEFAULT 0,
+      peer_killswitch INTEGER NOT NULL DEFAULT 0,
+      killswitched_by TEXT NOT NULL DEFAULT '',
+      policy_applied_at TEXT,
       expires_at TEXT,
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
       updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )`,
     `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_trusts_owner ON openaw_mesh_trusts(owner_user_id, created_at DESC)`,
     `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_trusts_planes ON openaw_mesh_trusts(source_plane_id, target_plane_id)`,
+    `CREATE TABLE IF NOT EXISTS openaw_mesh_trust_invites (
+      id TEXT PRIMARY KEY,
+      token_hash TEXT NOT NULL UNIQUE,
+      token_prefix TEXT NOT NULL DEFAULT '',
+      inviter_user_id TEXT NOT NULL,
+      inviter_login TEXT NOT NULL DEFAULT '',
+      source_plane_id TEXT NOT NULL,
+      label TEXT NOT NULL DEFAULT '',
+      direction TEXT NOT NULL DEFAULT 'mutual',
+      scopes_json TEXT NOT NULL DEFAULT '["a2a"]',
+      allowed_ports_json TEXT NOT NULL DEFAULT '["8182","8790"]',
+      grantee_login TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      trust_id TEXT NOT NULL DEFAULT '',
+      accepted_by_user_id TEXT NOT NULL DEFAULT '',
+      accepted_by_login TEXT NOT NULL DEFAULT '',
+      accepted_at TEXT,
+      expires_at TEXT NOT NULL,
+      revoked_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+      updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_trust_invites_inviter ON openaw_mesh_trust_invites(inviter_user_id, created_at DESC)`,
+    `CREATE INDEX IF NOT EXISTS idx_openaw_mesh_trust_invites_grantee ON openaw_mesh_trust_invites(grantee_login)`,
     `CREATE TABLE IF NOT EXISTS openaw_mesh_a2a_agents (
       id TEXT PRIMARY KEY,
       owner_user_id TEXT NOT NULL,
@@ -209,6 +260,7 @@ async function ensureMeshTables(db) {
       agent_id TEXT NOT NULL,
       agent_owner_user_id TEXT NOT NULL,
       trust_id TEXT NOT NULL DEFAULT '',
+      workspace_slug TEXT NOT NULL DEFAULT '',
       caller_user_id TEXT NOT NULL,
       caller_login TEXT NOT NULL DEFAULT '',
       caller_agent_slug TEXT NOT NULL DEFAULT '',
@@ -226,10 +278,37 @@ async function ensureMeshTables(db) {
   for (const sql of stmts) {
     await db.prepare(sql).run();
   }
+  const alterStmts = [
+    "ALTER TABLE openaw_mesh_devices ADD COLUMN remote_url TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE openaw_mesh_planes ADD COLUMN slug TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE openaw_mesh_trusts ADD COLUMN peer_user_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE openaw_mesh_trusts ADD COLUMN peer_login TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE openaw_mesh_trusts ADD COLUMN direction TEXT NOT NULL DEFAULT 'one_way'",
+    "ALTER TABLE openaw_mesh_trusts ADD COLUMN invite_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE openaw_mesh_trusts ADD COLUMN scopes_json TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE openaw_mesh_trusts ADD COLUMN killswitched_by TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE openaw_mesh_trusts ADD COLUMN owner_killswitch INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE openaw_mesh_trusts ADD COLUMN peer_killswitch INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE openaw_mesh_trusts ADD COLUMN policy_applied_at TEXT",
+    "ALTER TABLE openaw_mesh_a2a_agents ADD COLUMN workspace_slug TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE openaw_mesh_a2a_agents ADD COLUMN project_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE openaw_mesh_a2a_agents ADD COLUMN execution_mode TEXT NOT NULL DEFAULT 'edge_assisted'",
+    "ALTER TABLE openaw_mesh_a2a_tasks ADD COLUMN workspace_slug TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE openaw_mesh_a2a_tasks ADD COLUMN project_id TEXT NOT NULL DEFAULT ''"
+  ];
+  for (const alterSql of alterStmts) {
+    try {
+      await db.prepare(alterSql).run();
+    } catch {
+      // Column already exists on migrated D1 tables
+    }
+  }
   try {
-    await db.prepare("ALTER TABLE openaw_mesh_devices ADD COLUMN remote_url TEXT NOT NULL DEFAULT ''").run();
+    await db.prepare(
+      "CREATE INDEX IF NOT EXISTS idx_openaw_mesh_trusts_peer ON openaw_mesh_trusts(peer_user_id, created_at DESC)"
+    ).run();
   } catch {
-    // Column already exists on migrated D1 tables
+    // Index already exists
   }
   meshTablesReady.add(db);
 }
@@ -485,13 +564,87 @@ function normalizeDnsDomain(raw) {
   return s;
 }
 
+function normalizeTenantIdentity(raw) {
+  const trimmed = String(raw || "").trim().toLowerCase();
+  const stripped = trimmed.replace(/^tag:/, "").replace(/^tenant-/, "");
+  const slug = sanitizeHostname(stripped) || "default";
+  const user = `tenant-${slug}`;
+  const tag = `tag:${user}`;
+  return { slug, user, tag };
+}
+
+function derivePlaneTenantSlug(plane) {
+  if (!plane) return "default";
+  if (plane.slug) return normalizeTenantIdentity(plane.slug).slug;
+  const dns = String(plane.dns_domain || "").trim().toLowerCase();
+  if (dns) {
+    const firstLabel = dns.split(".")[0];
+    if (firstLabel && firstLabel.length >= 2) return normalizeTenantIdentity(firstLabel).slug;
+  }
+  const byName = sanitizeHostname(plane.name || "");
+  if (byName && byName.length >= 2) return normalizeTenantIdentity(byName).slug;
+  return normalizeTenantIdentity(plane.owner_login || plane.id || "default").slug;
+}
+
+function normalizeTrustScopes(rawScopes, { allowEmpty = false } = {}) {
+  if (rawScopes === undefined || rawScopes === null) {
+    return { ok: true, scopes: ["a2a"] };
+  }
+  if (!Array.isArray(rawScopes)) {
+    return { ok: false, error: "scopes must be an array from: a2a, mcp, awbeam, llm, ssh" };
+  }
+  const out = [];
+  const seen = new Set();
+  for (const item of rawScopes) {
+    const key = String(item || "").trim().toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(TRUST_SCOPE_PORTS, key)) {
+      return {
+        ok: false,
+        error: `Unsupported trust scope "${key}". Allowed scopes: ${Object.keys(TRUST_SCOPE_PORTS).join(", ")}`
+      };
+    }
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(key);
+    }
+  }
+  if (!allowEmpty && out.length === 0) {
+    return { ok: false, error: "Select at least one trust scope: a2a, mcp, awbeam, llm, ssh" };
+  }
+  return { ok: true, scopes: out };
+}
+
+function portsForTrustScopes(scopes) {
+  const ports = [];
+  const seen = new Set();
+  for (const s of scopes || []) {
+    const list = TRUST_SCOPE_PORTS[String(s || "").toLowerCase()] || [];
+    for (const p of list) {
+      if (!seen.has(p)) {
+        seen.add(p);
+        ports.push(p);
+      }
+    }
+  }
+  return ports.sort((a, b) => {
+    const na = Number(String(a).split("-")[0]) || 0;
+    const nb = Number(String(b).split("-")[0]) || 0;
+    return na - nb || String(a).localeCompare(String(b));
+  });
+}
+
 function formatPlaneRow(row) {
   if (!row) return null;
+  const slug = derivePlaneTenantSlug(row);
+  const ident = normalizeTenantIdentity(slug);
   return {
     id: row.id,
     owner_user_id: row.owner_user_id,
     owner_login: row.owner_login || "",
     name: row.name,
+    slug: ident.slug,
+    tenant_user: ident.user,
+    tenant_tag: ident.tag,
     server_url: row.server_url,
     cidr: row.cidr,
     dns_domain: row.dns_domain,
@@ -502,31 +655,119 @@ function formatPlaneRow(row) {
   };
 }
 
-function formatTrustRow(row, planesById = null) {
+function resolveTrustKillswitches(row) {
+  let ownerKs = Boolean(Number(row?.owner_killswitch || 0));
+  let peerKs = Boolean(Number(row?.peer_killswitch || 0));
+  const legacyKilled = Boolean(Number(row?.killswitch_active || 0));
+  if (legacyKilled && !ownerKs && !peerKs) {
+    const by = String(row?.killswitched_by || "").trim().toLowerCase();
+    const peerLogin = String(row?.peer_login || "").trim().toLowerCase();
+    const peerUid = String(row?.peer_user_id || "").trim().toLowerCase();
+    const ownerLogin = String(row?.owner_login || "").trim().toLowerCase();
+    const ownerUid = String(row?.owner_user_id || "").trim().toLowerCase();
+    if (by && ((peerLogin && by === peerLogin) || (peerUid && by === peerUid)) && by !== ownerLogin && by !== ownerUid) {
+      peerKs = true;
+    } else {
+      ownerKs = true;
+    }
+  }
+  return {
+    ownerKs,
+    peerKs,
+    killswitchActive: ownerKs || peerKs
+  };
+}
+
+function formatTrustRow(row, planesById = null, currentUserId = null) {
   if (!row) return null;
   const now = new Date().toISOString();
-  const killswitchActive = Boolean(Number(row.killswitch_active || 0));
+  const ks = resolveTrustKillswitches(row);
+  const killswitchActive = ks.killswitchActive;
   const isExpired = Boolean(row.expires_at && row.expires_at <= now);
   const status = killswitchActive ? "killswitch_engaged" : isExpired ? "expired" : "active";
   const allowedPorts = parseJsonArray(row.allowed_ports_json, [...DEFAULT_TRUST_PORTS]);
+  const scopes = parseJsonArray(row.scopes_json, []);
   const out = {
     id: row.id,
     owner_user_id: row.owner_user_id,
     owner_login: row.owner_login || "",
+    peer_user_id: row.peer_user_id || "",
+    peer_login: row.peer_login || "",
     label: row.label || `${row.source_plane_id} -> ${row.target_plane_id}`,
     source_plane_id: row.source_plane_id,
     target_plane_id: row.target_plane_id,
     direction: row.direction || "one_way",
+    invite_id: row.invite_id || "",
+    scopes,
     allowed_ports: allowedPorts,
     killswitch_active: killswitchActive,
+    owner_killswitch: ks.ownerKs,
+    peer_killswitch: ks.peerKs,
+    killswitched_by: row.killswitched_by || "",
+    policy_applied_at: row.policy_applied_at || null,
     status,
     expires_at: row.expires_at || null,
     created_at: row.created_at,
     updated_at: row.updated_at
   };
+  if (currentUserId !== null && currentUserId !== undefined) {
+    const isOwnerRole = String(row.owner_user_id) === String(currentUserId);
+    out.my_role = isOwnerRole ? "owner" : "peer";
+    out.my_killswitch = isOwnerRole ? ks.ownerKs : ks.peerKs;
+    out.peer_side_killswitch = isOwnerRole ? ks.peerKs : ks.ownerKs;
+  }
   if (planesById) {
     out.source_plane = planesById.get(row.source_plane_id) || null;
     out.target_plane = planesById.get(row.target_plane_id) || null;
+  }
+  return out;
+}
+
+function computeTrustInviteStatus(row) {
+  if (!row) return "unknown";
+  if (row.revoked_at) return "revoked";
+  if (row.status === "accepted") return "accepted";
+  const now = new Date().toISOString();
+  if (row.expires_at && row.expires_at <= now) return "expired";
+  return "pending";
+}
+
+function formatTrustInviteRow(row, sourcePlane = null, { includeOwnerIds = false } = {}) {
+  if (!row) return null;
+  const status = computeTrustInviteStatus(row);
+  const scopes = parseJsonArray(row.scopes_json, ["a2a"]);
+  const allowedPorts = parseJsonArray(row.allowed_ports_json, portsForTrustScopes(scopes));
+  const out = {
+    id: row.id,
+    token_prefix: row.token_prefix || "",
+    inviter_login: row.inviter_login || "",
+    source_plane_id: row.source_plane_id,
+    label: row.label || "",
+    direction: row.direction || "mutual",
+    scopes,
+    allowed_ports: allowedPorts,
+    grantee_login: row.grantee_login || "",
+    status,
+    trust_id: row.trust_id || "",
+    expires_at: row.expires_at,
+    accepted_at: row.accepted_at || null,
+    created_at: row.created_at
+  };
+  if (includeOwnerIds) {
+    out.inviter_user_id = row.inviter_user_id;
+    out.accepted_by_login = row.accepted_by_login || "";
+  }
+  if (sourcePlane) {
+    out.source_plane = {
+      id: sourcePlane.id,
+      name: sourcePlane.name,
+      slug: sourcePlane.slug,
+      cidr: sourcePlane.cidr,
+      dns_domain: sourcePlane.dns_domain,
+      server_url: sourcePlane.server_url,
+      tenant_user: sourcePlane.tenant_user,
+      tenant_tag: sourcePlane.tenant_tag
+    };
   }
   return out;
 }
@@ -576,17 +817,19 @@ function compileOneWayTrustBundle(sourcePlane, targetPlane, trust = {}) {
   const normalizedPorts = normalizeCustomPorts(rawPorts);
   const allowedPorts = normalizedPorts.length ? normalizedPorts : [...DEFAULT_TRUST_PORTS];
   const killswitchActive = Boolean(Number(trust.killswitch_active || 0));
+  const direction = String(trust.direction || "one_way").trim().toLowerCase() === "mutual" ? "mutual" : "one_way";
   const trustId = String(trust.id || "preview").trim();
-  const label = String(trust.label || `${sourcePlane.name} -> ${targetPlane.name}`).trim();
+  const label = String(trust.label || `${sourcePlane.name} ${direction === "mutual" ? "<->" : "->"} ${targetPlane.name}`).trim();
   const nftPortSet = allowedPorts.join(", ");
   const bridgeDnsIp = hostIpInCidr(dstCidr.normalized, 1);
+  const srcBridgeDnsIp = hostIpInCidr(srcCidr.normalized, 1);
 
   const nftRules = killswitchActive
     ? [
         `#!/usr/sbin/nft -f`,
-        `# AitherMesh Sovereign One-Way Trust — KILL-SWITCH ENGAGED (ALL CROSS-PLANE TRAFFIC BLOCKED)`,
+        `# AitherMesh Sovereign ${direction === "mutual" ? "Mutual" : "One-Way"} Trust — KILL-SWITCH ENGAGED (ALL CROSS-PLANE TRAFFIC BLOCKED)`,
         `# Trust: ${label} (${trustId})`,
-        `# Source: ${sourcePlane.name} (${srcCidr.normalized}) -> Target: ${targetPlane.name} (${dstCidr.normalized})`,
+        `# Source: ${sourcePlane.name} (${srcCidr.normalized}) ${direction === "mutual" ? "<->" : "->"} Target: ${targetPlane.name} (${dstCidr.normalized})`,
         `table inet aither_one_way_trust {`,
         `  chain forward {`,
         `    type filter hook forward priority 0; policy accept;`,
@@ -595,42 +838,74 @@ function compileOneWayTrustBundle(sourcePlane, targetPlane, trust = {}) {
         `  }`,
         `}`
       ].join("\n")
-    : [
-        `#!/usr/sbin/nft -f`,
-        `# AitherMesh Sovereign One-Way Trust — Fail-Closed Stateful Firewall`,
-        `# Trust: ${label} (${trustId})`,
-        `# Direction: ONE-WAY (${sourcePlane.name} ${srcCidr.normalized} -> ${targetPlane.name} ${dstCidr.normalized})`,
-        `table inet aither_one_way_trust {`,
-        `  chain forward {`,
-        `    type filter hook forward priority 0; policy accept;`,
-        `    # 1. Allow stateful return traffic strictly for source-initiated sessions`,
-        `    ip saddr ${dstCidr.normalized} ip daddr ${srcCidr.normalized} ct state established,related counter accept comment "return-established-only"`,
-        `    # 2. Allow forward NEW/ESTABLISHED from source plane -> target plane on scoped ports only`,
-        `    ip saddr ${srcCidr.normalized} ip daddr ${dstCidr.normalized} ct state new,established,related meta l4proto { tcp, udp } th dport { ${nftPortSet} } counter accept comment "one-way-source-to-target"`,
-        `    # 3. Explicitly DROP all reverse NEW connections (target plane -> source plane)`,
-        `    ip saddr ${dstCidr.normalized} ip daddr ${srcCidr.normalized} ct state new log prefix "aither-trust-drop-reverse: " counter drop comment "drop-target-to-source-new"`,
-        `    # 4. Fail-closed default drop for any unlisted cross-plane traffic`,
-        `    ip saddr ${srcCidr.normalized} ip daddr ${dstCidr.normalized} counter drop comment "drop-unlisted-forward-ports"`,
-        `    ip saddr ${dstCidr.normalized} ip daddr ${srcCidr.normalized} counter drop comment "drop-reverse-default"`,
-        `  }`,
-        `}`
-      ].join("\n");
+    : direction === "mutual"
+      ? [
+          `#!/usr/sbin/nft -f`,
+          `# AitherMesh Sovereign Mutual Trust — Fail-Closed Scoped Firewall`,
+          `# Trust: ${label} (${trustId})`,
+          `# Direction: MUTUAL (${sourcePlane.name} ${srcCidr.normalized} <-> ${targetPlane.name} ${dstCidr.normalized})`,
+          `table inet aither_one_way_trust {`,
+          `  chain forward {`,
+          `    type filter hook forward priority 0; policy accept;`,
+          `    ip saddr ${srcCidr.normalized} ip daddr ${dstCidr.normalized} ct state new,established,related meta l4proto { tcp, udp } th dport { ${nftPortSet} } counter accept comment "mutual-source-to-target"`,
+          `    ip saddr ${dstCidr.normalized} ip daddr ${srcCidr.normalized} ct state new,established,related meta l4proto { tcp, udp } th dport { ${nftPortSet} } counter accept comment "mutual-target-to-source"`,
+          `    ip saddr ${srcCidr.normalized} ip daddr ${dstCidr.normalized} counter drop comment "drop-unlisted-forward-ports"`,
+          `    ip saddr ${dstCidr.normalized} ip daddr ${srcCidr.normalized} counter drop comment "drop-unlisted-reverse-ports"`,
+          `  }`,
+          `}`
+        ].join("\n")
+      : [
+          `#!/usr/sbin/nft -f`,
+          `# AitherMesh Sovereign One-Way Trust — Fail-Closed Stateful Firewall`,
+          `# Trust: ${label} (${trustId})`,
+          `# Direction: ONE-WAY (${sourcePlane.name} ${srcCidr.normalized} -> ${targetPlane.name} ${dstCidr.normalized})`,
+          `table inet aither_one_way_trust {`,
+          `  chain forward {`,
+          `    type filter hook forward priority 0; policy accept;`,
+          `    # 1. Allow stateful return traffic strictly for source-initiated sessions`,
+          `    ip saddr ${dstCidr.normalized} ip daddr ${srcCidr.normalized} ct state established,related counter accept comment "return-established-only"`,
+          `    # 2. Allow forward NEW/ESTABLISHED from source plane -> target plane on scoped ports only`,
+          `    ip saddr ${srcCidr.normalized} ip daddr ${dstCidr.normalized} ct state new,established,related meta l4proto { tcp, udp } th dport { ${nftPortSet} } counter accept comment "one-way-source-to-target"`,
+          `    # 3. Explicitly DROP all reverse NEW connections (target plane -> source plane)`,
+          `    ip saddr ${dstCidr.normalized} ip daddr ${srcCidr.normalized} ct state new log prefix "aither-trust-drop-reverse: " counter drop comment "drop-target-to-source-new"`,
+          `    # 4. Fail-closed default drop for any unlisted cross-plane traffic`,
+          `    ip saddr ${srcCidr.normalized} ip daddr ${dstCidr.normalized} counter drop comment "drop-unlisted-forward-ports"`,
+          `    ip saddr ${dstCidr.normalized} ip daddr ${srcCidr.normalized} counter drop comment "drop-reverse-default"`,
+          `  }`,
+          `}`
+        ].join("\n");
 
-  const splitDnsSnippet = [
-    `# Split-Horizon DNS for One-Way Trust (${sourcePlane.name} -> ${targetPlane.name})`,
-    `# Apply ONLY on source control plane (${sourcePlane.server_url}):`,
-    `dns:`,
-    `  nameservers:`,
-    `    split:`,
-    `      ${targetPlane.dns_domain}:`,
-    `        - ${bridgeDnsIp}`,
-    `# Isolation guarantee on target sovereign plane (${targetPlane.server_url}):`,
-    `# ZERO split-DNS entries for *.${sourcePlane.dns_domain} — target plane has zero visibility into source DNS.`
-  ].join("\n");
+  const splitDnsSnippet = direction === "mutual"
+    ? [
+        `# Split-Horizon DNS for Mutual Trust (${sourcePlane.name} <-> ${targetPlane.name})`,
+        `# On source plane (${sourcePlane.server_url}):`,
+        `dns:`,
+        `  nameservers:`,
+        `    split:`,
+        `      ${targetPlane.dns_domain}:`,
+        `        - ${bridgeDnsIp}`,
+        `# On target plane (${targetPlane.server_url}):`,
+        `dns:`,
+        `  nameservers:`,
+        `    split:`,
+        `      ${sourcePlane.dns_domain}:`,
+        `        - ${srcBridgeDnsIp}`
+      ].join("\n")
+    : [
+        `# Split-Horizon DNS for One-Way Trust (${sourcePlane.name} -> ${targetPlane.name})`,
+        `# Apply ONLY on source control plane (${sourcePlane.server_url}):`,
+        `dns:`,
+        `  nameservers:`,
+        `    split:`,
+        `      ${targetPlane.dns_domain}:`,
+        `        - ${bridgeDnsIp}`,
+        `# Isolation guarantee on target sovereign plane (${targetPlane.server_url}):`,
+        `# ZERO split-DNS entries for *.${sourcePlane.dns_domain} — target plane has zero visibility into source DNS.`
+      ].join("\n");
 
   return {
     schema: "aither.mesh.one_way_trust/v1",
-    direction: "one_way",
+    direction,
     fail_closed: true,
     killswitch_active: killswitchActive,
     trust_id: trustId,
@@ -1154,13 +1429,134 @@ async function applyGrantTagsToHeadscale(env, grant, devices) {
   return { applied: results.some((r) => r.ok), results };
 }
 
-async function mintHeadscalePreauthKey(env, aclTag, expirationHours = 24) {
+function getHeadscaleFetch(env, options = {}) {
+  return options.fetchImpl || (env && env.HEADSCALE_FETCH) || fetch;
+}
+
+/**
+ * Tier-1 Headscale v0.23 Per-Tenant User Provisioner (Athena CRITICAL #2).
+ * Ensures an isolated `tenant-<slug>` Headscale user exists; NEVER falls back
+ * to a shared `aither` user.
+ */
+async function ensureHeadscaleTenantUser(env, tenantSlug, options = {}) {
+  const ident = normalizeTenantIdentity(tenantSlug);
+  if (!hasHeadscaleBridge(env)) {
+    return {
+      ok: false,
+      live: false,
+      created: false,
+      reason: "bridge_disabled",
+      slug: ident.slug,
+      user: ident.user,
+      tag: ident.tag
+    };
+  }
+  const baseUrl = String(env.HEADSCALE_API_URL).replace(/\/+$/, "");
+  const fetchFn = getHeadscaleFetch(env, options);
+  const authHeaders = {
+    authorization: `Bearer ${env.HEADSCALE_API_KEY}`,
+    "user-agent": "openaw-worker/1.0"
+  };
+
+  try {
+    const listRes = await fetchFn(`${baseUrl}/api/v1/user`, {
+      method: "GET",
+      headers: authHeaders
+    });
+    if (listRes && listRes.ok) {
+      const listData = await listRes.json().catch(() => ({}));
+      const users = Array.isArray(listData?.users) ? listData.users : [];
+      const found = users.find((u) => u && String(u.name || "").trim() === ident.user);
+      if (found) {
+        return {
+          ok: true,
+          live: true,
+          created: false,
+          slug: ident.slug,
+          user: ident.user,
+          tag: ident.tag,
+          user_id: found.id != null ? String(found.id) : null
+        };
+      }
+    }
+
+    const createRes = await fetchFn(`${baseUrl}/api/v1/user`, {
+      method: "POST",
+      headers: { ...authHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ name: ident.user })
+    });
+    if (createRes && createRes.ok) {
+      const created = await createRes.json().catch(() => ({}));
+      return {
+        ok: true,
+        live: true,
+        created: true,
+        slug: ident.slug,
+        user: ident.user,
+        tag: ident.tag,
+        user_id: created?.user?.id != null ? String(created.user.id) : (created?.id != null ? String(created.id) : null)
+      };
+    }
+    const errText = createRes ? await createRes.text().catch(() => "") : "";
+    if (/already exists/i.test(errText)) {
+      return {
+        ok: true,
+        live: true,
+        created: false,
+        slug: ident.slug,
+        user: ident.user,
+        tag: ident.tag,
+        user_id: null
+      };
+    }
+    return {
+      ok: false,
+      live: true,
+      created: false,
+      slug: ident.slug,
+      user: ident.user,
+      tag: ident.tag,
+      status: createRes ? createRes.status : 0,
+      error: "headscale_user_create_failed"
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      live: true,
+      created: false,
+      slug: ident.slug,
+      user: ident.user,
+      tag: ident.tag,
+      error: String(err?.message || "headscale_transport_error")
+    };
+  }
+}
+
+async function mintHeadscalePreauthKey(env, aclTag, expirationHours = 24, options = {}) {
   if (!hasHeadscaleBridge(env)) return { live: false, key: null };
   const baseUrl = String(env.HEADSCALE_API_URL).replace(/\/+$/, "");
-  const hsUser = String(env.HEADSCALE_DEFAULT_USER || "aither").trim();
+  const fetchFn = getHeadscaleFetch(env, options);
+  const ident = options.tenantSlug
+    ? normalizeTenantIdentity(options.tenantSlug)
+    : normalizeTenantIdentity(String(aclTag || "tenant").replace(/^tag:/, ""));
+  const ensured = await ensureHeadscaleTenantUser(env, ident.slug, options);
+  if (!ensured.ok) {
+    return {
+      live: false,
+      key: null,
+      user: ident.user,
+      error: ensured.error || "tenant_user_provision_failed"
+    };
+  }
+  const normalizedTag = aclTag
+    ? (String(aclTag).startsWith("tag:") ? String(aclTag) : `tag:${String(aclTag)}`)
+    : ident.tag;
+  const aclTags = [options.tenantSlug && !aclTag ? ident.tag : normalizedTag];
   const expiration = new Date(Date.now() + Math.max(1, Math.min(168, expirationHours)) * 3600 * 1000).toISOString();
+  const reusable = Boolean(options.reusable);
+  const ephemeral = Boolean(options.ephemeral);
   try {
-    const res = await fetch(`${baseUrl}/api/v1/preauthkey`, {
+    const res = await fetchFn(`${baseUrl}/api/v1/preauthkey`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${env.HEADSCALE_API_KEY}`,
@@ -1168,20 +1564,371 @@ async function mintHeadscalePreauthKey(env, aclTag, expirationHours = 24) {
         "user-agent": "openaw-worker/1.0"
       },
       body: JSON.stringify({
-        user: hsUser,
-        reusable: false,
-        ephemeral: false,
+        user: ident.user,
+        reusable,
+        ephemeral,
         expiration,
-        aclTags: [aclTag]
+        aclTags
       })
     });
-    if (!res.ok) return { live: false, key: null, status: res.status };
+    if (!res.ok) return { live: false, key: null, status: res.status, user: ident.user, acl_tags: aclTags };
     const data = await res.json();
     const key = data?.preAuthKey?.key || data?.key || null;
-    return { live: Boolean(key), key, expiration };
+    return {
+      live: Boolean(key),
+      key,
+      expiration,
+      user: ident.user,
+      acl_tags: aclTags,
+      ephemeral,
+      reusable
+    };
   } catch {
-    return { live: false, key: null };
+    return { live: false, key: null, user: ident.user, acl_tags: aclTags };
   }
+}
+
+function isCrossTenantLinkRule(rule) {
+  if (!rule || typeof rule !== "object" || rule.action !== "accept") return false;
+  if (!Array.isArray(rule.src) || rule.src.length !== 1) return false;
+  if (!Array.isArray(rule.dst) || rule.dst.length !== 1) return false;
+  const srcTag = String(rule.src[0] || "");
+  const dstSpec = String(rule.dst[0] || "");
+  if (!srcTag.startsWith("tag:tenant-")) return false;
+  const colonIdx = dstSpec.lastIndexOf(":");
+  if (colonIdx <= 0) return false;
+  const dstTag = dstSpec.slice(0, colonIdx);
+  const portSpec = dstSpec.slice(colonIdx + 1);
+  if (!dstTag.startsWith("tag:tenant-")) return false;
+  if (srcTag === dstTag) return false;
+  if (portSpec !== "*" && !/^\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*$/.test(portSpec)) return false;
+  return true;
+}
+
+function aclRuleEquals(a, b) {
+  if (!a || !b) return false;
+  if (a.action !== b.action) return false;
+  const srcA = Array.isArray(a.src) ? a.src : [];
+  const srcB = Array.isArray(b.src) ? b.src : [];
+  const dstA = Array.isArray(a.dst) ? a.dst : [];
+  const dstB = Array.isArray(b.dst) ? b.dst : [];
+  if (srcA.length !== srcB.length || dstA.length !== dstB.length) return false;
+  for (let i = 0; i < srcA.length; i++) if (srcA[i] !== srcB[i]) return false;
+  for (let i = 0; i < dstA.length; i++) if (dstA[i] !== dstB[i]) return false;
+  return true;
+}
+
+function buildManagedLinkedMeshRules(trusts, planesById, tagAdminUser = DEFAULT_TAG_ADMIN_USER) {
+  const nowIso = new Date().toISOString();
+  const managedTagOwners = {};
+  const ruleMap = new Map();
+
+  for (const tr of trusts || []) {
+    if (!tr) continue;
+    if (Number(tr.killswitch_active || 0) === 1) continue;
+    if (tr.expires_at && tr.expires_at <= nowIso) continue;
+    const srcPlane = planesById.get(tr.source_plane_id);
+    const dstPlane = planesById.get(tr.target_plane_id);
+    if (!srcPlane || !dstPlane) continue;
+    if (srcPlane.status === "archived" || dstPlane.status === "archived") continue;
+
+    const srcIdent = normalizeTenantIdentity(derivePlaneTenantSlug(srcPlane));
+    const dstIdent = normalizeTenantIdentity(derivePlaneTenantSlug(dstPlane));
+    if (srcIdent.tag === dstIdent.tag) continue;
+
+    const rawPorts = Array.isArray(tr.allowed_ports)
+      ? tr.allowed_ports
+      : parseJsonArray(tr.allowed_ports_json, []);
+    const ports = normalizeCustomPorts(rawPorts).sort((a, b) => {
+      const na = Number(String(a).split("-")[0]) || 0;
+      const nb = Number(String(b).split("-")[0]) || 0;
+      return na - nb || String(a).localeCompare(String(b));
+    });
+    if (ports.length === 0) continue; // Fail-closed: never emit :*
+
+    managedTagOwners[srcIdent.tag] = [tagAdminUser];
+    managedTagOwners[dstIdent.tag] = [tagAdminUser];
+
+    const portSpec = ports.join(",");
+    const fwdRule = { action: "accept", src: [srcIdent.tag], dst: [`${dstIdent.tag}:${portSpec}`] };
+    ruleMap.set(`${fwdRule.src[0]}|${fwdRule.dst[0]}`, fwdRule);
+
+    if (String(tr.direction || "one_way").trim().toLowerCase() === "mutual") {
+      const revRule = { action: "accept", src: [dstIdent.tag], dst: [`${srcIdent.tag}:${portSpec}`] };
+      ruleMap.set(`${revRule.src[0]}|${revRule.dst[0]}`, revRule);
+    }
+  }
+
+  const managedRules = Array.from(ruleMap.values()).sort(
+    (a, b) => a.src[0].localeCompare(b.src[0]) || a.dst[0].localeCompare(b.dst[0])
+  );
+  return { managedRules, managedTagOwners };
+}
+
+async function fetchLiveHeadscalePolicy(env, options = {}) {
+  if (!hasHeadscaleBridge(env)) {
+    return {
+      bridgeConfigured: false,
+      livePolicyPresent: false,
+      policy: null,
+      parseError: false,
+      httpError: false,
+      updatedAt: null
+    };
+  }
+  const baseUrl = String(env.HEADSCALE_API_URL).replace(/\/+$/, "");
+  const fetchFn = getHeadscaleFetch(env, options);
+  try {
+    const res = await fetchFn(`${baseUrl}/api/v1/policy`, {
+      method: "GET",
+      headers: {
+        authorization: `Bearer ${env.HEADSCALE_API_KEY}`,
+        "user-agent": "openaw-worker/1.0"
+      }
+    });
+    if (res.status === 404 || res.status === 204) {
+      return {
+        bridgeConfigured: true,
+        livePolicyPresent: false,
+        policy: null,
+        parseError: false,
+        httpError: false,
+        status: res.status,
+        updatedAt: null
+      };
+    }
+    if (!res.ok) {
+      return {
+        bridgeConfigured: true,
+        livePolicyPresent: false,
+        policy: null,
+        parseError: false,
+        httpError: true,
+        status: res.status,
+        updatedAt: null
+      };
+    }
+    const rawText = (await res.text()).trim();
+    if (!rawText) {
+      return {
+        bridgeConfigured: true,
+        livePolicyPresent: false,
+        policy: null,
+        parseError: false,
+        httpError: false,
+        updatedAt: null
+      };
+    }
+    let outer;
+    try {
+      outer = JSON.parse(rawText);
+    } catch {
+      return {
+        bridgeConfigured: true,
+        livePolicyPresent: true,
+        policy: null,
+        parseError: true,
+        httpError: false,
+        updatedAt: null
+      };
+    }
+    let policyObj = null;
+    let updatedAt = null;
+    if (outer && typeof outer === "object" && Object.prototype.hasOwnProperty.call(outer, "policy")) {
+      updatedAt = outer.updatedAt || null;
+      if (typeof outer.policy === "string") {
+        const inner = outer.policy.trim();
+        if (!inner) {
+          return {
+            bridgeConfigured: true,
+            livePolicyPresent: false,
+            policy: null,
+            parseError: false,
+            httpError: false,
+            updatedAt
+          };
+        }
+        try {
+          policyObj = JSON.parse(inner);
+        } catch {
+          return {
+            bridgeConfigured: true,
+            livePolicyPresent: true,
+            policy: null,
+            parseError: true,
+            httpError: false,
+            updatedAt
+          };
+        }
+      } else if (outer.policy && typeof outer.policy === "object") {
+        policyObj = outer.policy;
+      }
+    } else if (outer && typeof outer === "object") {
+      policyObj = outer;
+    }
+
+    const hasAcls = Boolean(policyObj && Array.isArray(policyObj.acls) && policyObj.acls.length > 0);
+    return {
+      bridgeConfigured: true,
+      livePolicyPresent: hasAcls,
+      policy: policyObj && typeof policyObj === "object" ? policyObj : null,
+      parseError: false,
+      httpError: false,
+      updatedAt
+    };
+  } catch (err) {
+    return {
+      bridgeConfigured: true,
+      livePolicyPresent: false,
+      policy: null,
+      parseError: false,
+      httpError: true,
+      error: String(err?.message || "fetch_failed"),
+      updatedAt: null
+    };
+  }
+}
+
+/**
+ * Safe Merge-Only Headscale ACL Policy Reconciler (D-618).
+ * - Fetches live policy via GET /api/v1/policy.
+ * - NEVER wipes or overwrites existing tagOwners, groups, hosts, acls, ssh, or autoApprovers.
+ * - Reconciles ONLY openAW-managed tag-to-tag linked-mesh rules (`tag:tenant-<src>` -> `tag:tenant-<dst>:<ports>`).
+ * - CRITICAL GUARD: refuses live PUT /api/v1/policy when Headscale has no existing live ACL policy
+ *   unless `force_initial_policy === true`, returning `blocked_reason: "unpolicied_headscale_guard"`.
+ */
+async function reconcileHeadscaleLinkedMeshPolicy(env, db, options = {}) {
+  const tagAdminUser = String((env && env.HEADSCALE_TAG_ADMIN) || DEFAULT_TAG_ADMIN_USER).trim() || DEFAULT_TAG_ADMIN_USER;
+  const wantApply = options.apply_live_policy === true && options.dry_run !== true;
+  const dryRun = !wantApply;
+  const forceInitial = options.force_initial_policy === true;
+
+  const { results: allPlanesRaw } = await db.prepare("SELECT * FROM openaw_mesh_planes").all();
+  const allPlanes = (allPlanesRaw || []).map(formatPlaneRow);
+  const planesById = new Map(allPlanes.map((pl) => [pl.id, pl]));
+  const knownOpenAwTags = new Set(allPlanes.map((pl) => pl.tenant_tag));
+
+  const { results: allTrustsRaw } = await db.prepare("SELECT * FROM openaw_mesh_trusts").all();
+  const allTrusts = allTrustsRaw || [];
+  const { managedRules, managedTagOwners } = buildManagedLinkedMeshRules(allTrusts, planesById, tagAdminUser);
+
+  const live = await fetchLiveHeadscalePolicy(env, options);
+  const basePolicy = live.policy
+    ? JSON.parse(JSON.stringify(live.policy))
+    : { tagOwners: {}, acls: [], ssh: [] };
+
+  // Preserve every top-level field (groups, hosts, ssh, autoApprovers, tests, etc.) untouched
+  const proposedPolicy = JSON.parse(JSON.stringify(basePolicy));
+  if (!proposedPolicy.tagOwners || typeof proposedPolicy.tagOwners !== "object" || Array.isArray(proposedPolicy.tagOwners)) {
+    proposedPolicy.tagOwners = {};
+  }
+  const addedTagOwners = [];
+  for (const [tag, owners] of Object.entries(managedTagOwners)) {
+    if (!Object.prototype.hasOwnProperty.call(proposedPolicy.tagOwners, tag)) {
+      proposedPolicy.tagOwners[tag] = [...owners];
+      addedTagOwners.push(tag);
+    }
+  }
+
+  const existingAcls = Array.isArray(basePolicy.acls) ? basePolicy.acls : [];
+  const isOpenAwManagedRule = (rule) => {
+    if (!isCrossTenantLinkRule(rule)) return false;
+    const srcTag = String(rule.src[0] || "");
+    const dstSpec = String(rule.dst[0] || "");
+    const dstTag = dstSpec.slice(0, dstSpec.lastIndexOf(":"));
+    return knownOpenAwTags.has(srcTag) && knownOpenAwTags.has(dstTag);
+  };
+
+  const removedRules = existingAcls.filter(
+    (r) => isOpenAwManagedRule(r) && !managedRules.some((d) => aclRuleEquals(r, d))
+  );
+  const keptAcls = existingAcls.filter(
+    (r) => !removedRules.some((rem) => aclRuleEquals(r, rem))
+  );
+  const addedRules = managedRules.filter(
+    (d) => !keptAcls.some((r) => aclRuleEquals(d, r))
+  );
+  const preservedRuleCount = existingAcls.filter((r) => !isOpenAwManagedRule(r)).length;
+  proposedPolicy.acls = [...keptAcls, ...addedRules];
+
+  const diffSummary = {
+    added_rules: addedRules,
+    removed_rules: removedRules,
+    added_tag_owners: addedTagOwners,
+    preserved_rule_count: preservedRuleCount,
+    managed_rule_count: managedRules.length
+  };
+
+  let blockedReason = null;
+  let warning = null;
+  if (live.parseError) {
+    blockedReason = "unparseable_live_policy";
+    warning = "Live Headscale policy could not be parsed as strict JSON (hand-authored HuJSON?) — refusing automated PUT.";
+  } else if (live.httpError) {
+    blockedReason = "headscale_policy_fetch_failed";
+    warning = "Could not fetch live Headscale policy; refusing automated PUT.";
+  } else if (!live.bridgeConfigured) {
+    blockedReason = wantApply ? "headscale_bridge_disabled" : null;
+  } else if (!live.livePolicyPresent && !forceInitial) {
+    blockedReason = "unpolicied_headscale_guard";
+    warning = "Headscale currently has no active ACL policy (default-allow). Refusing to PUT initial policy to prevent locking out untagged nodes unless force_initial_policy is explicitly true.";
+  }
+
+  let applied = false;
+  let policyAppliedAt = null;
+
+  if (wantApply && !blockedReason && live.bridgeConfigured) {
+    const baseUrl = String(env.HEADSCALE_API_URL).replace(/\/+$/, "");
+    const fetchFn = getHeadscaleFetch(env, options);
+    try {
+      const putRes = await fetchFn(`${baseUrl}/api/v1/policy`, {
+        method: "PUT",
+        headers: {
+          authorization: `Bearer ${env.HEADSCALE_API_KEY}`,
+          "content-type": "application/json",
+          "user-agent": "openaw-worker/1.0"
+        },
+        body: JSON.stringify({ policy: JSON.stringify(proposedPolicy, null, 2) })
+      });
+      if (putRes && putRes.ok) {
+        applied = true;
+        policyAppliedAt = new Date().toISOString();
+        if (options.trust_id) {
+          await db.prepare("UPDATE openaw_mesh_trusts SET policy_applied_at = ?, updated_at = ? WHERE id = ?")
+            .bind(policyAppliedAt, policyAppliedAt, String(options.trust_id)).run();
+        }
+      } else {
+        blockedReason = "headscale_policy_put_failed";
+        warning = `Headscale PUT /api/v1/policy failed with HTTP ${putRes ? putRes.status : 0}.`;
+      }
+    } catch (err) {
+      blockedReason = "headscale_policy_put_failed";
+      warning = String(err?.message || "Headscale PUT /api/v1/policy transport error");
+    }
+  }
+
+  return {
+    ok: true,
+    dry_run: dryRun,
+    applied,
+    live_policy_present: live.livePolicyPresent,
+    blocked_reason: blockedReason,
+    ...(warning ? { warning } : {}),
+    ...(policyAppliedAt ? { policy_applied_at: policyAppliedAt } : {}),
+    managed_rules: managedRules,
+    managed_tag_owners: managedTagOwners,
+    diff_summary: diffSummary,
+    proposed_policy: proposedPolicy
+  };
+}
+
+function csrfViolation(req, deps) {
+  if (deps && deps.skipCsrf) return false;
+  const m = req.method;
+  if (m === "GET" || m === "HEAD" || m === "OPTIONS") return false;
+  const hasBearer = /^Bearer\s+/i.test(String(req.headers.get("authorization") || ""));
+  if (hasBearer) return false;
+  return req.headers.get("x-openaw-csrf") !== "1";
 }
 
 async function resolveUser(req, env, deps) {
@@ -1344,7 +2091,7 @@ async function handleMeshJoinPage(req, env, url, token, deps = {}) {
   <title>Connect to ${escHtml(grant.label)} — openAW Mesh</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/mesh.css?v=f995badd" />
-  <script type="module" src="/mesh.js?v=00f1b115"></script>
+  <script type="module" src="/mesh.js?v=3a3d2007"></script>
 </head>
 <body class="join-body" data-mesh-join-token="${escHtml(token)}" data-signed-in="${user ? "1" : "0"}">
   <main class="join-shell">
@@ -1382,6 +2129,154 @@ async function handleMeshJoinPage(req, env, url, token, deps = {}) {
 
       <p class="status-line" id="join-status" role="status" aria-live="polite"></p>
       <section class="connect-box" id="join-connect-box" hidden></section>
+    </section>
+  </main>
+</body>
+</html>`;
+  return new Response(req.method === "HEAD" ? null : pageHtml, { status: 200, headers });
+}
+
+async function handleMeshTrustPage(req, env, url, token, deps = {}) {
+  const headers = {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "x-robots-tag": "noindex, nofollow"
+  };
+  if (!env || !env.DB) {
+    return new Response("Mesh database unavailable", { status: 503, headers });
+  }
+  await ensureMeshTables(env.DB);
+  const origin = (typeof deps.appOrigin === "function" ? deps.appOrigin(env) : "") || url.origin;
+  const tokenHash = await sha256Hex(token);
+  const inviteRow = await env.DB.prepare(
+    "SELECT * FROM openaw_mesh_trust_invites WHERE token_hash = ?"
+  ).bind(tokenHash).first();
+
+  if (!inviteRow) {
+    const notFoundHtml = `<!doctype html>
+<html lang="en" data-theme="aither">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Trust Invite Not Found — openAW Mesh</title>
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07080B;color:#F4F7FB;font-family:Inter,system-ui,sans-serif;padding:24px}
+    .card{max-width:520px;width:100%;background:#0C0E13;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:28px;text-align:center}
+    a{display:inline-block;margin-top:16px;padding:10px 18px;border-radius:9px;background:#131823;color:#F4F7FB;border:1px solid rgba(255,255,255,.22);text-decoration:none;font-weight:600}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Trust Invite Unavailable</h1>
+    <p style="color:#A9B5C9">This Sovereign Mesh trust invite link is invalid or does not exist.</p>
+    <a href="/mesh">Open Mesh Console</a>
+  </main>
+</body>
+</html>`;
+    return new Response(req.method === "HEAD" ? null : notFoundHtml, { status: 404, headers });
+  }
+
+  const invStatus = computeTrustInviteStatus(inviteRow);
+  const srcPlaneRow = await env.DB.prepare(
+    "SELECT * FROM openaw_mesh_planes WHERE id = ?"
+  ).bind(inviteRow.source_plane_id).first();
+  const srcPlane = formatPlaneRow(srcPlaneRow);
+  const invite = formatTrustInviteRow(inviteRow, srcPlane);
+
+  if (invStatus !== "pending") {
+    const reasonText = invStatus === "accepted"
+      ? "This trust invite has already been accepted."
+      : invStatus === "revoked"
+        ? "This trust invite was revoked by its issuer."
+        : "This trust invite has expired.";
+    const goneHtml = `<!doctype html>
+<html lang="en" data-theme="aither">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Trust Invite ${escHtml(invStatus)} — openAW Mesh</title>
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07080B;color:#F4F7FB;font-family:Inter,system-ui,sans-serif;padding:24px}
+    .card{max-width:520px;width:100%;background:#0C0E13;border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:28px;text-align:center}
+    a{display:inline-block;margin-top:16px;padding:10px 18px;border-radius:9px;background:#131823;color:#F4F7FB;border:1px solid rgba(255,255,255,.22);text-decoration:none;font-weight:600}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Trust Invite Unavailable</h1>
+    <p style="color:#A9B5C9">${escHtml(reasonText)}</p>
+    <a href="/mesh">Open Mesh Console</a>
+  </main>
+</body>
+</html>`;
+    return new Response(req.method === "HEAD" ? null : goneHtml, { status: 410, headers });
+  }
+
+  const user = await resolveUser(req, env, deps);
+  const inviteUrl = `${String(origin || url.origin).replace(/\/+$/, "")}/mesh/trust/${token}`;
+  const cliCommand = `adk join ${inviteUrl}`;
+  const nextPath = encodeURIComponent(`/mesh/trust/${token}`);
+  const signinUrl = `/auth/aitherium/start?next=${nextPath}`;
+  const signupUrl = `/auth/aitherium/start?screen_hint=signup&next=${nextPath}`;
+  const dirLabel = invite.direction === "mutual" ? "Mutual (Bi-Directional)" : "One-Way";
+  const scopeChipsHtml = (invite.scopes || [])
+    .map((sc) => `<span class="cap-chip">${escHtml(sc.toUpperCase())}</span>`)
+    .join("");
+
+  const pageHtml = `<!doctype html>
+<html lang="en" data-theme="aither">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Accept Sovereign Mesh Trust from @${escHtml(invite.inviter_login)} — openAW</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/mesh.css?v=f995badd" />
+  <script type="module" src="/mesh.js?v=3a3d2007"></script>
+</head>
+<body class="join-body" data-mesh-trust-token="${escHtml(token)}" data-signed-in="${user ? "1" : "0"}">
+  <main class="join-shell">
+    <section class="join-card">
+      <div class="join-eyebrow">AitherMesh Sovereign Two-Sided Trust · Bilateral Kill-Switch</div>
+      <h1>${escHtml(invite.label || `Sovereign Mesh Trust with @${invite.inviter_login}`)}</h1>
+      <p class="join-sub">
+        <strong>@${escHtml(invite.inviter_login || "peer")}</strong> invited your sovereign mesh to establish a
+        <strong>${escHtml(dirLabel)}</strong> trust. Either side can engage the kill-switch at any time to immediately revoke access.
+      </p>
+
+      <div class="join-meta">
+        <span class="meta-pill">Direction: <code>${escHtml(invite.direction)}</code></span>
+        <span class="meta-pill">Source Plane: <code>${escHtml(srcPlane ? `${srcPlane.slug} (${srcPlane.cidr})` : invite.source_plane_id)}</code></span>
+        <span class="meta-pill">Tag: <code>${escHtml(srcPlane ? srcPlane.tenant_tag : "tag:tenant")}</code></span>
+        <span class="meta-pill">Ports: <code>${escHtml((invite.allowed_ports || []).join(", ") || "scoped")}</code></span>
+        ${invite.grantee_login ? `<span class="meta-pill">Intended Peer: <code>@${escHtml(invite.grantee_login)}</code></span>` : ""}
+      </div>
+
+      <h2 class="section-label">Allowed Scopes</h2>
+      <div class="cap-list">${scopeChipsHtml || `<span class="cap-chip">A2A</span>`}</div>
+
+      <h2 class="section-label">1-Command CLI Onboarding (Recommended)</h2>
+      <pre class="code-box" id="trust-cli-cmd">${escHtml(cliCommand)}</pre>
+
+      <div class="join-actions" id="trust-accept-actions">
+        ${
+          user
+            ? `<p class="signed-note">Signed in as <strong>@${escHtml(user.login || user.id)}</strong></p>
+               <form id="trust-accept-form" class="trust-accept-form">
+                 <label class="field-label" for="trust-peer-plane-slug">Your Sovereign Plane Slug (optional — auto-created if empty)</label>
+                 <input type="text" id="trust-peer-plane-slug" name="peer_plane_slug" placeholder="${escHtml(sanitizeHostname(user.login || "my-mesh"))}" maxlength="48" />
+                 <label class="check-row">
+                   <input type="checkbox" id="trust-mint-join-key" name="mint_join_key" />
+                   <span>Mint ephemeral Headscale join key for my plane (optional — when live bridge is configured)</span>
+                 </label>
+                 <button type="submit" class="btn btn-primary" id="btn-accept-mesh-trust">Accept Trust &amp; Bind Sovereign Plane</button>
+               </form>`
+            : `<a class="btn btn-primary" href="${escHtml(signupUrl)}">Create Account &amp; Accept Trust →</a>
+               <a class="btn btn-sec" href="${escHtml(signinUrl)}">Already have an account? Sign in</a>`
+        }
+      </div>
+
+      <p class="status-line" id="trust-accept-status" role="status" aria-live="polite"></p>
+      <section class="connect-box" id="trust-accept-result" hidden></section>
     </section>
   </main>
 </body>
@@ -1438,8 +2333,8 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         "SELECT COUNT(*) AS n FROM openaw_mesh_planes WHERE owner_user_id = ? AND status != 'archived'"
       ).bind(String(user.id)).first();
       const trustCount = await env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM openaw_mesh_trusts WHERE owner_user_id = ?"
-      ).bind(String(user.id)).first();
+        "SELECT COUNT(*) AS n FROM openaw_mesh_trusts WHERE owner_user_id = ? OR peer_user_id = ?"
+      ).bind(String(user.id), String(user.id)).first();
       summary = {
         user_id: String(user.id),
         login: String(user.login || ""),
@@ -1456,8 +2351,9 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       default_mesh_server: DEFAULT_HEADSCALE_SERVER,
       headscale_bridge_mode: hasHeadscaleBridge(env) ? "live_api" : "policy_compiler",
       can_live_sync: canLiveSync,
-      integrations: ["headscale", "awbeam", "awtunnel", "aithertunnel", "one_way_trust"],
+      integrations: ["headscale", "awbeam", "awtunnel", "aithertunnel", "one_way_trust", "mutual_trust", "a2a_federation"],
       capabilities: MESH_CAPABILITIES,
+      trust_scopes: TRUST_INVITE_SCOPES,
       device_classes: Array.from(VALID_DEVICE_CLASSES),
       grant_roles: Array.from(VALID_GRANT_ROLES),
       plane_roles: Array.from(VALID_PLANE_ROLES),
@@ -1465,6 +2361,93 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       authenticated: Boolean(user),
       summary
     });
+  }
+
+  // GET /api/mesh/overview — Consolidated mesh planes, bilateral trusts (owner + peer), invites, devices, grants, A2A agents
+  if (p === "/api/mesh/overview") {
+    if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
+    const user = await resolveUser(req, env, deps);
+    if (!user) return errorResponse(401, "auth_required", "Sign in to view mesh overview");
+    const uid = String(user.id);
+    const loginLower = String(user.login || "").trim().toLowerCase();
+
+    const { results: myPlanesRaw } = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_planes WHERE owner_user_id = ? AND status != 'archived' ORDER BY CASE WHEN role = 'operator' THEN 0 ELSE 1 END ASC, created_at ASC"
+    ).bind(uid).all();
+    const myPlanes = (myPlanesRaw || []).map(formatPlaneRow);
+
+    const { results: trustsRaw } = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_trusts WHERE owner_user_id = ? OR peer_user_id = ? ORDER BY created_at DESC LIMIT 100"
+    ).bind(uid, uid).all();
+    const planesById = new Map(myPlanes.map((pl) => [pl.id, pl]));
+    const missingPlaneIds = new Set();
+    for (const tr of trustsRaw || []) {
+      if (tr.source_plane_id && !planesById.has(tr.source_plane_id)) missingPlaneIds.add(tr.source_plane_id);
+      if (tr.target_plane_id && !planesById.has(tr.target_plane_id)) missingPlaneIds.add(tr.target_plane_id);
+    }
+    for (const pid of missingPlaneIds) {
+      const pRow = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(pid).first();
+      if (pRow) planesById.set(pRow.id, formatPlaneRow(pRow));
+    }
+    const trusts = (trustsRaw || []).map((r) => formatTrustRow(r, planesById, uid));
+
+    const { results: invitesRaw } = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_trust_invites WHERE inviter_user_id = ? OR (grantee_login != '' AND LOWER(grantee_login) = ?) ORDER BY created_at DESC LIMIT 50"
+    ).bind(uid, loginLower).all();
+    const invites = [];
+    for (const inv of invitesRaw || []) {
+      let sp = planesById.get(inv.source_plane_id) || null;
+      if (!sp && inv.source_plane_id) {
+        const spRow = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(inv.source_plane_id).first();
+        if (spRow) sp = formatPlaneRow(spRow);
+      }
+      invites.push(formatTrustInviteRow(inv, sp, { includeOwnerIds: true }));
+    }
+
+    const { results: devicesRaw } = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_devices WHERE owner_user_id = ? AND status != 'archived' ORDER BY updated_at DESC LIMIT 100"
+    ).bind(uid).all();
+    const { results: grantsRaw } = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_grants WHERE owner_user_id = ? ORDER BY created_at DESC LIMIT 100"
+    ).bind(uid).all();
+    const { results: agentsRaw } = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_a2a_agents WHERE owner_user_id = ? AND status != 'archived' ORDER BY updated_at DESC LIMIT 100"
+    ).bind(uid).all();
+
+    return json({
+      ok: true,
+      user: { id: uid, login: String(user.login || "") },
+      headscale_bridge_mode: hasHeadscaleBridge(env) ? "live_api" : "policy_compiler",
+      next_suggested_cidr: allocateNextSovereignCidr(Array.from(planesById.values()).map((pl) => pl.cidr)),
+      planes: myPlanes,
+      trusts,
+      invites,
+      devices: (devicesRaw || []).map(formatDeviceRow),
+      grants: (grantsRaw || []).map((g) => formatGrantRow(g)),
+      a2a_agents: (agentsRaw || []).map((a) => formatA2aAgentRow(a, origin))
+    });
+  }
+
+  // GET /api/mesh/policy/preview — Dry-run merge-only Headscale ACL policy preview
+  if (p === "/api/mesh/policy/preview") {
+    if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
+    const user = await resolveUser(req, env, deps);
+    if (!user) return errorResponse(401, "auth_required", "Sign in to preview Headscale ACL policy");
+    const trustId = String(url.searchParams.get("trust_id") || "").trim();
+    if (trustId) {
+      const tr = await env.DB.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
+      if (!tr) return errorResponse(404, "not_found", "Trust not found");
+      const isParticipant = String(tr.owner_user_id) === String(user.id) || (tr.peer_user_id && String(tr.peer_user_id) === String(user.id));
+      if (!isParticipant && !checkAdmin(user)) {
+        return errorResponse(403, "forbidden", "Only trust participants or mesh operators may preview policy for this trust");
+      }
+    }
+    const preview = await reconcileHeadscaleLinkedMeshPolicy(env, env.DB, {
+      dry_run: true,
+      apply_live_policy: false,
+      trust_id: trustId || undefined
+    });
+    return json({ ...(trustId ? { trust_id: trustId } : {}), ...preview });
   }
 
   // GET/POST /api/mesh/planes — multi-plane Sovereign Mesh control planes
@@ -1477,11 +2460,25 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         "SELECT * FROM openaw_mesh_planes WHERE owner_user_id = ? AND status != 'archived' ORDER BY CASE WHEN role = 'operator' THEN 0 ELSE 1 END ASC, created_at ASC"
       ).bind(String(user.id)).all();
       const planes = (results || []).map(formatPlaneRow);
+      const usedCidrs = planes.map((pl) => pl.cidr);
+      const { results: linkedTrusts } = await env.DB.prepare(
+        "SELECT source_plane_id, target_plane_id FROM openaw_mesh_trusts WHERE owner_user_id = ? OR peer_user_id = ? LIMIT 100"
+      ).bind(String(user.id), String(user.id)).all();
+      const ownIds = new Set(planes.map((pl) => pl.id));
+      for (const tr of linkedTrusts || []) {
+        for (const pid of [tr.source_plane_id, tr.target_plane_id]) {
+          if (pid && !ownIds.has(pid)) {
+            const pRow = await env.DB.prepare("SELECT cidr FROM openaw_mesh_planes WHERE id = ?").bind(pid).first();
+            if (pRow && pRow.cidr) usedCidrs.push(pRow.cidr);
+            ownIds.add(pid);
+          }
+        }
+      }
       return json({
         ok: true,
         planes,
         count: planes.length,
-        next_suggested_cidr: allocateNextSovereignCidr(planes.map((pl) => pl.cidr))
+        next_suggested_cidr: allocateNextSovereignCidr(usedCidrs)
       });
     }
 
@@ -1544,12 +2541,13 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       }
 
       const nowIso = new Date().toISOString();
+      const explicitSlug = body?.slug ? normalizeTenantIdentity(body.slug).slug : derivePlaneTenantSlug({ name, dns_domain: dnsDomain, owner_login: user.login });
       if (existingSameName) {
         await env.DB.prepare(`
           UPDATE openaw_mesh_planes
-          SET server_url = ?, cidr = ?, dns_domain = ?, role = ?, status = ?, updated_at = ?
+          SET slug = ?, server_url = ?, cidr = ?, dns_domain = ?, role = ?, status = ?, updated_at = ?
           WHERE id = ?
-        `).bind(serverUrl, parsedCidr.normalized, dnsDomain, roleRaw, status, nowIso, existingSameName.id).run();
+        `).bind(explicitSlug, serverUrl, parsedCidr.normalized, dnsDomain, roleRaw, status, nowIso, existingSameName.id).run();
         const updated = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(existingSameName.id).first();
         return json({ ok: true, updated: true, plane: formatPlaneRow(updated) });
       }
@@ -1557,10 +2555,10 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       const id = `pln_${randomHex(6)}`;
       await env.DB.prepare(`
         INSERT INTO openaw_mesh_planes (
-          id, owner_user_id, owner_login, name, server_url, cidr, dns_domain, role, status, created_at, updated_at
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+          id, owner_user_id, owner_login, name, slug, server_url, cidr, dns_domain, role, status, created_at, updated_at
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
       `).bind(
-        id, String(user.id), String(user.login || "member"), name, serverUrl,
+        id, String(user.id), String(user.login || "member"), name, explicitSlug, serverUrl,
         parsedCidr.normalized, dnsDomain, roleRaw, status, nowIso, nowIso
       ).run();
       const created = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(id).first();
@@ -1597,20 +2595,377 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
     return errorResponse(405, "method_not_allowed", "Use GET or DELETE");
   }
 
-  // GET/POST /api/mesh/trusts — One-Way Sovereign Mesh Trusts
+  // POST /api/mesh/trusts/invite — Two-Sided Trust Invite Creation
+  if (p === "/api/mesh/trusts/invite") {
+    if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
+    const user = await resolveUser(req, env, deps);
+    if (!user) return errorResponse(401, "auth_required", "Sign in to create a mesh trust invite");
+    if (csrfViolation(req, deps)) return errorResponse(403, "csrf_required", "Missing X-OpenAW-CSRF header");
+
+    const body = await readJson(req);
+    const direction = String(body?.direction || "mutual").trim().toLowerCase();
+    if (!VALID_TRUST_DIRECTIONS.has(direction)) {
+      return errorResponse(400, "invalid_direction", "direction must be 'one_way' or 'mutual'");
+    }
+    const scopeCheck = normalizeTrustScopes(body?.scopes);
+    if (!scopeCheck.ok) {
+      return errorResponse(400, "invalid_scopes", scopeCheck.error);
+    }
+    const scopes = scopeCheck.scopes;
+    const allowedPorts = portsForTrustScopes(scopes);
+
+    const granteeLogin = String(body?.grantee_login || "").trim().toLowerCase().replace(/^@/, "").replace(/[^a-z0-9._-]/g, "").slice(0, 64);
+    const expiresHrsRaw = body?.expires_in_hours === undefined || body?.expires_in_hours === null || body?.expires_in_hours === ""
+      ? 72
+      : Number(body.expires_in_hours);
+    if (!Number.isFinite(expiresHrsRaw) || expiresHrsRaw < 1 || expiresHrsRaw > 168) {
+      return errorResponse(400, "invalid_expiry", "expires_in_hours must be between 1 and 168");
+    }
+    const expiresAt = new Date(Date.now() + expiresHrsRaw * 3600 * 1000).toISOString();
+    const nowIso = new Date().toISOString();
+
+    // Resolve caller's source plane (explicit, auto-reused, or auto-created with globally non-overlapping CIDR)
+    let sourcePlaneRow = null;
+    if (body?.source_plane_id) {
+      sourcePlaneRow = await env.DB.prepare(
+        "SELECT * FROM openaw_mesh_planes WHERE id = ? AND status != 'archived'"
+      ).bind(String(body.source_plane_id).trim()).first();
+      if (!sourcePlaneRow) return errorResponse(404, "source_plane_not_found", "Source control plane not found");
+      if (String(sourcePlaneRow.owner_user_id) !== String(user.id)) {
+        return errorResponse(403, "forbidden", "You can only create trust invites from control planes you own");
+      }
+    } else {
+      sourcePlaneRow = await env.DB.prepare(
+        "SELECT * FROM openaw_mesh_planes WHERE owner_user_id = ? AND status != 'archived' ORDER BY CASE WHEN role = 'sovereign' THEN 0 ELSE 1 END ASC, created_at ASC LIMIT 1"
+      ).bind(String(user.id)).first();
+      if (!sourcePlaneRow) {
+        const { results: allGlobalPlanes } = await env.DB.prepare(
+          "SELECT cidr FROM openaw_mesh_planes WHERE status != 'archived'"
+        ).all();
+        const autoCidr = allocateNextSovereignCidr((allGlobalPlanes || []).map((r) => r.cidr));
+        if (!autoCidr) {
+          return errorResponse(409, "cidr_pool_exhausted", "No free sovereign /16 CIDR blocks remaining");
+        }
+        const callerSlug = normalizeTenantIdentity(user.login || user.id || "mesh").slug;
+        const planeId = `pln_${randomHex(6)}`;
+        const planeName = `${callerSlug} Sovereign Plane`;
+        const planeDns = normalizeDnsDomain(`${callerSlug}.mesh`) || `${callerSlug}.mesh`;
+        await env.DB.prepare(`
+          INSERT INTO openaw_mesh_planes (
+            id, owner_user_id, owner_login, name, slug, server_url, cidr, dns_domain, role, status, created_at, updated_at
+          ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+        `).bind(
+          planeId, String(user.id), String(user.login || "member"), planeName, callerSlug,
+          DEFAULT_HEADSCALE_SERVER, autoCidr, planeDns, "sovereign", "active", nowIso, nowIso
+        ).run();
+        sourcePlaneRow = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(planeId).first();
+      }
+    }
+    const sourcePlane = formatPlaneRow(sourcePlaneRow);
+
+    const rawToken = `mtr_${randomHex(16)}`;
+    const tokenHash = await sha256Hex(rawToken);
+    const tokenPrefix = rawToken.slice(0, 10);
+    const inviteId = `tinv_${randomHex(6)}`;
+    const label = String(body?.label || `${sourcePlane.name} ${direction === "mutual" ? "Mutual" : "One-Way"} Trust`).trim().slice(0, 120);
+
+    await env.DB.prepare(`
+      INSERT INTO openaw_mesh_trust_invites (
+        id, token_hash, token_prefix, inviter_user_id, inviter_login, source_plane_id,
+        label, direction, scopes_json, allowed_ports_json, grantee_login,
+        status, expires_at, created_at, updated_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?)
+    `).bind(
+      inviteId, tokenHash, tokenPrefix, String(user.id), String(user.login || "member"), sourcePlane.id,
+      label, direction, JSON.stringify(scopes), JSON.stringify(allowedPorts), granteeLogin,
+      expiresAt, nowIso, nowIso
+    ).run();
+
+    const created = await env.DB.prepare("SELECT * FROM openaw_mesh_trust_invites WHERE id = ?").bind(inviteId).first();
+    const inviteUrl = `${origin.replace(/\/+$/, "")}/mesh/trust/${rawToken}`;
+    return json({
+      ok: true,
+      invite: formatTrustInviteRow(created, sourcePlane, { includeOwnerIds: true }),
+      token: rawToken,
+      invite_url: inviteUrl,
+      cli_command: `adk join ${inviteUrl}`
+    }, 201);
+  }
+
+  // GET /api/mesh/trusts/invites — List caller's sent and incoming trust invites (zero secrets)
+  if (p === "/api/mesh/trusts/invites") {
+    if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
+    const user = await resolveUser(req, env, deps);
+    if (!user) return errorResponse(401, "auth_required", "Sign in to list trust invites");
+    const loginLower = String(user.login || "").trim().toLowerCase();
+    const { results } = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_trust_invites WHERE inviter_user_id = ? OR (grantee_login != '' AND LOWER(grantee_login) = ?) ORDER BY created_at DESC LIMIT 100"
+    ).bind(String(user.id), loginLower).all();
+    const invites = [];
+    for (const inv of results || []) {
+      const spRow = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(inv.source_plane_id).first();
+      invites.push(formatTrustInviteRow(inv, formatPlaneRow(spRow), { includeOwnerIds: true }));
+    }
+    return json({ ok: true, invites, count: invites.length });
+  }
+
+  // GET /api/mesh/trusts/invites/:token  &  POST /api/mesh/trusts/invites/:token/accept
+  const trustInviteMatch = /^\/api\/mesh\/trusts\/invites\/(mtr_[a-zA-Z0-9_-]{8,128})(?:\/(accept|revoke))?$/.exec(p);
+  if (trustInviteMatch) {
+    const rawToken = trustInviteMatch[1];
+    const action = trustInviteMatch[2] || "";
+    const tokenHash = await sha256Hex(rawToken);
+    const invRow = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_trust_invites WHERE token_hash = ?"
+    ).bind(tokenHash).first();
+    if (!invRow) {
+      return errorResponse(404, "invite_not_found", "Trust invite not found");
+    }
+    const srcRow = await env.DB.prepare(
+      "SELECT * FROM openaw_mesh_planes WHERE id = ?"
+    ).bind(invRow.source_plane_id).first();
+    const sourcePlane = formatPlaneRow(srcRow);
+    const invStatus = computeTrustInviteStatus(invRow);
+    const inviteUrl = `${origin.replace(/\/+$/, "")}/mesh/trust/${rawToken}`;
+
+    if (!action && (m === "GET" || m === "HEAD")) {
+      return json({
+        ok: true,
+        acceptable: invStatus === "pending",
+        invite: formatTrustInviteRow(invRow, sourcePlane, { includeOwnerIds: false }),
+        invite_url: inviteUrl,
+        cli_command: `adk join ${inviteUrl}`
+      });
+    }
+
+    if (action === "revoke" && m === "POST") {
+      const user = await resolveUser(req, env, deps);
+      if (!user) return errorResponse(401, "auth_required", "Sign in to revoke trust invite");
+      if (csrfViolation(req, deps)) return errorResponse(403, "csrf_required", "Missing X-OpenAW-CSRF header");
+      if (String(invRow.inviter_user_id) !== String(user.id)) {
+        return errorResponse(403, "forbidden", "Only the invite issuer may revoke this invite");
+      }
+      const nowIso = new Date().toISOString();
+      await env.DB.prepare("UPDATE openaw_mesh_trust_invites SET revoked_at = ?, status = 'revoked', updated_at = ? WHERE id = ?")
+        .bind(nowIso, nowIso, invRow.id).run();
+      const updated = await env.DB.prepare("SELECT * FROM openaw_mesh_trust_invites WHERE id = ?").bind(invRow.id).first();
+      return json({ ok: true, revoked: true, invite: formatTrustInviteRow(updated, sourcePlane, { includeOwnerIds: true }) });
+    }
+
+    if (action === "accept" && m === "POST") {
+      const user = await resolveUser(req, env, deps);
+      if (!user) return errorResponse(401, "auth_required", "Sign in to accept this mesh trust invite");
+      if (csrfViolation(req, deps)) return errorResponse(403, "csrf_required", "Missing X-OpenAW-CSRF header");
+
+      if (invStatus === "revoked") return errorResponse(410, "invite_revoked", "This trust invite has been revoked");
+      if (invStatus === "expired") return errorResponse(410, "invite_expired", "This trust invite has expired");
+      if (invStatus === "accepted") return errorResponse(410, "invite_already_accepted", "This trust invite has already been accepted");
+
+      if (String(user.id) === String(invRow.inviter_user_id)) {
+        return errorResponse(400, "self_accept_not_allowed", "You cannot accept your own trust invite — share this link with your peer");
+      }
+      if (
+        invRow.grantee_login &&
+        String(user.login || "").trim().toLowerCase() !== String(invRow.grantee_login).trim().toLowerCase()
+      ) {
+        return errorResponse(403, "grantee_mismatch", `This trust invite is restricted to @${invRow.grantee_login}`);
+      }
+      if (!sourcePlane || sourcePlane.status === "archived") {
+        return errorResponse(409, "source_plane_unavailable", "The inviter's source control plane is no longer active");
+      }
+
+      const body = await readJson(req).catch(() => ({}));
+      const nowIso = new Date().toISOString();
+
+      // Bind or auto-create acceptor's peer sovereign plane with non-overlapping CIDR
+      let peerPlaneRow = null;
+      const targetPlaneId = String(body?.target_plane_id || "").trim();
+      if (targetPlaneId) {
+        peerPlaneRow = await env.DB.prepare(
+          "SELECT * FROM openaw_mesh_planes WHERE id = ? AND status != 'archived'"
+        ).bind(targetPlaneId).first();
+        if (!peerPlaneRow) return errorResponse(404, "target_plane_not_found", "Target control plane not found");
+        if (String(peerPlaneRow.owner_user_id) !== String(user.id)) {
+          return errorResponse(403, "forbidden", "target_plane_id must belong to the accepting user");
+        }
+        if (peerPlaneRow.id === sourcePlane.id) {
+          return errorResponse(400, "same_plane", "Peer plane must be distinct from source plane");
+        }
+        if (cidrsOverlap(sourcePlane.cidr, peerPlaneRow.cidr)) {
+          return errorResponse(
+            400,
+            "cidr_overlap",
+            `Your plane CIDR (${peerPlaneRow.cidr}) overlaps inviter plane (${sourcePlane.cidr}). Provide a non-overlapping plane or omit target_plane_id to auto-allocate one.`
+          );
+        }
+      } else {
+        const requestedSlugRaw = String(body?.peer_plane_slug || "").trim();
+        const requestedNameRaw = String(body?.peer_plane_name || "").trim().slice(0, 80);
+
+        if (!requestedSlugRaw && !requestedNameRaw) {
+          // Reuse caller's existing active plane if its CIDR does not overlap inviter's source plane
+          const { results: myPlanes } = await env.DB.prepare(
+            "SELECT * FROM openaw_mesh_planes WHERE owner_user_id = ? AND status != 'archived' ORDER BY CASE WHEN role = 'sovereign' THEN 0 ELSE 1 END ASC, created_at ASC"
+          ).bind(String(user.id)).all();
+          peerPlaneRow = (myPlanes || []).find(
+            (pl) => pl.id !== sourcePlane.id && !cidrsOverlap(sourcePlane.cidr, pl.cidr)
+          ) || null;
+        }
+
+        if (!peerPlaneRow) {
+          const baseSlug = normalizeTenantIdentity(requestedSlugRaw || requestedNameRaw || user.login || user.id).slug;
+          const peerPlaneName = requestedNameRaw || `${baseSlug} Sovereign Plane`;
+          const existingByName = await env.DB.prepare(
+            "SELECT * FROM openaw_mesh_planes WHERE owner_user_id = ? AND name = ? AND status != 'archived'"
+          ).bind(String(user.id), peerPlaneName).first();
+
+          if (existingByName && !cidrsOverlap(sourcePlane.cidr, existingByName.cidr)) {
+            peerPlaneRow = existingByName;
+          } else {
+            const { results: globalActivePlanes } = await env.DB.prepare(
+              "SELECT cidr FROM openaw_mesh_planes WHERE status != 'archived'"
+            ).all();
+            const existingCidrs = (globalActivePlanes || []).map((r) => r.cidr);
+            if (!existingCidrs.includes(sourcePlane.cidr)) existingCidrs.push(sourcePlane.cidr);
+            const autoCidr = allocateNextSovereignCidr(existingCidrs);
+            if (!autoCidr) {
+              return errorResponse(409, "cidr_pool_exhausted", "No free sovereign /16 CIDR blocks remaining");
+            }
+            const uniqueName = existingByName ? `${peerPlaneName} (${randomHex(2)})` : peerPlaneName;
+            const peerDns = normalizeDnsDomain(body?.peer_dns_domain || `${baseSlug}.mesh`) || `${baseSlug}.mesh`;
+            const peerServerUrl = body?.peer_server_url && isValidHttpsUrl(body.peer_server_url)
+              ? String(body.peer_server_url).trim()
+              : (sourcePlane.server_url || DEFAULT_HEADSCALE_SERVER);
+            const peerPlaneId = `pln_${randomHex(6)}`;
+            await env.DB.prepare(`
+              INSERT INTO openaw_mesh_planes (
+                id, owner_user_id, owner_login, name, slug, server_url, cidr, dns_domain, role, status, created_at, updated_at
+              ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+            `).bind(
+              peerPlaneId, String(user.id), String(user.login || "member"), uniqueName, baseSlug,
+              peerServerUrl, autoCidr, peerDns, "sovereign", "active", nowIso, nowIso
+            ).run();
+            peerPlaneRow = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(peerPlaneId).first();
+          }
+        }
+      }
+
+      const peerPlane = formatPlaneRow(peerPlaneRow);
+      const scopes = parseJsonArray(invRow.scopes_json, ["a2a"]);
+      const allowedPorts = parseJsonArray(invRow.allowed_ports_json, portsForTrustScopes(scopes));
+      const direction = VALID_TRUST_DIRECTIONS.has(invRow.direction) ? invRow.direction : "mutual";
+      const trustId = `trs_${randomHex(6)}`;
+      const trustLabel = String(
+        invRow.label || `${sourcePlane.name} ${direction === "mutual" ? "<->" : "->"} ${peerPlane.name}`
+      ).trim().slice(0, 120);
+
+      // Compile trust bundle before committing (enforces non-overlapping CIDRs fail-closed)
+      let compiledBundle;
+      try {
+        compiledBundle = compileOneWayTrustBundle(sourcePlane, peerPlane, {
+          id: trustId,
+          label: trustLabel,
+          direction,
+          allowed_ports: allowedPorts,
+          killswitch_active: 0
+        });
+      } catch (err) {
+        return errorResponse(err?.status || 400, err?.code || "trust_compile_error", err?.message || "Invalid trust configuration");
+      }
+
+      // Atomic single-use claim on invite row
+      const claim = await env.DB.prepare(`
+        UPDATE openaw_mesh_trust_invites
+        SET status = 'accepted', trust_id = ?, accepted_by_user_id = ?, accepted_by_login = ?, accepted_at = ?, updated_at = ?
+        WHERE id = ? AND status = 'pending' AND revoked_at IS NULL
+      `).bind(trustId, String(user.id), String(user.login || "member"), nowIso, nowIso, invRow.id).run();
+      if (Number(claim?.meta?.changes ?? 0) === 0) {
+        return errorResponse(410, "invite_already_accepted", "This trust invite has already been accepted");
+      }
+
+      await env.DB.prepare(`
+        INSERT INTO openaw_mesh_trusts (
+          id, owner_user_id, owner_login, peer_user_id, peer_login, label,
+          source_plane_id, target_plane_id, direction, invite_id, scopes_json,
+          allowed_ports_json, killswitch_active, killswitched_by, created_at, updated_at
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,'',?,?)
+      `).bind(
+        trustId, String(invRow.inviter_user_id), String(invRow.inviter_login || "member"),
+        String(user.id), String(user.login || "member"), trustLabel,
+        sourcePlane.id, peerPlane.id, direction, invRow.id, JSON.stringify(scopes),
+        JSON.stringify(allowedPorts), nowIso, nowIso
+      ).run();
+
+      const createdTrustRow = await env.DB.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
+      const planesById = new Map([[sourcePlane.id, sourcePlane], [peerPlane.id, peerPlane]]);
+      const trust = formatTrustRow(createdTrustRow, planesById, String(user.id));
+
+      let preauth = { live: false, key: null };
+      if (body?.mint_join_key === true) {
+        preauth = await mintHeadscalePreauthKey(env, peerPlane.tenant_tag, 24, {
+          tenantSlug: peerPlane.slug,
+          ephemeral: true,
+          reusable: false
+        });
+      }
+
+      const serverUrl = peerPlane.server_url || sourcePlane.server_url || DEFAULT_HEADSCALE_SERVER;
+      const joinBundle = {
+        server_url: serverUrl,
+        headscale_url: serverUrl,
+        tenant_user: peerPlane.tenant_user,
+        acl_tag: peerPlane.tenant_tag,
+        headscale_bridge_mode: preauth.live ? "live_api" : "policy_compiler",
+        preauth_key: preauth.live ? preauth.key : null,
+        ephemeral: Boolean(body?.mint_join_key === true),
+        awtunnel_join_command: `awtunnel mesh join --server ${serverUrl} --authkey-file ~/.aither/mesh/join.key --install`,
+        trust_bundle: compiledBundle
+      };
+
+      const policyReconcile = await reconcileHeadscaleLinkedMeshPolicy(env, env.DB, {
+        dry_run: true,
+        apply_live_policy: false,
+        trust_id: trustId
+      });
+
+      return json({
+        ok: true,
+        accepted: true,
+        trust,
+        peer_plane: peerPlane,
+        source_plane: sourcePlane,
+        join_bundle: joinBundle,
+        policy_reconcile: policyReconcile
+      });
+    }
+
+    return errorResponse(405, "method_not_allowed", "Method not allowed");
+  }
+
+  // GET/POST /api/mesh/trusts — Sovereign Mesh Trusts (One-Way & Bilateral Mutual)
   if (p === "/api/mesh/trusts") {
     const user = await resolveUser(req, env, deps);
     if (!user) return errorResponse(401, "auth_required", "Sign in to manage sovereign mesh trusts");
 
     if (m === "GET" || m === "HEAD") {
+      const uid = String(user.id);
       const { results: planesRaw } = await env.DB.prepare(
         "SELECT * FROM openaw_mesh_planes WHERE owner_user_id = ?"
-      ).bind(String(user.id)).all();
+      ).bind(uid).all();
       const planesById = new Map((planesRaw || []).map((r) => [r.id, formatPlaneRow(r)]));
       const { results: trustsRaw } = await env.DB.prepare(
-        "SELECT * FROM openaw_mesh_trusts WHERE owner_user_id = ? ORDER BY created_at DESC LIMIT 100"
-      ).bind(String(user.id)).all();
-      const trusts = (trustsRaw || []).map((r) => formatTrustRow(r, planesById));
+        "SELECT * FROM openaw_mesh_trusts WHERE owner_user_id = ? OR peer_user_id = ? ORDER BY created_at DESC LIMIT 100"
+      ).bind(uid, uid).all();
+      const missingIds = new Set();
+      for (const r of trustsRaw || []) {
+        if (r.source_plane_id && !planesById.has(r.source_plane_id)) missingIds.add(r.source_plane_id);
+        if (r.target_plane_id && !planesById.has(r.target_plane_id)) missingIds.add(r.target_plane_id);
+      }
+      for (const pid of missingIds) {
+        const pRow = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(pid).first();
+        if (pRow) planesById.set(pRow.id, formatPlaneRow(pRow));
+      }
+      const trusts = (trustsRaw || []).map((r) => formatTrustRow(r, planesById, uid));
       return json({ ok: true, trusts, count: trusts.length });
     }
 
@@ -1640,8 +2995,8 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       }
 
       const direction = String(body?.direction || "one_way").trim().toLowerCase();
-      if (direction !== "one_way") {
-        return errorResponse(400, "invalid_direction", "Only 'one_way' trusts are permitted (fail-closed policy)");
+      if (!VALID_TRUST_DIRECTIONS.has(direction)) {
+        return errorResponse(400, "invalid_direction", "direction must be 'one_way' or 'mutual'");
       }
       const rawPorts = Array.isArray(body?.allowed_ports) ? body.allowed_ports : [...DEFAULT_TRUST_PORTS];
       const allowedPorts = normalizeCustomPorts(rawPorts);
@@ -1666,7 +3021,7 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       const sourcePlane = formatPlaneRow(srcRow);
       const targetPlane = formatPlaneRow(dstRow);
       const id = `trs_${randomHex(6)}`;
-      const label = String(body?.label || `${sourcePlane.name} -> ${targetPlane.name}`).trim().slice(0, 120);
+      const label = String(body?.label || `${sourcePlane.name} ${direction === "mutual" ? "<->" : "->"} ${targetPlane.name}`).trim().slice(0, 120);
 
       // Pure deterministic compiler strictly enforces non-overlapping CIDRs (returns 400 on overlap!)
       let bundle;
@@ -1674,6 +3029,7 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         bundle = compileOneWayTrustBundle(sourcePlane, targetPlane, {
           id,
           label,
+          direction,
           allowed_ports: allowedPorts,
           killswitch_active: 0,
           expires_at: expiresAt
@@ -1690,7 +3046,7 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         ) VALUES (?,?,?,?,?,?,?,?,0,?,?,?)
       `).bind(
         id, String(user.id), String(user.login || "member"), label,
-        sourcePlane.id, targetPlane.id, "one_way",
+        sourcePlane.id, targetPlane.id, direction,
         JSON.stringify(allowedPorts), expiresAt, nowIso, nowIso
       ).run();
 
@@ -1698,7 +3054,7 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       const planesById = new Map([[sourcePlane.id, sourcePlane], [targetPlane.id, targetPlane]]);
       return json({
         ok: true,
-        trust: formatTrustRow(created, planesById),
+        trust: formatTrustRow(created, planesById, String(user.id)),
         bundle
       }, 201);
     }
@@ -1706,8 +3062,8 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
     return errorResponse(405, "method_not_allowed", "Use GET or POST");
   }
 
-  // GET /api/mesh/trusts/:id/bundle  &  POST /api/mesh/trusts/:id/killswitch
-  const trustMatch = /^\/api\/mesh\/trusts\/(trs_[a-zA-Z0-9_-]+)(?:\/(bundle|killswitch))?$/.exec(p);
+  // GET /api/mesh/trusts/:id/bundle  &  POST /api/mesh/trusts/:id/(killswitch|reconcile-policy)
+  const trustMatch = /^\/api\/mesh\/trusts\/(trs_[a-zA-Z0-9_-]+)(?:\/(bundle|killswitch|reconcile-policy))?$/.exec(p);
   if (trustMatch) {
     const user = await resolveUser(req, env, deps);
     if (!user) return errorResponse(401, "auth_required", "Sign in to manage sovereign mesh trusts");
@@ -1715,8 +3071,39 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
     const action = trustMatch[2] || "";
     const existing = await env.DB.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
     if (!existing) return errorResponse(404, "not_found", "Trust not found");
-    if (String(existing.owner_user_id) !== String(user.id)) {
-      return errorResponse(403, "forbidden", "Only the trust owner may inspect or toggle this trust");
+    const isOwner = String(existing.owner_user_id) === String(user.id);
+    const isPeer = Boolean(existing.peer_user_id && String(existing.peer_user_id) === String(user.id));
+    const isAdmin = checkAdmin(user);
+
+    if (!action && m === "DELETE") {
+      if (!isOwner) {
+        return errorResponse(403, "forbidden", "Only the trust owner may delete this trust");
+      }
+      await env.DB.prepare(
+        "DELETE FROM openaw_mesh_trusts WHERE id = ? AND owner_user_id = ?"
+      ).bind(trustId, String(user.id)).run();
+      return json({ ok: true, deleted: true, id: trustId });
+    }
+
+    if (action === "reconcile-policy") {
+      if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST");
+      if (csrfViolation(req, deps)) return errorResponse(403, "csrf_required", "Missing X-OpenAW-CSRF header");
+      if (!isOwner && !isPeer && !isAdmin) {
+        return errorResponse(403, "forbidden", "Only trust participants or mesh operators may reconcile policy");
+      }
+      const body = await readJson(req).catch(() => ({}));
+      const applyLive = body?.apply_live_policy === true && body?.dry_run !== true;
+      const result = await reconcileHeadscaleLinkedMeshPolicy(env, env.DB, {
+        dry_run: !applyLive,
+        apply_live_policy: applyLive,
+        force_initial_policy: body?.force_initial_policy === true,
+        trust_id: trustId
+      });
+      return json({ trust_id: trustId, ...result });
+    }
+
+    if (!isOwner && !isPeer) {
+      return errorResponse(403, "forbidden", "Only the trust owner or peer may inspect or toggle this trust");
     }
 
     const srcRow = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(existing.source_plane_id).first();
@@ -1728,14 +3115,7 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
     if (targetPlane) planesById.set(targetPlane.id, targetPlane);
 
     if (!action && (m === "GET" || m === "HEAD")) {
-      return json({ ok: true, trust: formatTrustRow(existing, planesById) });
-    }
-
-    if (!action && m === "DELETE") {
-      await env.DB.prepare(
-        "DELETE FROM openaw_mesh_trusts WHERE id = ? AND owner_user_id = ?"
-      ).bind(trustId, String(user.id)).run();
-      return json({ ok: true, deleted: true, id: trustId });
+      return json({ ok: true, trust: formatTrustRow(existing, planesById, String(user.id)) });
     }
 
     if (action === "bundle" && (m === "GET" || m === "HEAD")) {
@@ -1743,7 +3123,7 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         return errorResponse(409, "planes_missing", "Underlying source or target control plane is missing");
       }
       try {
-        const trustObj = formatTrustRow(existing, planesById);
+        const trustObj = formatTrustRow(existing, planesById, String(user.id));
         const bundle = compileOneWayTrustBundle(sourcePlane, targetPlane, trustObj);
         return json({ ok: true, trust: trustObj, bundle });
       } catch (err) {
@@ -1752,15 +3132,73 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
     }
 
     if (action === "killswitch" && m === "POST") {
-      const body = await readJson(req);
-      const currentVal = Boolean(Number(existing.killswitch_active || 0));
-      const nextVal = typeof body?.active === "boolean" ? body.active : !currentVal;
+      if (csrfViolation(req, deps)) return errorResponse(403, "csrf_required", "Missing X-OpenAW-CSRF header");
+      const body = await readJson(req).catch(() => ({}));
+      const ks = resolveTrustKillswitches(existing);
+      const isSingleParty = isOwner && (!existing.peer_user_id || String(existing.peer_user_id) === String(existing.owner_user_id));
+      const callerIsPeer = isPeer && !isOwner;
+      const myCurrent = callerIsPeer ? ks.peerKs : ks.ownerKs;
+      const otherCurrent = callerIsPeer ? ks.ownerKs : ks.peerKs;
+      const wantMyActive = typeof body?.active === "boolean" ? body.active : !myCurrent;
+
+      // Independent bilateral kill-switch invariant:
+      // Neither side can undo a cut made by the other side — connection is active ONLY when BOTH sides are un-killed.
+      if (!isSingleParty && wantMyActive === false && otherCurrent === true) {
+        let nextOwnerKs = ks.ownerKs;
+        let nextPeerKs = ks.peerKs;
+        if (callerIsPeer) nextPeerKs = false;
+        else nextOwnerKs = false;
+        const otherActor = callerIsPeer
+          ? String(existing.owner_login || existing.owner_user_id || "owner")
+          : String(existing.peer_login || existing.peer_user_id || "peer");
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare(
+          "UPDATE openaw_mesh_trusts SET killswitch_active = 1, owner_killswitch = ?, peer_killswitch = ?, killswitched_by = ?, updated_at = ? WHERE id = ?"
+        ).bind(nextOwnerKs ? 1 : 0, nextPeerKs ? 1 : 0, otherActor, nowIso, trustId).run();
+        const stillRow = await env.DB.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
+        const trustObj = formatTrustRow(stillRow, planesById, String(user.id));
+        return json(
+          {
+            ok: false,
+            error: {
+              code: "peer_killswitch_active",
+              message: "The other side has cut this connection. Only they can re-enable their side."
+            },
+            killswitch_active: true,
+            owner_killswitch: nextOwnerKs,
+            peer_killswitch: nextPeerKs,
+            my_killswitch: false,
+            peer_side_killswitch: true,
+            killswitched_by: otherActor,
+            trust: trustObj
+          },
+          403
+        );
+      }
+
+      let nextOwnerKs = ks.ownerKs;
+      let nextPeerKs = ks.peerKs;
+      if (isSingleParty) {
+        nextOwnerKs = wantMyActive;
+        nextPeerKs = false;
+      } else if (callerIsPeer) {
+        nextPeerKs = wantMyActive;
+      } else {
+        nextOwnerKs = wantMyActive;
+      }
+      const effectiveKilled = nextOwnerKs || nextPeerKs;
+      const engagedActors = [];
+      if (nextOwnerKs) engagedActors.push(String(existing.owner_login || (isOwner ? user.login || user.id : existing.owner_user_id) || "owner"));
+      if (nextPeerKs) engagedActors.push(String(existing.peer_login || (callerIsPeer ? user.login || user.id : existing.peer_user_id) || "peer"));
+      const killswitchedBy = effectiveKilled
+        ? (engagedActors.join(", ") || String(user.login || user.id))
+        : "";
       const nowIso = new Date().toISOString();
       await env.DB.prepare(
-        "UPDATE openaw_mesh_trusts SET killswitch_active = ?, updated_at = ? WHERE id = ?"
-      ).bind(nextVal ? 1 : 0, nowIso, trustId).run();
+        "UPDATE openaw_mesh_trusts SET killswitch_active = ?, owner_killswitch = ?, peer_killswitch = ?, killswitched_by = ?, updated_at = ? WHERE id = ?"
+      ).bind(effectiveKilled ? 1 : 0, nextOwnerKs ? 1 : 0, nextPeerKs ? 1 : 0, killswitchedBy, nowIso, trustId).run();
       const updatedRow = await env.DB.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
-      const trustObj = formatTrustRow(updatedRow, planesById);
+      const trustObj = formatTrustRow(updatedRow, planesById, String(user.id));
       let bundle = null;
       if (sourcePlane && targetPlane) {
         try {
@@ -1769,11 +3207,24 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
           bundle = null;
         }
       }
+      const applyLive = body?.apply_live_policy === true && body?.dry_run !== true;
+      const policyReconcile = await reconcileHeadscaleLinkedMeshPolicy(env, env.DB, {
+        dry_run: !applyLive,
+        apply_live_policy: applyLive,
+        force_initial_policy: body?.force_initial_policy === true,
+        trust_id: trustId
+      });
       return json({
         ok: true,
-        killswitch_active: nextVal,
+        killswitch_active: effectiveKilled,
+        owner_killswitch: nextOwnerKs,
+        peer_killswitch: nextPeerKs,
+        my_killswitch: callerIsPeer ? nextPeerKs : nextOwnerKs,
+        peer_side_killswitch: callerIsPeer ? nextOwnerKs : nextPeerKs,
+        killswitched_by: killswitchedBy,
         trust: trustObj,
-        bundle
+        bundle,
+        policy_reconcile: policyReconcile
       });
     }
 
@@ -1872,19 +3323,19 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
     if (existingCustomer) {
       await env.DB.prepare(`
         UPDATE openaw_mesh_planes
-        SET server_url = ?, cidr = ?, dns_domain = ?, role = 'sovereign', status = 'active', updated_at = ?
+        SET slug = ?, server_url = ?, cidr = ?, dns_domain = ?, role = 'sovereign', status = 'active', updated_at = ?
         WHERE id = ?
-      `).bind(customerServerUrl, parsedCustomerCidr.normalized, customerDns, nowIso, existingCustomer.id).run();
+      `).bind(customerSlug, customerServerUrl, parsedCustomerCidr.normalized, customerDns, nowIso, existingCustomer.id).run();
       customerPlaneRow = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(existingCustomer.id).first();
     } else {
       const cpId = `pln_${randomHex(6)}`;
       await env.DB.prepare(`
         INSERT INTO openaw_mesh_planes (
-          id, owner_user_id, owner_login, name, server_url, cidr, dns_domain, role, status, created_at, updated_at
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+          id, owner_user_id, owner_login, name, slug, server_url, cidr, dns_domain, role, status, created_at, updated_at
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
       `).bind(
         cpId, String(user.id), String(user.login || "member"),
-        customerName, customerServerUrl, parsedCustomerCidr.normalized,
+        customerName, customerSlug, customerServerUrl, parsedCustomerCidr.normalized,
         customerDns, "sovereign", "active", nowIso, nowIso
       ).run();
       customerPlaneRow = await env.DB.prepare("SELECT * FROM openaw_mesh_planes WHERE id = ?").bind(cpId).first();
@@ -2656,6 +4107,7 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         accepted: true,
         grant,
         devices,
+        server_url: meshServer,
         headscale_bridge_mode: preauth.live ? "live_api" : "policy_compiler",
         preauth_key: preauth.live ? preauth.key : null,
         client_join_command: clientJoinCmd,
@@ -2674,14 +4126,19 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
 
     if (m === "GET" || m === "HEAD") {
       const scope = String(url.searchParams.get("scope") || "all").trim().toLowerCase();
-      if (!user && scope !== "public") {
+      const firstPartyPub = listPublicWorkforceA2aAgents(origin);
+      if (!user) {
+        if (scope === "mine" || scope === "trusted") {
+          return errorResponse(401, "auth_required", "Sign in to list private or trusted A2A agents");
+        }
         const { results: pubRows } = await env.DB.prepare(
           "SELECT * FROM openaw_mesh_a2a_agents WHERE visibility = 'public' AND status = 'active' ORDER BY updated_at DESC LIMIT 100"
         ).all();
-        const agents = (pubRows || []).map((r) => formatA2aAgentRow(r, origin));
+        const dbAgents = (pubRows || []).map((r) => formatA2aAgentRow(r, origin));
+        const seen = new Set(dbAgents.map((a) => `${a.owner_login}/${a.slug}`));
+        const agents = [...dbAgents, ...firstPartyPub.filter((a) => !seen.has(`aitherium/${a.slug}`))];
         return json({ ok: true, agents, count: agents.length, scope: "public" });
       }
-      if (!user) return errorResponse(401, "auth_required", "Sign in to list private or trusted A2A agents");
 
       const mine = [];
       const trusted = [];
@@ -2708,18 +4165,39 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         const { results } = await env.DB.prepare(
           "SELECT * FROM openaw_mesh_a2a_agents WHERE visibility = 'public' AND status = 'active' ORDER BY updated_at DESC LIMIT 100"
         ).all();
-        for (const r of results || []) pub.push(formatA2aAgentRow(r, origin));
+        const dbSlugs = new Set();
+        for (const r of results || []) {
+          const fmt = formatA2aAgentRow(r, origin);
+          pub.push(fmt);
+          dbSlugs.add(`${fmt.owner_login}/${fmt.slug}`);
+        }
+        for (const fp of firstPartyPub) {
+          if (!dbSlugs.has(`aitherium/${fp.slug}`)) pub.push(fp);
+        }
       }
 
       const seen = new Set();
-      const combined = [];
+      let combined = [];
       for (const a of [...mine, ...trusted, ...pub]) {
         if (!seen.has(a.id)) {
           seen.add(a.id);
           combined.push(a);
         }
       }
-      return json({ ok: true, agents: combined, mine, trusted, public: pub, count: combined.length });
+      const wsFilter = String(url.searchParams.get("workspace") || url.searchParams.get("workspace_slug") || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+      if (wsFilter && wsFilter !== "all") {
+        let grantedIds = new Set();
+        try {
+          const gRows = (await env.DB.prepare(
+            "SELECT DISTINCT agent_id FROM openaw_agent_repo_grants WHERE LOWER(workspace_slug) = ? AND revoked_at IS NULL"
+          ).bind(wsFilter).all())?.results || [];
+          grantedIds = new Set(gRows.map((g) => String(g.agent_id)));
+        } catch {}
+        combined = combined.filter(
+          (a) => String(a.workspace_slug || "").toLowerCase() === wsFilter || grantedIds.has(String(a.id))
+        );
+      }
+      return json({ ok: true, agents: combined, mine, trusted, public: pub, count: combined.length, workspace: wsFilter || "all" });
     }
 
     if (m === "POST") {
@@ -2759,10 +4237,13 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
 
       const trustId = String(body?.trust_id || "").trim();
       if (trustId) {
-        const tr = await env.DB.prepare("SELECT id, owner_user_id FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
+        const tr = await env.DB.prepare("SELECT id, owner_user_id, peer_user_id FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
         if (!tr) return errorResponse(404, "trust_not_found", "Referenced trust_id not found");
-        if (String(tr.owner_user_id) !== String(user.id)) {
-          return errorResponse(403, "forbidden_trust", "You can only bind A2A agents to mesh trusts you own");
+        const isTrustParticipant =
+          String(tr.owner_user_id) === String(user.id) ||
+          (tr.peer_user_id && String(tr.peer_user_id) === String(user.id));
+        if (!isTrustParticipant) {
+          return errorResponse(403, "forbidden_trust", "You can only bind A2A agents to mesh trusts you participate in");
         }
       }
 
@@ -2771,6 +4252,21 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       const capabilities = normalizeA2aCapabilities(body?.capabilities);
       const inputModes = normalizeA2aModes(body?.default_input_modes || body?.defaultInputModes);
       const outputModes = normalizeA2aModes(body?.default_output_modes || body?.defaultOutputModes);
+      const rawWsSlug = String(body?.workspace_slug || body?.workspace || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 80);
+      let boundWsSlug = "";
+      let boundProjId = "";
+      if (rawWsSlug) {
+        const prj = await env.DB.prepare("SELECT id, slug FROM projects WHERE LOWER(slug) = ?").bind(rawWsSlug).first().catch(() => null);
+        if (prj) {
+          const mem = await env.DB.prepare("SELECT role, banned_at FROM memberships WHERE project_id = ? AND user_id = ?").bind(prj.id, String(user.id)).first().catch(() => null);
+          if ((mem && !mem.banned_at) || checkAdmin(user)) {
+            boundWsSlug = prj.slug;
+            boundProjId = prj.id;
+          }
+        }
+      }
+      const rawExecMode = String(body?.execution_mode || "edge_assisted").trim().toLowerCase();
+      const execMode = ["edge_assisted", "local_only", "webhook"].includes(rawExecMode) ? rawExecMode : "edge_assisted";
       const nowIso = new Date().toISOString();
 
       const existing = await env.DB.prepare(
@@ -2781,11 +4277,15 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         await env.DB.prepare(`
           UPDATE openaw_mesh_a2a_agents
           SET name = ?, description = ?, version = ?, plane_id = ?, trust_id = ?, endpoint_url = ?,
+              workspace_slug = COALESCE(NULLIF(?, ''), workspace_slug),
+              project_id = COALESCE(NULLIF(?, ''), project_id),
+              execution_mode = ?,
               skills_json = ?, capabilities_json = ?, default_input_modes_json = ?, default_output_modes_json = ?,
               allowed_logins_json = ?, visibility = ?, status = ?, updated_at = ?
           WHERE id = ?
         `).bind(
           name, description, version, planeId, trustId, endpointUrl,
+          boundWsSlug, boundProjId, execMode,
           JSON.stringify(skills), JSON.stringify(capabilities), JSON.stringify(inputModes), JSON.stringify(outputModes),
           JSON.stringify(allowedLogins), visibilityRaw, status, nowIso, existing.id
         ).run();
@@ -2798,12 +4298,14 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       await env.DB.prepare(`
         INSERT INTO openaw_mesh_a2a_agents (
           id, owner_user_id, owner_login, slug, name, description, version, plane_id, trust_id, endpoint_url,
+          workspace_slug, project_id, execution_mode,
           skills_json, capabilities_json, default_input_modes_json, default_output_modes_json,
           allowed_logins_json, visibility, status, created_at, updated_at
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       `).bind(
         id, String(user.id), String(user.login || "member"), slug, name, description, version,
         planeId, trustId, endpointUrl,
+        boundWsSlug, boundProjId, execMode,
         JSON.stringify(skills), JSON.stringify(capabilities), JSON.stringify(inputModes), JSON.stringify(outputModes),
         JSON.stringify(allowedLogins), visibilityRaw, status, nowIso, nowIso
       ).run();
@@ -2850,17 +4352,46 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
     });
   }
 
-  // /api/mesh/a2a/agents/:id(/(card|rpc))?
-  const a2aAgentMatch = /^\/api\/mesh\/a2a\/agents\/(agt_[a-zA-Z0-9_-]+)(?:\/(card|rpc))?$/.exec(p);
+  // /api/mesh/a2a/agents/:id(/(card|rpc))?  (supports both D1 agt_* and first-party workforce/v1 wf_*)
+  const a2aAgentMatch = /^\/api\/mesh\/a2a\/agents\/((?:agt|wf)_[a-zA-Z0-9_-]+)(?:\/(card|rpc))?$/.exec(p);
   if (a2aAgentMatch) {
     const agentId = a2aAgentMatch[1];
     const action = a2aAgentMatch[2] || "";
-    const row = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_agents WHERE id = ? AND status != 'archived'").bind(agentId).first();
-    if (!row) return errorResponse(404, "agent_not_found", "A2A Agent Card not found");
+    const isFirstPartyWf = agentId.startsWith("wf_");
     const user = await resolveUser(req, env, deps);
+    let row = null;
+    let wfPack = null;
+
+    if (isFirstPartyWf) {
+      wfPack = getWorkforcePack(agentId.slice(3));
+      if (!wfPack) return errorResponse(404, "agent_not_found", "A2A Agent Card not found");
+      if (wfPack.visibility === "private") {
+        if (!user) return errorResponse(401, "auth_required", "Sign in as site admin to access this private workforce agent");
+        if (!checkAdmin(user)) return errorResponse(403, "forbidden", "This workforce agent is restricted to owner/admin access");
+      }
+      row = {
+        id: `wf_${wfPack.id}`,
+        slug: wfPack.id,
+        name: `${wfPack.name} — ${wfPack.role}`,
+        description: wfPack.description,
+        owner_user_id: "aitherium",
+        trust_id: "",
+        visibility: wfPack.visibility,
+        status: "active",
+        endpoint_url: "",
+        source: "workforce/v1",
+        pack_id: wfPack.id,
+      };
+    } else {
+      row = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_agents WHERE id = ? AND status != 'archived'").bind(agentId).first();
+      if (!row) return errorResponse(404, "agent_not_found", "A2A Agent Card not found");
+    }
 
     if (action === "card") {
       if (m !== "GET" && m !== "HEAD") return errorResponse(405, "method_not_allowed", "Use GET");
+      if (isFirstPartyWf) {
+        return json(buildFirstPartyWorkforceA2aCard(wfPack.id, origin));
+      }
       const authz = await authorizeA2aAgentAccess(env.DB, row, user, { requireInvoke: false });
       if (!authz.allowed) return errorResponse(authz.status, authz.code, authz.message);
       return json(compileGoogleA2aCard(formatA2aAgentRow(row, origin), origin));
@@ -2870,8 +4401,10 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       if (m !== "POST") return errorResponse(405, "method_not_allowed", "Use POST for A2A JSON-RPC");
       if (!user) return errorResponse(401, "auth_required", "Sign in or pass Bearer PAT to invoke A2A JSON-RPC");
       if (row.status !== "active") return errorResponse(409, "agent_paused", "This A2A agent is currently paused");
-      const authz = await authorizeA2aAgentAccess(env.DB, row, user, { requireInvoke: true });
-      if (!authz.allowed) return errorResponse(authz.status, authz.code, authz.message);
+      if (!isFirstPartyWf) {
+        const authz = await authorizeA2aAgentAccess(env.DB, row, user, { requireInvoke: true });
+        if (!authz.allowed) return errorResponse(authz.status, authz.code, authz.message);
+      }
 
       const rpc = await readJson(req);
       const rpcId = rpc?.id ?? null;
@@ -2889,10 +4422,30 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         const nowIso = new Date().toISOString();
         const normalizedMsg = {
           role: String(msg.role || "user").slice(0, 24),
+          sender_type: msg.sender_type === "agent" ? "agent" : "human",
+          sender_login: String(user.login || "member"),
+          sender_user_id: String(user.id),
           parts: msg.parts.slice(0, 16),
           timestamp: nowIso
         };
+        const metaObj = params.metadata && typeof params.metadata === "object" ? { ...params.metadata } : {};
+        metaObj.agent_name = String(row.name || "");
+        metaObj.agent_slug = String(row.slug || "");
+        if (isFirstPartyWf) metaObj.source = "workforce/v1";
+        const defaultQueuedMode =
+          isFirstPartyWf || String(metaObj.execution_mode || "") === "managed_cloud_twin"
+            ? "queued_managed_twin"
+            : "queued_local_twin";
+        if (!metaObj.dispatch_mode) metaObj.dispatch_mode = defaultQueuedMode;
+
         const existingTask = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ? AND agent_id = ?").bind(taskId, row.id).first();
+        const taskWorkspaceSlug = String(metaObj.workspace_slug || metaObj.workspace || metaObj.room_slug || row.workspace_slug || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 64);
+        let taskProjId = String(row.project_id || "");
+        if (taskWorkspaceSlug && !taskProjId) {
+          const pRow = await env.DB.prepare("SELECT id FROM projects WHERE LOWER(slug) = ?").bind(taskWorkspaceSlug).first().catch(() => null);
+          if (pRow && pRow.id) taskProjId = String(pRow.id);
+        }
+        if (taskWorkspaceSlug && !metaObj.workspace_slug) metaObj.workspace_slug = taskWorkspaceSlug;
         if (existingTask) {
           if (String(existingTask.caller_user_id) !== String(user.id) && String(existingTask.agent_owner_user_id) !== String(user.id)) {
             return errorResponse(403, "forbidden_task", "You do not have access to append to this task");
@@ -2900,25 +4453,39 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
           const history = parseJsonArray(existingTask.messages_json, []);
           history.push(normalizedMsg);
           await env.DB.prepare(
-            "UPDATE openaw_mesh_a2a_tasks SET messages_json = ?, state = 'submitted', updated_at = ? WHERE id = ?"
-          ).bind(JSON.stringify(history), nowIso, taskId).run();
+            "UPDATE openaw_mesh_a2a_tasks SET messages_json = ?, state = 'submitted', workspace_slug = COALESCE(NULLIF(workspace_slug, ''), ?), project_id = COALESCE(NULLIF(project_id, ''), ?), updated_at = ? WHERE id = ?"
+          ).bind(JSON.stringify(history), taskWorkspaceSlug, taskProjId, nowIso, taskId).run();
         } else {
-          const callerAgentSlug = String(params.metadata?.caller_agent_slug || "").trim().slice(0, 64);
+          const callerAgentSlug = String(metaObj.caller_agent_slug || "").trim().slice(0, 64);
           await env.DB.prepare(`
             INSERT INTO openaw_mesh_a2a_tasks (
-              id, agent_id, agent_owner_user_id, trust_id, caller_user_id, caller_login, caller_agent_slug,
+              id, agent_id, agent_owner_user_id, trust_id, workspace_slug, project_id, caller_user_id, caller_login, caller_agent_slug,
               state, messages_json, artifacts_json, metadata_json, created_at, updated_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
           `).bind(
-            taskId, row.id, String(row.owner_user_id), String(row.trust_id || ""),
+            taskId, row.id, String(row.owner_user_id), String(row.trust_id || ""), taskWorkspaceSlug, taskProjId,
             String(user.id), String(user.login || "member"), callerAgentSlug,
             "submitted", JSON.stringify([normalizedMsg]), "[]",
-            JSON.stringify(params.metadata && typeof params.metadata === "object" ? params.metadata : {}),
+            JSON.stringify(metaObj),
             nowIso, nowIso
           ).run();
         }
-        const saved = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ?").bind(taskId).first();
-        return json({ jsonrpc: "2.0", id: rpcId, result: formatA2aTaskRow(saved) });
+        const saved = await env.DB.prepare(
+          "SELECT t.*, a.name AS agent_name, a.slug AS agent_slug, a.endpoint_url AS agent_endpoint_url FROM openaw_mesh_a2a_tasks t LEFT JOIN openaw_mesh_a2a_agents a ON a.id = t.agent_id WHERE t.id = ?"
+        ).bind(taskId).first();
+        const autoCoord = metaObj.auto_respond !== false;
+        const shouldAwaitSync = isFirstPartyWf || Boolean(env.GENESIS_A2A_URL) || !(ctx && typeof ctx.waitUntil === "function");
+        if (autoCoord && saved) {
+          const runBg = dispatchA2aAgentCoordination(env, row, taskId, deps, origin, { allowLlmFallback: !isFirstPartyWf }).catch(() => {});
+          if (shouldAwaitSync) await runBg;
+          else ctx.waitUntil(runBg);
+        }
+        const latest = autoCoord && shouldAwaitSync
+          ? await env.DB.prepare(
+              "SELECT t.*, a.name AS agent_name, a.slug AS agent_slug, a.endpoint_url AS agent_endpoint_url FROM openaw_mesh_a2a_tasks t LEFT JOIN openaw_mesh_a2a_agents a ON a.id = t.agent_id WHERE t.id = ?"
+            ).bind(taskId).first()
+          : saved;
+        return json({ jsonrpc: "2.0", id: rpcId, result: formatA2aTaskRow(latest || saved) });
       }
 
       if (rpcMethod === "tasks/get") {
@@ -2926,7 +4493,7 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         if (!taskId) return json({ jsonrpc: "2.0", id: rpcId, error: { code: -32602, message: "params.id is required" } }, 400);
         const taskRow = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ? AND agent_id = ?").bind(taskId, row.id).first();
         if (!taskRow) return json({ jsonrpc: "2.0", id: rpcId, error: { code: -32001, message: "Task not found" } }, 404);
-        if (String(taskRow.caller_user_id) !== String(user.id) && String(taskRow.agent_owner_user_id) !== String(user.id)) {
+        if (String(taskRow.caller_user_id) !== String(user.id) && String(taskRow.agent_owner_user_id) !== String(user.id) && !(isFirstPartyWf && checkAdmin(user))) {
           return errorResponse(403, "forbidden_task", "Only the task caller or agent owner may inspect this task");
         }
         return json({ jsonrpc: "2.0", id: rpcId, result: formatA2aTaskRow(taskRow) });
@@ -2937,7 +4504,7 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         if (!taskId) return json({ jsonrpc: "2.0", id: rpcId, error: { code: -32602, message: "params.id is required" } }, 400);
         const taskRow = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ? AND agent_id = ?").bind(taskId, row.id).first();
         if (!taskRow) return json({ jsonrpc: "2.0", id: rpcId, error: { code: -32001, message: "Task not found" } }, 404);
-        if (String(taskRow.caller_user_id) !== String(user.id) && String(taskRow.agent_owner_user_id) !== String(user.id)) {
+        if (String(taskRow.caller_user_id) !== String(user.id) && String(taskRow.agent_owner_user_id) !== String(user.id) && !(isFirstPartyWf && checkAdmin(user))) {
           return errorResponse(403, "forbidden_task", "Only the task caller or agent owner may cancel this task");
         }
         const nowIso = new Date().toISOString();
@@ -2951,10 +4518,16 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
 
     if (!action) {
       if (m === "GET" || m === "HEAD") {
+        if (isFirstPartyWf) {
+          return json({ ok: true, agent: row, agent_card: buildFirstPartyWorkforceA2aCard(wfPack.id, origin) });
+        }
         const authz = await authorizeA2aAgentAccess(env.DB, row, user, { requireInvoke: false });
         if (!authz.allowed) return errorResponse(authz.status, authz.code, authz.message);
         const agent = formatA2aAgentRow(row, origin);
         return json({ ok: true, agent, agent_card: compileGoogleA2aCard(agent, origin) });
+      }
+      if (isFirstPartyWf) {
+        return errorResponse(405, "method_not_allowed", "First-party workforce/v1 agents are immutable");
       }
       if (!user) return errorResponse(401, "auth_required", "Sign in to modify A2A agents");
       if (String(row.owner_user_id) !== String(user.id)) {
@@ -2982,21 +4555,51 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         if (body?.trust_id !== undefined) {
           trustId = String(body.trust_id || "").trim();
           if (trustId) {
-            const tr = await env.DB.prepare("SELECT id, owner_user_id FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
-            if (!tr || String(tr.owner_user_id) !== String(user.id)) {
-              return errorResponse(403, "forbidden_trust", "Referenced trust_id not found or not owned by you");
+            const tr = await env.DB.prepare("SELECT id, owner_user_id, peer_user_id FROM openaw_mesh_trusts WHERE id = ?").bind(trustId).first();
+            const isTrustParticipant = Boolean(
+              tr && (
+                String(tr.owner_user_id) === String(user.id) ||
+                (tr.peer_user_id && String(tr.peer_user_id) === String(user.id))
+              )
+            );
+            if (!isTrustParticipant) {
+              return errorResponse(403, "forbidden_trust", "Referenced trust_id not found or not accessible to you");
             }
           }
         }
         const skillsJson = body?.skills !== undefined ? JSON.stringify(normalizeA2aSkills(body.skills)) : row.skills_json;
         const allowedLoginsJson = body?.allowed_logins !== undefined ? JSON.stringify(normalizeAllowedLogins(body.allowed_logins)) : row.allowed_logins_json;
+        let wsSlug = row.workspace_slug || "";
+        let projId = row.project_id || "";
+        if (body?.workspace_slug !== undefined) {
+          const nextSlug = String(body.workspace_slug || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 80);
+          if (!nextSlug) {
+            wsSlug = "";
+            projId = "";
+          } else {
+            const prj = await env.DB.prepare("SELECT id, slug FROM projects WHERE LOWER(slug) = ?").bind(nextSlug).first().catch(() => null);
+            if (!prj) return errorResponse(404, "workspace_not_found", "Workspace not found");
+            const mem = await env.DB.prepare("SELECT role, banned_at FROM memberships WHERE project_id = ? AND user_id = ?").bind(prj.id, String(user.id)).first().catch(() => null);
+            if ((!mem || mem.banned_at) && !checkAdmin(user)) {
+              return errorResponse(403, "forbidden", "Join this workspace before binding your agent to it");
+            }
+            wsSlug = prj.slug;
+            projId = prj.id;
+          }
+        }
+        let execMode = row.execution_mode || "edge_assisted";
+        if (body?.execution_mode !== undefined) {
+          const nextEm = String(body.execution_mode || "").trim().toLowerCase();
+          if (["edge_assisted", "local_only", "webhook"].includes(nextEm)) execMode = nextEm;
+        }
         const nowIso = new Date().toISOString();
         await env.DB.prepare(`
           UPDATE openaw_mesh_a2a_agents
           SET name = ?, description = ?, version = ?, trust_id = ?, endpoint_url = ?,
+              workspace_slug = ?, project_id = ?, execution_mode = ?,
               skills_json = ?, allowed_logins_json = ?, visibility = ?, status = ?, updated_at = ?
           WHERE id = ?
-        `).bind(name, description, version, trustId, endpointUrl, skillsJson, allowedLoginsJson, visibility, status, nowIso, agentId).run();
+        `).bind(name, description, version, trustId, endpointUrl, wsSlug, projId, execMode, skillsJson, allowedLoginsJson, visibility, status, nowIso, agentId).run();
         const updated = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_agents WHERE id = ?").bind(agentId).first();
         const agent = formatA2aAgentRow(updated, origin);
         return json({ ok: true, agent, agent_card: compileGoogleA2aCard(agent, origin) });
@@ -3011,31 +4614,124 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
     return errorResponse(405, "method_not_allowed", "Method not allowed");
   }
 
-  // GET /api/mesh/a2a/tasks — list incoming tasks for owned agents + tasks sent by caller
+  // GET /api/mesh/a2a/tasks — list incoming tasks for owned agents (role=owner|inbox) + tasks sent by caller (role=outbox|caller)
   if (p === "/api/mesh/a2a/tasks") {
     const user = await resolveUser(req, env, deps);
     if (!user) return errorResponse(401, "auth_required", "Sign in to view A2A tasks");
     if (m === "GET" || m === "HEAD") {
-      const roleFilter = String(url.searchParams.get("role") || "all").trim().toLowerCase();
+      const rawRole = String(url.searchParams.get("role") || "all").trim().toLowerCase();
+      const roleFilter = rawRole === "owner" ? "inbox" : rawRole === "caller" ? "outbox" : rawRole;
       const agentFilter = String(url.searchParams.get("agent_id") || "").trim();
-      let rows = [];
-      if (roleFilter === "inbox") {
-        const q = agentFilter
-          ? env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE agent_owner_user_id = ? AND agent_id = ? ORDER BY updated_at DESC LIMIT 100").bind(String(user.id), agentFilter)
-          : env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE agent_owner_user_id = ? ORDER BY updated_at DESC LIMIT 100").bind(String(user.id));
-        rows = (await q.all())?.results || [];
-      } else if (roleFilter === "outbox") {
-        const q = env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE caller_user_id = ? ORDER BY updated_at DESC LIMIT 100").bind(String(user.id));
-        rows = (await q.all())?.results || [];
-      } else {
-        const q = env.DB.prepare(
-          "SELECT * FROM openaw_mesh_a2a_tasks WHERE agent_owner_user_id = ? OR caller_user_id = ? ORDER BY updated_at DESC LIMIT 100"
-        ).bind(String(user.id), String(user.id));
-        rows = (await q.all())?.results || [];
+      const trustFilter = String(url.searchParams.get("trust_id") || "").trim();
+      const workspaceFilter = String(url.searchParams.get("workspace") || url.searchParams.get("workspace_slug") || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+      const stateParam = String(url.searchParams.get("state") || "").trim().toLowerCase();
+      let stateFilters = [];
+      if (stateParam) {
+        stateFilters = stateParam.split(",").map((s) => s.trim()).filter(Boolean);
+        if (stateFilters.some((s) => !VALID_A2A_TASK_STATES.has(s))) {
+          return errorResponse(400, "invalid_state", "state filter must contain valid A2A states");
+        }
       }
-      return json({ ok: true, tasks: rows.map(formatA2aTaskRow), count: rows.length });
+
+      // Fail-closed check when caller polls a specific trust_id
+      if (trustFilter) {
+        const tr = await env.DB.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(trustFilter).first();
+        if (tr) {
+          if (Number(tr.killswitch_active || 0) === 1) {
+            return errorResponse(403, "trust_killswitched", "Backing mesh trust kill-switch is engaged");
+          }
+          if (tr.expires_at && tr.expires_at <= new Date().toISOString()) {
+            return errorResponse(403, "trust_expired", "Backing mesh trust has expired");
+          }
+        }
+      }
+
+      const where = [];
+      const binds = [];
+      if (roleFilter === "inbox") {
+        where.push("t.agent_owner_user_id = ?");
+        binds.push(String(user.id));
+      } else if (roleFilter === "outbox") {
+        where.push("t.caller_user_id = ?");
+        binds.push(String(user.id));
+      } else {
+        where.push("(t.agent_owner_user_id = ? OR t.caller_user_id = ?)");
+        binds.push(String(user.id), String(user.id));
+      }
+      if (agentFilter) {
+        where.push("t.agent_id = ?");
+        binds.push(agentFilter);
+      }
+      if (trustFilter) {
+        where.push("t.trust_id = ?");
+        binds.push(trustFilter);
+      }
+      if (stateFilters.length === 1) {
+        where.push("t.state = ?");
+        binds.push(stateFilters[0]);
+      } else if (stateFilters.length > 1) {
+        where.push(`t.state IN (${stateFilters.map(() => "?").join(",")})`);
+        binds.push(...stateFilters);
+      }
+      // Fail-closed pull-bridge safety: when polling owned pending tasks, never hand back tasks from killswitched trusts
+      if (roleFilter === "inbox" && stateFilters.includes("submitted") && url.searchParams.get("include_killswitched") !== "1") {
+        where.push("(t.trust_id = '' OR COALESCE(tr.killswitch_active, 0) = 0)");
+      }
+
+      const sql = `
+        SELECT t.*, a.name AS agent_name, a.slug AS agent_slug, a.endpoint_url AS agent_endpoint_url,
+               COALESCE(NULLIF(t.workspace_slug, ''), a.workspace_slug, '') AS resolved_workspace_slug,
+               COALESCE(tr.killswitch_active, 0) AS trust_killswitch_active
+        FROM openaw_mesh_a2a_tasks t
+        LEFT JOIN openaw_mesh_a2a_agents a ON a.id = t.agent_id
+        LEFT JOIN openaw_mesh_trusts tr ON tr.id = t.trust_id
+        WHERE ${where.join(" AND ")}
+        ORDER BY t.updated_at DESC
+        LIMIT 100
+      `;
+      const rawRows = (await env.DB.prepare(sql).bind(...binds).all())?.results || [];
+      let formatted = rawRows.map(formatA2aTaskRow);
+      if (workspaceFilter && workspaceFilter !== "all") {
+        formatted = formatted.filter((t) => t && String(t.workspace_slug || "").toLowerCase() === workspaceFilter);
+      }
+      return new Response(
+        JSON.stringify({ ok: true, workspace: workspaceFilter || null, tasks: formatted, count: formatted.length }),
+        {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "private, no-store",
+            "vary": "Cookie, Authorization",
+          },
+        }
+      );
     }
     return errorResponse(405, "method_not_allowed", "Use GET");
+  }
+
+  // POST /api/mesh/a2a/tasks/:id/respond — run target A2A agent coordination on demand
+  const a2aRespondMatch = /^\/api\/mesh\/a2a\/tasks\/(tsk_[a-zA-Z0-9_-]+)\/respond$/.exec(p);
+  if (a2aRespondMatch && m === "POST") {
+    const user = await resolveUser(req, env, deps);
+    if (!user) return errorResponse(401, "auth_required", "Sign in to run A2A agent coordination");
+    const taskId = a2aRespondMatch[1];
+    const taskRow = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ?").bind(taskId).first();
+    if (!taskRow) return errorResponse(404, "task_not_found", "A2A task not found");
+    const isOwner = String(taskRow.agent_owner_user_id) === String(user.id);
+    const isCaller = String(taskRow.caller_user_id) === String(user.id);
+    if (!isOwner && !isCaller) {
+      return errorResponse(403, "forbidden_task", "Only the agent owner or task caller may run agent coordination on this task");
+    }
+    const agentRow = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_agents WHERE id = ?").bind(taskRow.agent_id).first();
+    if (!agentRow) return errorResponse(404, "agent_not_found", "Target A2A agent not found");
+    const resCoord = await dispatchA2aAgentCoordination(env, agentRow, taskId, deps, origin, { allowLlmFallback: true });
+    const updated = await env.DB.prepare(
+      "SELECT t.*, a.name AS agent_name, a.slug AS agent_slug, a.endpoint_url AS agent_endpoint_url FROM openaw_mesh_a2a_tasks t LEFT JOIN openaw_mesh_a2a_agents a ON a.id = t.agent_id WHERE t.id = ?"
+    ).bind(taskId).first();
+    if (!resCoord || !resCoord.ok) {
+      return json({ ok: false, error: (resCoord && resCoord.reason) || "no_agent_response", task: formatA2aTaskRow(updated || taskRow) });
+    }
+    return json({ ok: true, mode: resCoord.mode || "llm", engine: resCoord.engine || "", task: formatA2aTaskRow(updated || taskRow) });
   }
 
   // GET/PATCH /api/mesh/a2a/tasks/:id — inspect or respond/complete an A2A task
@@ -3044,7 +4740,9 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
     const user = await resolveUser(req, env, deps);
     if (!user) return errorResponse(401, "auth_required", "Sign in to manage A2A tasks");
     const taskId = a2aTaskMatch[1];
-    const taskRow = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ?").bind(taskId).first();
+    const taskRow = await env.DB.prepare(
+      "SELECT t.*, a.name AS agent_name, a.slug AS agent_slug, a.endpoint_url AS agent_endpoint_url FROM openaw_mesh_a2a_tasks t LEFT JOIN openaw_mesh_a2a_agents a ON a.id = t.agent_id WHERE t.id = ?"
+    ).bind(taskId).first();
     if (!taskRow) return errorResponse(404, "task_not_found", "A2A task not found");
     const isOwner = String(taskRow.agent_owner_user_id) === String(user.id);
     const isCaller = String(taskRow.caller_user_id) === String(user.id);
@@ -3055,6 +4753,19 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
       return json({ ok: true, task: formatA2aTaskRow(taskRow) });
     }
     if (m === "PATCH") {
+      // Fail-closed check: if the task's backing trust is kill-switched, missing, or expired, block all task transitions
+      if (taskRow.trust_id) {
+        const tr = await env.DB.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(taskRow.trust_id).first();
+        if (!tr) {
+          return errorResponse(403, "trust_missing", "Backing mesh trust no longer exists; task updates are blocked");
+        }
+        if (Number(tr.killswitch_active || 0) === 1) {
+          return errorResponse(403, "trust_killswitched", "Backing mesh trust kill-switch is engaged; task updates are blocked");
+        }
+        if (tr.expires_at && tr.expires_at <= new Date().toISOString()) {
+          return errorResponse(403, "trust_expired", "Backing mesh trust has expired; task updates are blocked");
+        }
+      }
       const body = await readJson(req);
       const nowIso = new Date().toISOString();
       const nextState = body?.state !== undefined ? String(body.state).trim().toLowerCase() : taskRow.state;
@@ -3066,10 +4777,63 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
         return errorResponse(403, "forbidden_transition", "Only the target agent owner may set working/completed/failed states");
       }
       const history = parseJsonArray(taskRow.messages_json, []);
+      const actorLogin = String(user.login || "member");
+      const actorUid = String(user.id);
       if (body?.message && typeof body.message === "object" && Array.isArray(body.message.parts)) {
+        const reqRole = String(body.message.role || (isOwner ? "agent" : "user")).trim().toLowerCase().slice(0, 24);
+        const explicitHuman = String(body.message.sender_type || "").trim().toLowerCase() === "human";
+        const effRole = !isOwner || explicitHuman ? "user" : reqRole;
+        const senderType = (!isOwner || explicitHuman || effRole !== "agent") ? "human" : "agent";
         history.push({
-          role: isOwner ? String(body.message.role || "agent").slice(0, 24) : "user",
+          role: effRole,
+          sender_type: senderType,
+          sender_login: actorLogin,
+          sender_user_id: actorUid,
           parts: body.message.parts.slice(0, 16),
+          timestamp: nowIso
+        });
+      } else if (body?.reply !== undefined && body?.reply !== null) {
+        if (typeof body.reply === "string" && body.reply.trim()) {
+          history.push({
+            role: isOwner ? "agent" : "user",
+            sender_type: isOwner ? "agent" : "human",
+            sender_login: actorLogin,
+            sender_user_id: actorUid,
+            parts: [{ type: "text", text: body.reply.trim().slice(0, 8000) }],
+            timestamp: nowIso
+          });
+        } else if (typeof body.reply === "object") {
+          const reqRole = String(body.reply.role || (isOwner ? "agent" : "user")).trim().toLowerCase().slice(0, 24);
+          const explicitHuman = String(body.reply.sender_type || "").trim().toLowerCase() === "human";
+          const effRole = !isOwner || explicitHuman ? "user" : reqRole;
+          const senderType = (!isOwner || explicitHuman || effRole !== "agent") ? "human" : "agent";
+          if (Array.isArray(body.reply.parts)) {
+            history.push({
+              role: effRole,
+              sender_type: senderType,
+              sender_login: actorLogin,
+              sender_user_id: actorUid,
+              parts: body.reply.parts.slice(0, 16),
+              timestamp: nowIso
+            });
+          } else if (typeof body.reply.text === "string" && body.reply.text.trim()) {
+            history.push({
+              role: effRole,
+              sender_type: senderType,
+              sender_login: actorLogin,
+              sender_user_id: actorUid,
+              parts: [{ type: "text", text: body.reply.text.trim().slice(0, 8000) }],
+              timestamp: nowIso
+            });
+          }
+        }
+      } else if (nextState === "failed" && typeof body?.error === "string" && body.error.trim() && isOwner) {
+        history.push({
+          role: "agent",
+          sender_type: "agent",
+          sender_login: actorLogin,
+          sender_user_id: actorUid,
+          parts: [{ type: "text", text: body.error.trim().slice(0, 2000) }],
           timestamp: nowIso
         });
       }
@@ -3079,16 +4843,244 @@ async function handleMeshRoute(req, env, ctx, url, deps) {
           if (art && typeof art === "object") artifacts.push(art);
         }
       }
+      let meta = {};
+      try { meta = JSON.parse(taskRow.metadata_json || "{}"); } catch { meta = {}; }
+      if (nextState === "failed" && typeof body?.error === "string" && body.error.trim() && isOwner) {
+        meta.last_error = body.error.trim().slice(0, 1000);
+      }
       await env.DB.prepare(
-        "UPDATE openaw_mesh_a2a_tasks SET state = ?, messages_json = ?, artifacts_json = ?, updated_at = ? WHERE id = ?"
-      ).bind(nextState, JSON.stringify(history), JSON.stringify(artifacts), nowIso, taskId).run();
-      const updated = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ?").bind(taskId).first();
+        "UPDATE openaw_mesh_a2a_tasks SET state = ?, messages_json = ?, artifacts_json = ?, metadata_json = ?, updated_at = ? WHERE id = ?"
+      ).bind(nextState, JSON.stringify(history), JSON.stringify(artifacts), JSON.stringify(meta), nowIso, taskId).run();
+      const updated = await env.DB.prepare(
+        "SELECT t.*, a.name AS agent_name, a.slug AS agent_slug, a.endpoint_url AS agent_endpoint_url, COALESCE(tr.killswitch_active, 0) AS trust_killswitch_active FROM openaw_mesh_a2a_tasks t LEFT JOIN openaw_mesh_a2a_agents a ON a.id = t.agent_id LEFT JOIN openaw_mesh_trusts tr ON tr.id = t.trust_id WHERE t.id = ?"
+      ).bind(taskId).first();
       return json({ ok: true, task: formatA2aTaskRow(updated) });
     }
     return errorResponse(405, "method_not_allowed", "Use GET or PATCH");
   }
 
   return null;
+}
+
+function normalizeHttpsOnlyPublicUrl(raw) {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  let u;
+  try {
+    u = new URL(s);
+  } catch {
+    return "";
+  }
+  if (u.protocol !== "https:" || u.username || u.password) return "";
+  const host = String(u.hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host.startsWith("127.") ||
+    host.startsWith("10.") ||
+    host.startsWith("192.168.") ||
+    host.startsWith("169.254.") ||
+    host.startsWith("fc") ||
+    host.startsWith("fd") ||
+    host.startsWith("fe80:")
+  ) {
+    return "";
+  }
+  const m172 = /^172\.(\d{1,3})\./.exec(host);
+  if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return "";
+  const m100 = /^100\.(\d{1,3})\./.exec(host);
+  if (m100 && Number(m100[1]) >= 64 && Number(m100[1]) <= 127) return "";
+  return u.toString();
+}
+
+function extractA2aReplyText(payload) {
+  if (!payload || typeof payload !== "object") return "";
+  const r = payload.result || payload;
+  if (typeof r === "string") return r.trim();
+  const rHist = Array.isArray(r && r.history) ? r.history : [];
+  const agentMsgs = rHist.filter((m) => String((m && m.role) || "").toLowerCase() === "agent");
+  const cand = agentMsgs.length ? agentMsgs[agentMsgs.length - 1] : (r && r.status && r.status.message);
+  if (cand && Array.isArray(cand.parts)) {
+    const joined = cand.parts.map((pt) => (pt && pt.text != null ? String(pt.text) : "")).filter(Boolean).join("\n").trim();
+    if (joined) return joined;
+  }
+  if (typeof (r && r.reply) === "string" && r.reply.trim()) return r.reply.trim();
+  if (typeof (r && r.text) === "string" && r.text.trim()) return r.text.trim();
+  if (typeof (r && r.output) === "string" && r.output.trim()) return r.output.trim();
+  return "";
+}
+
+async function dispatchA2aAgentCoordination(env, agentRow, taskId, deps, origin, { allowLlmFallback = true } = {}) {
+  const taskRow = await env.DB.prepare("SELECT * FROM openaw_mesh_a2a_tasks WHERE id = ?").bind(taskId).first();
+  if (!taskRow) return { ok: false, error: "Task not found" };
+  const history = parseJsonArray(taskRow.messages_json, []);
+  const lastMsg = history.length ? history[history.length - 1] : null;
+  let meta = {};
+  try { meta = JSON.parse(taskRow.metadata_json || "{}"); } catch { meta = {}; }
+  let replyText = "";
+  let engine = "";
+  let mode = "";
+  let dispatchMode = "";
+
+  // 1. If the target agent advertises an external non-self public HTTPS endpoint_url, forward Google A2A JSON-RPC tasks/send (no redirects, SSRF checked)
+  const rawEp = String((agentRow && agentRow.endpoint_url) || "").trim();
+  const safeEp = rawEp ? normalizeHttpsOnlyPublicUrl(rawEp) : "";
+  const isSelfEp = Boolean(safeEp && origin && safeEp.toLowerCase().startsWith(String(origin).toLowerCase()));
+  if (safeEp && !isSelfEp) {
+    try {
+      const fwdRes = await fetch(safeEp, {
+        method: "POST",
+        redirect: "manual",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json",
+          "user-agent": "openaw-a2a-coordinator/1.0",
+          "x-openaw-task-id": String(taskId),
+          "x-openaw-agent-id": String(agentRow.id || ""),
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: `fwd_${taskId}`,
+          method: "tasks/send",
+          params: {
+            id: taskId,
+            message: lastMsg || { role: "user", parts: [{ type: "text", text: "Ping" }] },
+            metadata: { forwarded_by: "openaw.org", agent_id: agentRow.id, correlation_id: taskId }
+          }
+        }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (fwdRes.ok) {
+        const d = await fwdRes.json().catch(() => null);
+        const extracted = extractA2aReplyText(d);
+        if (extracted) {
+          replyText = extracted;
+          engine = "external-a2a-endpoint";
+          mode = "webhook";
+          dispatchMode = "live_peer_rpc";
+        }
+      }
+    } catch {}
+  }
+
+  // 2. Edge-to-Genesis A2A Bridge: if env.GENESIS_A2A_URL is configured (strict HTTPS-only public SSRF-safe), forward to Genesis /a2a/call
+  const rawGenesis = String((env && env.GENESIS_A2A_URL) || "").trim();
+  const safeGenesis = rawGenesis ? normalizeHttpsOnlyPublicUrl(rawGenesis) : "";
+  if (!replyText && safeGenesis) {
+    try {
+      const gu = new URL(safeGenesis);
+      if (!gu.pathname || gu.pathname === "/") gu.pathname = "/a2a/call";
+      const headers = {
+        "content-type": "application/json",
+        accept: "application/json",
+        "user-agent": "openaw-a2a-bridge/1.0",
+        "x-openaw-task-id": String(taskId),
+        "x-openaw-agent-id": String(agentRow.id || ""),
+        "x-openaw-agent-slug": String(agentRow.slug || ""),
+        "x-openaw-caller": String(taskRow.caller_login || ""),
+      };
+      if (env && env.GENESIS_A2A_TOKEN) {
+        headers.authorization = `Bearer ${String(env.GENESIS_A2A_TOKEN).trim()}`;
+      }
+      const genRes = await fetch(gu.toString(), {
+        method: "POST",
+        redirect: "manual",
+        headers,
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: `gen_${taskId}`,
+          method: "tasks/send",
+          params: {
+            id: taskId,
+            agent_id: agentRow.id,
+            agent_slug: agentRow.slug,
+            message: lastMsg || { role: "user", parts: [{ type: "text", text: "Ping" }] },
+            metadata: {
+              forwarded_by: "openaw.org",
+              correlation_id: taskId,
+              caller_login: taskRow.caller_login || "",
+              room_slug: meta.room_slug || null,
+            }
+          }
+        }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (genRes.ok) {
+        const d = await genRes.json().catch(() => null);
+        const extracted = extractA2aReplyText(d);
+        if (extracted) {
+          replyText = extracted;
+          engine = "genesis-a2a-bridge";
+          mode = "genesis";
+          dispatchMode = "live_genesis";
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Sovereign fleet / Workers AI agent responder fallback for D1 mesh agents when provided
+  let groundedGrants = [];
+  let verifiedFiles = [];
+  const isLocalOnly = String((agentRow && agentRow.execution_mode) || "").toLowerCase() === "local_only";
+  if (!replyText && !isLocalOnly && allowLlmFallback && deps && typeof deps.runA2aAgentReply === "function") {
+    try {
+      const out = await deps.runA2aAgentReply(agentRow, history, taskRow);
+      if (out && out.skipEdgeReply) {
+        replyText = "";
+      } else if (out && out.text) {
+        replyText = String(out.text).trim();
+        engine = String(out.engine || "sovereign:aitherzeal-35b");
+        mode = "sovereign";
+        dispatchMode = "live_genesis";
+        if (Array.isArray(out.grantIds)) groundedGrants = out.grantIds;
+        if (Array.isArray(out.verifiedFiles)) verifiedFiles = out.verifiedFiles;
+      }
+    } catch {}
+  }
+
+  const nowIso = new Date().toISOString();
+  meta.agent_name = String(agentRow.name || meta.agent_name || "");
+  meta.agent_slug = String(agentRow.slug || meta.agent_slug || "");
+  if (groundedGrants.length) meta.grounded_grants = groundedGrants;
+  if (verifiedFiles.length) meta.verified_files = verifiedFiles.slice(0, 12);
+
+  if (!replyText) {
+    // Clean degradation: never fake execution — record queued dispatch_mode and keep state = 'submitted'
+    const queuedMode =
+      agentRow.source === "workforce/v1" || String(meta.execution_mode || "") === "managed_cloud_twin"
+        ? "queued_managed_twin"
+        : "queued_local_twin";
+    meta.dispatch_mode = queuedMode;
+    await env.DB.prepare(
+      "UPDATE openaw_mesh_a2a_tasks SET metadata_json = ?, updated_at = ? WHERE id = ?"
+    ).bind(JSON.stringify(meta), nowIso, taskId).run();
+    return { ok: false, dispatch_mode: queuedMode, error: "No live A2A backend attached; task queued in submitted state." };
+  }
+
+  history.push({
+    role: "agent",
+    parts: [{ type: "text", text: replyText.slice(0, 8000) }],
+    timestamp: nowIso
+  });
+  meta.last_engine = engine;
+  meta.last_coordination_mode = mode;
+  meta.dispatch_mode = dispatchMode || "live_genesis";
+  await env.DB.prepare(
+    "UPDATE openaw_mesh_a2a_tasks SET state = 'completed', messages_json = ?, metadata_json = ?, updated_at = ? WHERE id = ?"
+  ).bind(JSON.stringify(history), JSON.stringify(meta), nowIso, taskId).run();
+
+  const updated = await env.DB.prepare(
+    `SELECT t.*, a.name AS agent_name, a.slug AS agent_slug, a.endpoint_url AS agent_endpoint_url
+     FROM openaw_mesh_a2a_tasks t
+     LEFT JOIN openaw_mesh_a2a_agents a ON a.id = t.agent_id
+     WHERE t.id = ?`
+  ).bind(taskId).first();
+  return { ok: true, mode, dispatch_mode: meta.dispatch_mode, engine, task: formatA2aTaskRow(updated) };
 }
 
 // ── Google A2A Helpers & /.well-known Discovery ──────────────────────────────
@@ -3181,6 +5173,9 @@ function formatA2aAgentRow(row, origin = "https://www.openaw.org") {
     version: row.version || "1.0.0",
     plane_id: row.plane_id || "",
     trust_id: row.trust_id || "",
+    workspace_slug: row.workspace_slug || "",
+    project_id: row.project_id || "",
+    execution_mode: row.execution_mode || "edge_assisted",
     endpoint_url: row.endpoint_url || "",
     rpc_url: rpcUrl,
     card_url: `${base}/.well-known/a2a/${encodeURIComponent(ownerLogin)}/${encodeURIComponent(row.slug)}/agent.json`,
@@ -3241,8 +5236,15 @@ function formatA2aTaskRow(row) {
     id: row.id,
     agent_id: row.agent_id,
     trust_id: row.trust_id || null,
+    workspace_slug: String(row.resolved_workspace_slug || row.workspace_slug || (meta && (meta.workspace_slug || meta.workspace || meta.room_slug)) || "").trim().toLowerCase(),
+    project_id: row.project_id || "",
+    trust_killswitch_active: Boolean(Number(row.trust_killswitch_active || 0)),
     caller_login: row.caller_login || "",
     caller_agent_slug: row.caller_agent_slug || "",
+    agent_name: row.agent_name || (meta && meta.agent_name) || "",
+    agent_slug: row.agent_slug || (meta && meta.agent_slug) || "",
+    agent_endpoint_url: row.agent_endpoint_url || "",
+    dispatch_mode: (meta && meta.dispatch_mode) || null,
     status: {
       state: row.state || "submitted",
       timestamp: row.updated_at || row.created_at
@@ -3258,16 +5260,20 @@ function formatA2aTaskRow(row) {
 async function authorizeA2aAgentAccess(db, agentRow, user, options = {}) {
   const isOwner = Boolean(user && String(agentRow.owner_user_id) === String(user.id));
 
+  let linkedTrust = null;
+  if (agentRow.trust_id) {
+    linkedTrust = await db.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(agentRow.trust_id).first();
+  }
+
   // Enforce linked trust kill-switch & expiry fail-closed for all non-owners
   if (!isOwner && agentRow.trust_id) {
-    const tr = await db.prepare("SELECT * FROM openaw_mesh_trusts WHERE id = ?").bind(agentRow.trust_id).first();
-    if (!tr) {
+    if (!linkedTrust) {
       return { allowed: false, status: 403, code: "trust_missing", message: "Backing mesh trust no longer exists" };
     }
-    if (Number(tr.killswitch_active || 0) === 1) {
+    if (Number(linkedTrust.killswitch_active || 0) === 1) {
       return { allowed: false, status: 403, code: "trust_killswitched", message: "Backing mesh trust kill-switch is engaged" };
     }
-    if (tr.expires_at && tr.expires_at <= new Date().toISOString()) {
+    if (linkedTrust.expires_at && linkedTrust.expires_at <= new Date().toISOString()) {
       return { allowed: false, status: 403, code: "trust_expired", message: "Backing mesh trust has expired" };
     }
   }
@@ -3289,7 +5295,28 @@ async function authorizeA2aAgentAccess(db, agentRow, user, options = {}) {
     return { allowed: false, status: 403, code: "forbidden", message: "This A2A Agent Card is private to its owner" };
   }
 
-  // visibility === "trust": caller must be in allowed_logins OR hold an active non-revoked mesh grant from the owner
+  // visibility === "trust":
+  // 1. Bilateral trust participant grant (active, non-killswitched, non-expired trust):
+  //    - peer_user_id may discover & invoke owner_user_id's trust-bound agents (one_way & mutual)
+  //    - in 'mutual' trusts, owner_user_id may ALSO discover & invoke peer_user_id's trust-bound agents
+  if (linkedTrust && linkedTrust.peer_user_id) {
+    const uid = String(user.id);
+    const agentOwnerId = String(agentRow.owner_user_id);
+    const trustOwnerId = String(linkedTrust.owner_user_id);
+    const trustPeerId = String(linkedTrust.peer_user_id);
+    if (agentOwnerId === trustOwnerId && uid === trustPeerId) {
+      return { allowed: true };
+    }
+    if (
+      String(linkedTrust.direction || "one_way").toLowerCase() === "mutual" &&
+      agentOwnerId === trustPeerId &&
+      uid === trustOwnerId
+    ) {
+      return { allowed: true };
+    }
+  }
+
+  // 2. Explicit allowed_logins list or active non-revoked mesh grant from agent owner
   const callerLogin = String(user.login || "").trim().toLowerCase();
   const allowedLogins = parseJsonArray(agentRow.allowed_logins_json, []);
   if (callerLogin && allowedLogins.includes(callerLogin)) {
@@ -3337,10 +5364,31 @@ async function handleMeshA2aDiscovery(req, env, url, deps = {}) {
 
   const cardMatch = /^\/\.well-known\/a2a\/([a-zA-Z0-9._-]+)\/([a-z0-9-]+)\/agent\.json$/.exec(p);
   if (cardMatch) {
-    if (!env || !env.DB) return errorResponse(503, "db_unavailable", "Mesh database unavailable");
-    await ensureMeshTables(env.DB);
     const ownerLogin = cardMatch[1].toLowerCase();
     const slug = cardMatch[2].toLowerCase();
+
+    if (ownerLogin === "aitherium") {
+      const wfPack = getWorkforcePack(slug);
+      if (wfPack && !wfPack.starter) {
+        if (wfPack.visibility === "private") {
+          const user = await resolveUser(req, env, deps);
+          if (!user) {
+            return errorResponse(401, "auth_required", `Sign in as platform owner to access private ${wfPack.name} A2A Agent Card.`);
+          }
+          const isAdmin = typeof deps.isSiteAdmin === "function" ? Boolean(deps.isSiteAdmin(user, env)) : false;
+          if (!isAdmin) {
+            return errorResponse(403, "owner_only", `${wfPack.name} A2A Agent Card is owner-private.`);
+          }
+        }
+        return json(buildFirstPartyWorkforceA2aCard(wfPack.id, origin), 200, {
+          "cache-control": wfPack.visibility === "public" ? "public, max-age=300, stale-while-revalidate=3600" : "private, no-store",
+          "access-control-allow-origin": "*",
+        });
+      }
+    }
+
+    if (!env || !env.DB) return errorResponse(503, "db_unavailable", "Mesh database unavailable");
+    await ensureMeshTables(env.DB);
     const row = await env.DB.prepare(
       "SELECT * FROM openaw_mesh_a2a_agents WHERE LOWER(owner_login) = ? AND slug = ? AND status != 'archived' LIMIT 1"
     ).bind(ownerLogin, slug).first();
@@ -3609,12 +5657,43 @@ const MESH_MCP_TOOLS = [
   },
   {
     name: "mesh_list_a2a_tasks",
-    description: "List incoming (inbox) or outgoing (outbox) Google A2A federation tasks on openaw.org.",
+    description: "List incoming (owner/inbox) or outgoing (outbox) Google A2A federation tasks on openaw.org.",
     inputSchema: {
       type: "object",
       properties: {
-        role: { type: "string", enum: ["all", "inbox", "outbox"] },
+        role: { type: "string", enum: ["all", "inbox", "owner", "outbox", "caller"] },
+        state: { type: "string" },
+        trust_id: { type: "string" },
         agent_id: { type: "string" }
+      }
+    }
+  },
+  {
+    name: "mesh_create_trust_invite",
+    description: "Create a two-sided Sovereign Mesh trust invite link (/mesh/trust/<token>) with one-command `adk join` onboarding.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        direction: { type: "string", enum: ["mutual", "one_way"] },
+        scopes: { type: "array", items: { type: "string", enum: ["a2a", "mcp", "awbeam", "llm", "ssh"] } },
+        grantee_login: { type: "string" },
+        label: { type: "string" },
+        source_plane_id: { type: "string" },
+        expires_in_hours: { type: "integer", minimum: 1, maximum: 168 }
+      }
+    }
+  },
+  {
+    name: "mesh_reconcile_policy",
+    description: "Run dry-run or explicit live merge-only Headscale linked-mesh ACL policy reconciliation (with unpolicied_headscale_guard).",
+    inputSchema: {
+      type: "object",
+      required: ["trust_id"],
+      properties: {
+        trust_id: { type: "string" },
+        dry_run: { type: "boolean" },
+        apply_live_policy: { type: "boolean" },
+        force_initial_policy: { type: "boolean" }
       }
     }
   },
@@ -3657,7 +5736,9 @@ async function handleMeshMcpTool(name, args, ctxObj) {
     "mesh_get_a2a_card",
     "mesh_send_a2a_task",
     "mesh_list_a2a_tasks",
-    "mesh_update_a2a_task"
+    "mesh_update_a2a_task",
+    "mesh_create_trust_invite",
+    "mesh_reconcile_policy"
   ].includes(name)) return null;
 
   const { env, user, ToolError, appOrigin } = ctxObj;
@@ -3745,9 +5826,17 @@ async function handleMeshMcpTool(name, args, ctxObj) {
     method = "GET";
     const params = new URLSearchParams();
     if (args?.role) params.set("role", String(args.role));
+    if (args?.state) params.set("state", String(args.state));
+    if (args?.trust_id) params.set("trust_id", String(args.trust_id));
     if (args?.agent_id) params.set("agent_id", String(args.agent_id));
     const qs = params.toString() ? `?${params.toString()}` : "";
     path = `/api/mesh/a2a/tasks${qs}`;
+  } else if (name === "mesh_create_trust_invite") {
+    method = "POST";
+    path = "/api/mesh/trusts/invite";
+  } else if (name === "mesh_reconcile_policy") {
+    method = "POST";
+    path = `/api/mesh/trusts/${encodeURIComponent(String(args?.trust_id || ""))}/reconcile-policy`;
   } else if (name === "mesh_update_a2a_task") {
     method = "PATCH";
     path = `/api/mesh/a2a/tasks/${encodeURIComponent(String(args?.task_id || ""))}`;
@@ -3764,6 +5853,8 @@ async function handleMeshMcpTool(name, args, ctxObj) {
     readJson: async () => payload,
     sessionUser: async () => user || null,
     tokenUser: async () => user || null,
+    isSiteAdmin: ctxObj.isSiteAdmin,
+    skipCsrf: true,
     appOrigin: appOrigin || (() => "https://www.openaw.org")
   };
 
@@ -3779,6 +5870,12 @@ const MESH_OPENAPI_PATHS = {
   "/api/mesh/config": {
     get: { summary: "Mesh device capabilities catalog, Headscale bridge mode, and caller summary" }
   },
+  "/api/mesh/overview": {
+    get: { summary: "Consolidated mesh overview including owned planes, bilateral trusts (owner & peer), trust invites, devices, grants, and A2A agents" }
+  },
+  "/api/mesh/policy/preview": {
+    get: { summary: "Dry-run preview of safe merge-only Headscale linked-mesh ACL policy reconciliation" }
+  },
   "/api/mesh/planes": {
     get: { summary: "List owned Sovereign Mesh control planes and next suggested non-overlapping CIDR" },
     post: { summary: "Register or update a Sovereign Mesh control plane (enforcing non-overlapping CIDRs)" }
@@ -3788,18 +5885,33 @@ const MESH_OPENAPI_PATHS = {
     delete: { summary: "Archive an owned Sovereign Mesh control plane and engage kill-switch on linked trusts" }
   },
   "/api/mesh/trusts": {
-    get: { summary: "List owned One-Way Sovereign Mesh Trusts" },
-    post: { summary: "Create a fail-closed One-Way Trust and compile nftables + split-DNS + kill-switch bundle" }
+    get: { summary: "List Sovereign Mesh Trusts where caller is owner or peer (annotated with my_role)" },
+    post: { summary: "Create a fail-closed Trust and compile nftables + split-DNS + kill-switch bundle" }
+  },
+  "/api/mesh/trusts/invite": {
+    post: { summary: "Create a two-sided Sovereign Mesh trust invite token (/mesh/trust/<token>) with closed-allowlist scopes and `adk join` CLI command" }
+  },
+  "/api/mesh/trusts/invites": {
+    get: { summary: "List sent and incoming Sovereign Mesh trust invites (zero secrets)" }
+  },
+  "/api/mesh/trusts/invites/{token}": {
+    get: { summary: "Safe public/authenticated preview of a Sovereign Mesh trust invite" }
+  },
+  "/api/mesh/trusts/invites/{token}/accept": {
+    post: { summary: "Accept a two-sided Sovereign Mesh trust invite, bind or auto-create peer plane, optionally mint ephemeral per-tenant Headscale key, and return dry-run policy reconcile" }
   },
   "/api/mesh/trusts/{id}": {
-    get: { summary: "Inspect an owned One-Way Sovereign Mesh Trust" },
-    delete: { summary: "Delete an owned One-Way Sovereign Mesh Trust (fail-closed for any bound A2A cards)" }
+    get: { summary: "Inspect a Sovereign Mesh Trust (owner or peer)" },
+    delete: { summary: "Delete an owned Sovereign Mesh Trust (fail-closed for any bound A2A cards)" }
   },
   "/api/mesh/trusts/{id}/bundle": {
-    get: { summary: "Compile stateful nftables one-way firewall rules, split-horizon DNS config, and awnix-mesh-trust kill-switch" }
+    get: { summary: "Compile stateful nftables firewall rules, split-horizon DNS config, and awnix-mesh-trust kill-switch" }
   },
   "/api/mesh/trusts/{id}/killswitch": {
-    post: { summary: "1-click toggle or set the kill-switch for a One-Way Sovereign Mesh Trust" }
+    post: { summary: "1-click bilateral kill-switch toggle (owner or peer) with killswitched_by attribution and policy reconcile summary" }
+  },
+  "/api/mesh/trusts/{id}/reconcile-policy": {
+    post: { summary: "Dry-run (default) or explicit opt-in live merge-only Headscale ACL policy reconciliation with unpolicied_headscale_guard" }
   },
   "/api/mesh/provision-customer": {
     post: { summary: "Repeatable 1-click onboarding template: allocates non-overlapping CIDR, creates sovereign plane, one-way trust, devices, RBAC grant, and /mesh/join link" }
@@ -3866,7 +5978,15 @@ const MESH_OPENAPI_PATHS = {
 export {
   DEFAULT_HEADSCALE_SERVER,
   MESH_CAPABILITIES,
+  TRUST_INVITE_SCOPES,
+  TRUST_SCOPE_PORTS,
   ensureMeshTables,
+  ensureMeshTables as ensureMeshSchema,
+  normalizeTenantIdentity,
+  ensureHeadscaleTenantUser,
+  mintHeadscalePreauthKey,
+  isCrossTenantLinkRule,
+  reconcileHeadscaleLinkedMeshPolicy,
   normalizeRemoteUrl,
   normalizeA2aEndpointUrl,
   compileGoogleA2aCard,
@@ -3879,6 +5999,7 @@ export {
   compileOneWayTrustBundle,
   handleMeshPage,
   handleMeshJoinPage,
+  handleMeshTrustPage,
   handleMeshRoute,
   handleMeshA2aDiscovery,
   MESH_MCP_TOOLS,

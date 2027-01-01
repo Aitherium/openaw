@@ -87,13 +87,23 @@ test('Dogfooding flow: Aionyn ?next= invite landing, auto-accept, GitHub import/
     const stateVal = (setCookieHdr.match(/oaw_oauth=([^;]+)/) || [])[1] || ''
     assert.equal(stateVal.split('.').length, 4, 'State cookie must preserve encoded next destination')
 
-    // 4. Signed-in guest hitting /invite/:token auto-accepts invite and redirects straight to Space Dev tab!
+    // 4. Signed-in guest hitting /invite/:token lands on explicit "Join?" confirmation (/#invite=<token>), then accepts via POST /api/invites/:token/accept
     const joinRes = await fetch(`${srv.baseUrl}/invite/${invData.token}`, {
       headers: { authorization: `Bearer ${guestPat}` },
       redirect: 'manual',
     })
     assert.equal(joinRes.status, 303)
-    assert.equal(joinRes.headers.get('location'), '/#p=openaw-ux&c=dev&welcome=1')
+    assert.equal(joinRes.headers.get('location'), `/#invite=${invData.token}`)
+
+    const acceptRes = await fetch(`${srv.baseUrl}/api/invites/${invData.token}/accept`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${guestPat}`, 'content-type': 'application/json' },
+      body: '{}',
+    })
+    assert.equal(acceptRes.status, 200)
+    const acceptJson = await acceptRes.json()
+    assert.equal(acceptJson.ok, true)
+    assert.equal(acceptJson.role, 'contributor')
 
     // Verify guest is now a contributor in the private Space while outsider still gets 404!
     const outOv = await fetch(`${srv.baseUrl}/api/projects/openaw-ux/dev/overview`, {

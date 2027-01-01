@@ -147,8 +147,15 @@ test("2-10. workspace-3pane.js enforces fail-closed My own PC, honest People rol
   assert.match(pane, /Create a free account to keep asking/);
   assert.match(appJs, /Create a free account to keep asking/);
 
-  // 11. Left menu Ask label & filtered starter tasks
-  assert.match(appJs, /<span class="snav-name">Ask<\/span>/);
+  // 11. Antigravity condensed persistent chat bar + clean left sidebar nav & Monitor 2 Feed/Messages + filtered starter tasks
+  const wbJs = fs.readFileSync(path.join(PUBLIC, "workbench.js"), "utf8");
+  assert.match(wbJs, /kind:\s*"feed",\s*title:\s*"Feed"/);
+  assert.match(wbJs, /kind:\s*"messenger",\s*title:\s*"Messages"/);
+  assert.match(appJs, /<span class="snav-name">Workspaces<\/span>/);
+  assert.match(appJs, /<span class="snav-(?:name|tree-lbl)">Plugins<\/span>/);
+  assert.match(appJs, /<span class="snav-(?:name|tree-lbl)">Remote Control<\/span>/);
+  assert.match(pane, /id="oaw3AddPop"/);
+  assert.match(pane, /id="oaw3ModePop"/);
   assert.match(pane, /function isInternalCodePrTask/);
   assert.doesNotMatch(pane, /Wesyn/i);
 });

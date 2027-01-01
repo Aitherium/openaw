@@ -991,12 +991,12 @@ test('renderOgPermalink: /u/:login, /s/:slug, /t/:id with strict HTML escaping, 
   assert.ok(sHtml.includes(`<link rel="canonical" href="${ORIGIN}/p/openaw">`))
   assert.ok(sHtml.includes('<meta name="robots" content="noindex, follow">'))
 
-  // 3. Private Workspace permalink -> SPA redirect without leaking workspace title or secret metadata!
+  // 3. Private Workspace permalink -> 404 identical to nonexistent slug (zero existence oracle!)
   const sPriv = await renderOgPermalink(BASE_ENV, new URL(`${ORIGIN}/s/secret-lab`), deps)
-  assert.equal(sPriv.status, 200)
+  assert.equal(sPriv.status, 404)
   const sPrivHtml = await sPriv.text()
   assert.equal(sPrivHtml.includes('Secret Lab'), false)
-  assert.ok(sPrivHtml.includes('Private openAW workspace'))
+  assert.equal(sPrivHtml.includes('Private openAW workspace'), false)
 
   // 4. Public Thread permalink
   const tRes = await renderOgPermalink(BASE_ENV, new URL(`${ORIGIN}/t/thr_pub_1`), deps)

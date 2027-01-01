@@ -5,8 +5,13 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import test from 'node:test'
 import worker from '../src/worker.js'
+
+const ROOT = path.resolve(import.meta.dirname, '..')
+const PUBLIC_DIR = path.join(ROOT, 'public')
 
 const ORIGIN = 'https://openaw-preview.aitherium.com'
 
@@ -357,4 +362,214 @@ test('Streamable HTTP /mcp exposes Vesta, Global Law, ShadowBroker, Auto Ontolog
   } finally {
     db.close()
   }
+})
+
+test('Eligibility code 12 default, Grants.gov relevance scoring & filtering, deadline notice, and 1-box pilot intake', async () => {
+  const db = createSqliteD1()
+  try {
+    await seedDb(db)
+    const grantsPayloads = []
+    const fakeFetch = async (url, opts = {}) => {
+      const u = String(url)
+      const jsonResp = (data, status = 200) =>
+        new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
+      if (u.includes('api.grants.gov')) {
+        const body = opts && opts.body ? JSON.parse(opts.body) : {}
+        grantsPayloads.push(body)
+        if (String(body.keyword || '').toLowerCase().includes('food pantry')) {
+          return jsonResp({
+            data: {
+              hitCount: 2,
+              oppHits: [
+                { id: '901', number: 'NIH-R01-99', title: 'NIH Molecular Genomics Clinical Trial R01', agency: 'National Institutes of Health', oppStatus: 'posted', openDate: '01/01/2027', closeDate: '02/01/2027' },
+                { id: '902', number: 'DOD-NAV-88', title: 'Naval Research Submarine Propulsion Systems', agency: 'Office of Naval Research', oppStatus: 'posted', openDate: '01/01/2027', closeDate: '02/15/2027' }
+              ]
+            }
+          })
+        }
+        return jsonResp({
+          data: {
+            hitCount: 4,
+            oppHits: [
+              { id: '501', number: 'DOD-SUB-01', title: 'Submarine Hull Acoustics Research', agency: 'Department of Defense', oppStatus: 'posted', openDate: '01/01/2027', closeDate: '01/10/2027' },
+              { id: '502', number: 'ED-YTH-02', title: 'Youth After-School Mentoring Program', agency: 'Department of Education', oppStatus: 'posted', openDate: '01/01/2027', closeDate: '02/01/2027' },
+              { id: '503', number: 'ED-LIT-03', title: 'Youth Literacy Initiative Forecast', agency: 'Department of Education', oppStatus: 'forecasted', openDate: '01/01/2027', closeDate: '03/01/2027' },
+              { id: '504', number: 'ED-LIT-04', title: 'Youth Literacy and Reading Access Grant', agency: 'Department of Education', oppStatus: 'posted', openDate: '01/01/2027', closeDate: '08/15/2027' }
+            ]
+          }
+        })
+      }
+      return jsonResp({ error: 'upstream_offline' }, 503)
+    }
+
+    const env = {
+      DB: db,
+      APP_ORIGIN: ORIGIN,
+      API_ORIGIN: 'https://genesis.internal.test',
+      __GRANT_FETCH: fakeFetch,
+      ASSETS: { fetch: () => new Response('not found', { status: 404 }) },
+    }
+    const call = (m, p, { headers = {}, body } = {}) => worker.fetch(new Request(`${ORIGIN}${p}`, {
+      method: m,
+      headers: {
+        ...headers,
+        ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    }), env, CTX)
+
+    // 1. Default eligibility_code is 12 (not stale 25), relevance beats close_date, unrelated hit filtered out
+    const oppRes = await call('GET', '/api/grantdesk/opportunities?q=youth+literacy&limit=10')
+    assert.equal(oppRes.status, 200)
+    const oppJson = await oppRes.json()
+    assert.equal(oppJson.eligibility_code, '12')
+    assert.equal(grantsPayloads[0].eligibilities, '12')
+    assert.ok(oppJson.checked_at && !Number.isNaN(Date.parse(oppJson.checked_at)))
+    assert.match(oppJson.deadline_notice, /Always confirm deadline on the funder's own page/i)
+
+    const opps = oppJson.grants_gov.opportunities
+    assert.equal(opps.length, 3, 'Unrelated DoD Submarine Acoustics hit must be filtered out')
+    assert.equal(opps.some((o) => o.id === '501'), false, 'Unrelated hit must not appear')
+    assert.equal(opps[0].id, '504', 'Exact 2-token posted match must rank #1 ahead of earlier-closing partial/forecasted hits')
+    assert.equal(opps[1].id, '503', 'Exact 2-token forecasted match must rank #2 ahead of 1-token partial match')
+    assert.equal(opps[2].id, '502', '1-token partial match ranks #3')
+    assert.equal(oppJson.grants_gov.filtered_unrelated, 1)
+
+    // 2. When keyword is specific and all hits are unrelated specialized R&D noise, filter them out
+    const noiseRes = await call('GET', '/api/grantdesk/opportunities?q=food+pantry&limit=10')
+    assert.equal(noiseRes.status, 200)
+    const noiseJson = await noiseRes.json()
+    assert.equal(noiseJson.grants_gov.opportunities.length, 0)
+    assert.equal(noiseJson.grants_gov.filtered_unrelated, 2)
+
+    // 3. Ontology SQL and descriptions use eligibility code 12, never stale 25
+    const ontRes = await call('GET', '/api/grantdesk/ontology?export_ossie=true')
+    assert.equal(ontRes.status, 200)
+    const ontText = await ontRes.text()
+    assert.match(ontText, /eligibility code \(12 = 501\(c\)\(3\)\)/)
+    assert.match(ontText, /eligibility_code = '12'/)
+    assert.doesNotMatch(ontText, /eligibility code \(25 = 501\(c\)\(3\)\)/)
+    assert.doesNotMatch(ontText, /eligibility_code = '25'/)
+
+    // 4. MCP grant_search_opportunities advertises and defaults to eligibility_code 12
+    const mcpList = await (await call('POST', '/mcp', {
+      headers: { authorization: `Bearer ${TOK_RO}` },
+      body: { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+    })).json()
+    const searchTool = mcpList.result.tools.find((t) => t.name === 'grant_search_opportunities')
+    assert.equal(searchTool.inputSchema.properties.eligibility_code.default, '12')
+    assert.doesNotMatch(searchTool.description, /code 25/i)
+
+    // 5. 1-box pilot intake validates input, blocks cross-origin, and persists to D1
+    const badIntake = await call('POST', '/api/grantdesk/intake', { body: { brief: 'too short' } })
+    assert.equal(badIntake.status, 422)
+
+    const badOrigin = await call('POST', '/api/grantdesk/intake', {
+      headers: { origin: 'https://evil.example' },
+      body: { brief: 'Youth tutoring charity in Hartford CT, EIN 06-1234567' },
+    })
+    assert.equal(badOrigin.status, 403)
+
+    const okIntake = await call('POST', '/api/grantdesk/intake', {
+      headers: { origin: ORIGIN },
+      body: {
+        brief: 'After-school reading charity in Hartford, CT. EIN 06-1234567. Seeking $25k program grants.',
+        contact_email: 'director@hartfordreads.org',
+      },
+    })
+    assert.equal(okIntake.status, 201)
+    const intakeJson = await okIntake.json()
+    assert.equal(intakeJson.ok, true)
+    assert.equal(intakeJson.pilot_price_usd, 149)
+    assert.equal(intakeJson.turnaround, '3 business days')
+    assert.match(intakeJson.request_id, /^gd_intake_/)
+    const savedRow = await db.prepare('SELECT id, brief, contact_email, status FROM grant_pilot_intakes WHERE id = ?')
+      .bind(intakeJson.request_id)
+      .first()
+    assert.equal(savedRow.contact_email, 'director@hartfordreads.org')
+    assert.equal(savedRow.status, 'received')
+  } finally {
+    db.close()
+  }
+})
+
+test('GrantDesk charity UI hides broken/confusing tabs, strips internal jargon, uses named code-12 dropdown & Ask-first ordering', () => {
+  const html = fs.readFileSync(path.join(PUBLIC_DIR, 'grants.html'), 'utf8')
+  const js = fs.readFileSync(path.join(PUBLIC_DIR, 'grants.js'), 'utf8')
+  const css = fs.readFileSync(path.join(PUBLIC_DIR, 'grants.css'), 'utf8')
+
+  // 1. Broken/confusing tabs & unfiltered funder lookup & auto-proposal drafting are hidden/removed from charity UI
+  for (const removed of [
+    'id="panel-law"',
+    'id="panel-osint"',
+    'id="panel-ontology"',
+    'id="panel-kb"',
+    'data-tab="law"',
+    'data-tab="osint"',
+    'data-tab="ontology"',
+    'id="form-funders"',
+    'id="form-investigation"',
+  ]) {
+    assert.equal(html.includes(removed), false, `grants.html must not render ${removed}`)
+  }
+
+  // 2. Zero internal jargon in charity-facing UI copy (grants.html & grants.js)
+  for (const jargon of [
+    /\bNOFOs?\b/,
+    /ShadowBroker/i,
+    /Auto Ontology/i,
+    /Apache Ossie/i,
+    /Ossie YAML/i,
+    /Global Law/i,
+    /lexifina/i,
+    /\bOSINT\b/,
+    /\bVesta\b/,
+  ]) {
+    assert.doesNotMatch(html, jargon, `grants.html must not contain internal jargon ${jargon}`)
+    assert.doesNotMatch(js, jargon, `grants.js must not contain internal jargon ${jargon}`)
+  }
+
+  // 3. Plain-English charity UX labels & clean 1-box pilot intake card
+  for (const expected of [
+    'Find Grants',
+    'Verify Charity (EIN)',
+    'Check Draft',
+    'Search web &amp; foundations with Ask',
+    'Get a human-checked 10-grant list — what you do, where you work, EIN if you have one · $149 / 3 business days pilot',
+  ]) {
+    assert.ok(html.includes(expected), `grants.html missing plain-English copy: ${expected}`)
+  }
+
+  // 4. Ask-first ordering: Ask grant finder appears before secondary Grants.gov search
+  const askPos = html.indexOf('id="form-ask-grants"')
+  const fedPos = html.indexOf('id="form-opps"')
+  assert.ok(askPos > 0 && fedPos > askPos, 'Ask web search (#form-ask-grants) must come before federal Grants.gov search (#form-opps)')
+  assert.match(js, /Always confirm deadline on the funder's own page/)
+  assert.match(js, /checked /)
+
+  // 5. Named <select id="inp-opp-elig"> defaulting to 12 with all required named options
+  assert.doesNotMatch(html, /<input[^>]+id="inp-opp-elig"/i, '#inp-opp-elig must not be a raw text input')
+  assert.match(html, /<select[^>]+id="inp-opp-elig"/i, '#inp-opp-elig must be a <select> dropdown')
+  for (const opt of [
+    '<option value="12" selected>501(c)(3) Nonprofits (12)</option>',
+    '<option value="13">Nonprofits without 501(c)(3) (13)</option>',
+    '<option value="00">State governments (00)</option>',
+    '<option value="01">County governments (01)</option>',
+    '<option value="02">City/Township (02)</option>',
+    '<option value="06">Public Higher Ed (06)</option>',
+    '<option value="20">Tribal (20)</option>',
+    '<option value="99">Unrestricted (99)</option>',
+  ]) {
+    assert.ok(html.includes(opt), `grants.html missing eligibility option: ${opt}`)
+  }
+
+  // 6. Strict CSP (zero inline scripts or on* handlers) & exact 8-char sha256 asset hashes
+  assert.equal(/\son(?:click|change|submit|input|load)\s*=/i.test(html), false, 'grants.html must have zero inline handlers')
+  const inlineScripts = [...html.matchAll(/<script\b([^>]*)>/gi)].filter((m) => !/\bsrc=/i.test(m[1]))
+  assert.equal(inlineScripts.length, 0, 'grants.html must have zero inline <script> tags')
+  assert.match(html, /<script src="\/webmcp\.js" defer><\/script>/)
+  const cssHash = createHash('sha256').update(css).digest('hex').slice(0, 8)
+  const jsHash = createHash('sha256').update(js).digest('hex').slice(0, 8)
+  assert.ok(html.includes(`/grants.css?v=${cssHash}`), `grants.html must reference /grants.css?v=${cssHash}`)
+  assert.ok(html.includes(`/grants.js?v=${jsHash}`), `grants.html must reference /grants.js?v=${jsHash}`)
 })

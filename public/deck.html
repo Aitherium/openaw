@@ -189,12 +189,12 @@
     <p class="kicker em">04 · Bare-Metal &amp; Fleet Provisioning</p>
     <h2>Plug Into Gigabit LAN. Provisioned in 60 Seconds.</h2>
     <p class="lede"><code>awnix</code> is an immutable <code>bootc</code> Linux OS paired with <code>awboot</code> (built-in ProxyDHCP + TFTP + HTTP Boot + remote <code>inst.sshd</code> console + automatic error log telemetry).</p>
-    <pre tabindex="0" class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://192.168.1.112:8141
-$ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
-  [proxydhcp] mac=9c:bf:0d:02:47:dd ipxe=True -> http://192.168.1.112:8141/boot/9c:bf:0d:02:47:dd.ipxe
+    <pre tabindex="0" class="term">$ awboot image import-iso awnix-hypr-x86_64.iso --name awnix-hypr --http-url http://&lt;boot-host&gt;:8141
+$ awboot host pxe-once 02:00:00:00:00:42 --image awnix-hypr
+  [proxydhcp] mac=02:00:00:00:00:42 ipxe=True -> http://&lt;boot-host&gt;:8141/boot/02:00:00:00:00:42.ipxe
   [http]      streaming container.tar 2087M @ 105 MB/s (19s) -> /tmp/awnix-container
-  [inst.sshd] remote console LIVE at root@192.168.1.194 (zero screen-reading, auto %onerror log upload)
-  [bootc]     switched to localhost/awnix-hypr:latest · atomic rollback via greenboot armed</pre>
+  [inst.sshd] remote console LIVE at root@&lt;target-node&gt; (zero screen-reading, auto %onerror log upload)
+  [bootc]     switched to awnix-hypr:latest · atomic rollback via greenboot armed</pre>
   </section>
 
   <!-- SLIDE 6: AWSH + AWDK + AITHER DAEMON -->
@@ -236,7 +236,7 @@ $ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr
       <div class="panel highlight">
         <h3 class="gold-text">Premium Upgrades (AitherShop · 254 SKUs)</h3>
         <p>1. <strong>Aither Pass</strong> ($20/mo — pick any 3 of 6 products in the pass pool; cancel anytime)<br>
-           2. <strong>HomeOS Personal Living OS / Aither Hearth</strong> ($19 one-time · $0 Free base open-source desktop)<br>
+           2. <strong>Hearth Pro Pack (Optional Add-On)</strong> ($19 one-time optional add-on · Base HomeOS &amp; openAW beta are $0 Free)<br>
            3. <strong>Deep Research Studio</strong> (included in Aither Pass pool or standalone in AitherShop)<br>
            4. <strong>Eusyra Studio &amp; Media Forge</strong> (Creator &amp; World Studio tiers in AitherShop)<br>
            5. <strong>AitherCanvas &amp; Plutus Markets</strong> (spatial workflows &amp; market intelligence in AitherShop)<br>

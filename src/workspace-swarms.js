@@ -4,6 +4,16 @@
 // Pairing (awdk 4.2.15 + awnode 0.3.10 + awzeal-core fp16) inside every openaw.org Workspace.
 
 import { callEdge } from "./workspace-browser.js";
+import { ensureDocsTables } from "./workspace-docs.js";
+import { ensureTasksTables } from "./workspace-tasks.js";
+import { emitWorkspaceEvent } from "./workspace-realtime.js";
+import { ensureSocialTables } from "./social/social-api.js";
+import {
+  executionModeToTwinConfig,
+  getWorkforcePack,
+  hydratePackWithOrigin,
+  resolvePacksForProvision,
+} from "./workspace-workforce.js";
 
 const workspaceSwarmsReady = new WeakSet();
 
@@ -520,6 +530,8 @@ export async function ensureWorkspaceSwarmsTables(env) {
       status              TEXT NOT NULL DEFAULT 'submitted',
       output_text         TEXT NOT NULL DEFAULT '',
       evidence            TEXT NOT NULL DEFAULT '',
+      thread_id           TEXT NOT NULL DEFAULT '',
+      is_private          INTEGER NOT NULL DEFAULT 0,
       created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
       updated_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )`),
@@ -648,7 +660,79 @@ export async function ensureWorkspaceSwarmsTables(env) {
     )`),
     env.DB.prepare(`CREATE INDEX IF NOT EXISTS idx_ws_rbundle_room ON workspace_room_bundles(room_id, created_at DESC)`),
   ]);
+  for (const alterSql of [
+    "ALTER TABLE workspace_a2a_tasks ADD COLUMN thread_id TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE workspace_a2a_tasks ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0",
+  ]) {
+    try { await env.DB.prepare(alterSql).run(); } catch {}
+  }
+  try {
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_ws_a2a_thread ON workspace_a2a_tasks(thread_id)").run();
+  } catch {}
   workspaceSwarmsReady.add(env.DB);
+}
+
+function isPublicSharedWorkspace(project) {
+  return String((project && project.visibility) || "public").toLowerCase() === "public";
+}
+
+function isA2ATaskOwner(row, user) {
+  if (!row || !user) return false;
+  const owner = String(row.from_owner_login || "").trim().toLowerCase();
+  if (!owner) return false;
+  const login = String(user.login || "").trim().toLowerCase();
+  const uid = String(user.id || "").trim().toLowerCase();
+  return Boolean((login && owner === login) || (uid && owner === uid));
+}
+
+function shouldProjectA2AToSharedGraph(row, wctx) {
+  if (!row) return false;
+  if (Number(row.is_private || 0) === 1) return false;
+  const hasSwarm = Boolean(String(row.swarm_id || "").trim());
+  if (!hasSwarm && isPublicSharedWorkspace(wctx && wctx.project)) return false;
+  return true;
+}
+
+function isA2ATaskVisibleToCaller(row, wctx, twinAuthConn = null, callerTwinHandles = null) {
+  if (!row) return false;
+  if (twinAuthConn) {
+    return normalizeTwinHandle(twinAuthConn.twin_handle) === normalizeTwinHandle(row.to_agent);
+  }
+  const user = wctx && wctx.user;
+  if (!user) return false;
+  if (isA2ATaskOwner(row, user)) return true;
+  if (Number(row.is_private || 0) === 1) return false;
+  if (isPublicSharedWorkspace(wctx && wctx.project)) {
+    // In public/shared workspaces (e.g. w/openaw), never expose other users' Assistant chats.
+    // Only allow explicit swarm-linked A2A delegations addressed directly to a twin owned by the caller.
+    if (!row.swarm_id) return false;
+    const toNorm = normalizeTwinHandle(row.to_agent);
+    if (callerTwinHandles && toNorm && callerTwinHandles.has(toNorm)) return true;
+    return false;
+  }
+  return true;
+}
+
+async function loadCallerTwinHandles(env, allFn, wsId, user) {
+  const handles = new Set();
+  if (!env || !env.DB || !user) return handles;
+  const loginLower = String(user.login || "").trim().toLowerCase();
+  const uid = String(user.id || "").trim();
+  if (!loginLower && !uid) return handles;
+  try {
+    const rows = await allFn(
+      env,
+      "SELECT handle FROM workspace_agent_twins WHERE workspace_id = ? AND (LOWER(owner_login) = ? OR owner_login = ?)",
+      wsId,
+      loginLower,
+      uid
+    );
+    for (const r of rows || []) {
+      const h = normalizeTwinHandle(r && r.handle);
+      if (h) handles.add(h);
+    }
+  } catch {}
+  return handles;
 }
 
 const VALID_ROOM_SCENES = new Set(["darkmatter-nyc", "darkmatter-studio", "darkmatter-boardroom", "darkmatter-lab"]);
@@ -805,7 +889,7 @@ async function fetchWorkspaceRooms(env, deps, wsId, slug, origin) {
   return out;
 }
 
-const VALID_TWIN_RUNTIMES = new Set(["aither", "wesyn", "claude_code", "cursor", "codex", "awsh", "awnode", "custom"]);
+const VALID_TWIN_RUNTIMES = new Set(["aither", "managed_cloud_twin", "hybrid_burst", "wesyn", "claude_code", "cursor", "codex", "awsh", "awnode", "custom"]);
 const VALID_MIRROR_MODES = new Set(["digital_twin", "managed_agent", "copilot_mirror"]);
 const VALID_A2A_STATUSES = new Set(["submitted", "working", "input-required", "completed", "failed", "canceled"]);
 
@@ -820,6 +904,7 @@ function serializeTwinRow(t, slug, origin) {
     const parsed = JSON.parse(t.capabilities_json || "[]");
     if (Array.isArray(parsed) && parsed.length) capabilities = parsed;
   } catch {}
+  const wfPack = getWorkforcePack(t.handle);
   return {
     id: t.id,
     handle: t.handle,
@@ -833,6 +918,7 @@ function serializeTwinRow(t, slug, origin) {
     status: t.status || "online",
     last_heartbeat_at: t.last_heartbeat_at,
     created_at: t.created_at,
+    agy_url: wfPack ? wfPack.agy_url : null,
     a2a_card_url: `${baseOrigin}/api/workspaces/${encodeURIComponent(slug)}/a2a/agents/${encodeURIComponent(t.handle)}/card.json`,
     mcp_endpoint: `${baseOrigin}/mcp?workspace=${encodeURIComponent(slug)}`,
   };
@@ -849,6 +935,7 @@ function buildA2AAgentCard(twin, project, origin) {
     description: ser.persona_summary || `Managed Agent Digital Twin (@${ser.handle}, owned by @${ser.owner_login || "member"}) mirrored inside openAW Workspace s/${slug}.`,
     url: `${baseOrigin}/api/workspaces/${encodeURIComponent(slug)}/a2a/tasks`,
     cardUrl: ser.a2a_card_url,
+    ...(ser.agy_url ? { documentationUrl: ser.agy_url } : {}),
     provider: {
       organization: "Aitherium / openAW",
       url: baseOrigin,
@@ -1047,7 +1134,7 @@ async function buildCompanyBrainBundle(env, deps, wctx, origin, { exaStatus = nu
     deps.all(env, "SELECT * FROM workspace_a2a_tasks WHERE workspace_id = ? ORDER BY updated_at DESC LIMIT 20", wsId),
   ]);
   const twins = twinsRaw.map((t) => serializeTwinRow(t, slug, baseOrigin));
-  const a2aTasks = a2aRaw.map(serializeA2ATaskRow);
+  const a2aTasks = a2aRaw.filter((r) => isA2ATaskVisibleToCaller(r, wctx, null)).map(serializeA2ATaskRow);
 
   let docs = [];
   let tasks = [];
@@ -1608,18 +1695,23 @@ export async function handleWorkspaceBrainMcpTool(name, args, {
         pain_hotspots: snap.neurons.filter((n) => n.pain_signals > 0).slice(0, 3).map((n) => ({ anchor: n.anchor, pain: n.pain_signals })),
       };
     }
+    const isPrivateMcp = ((args && args.private === true) || (isPublicSharedWorkspace(project) && !swarmId)) ? 1 : 0;
     const stmts = [
       env.DB.prepare(
         `INSERT INTO workspace_a2a_tasks
-         (id, workspace_id, swarm_id, from_agent, from_owner_login, to_agent, title, input_text, brain_context_json, status, output_text, evidence, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', '', '', ?, ?)`
-      ).bind(taskId, wctx.workspaceId, swarmId, fromAgent, user.login || user.id, toAgent, title, inputText, JSON.stringify(brainCtx), now, now),
-      env.DB.prepare(
-        `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
-         VALUES (?, ?, ?, ?, ?, 'DELEGATES_A2A', 1.3, ?, ?)
-         ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
-      ).bind(newId("ge"), wctx.workspaceId, swarmId, `twin:${fromAgent}`, `twin:${toAgent}`, `${taskId}: ${title}`.slice(0, 200), now),
+         (id, workspace_id, swarm_id, from_agent, from_owner_login, to_agent, title, input_text, brain_context_json, status, output_text, evidence, thread_id, is_private, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', '', '', '', ?, ?, ?)`
+      ).bind(taskId, wctx.workspaceId, swarmId, fromAgent, user.login || user.id, toAgent, title, inputText, JSON.stringify(brainCtx), isPrivateMcp, now, now),
     ];
+    if (shouldProjectA2AToSharedGraph({ swarm_id: swarmId, is_private: isPrivateMcp }, wctx)) {
+      stmts.push(
+        env.DB.prepare(
+          `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
+           VALUES (?, ?, ?, ?, ?, 'DELEGATES_A2A', 1.3, ?, ?)
+           ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
+        ).bind(newId("ge"), wctx.workspaceId, swarmId, `twin:${fromAgent}`, `twin:${toAgent}`, `${taskId}: ${title}`.slice(0, 200), now)
+      );
+    }
     await env.DB.batch(stmts);
     const created = await one(env, "SELECT * FROM workspace_a2a_tasks WHERE id = ?", taskId);
     return { ok: true, workspace_slug: slug, task: serializeA2ATaskRow(created) };
@@ -1629,7 +1721,7 @@ export async function handleWorkspaceBrainMcpTool(name, args, {
     const taskId = String((args && args.task_id) || "").trim();
     if (taskId) {
       const existing = await one(env, "SELECT * FROM workspace_a2a_tasks WHERE id = ? AND workspace_id = ?", taskId, wctx.workspaceId);
-      if (!existing) throw new ToolError(`A2A task ${taskId} not found.`);
+      if (!existing || !isA2ATaskVisibleToCaller(existing, wctx, null)) throw new ToolError(`A2A task ${taskId} not found.`);
       const nextStatus = VALID_A2A_STATUSES.has(String((args && args.status) || "").toLowerCase())
         ? String(args.status).toLowerCase()
         : "completed";
@@ -1641,37 +1733,42 @@ export async function handleWorkspaceBrainMcpTool(name, args, {
         env.DB.prepare(
           "UPDATE workspace_a2a_tasks SET status = ?, output_text = ?, evidence = ?, updated_at = ? WHERE id = ? AND workspace_id = ?"
         ).bind(nextStatus, outputText, evidence, now, taskId, wctx.workspaceId),
-        env.DB.prepare(
-          `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 1.4, ?, ?)
-           ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
-        ).bind(newId("ge"), wctx.workspaceId, existing.swarm_id || "", `twin:${existing.to_agent}`, `twin:${existing.from_agent}`, isFail ? "FAILED_A2A" : "COMPLETED_A2A", evidence.slice(0, 200), now),
-        env.DB.prepare(
-          `INSERT INTO workspace_neurons
-           (id, workspace_id, neuron_type, anchor, activation, fire_count, positive_signals, pain_signals, last_summary, last_evidence, promoted_to_nexus, updated_at)
-           VALUES (?, ?, 'ops', ?, ?, 1, ?, ?, ?, ?, 0, ?)
-           ON CONFLICT(workspace_id, neuron_type, anchor) DO UPDATE SET
-             activation = MAX(0.05, MIN(1.0, activation + ?)),
-             fire_count = fire_count + 1,
-             positive_signals = positive_signals + ?,
-             pain_signals = pain_signals + ?,
-             last_summary = excluded.last_summary,
-             last_evidence = excluded.last_evidence,
-             updated_at = excluded.updated_at`
-        ).bind(
-          newId("neu"), wctx.workspaceId, `a2a:${existing.to_agent}`, isFail ? 0.3 : 0.85,
-          isFail ? 0 : 1, isFail ? 1 : 0, `${existing.title}: ${outputText.slice(0, 140)}`, evidence, now,
-          isFail ? -0.25 : 0.2, isFail ? 0 : 1, isFail ? 1 : 0
-        ),
       ];
+      if (shouldProjectA2AToSharedGraph(existing, wctx)) {
+        stmts.push(
+          env.DB.prepare(
+            `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, 1.4, ?, ?)
+             ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
+          ).bind(newId("ge"), wctx.workspaceId, existing.swarm_id || "", `twin:${existing.to_agent}`, `twin:${existing.from_agent}`, isFail ? "FAILED_A2A" : "COMPLETED_A2A", evidence.slice(0, 200), now),
+          env.DB.prepare(
+            `INSERT INTO workspace_neurons
+             (id, workspace_id, neuron_type, anchor, activation, fire_count, positive_signals, pain_signals, last_summary, last_evidence, promoted_to_nexus, updated_at)
+             VALUES (?, ?, 'ops', ?, ?, 1, ?, ?, ?, ?, 0, ?)
+             ON CONFLICT(workspace_id, neuron_type, anchor) DO UPDATE SET
+               activation = MAX(0.05, MIN(1.0, activation + ?)),
+               fire_count = fire_count + 1,
+               positive_signals = positive_signals + ?,
+               pain_signals = pain_signals + ?,
+               last_summary = excluded.last_summary,
+               last_evidence = excluded.last_evidence,
+               updated_at = excluded.updated_at`
+          ).bind(
+            newId("neu"), wctx.workspaceId, `a2a:${existing.to_agent}`, isFail ? 0.3 : 0.85,
+            isFail ? 0 : 1, isFail ? 1 : 0, `${existing.title}: ${outputText.slice(0, 140)}`, evidence, now,
+            isFail ? -0.25 : 0.2, isFail ? 0 : 1, isFail ? 1 : 0
+          )
+        );
+      }
       await env.DB.batch(stmts);
       const updated = await one(env, "SELECT * FROM workspace_a2a_tasks WHERE id = ?", taskId);
       return { ok: true, workspace_slug: slug, task: serializeA2ATaskRow(updated) };
     }
     const handleFilter = normalizeTwinHandle(args && args.agent_handle);
-    const rows = handleFilter
+    const rowsRaw = handleFilter
       ? await all(env, "SELECT * FROM workspace_a2a_tasks WHERE workspace_id = ? AND (LOWER(to_agent) = ? OR LOWER(from_agent) = ?) ORDER BY updated_at DESC LIMIT 30", wctx.workspaceId, handleFilter, handleFilter)
       : await all(env, "SELECT * FROM workspace_a2a_tasks WHERE workspace_id = ? ORDER BY updated_at DESC LIMIT 30", wctx.workspaceId);
+    const rows = rowsRaw.filter((r) => isA2ATaskVisibleToCaller(r, wctx, null));
     return { ok: true, workspace_slug: slug, count: rows.length, tasks: rows.map(serializeA2ATaskRow) };
   }
 
@@ -2189,6 +2286,8 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
   const mCognitive = /^\/api\/workspaces\/([^/]+)\/cognitive\/overview$/.exec(path);
   const mBrainConnect = /^\/api\/workspaces\/([^/]+)\/brain\/(connect|bootstrap)$/.exec(path);
   const mTwinsRoot = /^\/api\/workspaces\/([^/]+)\/(twins|a2a\/agents)$/.exec(path);
+  const mWorkforceProvision = /^\/api\/workspaces\/([^/]+)\/workforce\/provision$/.exec(path);
+  const mWorkforceBundle = /^\/api\/workspaces\/([^/]+)\/workforce\/bundle\.json$/.exec(path);
   const mTwinConnsRoot = /^\/api\/workspaces\/([^/]+)\/twins\/connections$/.exec(path);
   const mTwinConnect = /^\/api\/workspaces\/([^/]+)\/twins\/([^/]+)\/connect$/.exec(path);
   const mTwinOne = /^\/api\/workspaces\/([^/]+)\/twins\/([^/]+)$/.exec(path);
@@ -2229,7 +2328,7 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
   const mGistPromote = /^\/api\/workspaces\/([^/]+)\/swarms\/([^/]+)\/gists\/([^/]+)\/promote$/.exec(path);
 
   const match =
-    mOverview || mCognitive || mBrainConnect || mTwinsRoot || mTwinConnsRoot || mTwinConnect || mTwinOne || mA2ACard || mA2AInbox || mA2ATasksRoot || mA2ATaskOne ||
+    mOverview || mCognitive || mBrainConnect || mTwinsRoot || mWorkforceProvision || mWorkforceBundle || mTwinConnsRoot || mTwinConnect || mTwinOne || mA2ACard || mA2AInbox || mA2ATasksRoot || mA2ATaskOne ||
     mRoomsRoot || mRoomOne || mRoomJoin || mRoomLeave || mRoomClose || mRoomPartDel || mRoomWb || mRoomWbDel || mRoomPasses || mRoomPassDel || mRoomAudit || mRoomSeal || mRoomShareRoot || mRoomShareOne ||
     mNexusRoot || mNexusOne || mOntologyRun || mPolicy || mPair || mFleetAttach || mNodeReg || mNodeDel ||
     mSwarmsRoot || mSwarmFromResearch || mSwarmResearch || mSwarmNeuronsFire ||
@@ -3104,6 +3203,178 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
     return json(buildA2AAgentCard(row, wctx.project, (env && env.APP_ORIGIN) || url.origin));
   }
 
+  // ----- POST /api/workspaces/:slug/workforce/provision (1-click Company Room provisioning) -----
+  if (mWorkforceProvision && method === "POST") {
+    const authErr = requireMember();
+    if (authErr) return authErr;
+    const role = String(wctx.role || "").toLowerCase();
+    const isAdmin = Boolean(wctx.canManage || role === "owner" || role === "admin" || (typeof isSiteAdmin === "function" && isSiteAdmin(wctx.user, env)));
+    if (!isAdmin) {
+      return errorResponse(403, "workspace_admin_required", `Only owners or admins of Workspace s/${wctx.project.slug} may provision Workforce agents.`);
+    }
+    let body = {};
+    try { body = await req.json(); } catch { body = {}; }
+    const presetRaw = typeof body.preset === "string" ? body.preset.trim() : "";
+    const packIdsRaw = Array.isArray(body.pack_ids) ? body.pack_ids : null;
+    const includeStarters = body.include_starters === true;
+    const twinCfg = executionModeToTwinConfig(body.execution_mode || body.mode || "local_twin");
+    const isManagedMode = twinCfg.execution_mode === "managed_cloud_twin" || twinCfg.execution_mode === "hybrid_burst";
+    if (isManagedMode) {
+      const siteOwner = Boolean(typeof isSiteAdmin === "function" && isSiteAdmin(wctx.user, env));
+      let hasEntitlement = siteOwner;
+      if (!hasEntitlement) {
+        try {
+          const ent = await one(
+            env,
+            `SELECT id, app_slug, status, active_until
+             FROM app_entitlements
+             WHERE (workspace_id = ? OR user_id = ?)
+               AND app_slug IN ('workforce', 'aither_pass', 'aither-pass', 'workforce_managed', 'managed_workforce')
+               AND status IN ('active', 'trialing')
+             LIMIT 1`,
+            wsId,
+            wctx.user.id
+          );
+          if (ent && (!ent.active_until || Date.parse(ent.active_until) > Date.now())) {
+            hasEntitlement = true;
+          }
+        } catch {
+          hasEntitlement = false;
+        }
+      }
+      if (!hasEntitlement) {
+        return json({
+          ok: false,
+          error: "entitlement_required",
+          message: "Managed Cloud Twins and Hybrid Burst require an active Managed Plan entitlement. Use local_twin (`adk hire <id>`) to self-host on your own hardware or activate a Managed Plan.",
+          execution_mode: twinCfg.execution_mode,
+          self_host_mode: "local_twin",
+          activate_url: "https://a30.sh/workforce",
+        }, 403);
+      }
+    }
+    const { presetId, packs } = resolvePacksForProvision({ preset: presetRaw || "all_12", packIds: packIdsRaw, includeStarters });
+    if (!packs.length) {
+      return errorResponse(422, "no_valid_packs", "No valid workforce/v1 AgentPacks matched the requested preset or pack_ids.");
+    }
+
+    const origin = (env && env.APP_ORIGIN) || url.origin;
+    const baseOrigin = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+    const now = nowIso();
+    const ownerLogin = wctx.user.login || wctx.user.id;
+    const existingRows = await all(env, "SELECT handle FROM workspace_agent_twins WHERE workspace_id = ?", wsId);
+    const existingSet = new Set(existingRows.map((r) => String(r.handle || "").toLowerCase()));
+    let createdCount = 0;
+    let updatedCount = 0;
+    const stmts = [];
+
+    for (const pack of packs) {
+      const hp = hydratePackWithOrigin(pack, baseOrigin);
+      const handle = normalizeTwinHandle(hp.id);
+      if (existingSet.has(handle)) updatedCount += 1;
+      else createdCount += 1;
+      const caps = Array.from(new Set([...(hp.capabilities || []), "graphrag", "a2a_delegate", "swarm_gists", "workforce_v1"])).slice(0, 12);
+      const persona = `${hp.role}: ${hp.description}`.slice(0, 600);
+      stmts.push(
+        env.DB.prepare(
+          `INSERT INTO workspace_agent_twins
+           (id, workspace_id, handle, display_name, owner_user_id, owner_login, source_runtime, mirror_mode, persona_summary, capabilities_json, model_hint, status, last_heartbeat_at, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'online', ?, ?)
+           ON CONFLICT(workspace_id, handle) DO UPDATE SET
+             display_name = excluded.display_name,
+             source_runtime = excluded.source_runtime,
+             mirror_mode = excluded.mirror_mode,
+             persona_summary = excluded.persona_summary,
+             capabilities_json = excluded.capabilities_json,
+             model_hint = excluded.model_hint,
+             status = 'online',
+             last_heartbeat_at = excluded.last_heartbeat_at`
+        ).bind(
+          newId("twin"), wsId, handle, `${hp.name} (${hp.department_label})`,
+          wctx.user.id, ownerLogin, twinCfg.source_runtime, twinCfg.mirror_mode,
+          persona, JSON.stringify(caps), "aitherzeal-35b", now, now
+        ),
+        env.DB.prepare(
+          `INSERT INTO workspace_graph_nodes (id, workspace_id, node_key, node_type, label, meta_json, weight, updated_at)
+           VALUES (?, ?, ?, 'twin', ?, ?, 1.4, ?)
+           ON CONFLICT(workspace_id, node_key) DO UPDATE SET label = excluded.label, meta_json = excluded.meta_json, updated_at = excluded.updated_at`
+        ).bind(
+          newId("gn"), wsId, `twin:${handle}`, `@${handle} (${twinCfg.source_runtime})`,
+          JSON.stringify({
+            owner: ownerLogin,
+            mirror_mode: twinCfg.mirror_mode,
+            execution_mode: twinCfg.execution_mode,
+            pack_id: hp.id,
+            agy_url: hp.agy_url,
+            a2a_card_url: hp.a2a_card_url,
+            source: "workforce/v1",
+          }),
+          now
+        ),
+        env.DB.prepare(
+          `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
+           VALUES (?, ?, '', ?, ?, 'PROVISIONED_WORKFORCE', 1.3, ?, ?)
+           ON CONFLICT(workspace_id, src_key, dst_key, relation) DO NOTHING`
+        ).bind(newId("ge"), wsId, `member:${ownerLogin}`, `twin:${handle}`, `preset=${presetId} mode=${twinCfg.execution_mode}`, now)
+      );
+    }
+
+    if (stmts.length) await env.DB.batch(stmts);
+    const provisionedHandles = packs.map((p) => normalizeTwinHandle(p.id));
+    const rows = await all(env, "SELECT * FROM workspace_agent_twins WHERE workspace_id = ? ORDER BY handle ASC LIMIT 80", wsId);
+    const matchingRows = rows.filter((r) => provisionedHandles.includes(String(r.handle || "").toLowerCase()));
+    return json({
+      ok: true,
+      workspace_slug: wctx.project.slug,
+      preset: presetId,
+      execution_mode: twinCfg.execution_mode,
+      source_runtime: twinCfg.source_runtime,
+      mirror_mode: twinCfg.mirror_mode,
+      provisioned_count: matchingRows.length,
+      created_count: createdCount,
+      updated_count: updatedCount,
+      twins: matchingRows.map((r) => serializeTwinRow(r, wctx.project.slug, baseOrigin)),
+      agent_cards: matchingRows.map((r) => buildA2AAgentCard(r, wctx.project, baseOrigin)),
+      bundle_url: `${baseOrigin}/api/workspaces/${encodeURIComponent(wctx.project.slug)}/workforce/bundle.json`,
+    });
+  }
+
+  // ----- GET /api/workspaces/:slug/workforce/bundle.json (clonable Company Room roster export) -----
+  if (mWorkforceBundle && method === "GET") {
+    const authErr = requireMember();
+    if (authErr) return authErr;
+    const origin = (env && env.APP_ORIGIN) || url.origin;
+    const baseOrigin = String(origin || "https://www.openaw.org").replace(/\/+$/, "");
+    const rows = await all(env, "SELECT * FROM workspace_agent_twins WHERE workspace_id = ? ORDER BY handle ASC LIMIT 80", wsId);
+    const twins = rows.map((r) => serializeTwinRow(r, wctx.project.slug, baseOrigin));
+    const packIds = twins.map((t) => t.handle).filter((h) => Boolean(getWorkforcePack(h)));
+    const primaryMode = twins.some((t) => t.source_runtime === "managed_cloud_twin")
+      ? "managed_cloud_twin"
+      : twins.some((t) => t.source_runtime === "awnode")
+        ? "hybrid_burst"
+        : "local_twin";
+    return json({
+      ok: true,
+      schema_version: "workforce/v1",
+      kind: "CompanyRoomWorkforceBundle",
+      tier: "free",
+      non_commercial: true,
+      workspace_slug: wctx.project.slug,
+      workspace_name: wctx.project.name,
+      execution_mode: primaryMode,
+      total_twins: twins.length,
+      pack_ids: packIds,
+      twins,
+      agent_cards: rows.map((r) => buildA2AAgentCard(r, wctx.project, baseOrigin)),
+      provision_payload: {
+        preset: packIds.length === 12 ? "all_12" : "custom",
+        pack_ids: packIds,
+        execution_mode: primaryMode,
+      },
+      replay_command: `curl -fsSL -X POST "${baseOrigin}/api/workspaces/<target-slug>/workforce/provision" -H "Content-Type: application/json" -d '${JSON.stringify({ pack_ids: packIds, execution_mode: primaryMode })}'`,
+    });
+  }
+
   // ----- GET/POST /api/workspaces/:slug/twins | /a2a/agents -----
   if (mTwinsRoot && method === "GET") {
     const rows = await all(env, "SELECT * FROM workspace_agent_twins WHERE workspace_id = ? ORDER BY last_heartbeat_at DESC LIMIT 50", wsId);
@@ -3309,7 +3580,7 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
           .bind(now, wsId, targetHandle),
       ]);
     }
-    const rows = targetHandle
+    const rowsRaw = targetHandle
       ? await all(
           env,
           "SELECT * FROM workspace_a2a_tasks WHERE workspace_id = ? AND to_agent = ? AND status IN ('submitted','working') ORDER BY created_at ASC LIMIT 20",
@@ -3321,6 +3592,7 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
           "SELECT * FROM workspace_a2a_tasks WHERE workspace_id = ? AND status IN ('submitted','working') ORDER BY created_at ASC LIMIT 20",
           wsId
         );
+    const rows = rowsRaw.filter((r) => isA2ATaskVisibleToCaller(r, wctx, twinAuthConn));
     const origin = (env && env.APP_ORIGIN) || url.origin;
     return json({
       ok: true,
@@ -3331,7 +3603,7 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
         ...serializeA2ATaskRow(r),
         respond_url: `${origin}/api/workspaces/${encodeURIComponent(wctx.project.slug)}/a2a/tasks/${encodeURIComponent(r.id)}/respond`,
       })),
-    });
+    }, 200, { "cache-control": "private, no-store" });
   }
 
   // ----- DELETE /api/workspaces/:slug/twins/:handle -----
@@ -3345,7 +3617,380 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
     return json({ ok: true, deleted: handle });
   }
 
-  async function runA2ATwinExecution(taskRow, { allowChain = true, maxHops = 2, hop = 0, visited = new Set(), postToFeed = false } = {}) {
+  function slugifyHomeDoc(raw) {
+    const s = String(raw || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 72);
+    return s || "untitled";
+  }
+
+  function titleCaseListName(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .replace(/\b[a-z]/g, (ch) => ch.toUpperCase())
+      .slice(0, 120) || "Notes";
+  }
+
+  function splitListItems(raw) {
+    const cleaned = String(raw || "").trim().replace(/^["']|["']$/g, "");
+    if (!cleaned) return [];
+    const parts = cleaned
+      .split(/\s*,\s*|\s+\band\b\s+/i)
+      .map((s) => s.trim().replace(/^[-*•]\s*/, "").replace(/[.!?]+$/, "").trim())
+      .filter((s) => s.length > 0 && s.length <= 180);
+    return parts.length ? parts.slice(0, 12) : [cleaned.slice(0, 180)];
+  }
+
+  function parseDirectHomeAction(rawUserRequest) {
+    const q = String(rawUserRequest || "").trim();
+    if (!q || q.length > 400) return null;
+
+    // 1. Explicit task creation: "add task: buy birthday cake", "create task buy milk for @alice due 2027-01-05"
+    const mTask = /^(?:please\s+)?(?:add|create|make|new)\s+(?:a\s+|an\s+)?(?:home\s+)?(?:to-?do|task)\s*(?::\s*|\s+to\s+|\s+called\s+|\s+named\s+|\s+)(.+?)[.!?]*$/i.exec(q);
+    if (mTask && mTask[1]) {
+      let title = mTask[1].trim();
+      let assignee_login = null;
+      let due_date = null;
+      const mDue = /\s+(?:due|by)\s+(\d{4}-\d{2}-\d{2})\b/i.exec(title);
+      if (mDue) {
+        due_date = mDue[1];
+        title = title.replace(mDue[0], "").trim();
+      }
+      const mAsg = /\s+(?:assigned?\s+to|for)\s+@?([a-z0-9][a-z0-9._-]{1,40})\b/i.exec(title);
+      if (mAsg) {
+        assignee_login = mAsg[1];
+        title = title.replace(mAsg[0], "").trim();
+      }
+      title = title.replace(/^["':\s-]+|["'\s]+$/g, "").trim();
+      if (title.length >= 2) {
+        return { type: "add_task", title: title.slice(0, 200), assignee_login, due_date, priority: "p2" };
+      }
+    }
+
+    // 2. Append item(s) to an existing/named list or page: "add milk to the shopping list", "put bread and eggs on grocery list"
+    const mAppend = /^(?:please\s+)?(?:add|put|append)\s+(.+?)\s+(?:to|onto|on|into|in)\s+(?:the\s+|our\s+|my\s+)?(.+?)(?:\s+page|\s+doc|\s+document|\s+note)?[.!?]*$/i.exec(q);
+    if (mAppend && mAppend[1] && mAppend[2]) {
+      const itemRaw = mAppend[1].trim();
+      const targetRaw = mAppend[2].trim();
+      if (!/^(?:a\s+)?(?:task|to-?do|reminder|alarm)\b/i.test(itemRaw) && !/^(?:my\s+)?(?:calendar|reminders?|alarms?)\b/i.test(targetRaw)) {
+        const items = splitListItems(itemRaw);
+        if (items.length && targetRaw.length >= 2 && targetRaw.length <= 100) {
+          return { type: "append_doc", title_match: targetRaw, items };
+        }
+      }
+    }
+
+    // 3. Complete / tick off a task: "mark buy birthday cake done", "check off pick up groceries"
+    const mComplete = /^(?:please\s+)?(?:mark|check\s+off|tick\s+off|complete|finish)\s+(?:the\s+)?(?:task\s+)?["']?(.+?)["']?(?:\s+as\s+(?:done|complete|completed|finished)|\s+done|\s+off)?[.!?]*$/i.exec(q);
+    if (mComplete && mComplete[1] && mComplete[1].trim().length >= 2) {
+      return { type: "complete_task", title_match: mComplete[1].trim().slice(0, 160) };
+    }
+
+    // 4. Create a new page: "create a page called Dinner Ideas with pasta and tacos"
+    const mPage = /^(?:please\s+)?(?:create|make|start)\s+(?:a\s+)?(?:new\s+)?(?:page|doc|document|list)\s+(?:called|named|titled)\s+["']?([^"']+?)["']?(?:\s+(?:with|containing|:)\s+(.+))?[.!?]*$/i.exec(q);
+    if (mPage && mPage[1] && mPage[1].trim().length >= 2) {
+      const title = mPage[1].trim().slice(0, 160);
+      const bodyRaw = mPage[2] ? mPage[2].trim() : "";
+      const items = bodyRaw ? splitListItems(bodyRaw) : [];
+      const content_md = items.length > 1 ? items.map((x) => `- ${x}`).join("\n") : bodyRaw;
+      return { type: "create_doc", title, content_md };
+    }
+
+    return null;
+  }
+
+  async function executeHomeAction(action, { wsDocs = [], wsTasks = [] } = {}) {
+    if (!action || typeof action !== "object" || !wctx.project || !wctx.user || !wctx.isMember) return null;
+    if (isPublicSharedWorkspace(wctx.project)) return null;
+    const kind = String(action.type || action.action || "").trim().toLowerCase();
+    const actorLogin = String(wctx.user.login || wctx.user.id || "member").trim();
+    const now = nowIso();
+
+    if (kind === "add_task" || kind === "create_task") {
+      const title = String(action.title || "").trim().slice(0, 200);
+      if (!title) return null;
+      await ensureTasksTables(env);
+      const description = String(action.description || "").trim().slice(0, 4000);
+      const priority = ["p0", "p1", "p2", "p3"].includes(String(action.priority || "").toLowerCase())
+        ? String(action.priority).toLowerCase()
+        : "p2";
+      const dueRaw = String(action.due_date || "").trim();
+      const due_date = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : null;
+      const assigneeRaw = String(action.assignee_login || action.assignee || "").trim().replace(/^@+/, "").slice(0, 64);
+      const assignee_login = assigneeRaw || null;
+      const maxPos = await one(env, "SELECT COALESCE(MAX(position), -1) AS m FROM workspace_tasks WHERE project_id = ? AND status = 'todo'", wctx.project.id);
+      const position = Number((maxPos && maxPos.m) ?? -1) + 1;
+      const taskId = newId("tsk");
+      await run(
+        env,
+        `INSERT INTO workspace_tasks
+         (id, project_id, milestone_id, title, description, status, lane, priority, assignee_login, due_date, labels_json, github_issue_url, position, created_by, created_at, updated_at)
+         VALUES (?, ?, NULL, ?, ?, 'todo', 'now', ?, ?, ?, '[]', NULL, ?, ?, ?, ?)`,
+        taskId, wctx.project.id, title, description, priority, assignee_login, due_date, position, actorLogin, now, now
+      );
+      let notifiedAssignee = null;
+      if (assignee_login) {
+        try {
+          const target = await one(env, "SELECT id, login FROM users WHERE LOWER(login) = LOWER(?) AND banned_at IS NULL LIMIT 1", assignee_login);
+          if (target && String(target.id) !== String(wctx.user.id)) {
+            const mem = await one(env, "SELECT role, banned_at FROM memberships WHERE project_id = ? AND user_id = ?", wctx.project.id, target.id);
+            if (mem && !mem.banned_at) {
+              await ensureSocialTables(env);
+              const routePrefix = wctx.project.group_kind === "family" ? "/h/" : "/s/";
+              await run(
+                env,
+                `INSERT INTO notifications (id, user_id, kind, actor_login, title, body, target_url, created_at)
+                 VALUES (?,?,?,?,?,?,?,?)`,
+                newId("ntf"), target.id, "task_assigned", actorLogin.slice(0, 64),
+                `@${actorLogin} assigned you a task in ${wctx.project.name}`.slice(0, 160),
+                `${title}${due_date ? ` (due ${due_date})` : ""}`.slice(0, 300),
+                `${routePrefix}${encodeURIComponent(wctx.project.slug)}#tasks`,
+                now
+              );
+              notifiedAssignee = target.login;
+            }
+          }
+        } catch {}
+      }
+      await emitWorkspaceEvent(env, {
+        projectId: wctx.project.id,
+        projectSlug: wctx.project.slug,
+        channel: "tasks",
+        eventType: "task.created",
+        entityKind: "task",
+        entityId: taskId,
+        actor: wctx.user,
+        payload: { task_id: taskId, title, status: "todo", lane: "now", priority, assignee_login }
+      }).catch(() => {});
+      const suffix = [assignee_login ? `assigned to @${assignee_login}` : "", due_date ? `due ${due_date}` : ""].filter(Boolean).join(", ");
+      return {
+        type: "add_task",
+        ok: true,
+        task_id: taskId,
+        title,
+        status: "todo",
+        assignee_login,
+        due_date,
+        notified_assignee: notifiedAssignee,
+        summary: `Added task "${title}"${suffix ? ` (${suffix})` : ""} to ${wctx.project.name}.`
+      };
+    }
+
+    if (kind === "complete_task" || kind === "update_task") {
+      await ensureTasksTables(env);
+      const taskIdIn = String(action.task_id || "").trim();
+      const matchStr = String(action.title_match || action.title || "").trim().toLowerCase();
+      let target = null;
+      if (taskIdIn) {
+        target = await one(env, "SELECT * FROM workspace_tasks WHERE id = ? AND project_id = ?", taskIdIn, wctx.project.id);
+      }
+      if (!target && matchStr) {
+        const allOpen = await all(env, "SELECT * FROM workspace_tasks WHERE project_id = ? ORDER BY CASE WHEN status = 'done' THEN 1 ELSE 0 END, position ASC", wctx.project.id);
+        target = allOpen.find((t) => String(t.title || "").toLowerCase() === matchStr)
+          || allOpen.find((t) => String(t.title || "").toLowerCase().includes(matchStr) || matchStr.includes(String(t.title || "").toLowerCase()));
+      }
+      if (!target) {
+        return {
+          type: "complete_task",
+          ok: false,
+          summary: `Could not find a matching task "${action.title_match || action.task_id || ""}" in ${wctx.project.name}.`
+        };
+      }
+      const nextStatus = ["backlog", "todo", "in_progress", "review", "done"].includes(String(action.status || "").toLowerCase())
+        ? String(action.status).toLowerCase()
+        : "done";
+      await run(env, "UPDATE workspace_tasks SET status = ?, updated_at = ? WHERE id = ? AND project_id = ?", nextStatus, now, target.id, wctx.project.id);
+      await emitWorkspaceEvent(env, {
+        projectId: wctx.project.id,
+        projectSlug: wctx.project.slug,
+        channel: "tasks",
+        eventType: "task.updated",
+        entityKind: "task",
+        entityId: target.id,
+        actor: wctx.user,
+        payload: { task_id: target.id, title: target.title, status: nextStatus }
+      }).catch(() => {});
+      return {
+        type: "complete_task",
+        ok: true,
+        task_id: target.id,
+        title: target.title,
+        status: nextStatus,
+        summary: `Marked task "${target.title}" as ${nextStatus} in ${wctx.project.name}.`
+      };
+    }
+
+    if (kind === "append_doc" || kind === "add_to_list") {
+      await ensureDocsTables(env);
+      const slugIn = String(action.doc_slug || "").trim().toLowerCase();
+      const titleMatch = String(action.title_match || action.title || "Shopping List").trim();
+      const items = Array.isArray(action.items) && action.items.length
+        ? action.items.map((x) => String(x || "").trim()).filter(Boolean)
+        : splitListItems(action.item_text || action.content_md || "");
+      if (!items.length) return null;
+
+      const allDocs = await all(env, "SELECT * FROM workspace_docs WHERE project_id = ? ORDER BY updated_at DESC", wctx.project.id);
+      const needle = (slugIn || titleMatch).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      let doc = null;
+      if (slugIn) {
+        doc = allDocs.find((d) => String(d.slug || "").toLowerCase() === slugIn);
+      }
+      if (!doc && needle) {
+        doc = allDocs.find((d) => String(d.title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() === needle)
+          || allDocs.find((d) => {
+            const normT = String(d.title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+            const normS = String(d.slug || "").toLowerCase().replace(/-/g, " ").trim();
+            return normT.includes(needle) || needle.includes(normT) || normS.includes(needle)
+              || (/shopping|grocer/.test(needle) && /shopping|grocer/.test(normT));
+          });
+      }
+      const bullets = items.map((it) => `- ${it}`);
+      if (doc) {
+        const curMd = String(doc.content_md || "").trimEnd();
+        const nextMd = (curMd ? `${curMd}\n${bullets.join("\n")}` : bullets.join("\n")).slice(0, 120000);
+        const nextVer = Number(doc.version || 1) + 1;
+        await run(
+          env,
+          "UPDATE workspace_docs SET content_md = ?, version = ?, updated_by = ?, updated_at = ? WHERE id = ?",
+          nextMd, nextVer, actorLogin, now, doc.id
+        );
+        await run(
+          env,
+          `INSERT INTO workspace_doc_revisions (id, doc_id, project_id, version, title, content_md, edited_by, summary, created_at)
+           VALUES (?,?,?,?,?,?,?,?,?)`,
+          newId("drev"), doc.id, wctx.project.id, nextVer, doc.title, nextMd, actorLogin,
+          `Assistant added: ${items.join(", ")}`.slice(0, 200), now
+        );
+        await emitWorkspaceEvent(env, {
+          projectId: wctx.project.id,
+          projectSlug: wctx.project.slug,
+          channel: "docs",
+          eventType: "doc.updated",
+          entityKind: "doc",
+          entityId: doc.id,
+          actor: wctx.user,
+          payload: { doc_id: doc.id, slug: doc.slug, title: doc.title, version: nextVer }
+        }).catch(() => {});
+        return {
+          type: "append_doc",
+          ok: true,
+          created: false,
+          doc_id: doc.id,
+          doc_slug: doc.slug,
+          title: doc.title,
+          version: nextVer,
+          added_items: items,
+          summary: `Added ${items.map((x) => `"${x}"`).join(", ")} to ${doc.title} (v${nextVer}) in ${wctx.project.name}.`
+        };
+      }
+      const newTitle = titleCaseListName(titleMatch);
+      const baseSlug = slugifyHomeDoc(slugIn || newTitle);
+      const taken = new Set(allDocs.map((d) => String(d.slug || "").toLowerCase()));
+      let docSlug = baseSlug;
+      if (taken.has(docSlug)) {
+        for (let i = 2; i < 100; i++) {
+          if (!taken.has(`${baseSlug}-${i}`)) { docSlug = `${baseSlug}-${i}`; break; }
+        }
+      }
+      const docId = newId("doc");
+      const contentMd = bullets.join("\n");
+      const maxPos = await one(env, "SELECT COALESCE(MAX(position), -1) AS m FROM workspace_docs WHERE project_id = ?", wctx.project.id);
+      const position = Number((maxPos && maxPos.m) ?? -1) + 1;
+      await run(
+        env,
+        `INSERT INTO workspace_docs
+         (id, project_id, parent_id, slug, title, icon, content_md, pinned, source_url, position, version, created_by, updated_by, created_at, updated_at)
+         VALUES (?,?,NULL,?,?, '📝', ?, 0, NULL, ?, 1, ?, ?, ?, ?)`,
+        docId, wctx.project.id, docSlug, newTitle, contentMd, position, actorLogin, actorLogin, now, now
+      );
+      await run(
+        env,
+        `INSERT INTO workspace_doc_revisions (id, doc_id, project_id, version, title, content_md, edited_by, summary, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+        newId("drev"), docId, wctx.project.id, 1, newTitle, contentMd, actorLogin,
+        `Assistant created with: ${items.join(", ")}`.slice(0, 200), now
+      );
+      await emitWorkspaceEvent(env, {
+        projectId: wctx.project.id,
+        projectSlug: wctx.project.slug,
+        channel: "docs",
+        eventType: "doc.created",
+        entityKind: "doc",
+        entityId: docId,
+        actor: wctx.user,
+        payload: { doc_id: docId, slug: docSlug, title: newTitle, version: 1 }
+      }).catch(() => {});
+      return {
+        type: "append_doc",
+        ok: true,
+        created: true,
+        doc_id: docId,
+        doc_slug: docSlug,
+        title: newTitle,
+        version: 1,
+        added_items: items,
+        summary: `Created ${newTitle} and added ${items.map((x) => `"${x}"`).join(", ")} in ${wctx.project.name}.`
+      };
+    }
+
+    if (kind === "create_doc") {
+      await ensureDocsTables(env);
+      const title = String(action.title || "").trim().slice(0, 160);
+      if (!title) return null;
+      const contentMd = String(action.content_md || action.body || "").slice(0, 120000);
+      const allDocs = await all(env, "SELECT slug FROM workspace_docs WHERE project_id = ?", wctx.project.id);
+      const taken = new Set(allDocs.map((d) => String(d.slug || "").toLowerCase()));
+      const baseSlug = slugifyHomeDoc(action.slug || title);
+      let docSlug = baseSlug;
+      if (taken.has(docSlug)) {
+        for (let i = 2; i < 100; i++) {
+          if (!taken.has(`${baseSlug}-${i}`)) { docSlug = `${baseSlug}-${i}`; break; }
+        }
+      }
+      const docId = newId("doc");
+      const maxPos = await one(env, "SELECT COALESCE(MAX(position), -1) AS m FROM workspace_docs WHERE project_id = ?", wctx.project.id);
+      const position = Number((maxPos && maxPos.m) ?? -1) + 1;
+      await run(
+        env,
+        `INSERT INTO workspace_docs
+         (id, project_id, parent_id, slug, title, icon, content_md, pinned, source_url, position, version, created_by, updated_by, created_at, updated_at)
+         VALUES (?,?,NULL,?,?, '📄', ?, 0, NULL, ?, 1, ?, ?, ?, ?)`,
+        docId, wctx.project.id, docSlug, title, contentMd, position, actorLogin, actorLogin, now, now
+      );
+      await run(
+        env,
+        `INSERT INTO workspace_doc_revisions (id, doc_id, project_id, version, title, content_md, edited_by, summary, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+        newId("drev"), docId, wctx.project.id, 1, title, contentMd, actorLogin, "Created via Assistant", now
+      );
+      await emitWorkspaceEvent(env, {
+        projectId: wctx.project.id,
+        projectSlug: wctx.project.slug,
+        channel: "docs",
+        eventType: "doc.created",
+        entityKind: "doc",
+        entityId: docId,
+        actor: wctx.user,
+        payload: { doc_id: docId, slug: docSlug, title, version: 1 }
+      }).catch(() => {});
+      return {
+        type: "create_doc",
+        ok: true,
+        doc_id: docId,
+        doc_slug: docSlug,
+        title,
+        version: 1,
+        summary: `Created page "${title}" in ${wctx.project.name}.`
+      };
+    }
+
+    return null;
+  }
+
+  async function runA2ATwinExecution(taskRow, { allowChain = true, maxHops = 2, hop = 0, visited = new Set(), postToFeed = false, rawRequestText = "", historyMessages = [] } = {}) {
     if (!taskRow) return [serializeA2ATaskRow(taskRow)];
     const targetHandle = normalizeTwinHandle(taskRow.to_agent);
     visited.add(targetHandle);
@@ -3355,30 +4000,67 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
     ]);
     const targetTwin = twinsAll.find((t) => normalizeTwinHandle(t.handle) === targetHandle) || null;
     const peers = twinsAll.filter((t) => normalizeTwinHandle(t.handle) !== targetHandle && !visited.has(normalizeTwinHandle(t.handle)));
+    const canUseHomeTools = Boolean(wctx.project && wctx.isMember && !isPublicSharedWorkspace(wctx.project));
     let wsDocs = [];
     let wsTasks = [];
-    try {
-      wsDocs = await all(env, "SELECT title, substr(content_md, 1, 200) AS excerpt FROM workspace_docs WHERE project_id = ? ORDER BY updated_at DESC LIMIT 5", wctx.project.id);
-    } catch {}
-    try {
-      wsTasks = await all(env, "SELECT title, status FROM tasks WHERE project_id = ? ORDER BY created_at DESC LIMIT 6", wctx.project.id);
-    } catch {}
+    if (canUseHomeTools) {
+      try {
+        await ensureDocsTables(env);
+        wsDocs = await all(
+          env,
+          "SELECT id, slug, title, version, substr(content_md, 1, 500) AS excerpt FROM workspace_docs WHERE project_id = ? ORDER BY updated_at DESC LIMIT 12",
+          wctx.project.id
+        );
+      } catch {}
+      try {
+        await ensureTasksTables(env);
+        wsTasks = await all(
+          env,
+          "SELECT id, title, status, assignee_login, due_date, priority FROM workspace_tasks WHERE project_id = ? ORDER BY CASE WHEN status = 'done' THEN 1 ELSE 0 END, position ASC, created_at DESC LIMIT 20",
+          wctx.project.id
+        );
+      } catch {}
+    }
+
+    const openTasks = wsTasks.filter((t) => String(t.status || "").toLowerCase() !== "done");
+    const docsContextStr = wsDocs.length
+      ? wsDocs.map((d) => `"${d.title}" (slug: ${d.slug}, v${d.version || 1}${d.excerpt ? `: ${String(d.excerpt).replace(/\s+/g, " ").slice(0, 140)}` : ""})`).join("; ")
+      : "none";
+    const tasksContextStr = openTasks.length
+      ? openTasks.map((t) => `"${t.title}" [${t.status}${t.assignee_login ? `, @${t.assignee_login}` : ""}${t.due_date ? `, due ${t.due_date}` : ""}]`).join("; ")
+      : "none";
 
     const peerDesc = peers.length
       ? peers.map((p) => `@${p.handle} (${p.display_name}: ${p.persona_summary || "workspace twin"})`).join("; ")
       : "none";
     const canHandoff = allowChain && hop < maxHops && peers.length > 0;
+    const workspaceLabel = wctx.project.group_kind === "family" ? `Home "${wctx.project.name}" (h/${wctx.project.slug})` : `Workspace s/${wctx.project.slug} (${wctx.project.name})`;
+    const actionsInstruction = canUseHomeTools
+      ? `You have live tools to read and update this ${wctx.project.group_kind === "family" ? "Home" : "workspace"}'s pages and tasks. When the user asks to add/complete a task or add items to a page/list, include an "actions" array in your JSON using: {"type":"add_task","title":"...","assignee_login":"...","due_date":"YYYY-MM-DD"}, {"type":"complete_task","title_match":"..."}, {"type":"append_doc","title_match":"Shopping List","items":["milk"]}, or {"type":"create_doc","title":"...","content_md":"..."}.`
+      : "";
     const sysPrompt = [
-      `You are @${targetHandle}${targetTwin ? ` (${targetTwin.display_name})` : ""}, a Digital Twin / Managed Agent operating inside openAW Workspace s/${wctx.project.slug} (${wctx.project.name}).`,
+      `You are @${targetHandle}${targetTwin ? ` (${targetTwin.display_name})` : ""}, an Assistant operating inside openAW ${workspaceLabel}.`,
       targetTwin && targetTwin.persona_summary ? `Role & persona: ${targetTwin.persona_summary}` : "",
-      `You received an A2A task delegated by @${taskRow.from_agent}.`,
-      `Workspace context — Docs: ${wsDocs.map((d) => d.title).join(", ") || "none"} | Open tasks: ${wsTasks.map((t) => `${t.title} [${t.status}]`).join(", ") || "none"} | Brain memories: ${(snap.nexus && snap.nexus.memories || []).slice(0, 3).map((m) => m.title).join(", ") || "none"}.`,
+      `You received a request from @${taskRow.from_agent}.`,
+      `Workspace context — Pages: ${docsContextStr} | Open tasks (${openTasks.length}): ${tasksContextStr} | Memories: ${(snap.nexus && snap.nexus.memories || []).slice(0, 3).map((m) => m.title).join(", ") || "none"}.`,
+      actionsInstruction,
       `Other available A2A twins in this workspace: ${peerDesc}.`,
-      `Respond ONLY with valid JSON: {"response": "<concise actionable work output in 3-6 sentences with concrete next steps>", "next_handoff": ${canHandoff ? '{"to_agent": "<exact handle from available twins above>", "title": "<short next step title>", "input_text": "<concrete handoff brief>"} or null' : "null"}}.`,
+      `TRUTHFULNESS INVARIANT: You do NOT have a background reminder, alarm, calendar-scheduling, or cross-conversation persistent memory tool yet. If the user asks to set a reminder, schedule a future alert, or remember something for a future conversation, state plainly that scheduled reminders and cross-chat memory are coming soon and you cannot set them yet — NEVER promise or pretend you scheduled a reminder.`,
+      `Respond ONLY with valid JSON: {"response": "<concise helpful reply in 1-5 sentences>", "actions": [], "next_handoff": ${canHandoff ? '{"to_agent": "<exact handle from available twins above>", "title": "<short next step title>", "input_text": "<concrete handoff brief>"} or null' : "null"}}.`,
       canHandoff ? `Use next_handoff when another peer twin in the list above is better suited to execute the next stage of the workflow.` : `Set next_handoff to null.`,
     ].filter(Boolean).join("\n");
 
+    const currentText = String(rawRequestText || taskRow.title || taskRow.input_text || "").trim();
     const userPrompt = `Task Title: ${taskRow.title}\nDelegated By: @${taskRow.from_agent}\nDetails:\n${taskRow.input_text || "(no additional input)"}`;
+    const llmMessages = [
+      { role: "system", content: sysPrompt },
+      ...(Array.isArray(historyMessages) ? historyMessages.filter((h) => h && h.content).slice(-8).map((h) => ({
+        role: h.role === "assistant" ? "assistant" : "user",
+        content: String(h.content).trim().slice(0, 800),
+      })) : []),
+      { role: "user", content: rawRequestText ? `Request from @${taskRow.from_agent}:\n${rawRequestText}` : userPrompt },
+    ];
+
     const twinConn = await one(
       env,
       "SELECT * FROM workspace_twin_connections WHERE workspace_id = ? AND twin_handle = ? LIMIT 1",
@@ -3389,9 +4071,42 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
     let parsed = null;
     let usedModel = "";
     let isDeferredPull = false;
+    let actionsExecuted = [];
+    let attempts = 0;
+
+    // 0. Deterministic honesty guard FIRST: never allow LLM or action parser to hallucinate scheduling reminders/alarms.
+    const reminderCheckText = rawRequestText || `${taskRow.title || ""}\n${taskRow.input_text || ""}`;
+    const asksForReminder = /\b(?:set|create|schedule|add|make)\s+(?:a\s+|me\s+a\s+|an\s+)?(?:reminder|alarm)\b|\bremind\s+me\s+(?:at|in|on|tomorrow|next|to)\b/i.test(reminderCheckText);
+    if (asksForReminder) {
+      usedModel = "openaw:honesty-guard";
+      parsed = {
+        response: "Scheduled reminders and cross-conversation memory are coming soon in openAW — I cannot set or trigger future reminders yet. Please keep time-sensitive reminders in your own calendar or local HomeOS to-do list (`adk home todo add`) until scheduled reminders ship.",
+        actions: [],
+        next_handoff: null,
+      };
+      rawOut = JSON.stringify(parsed);
+    }
+
+    // 0b. Deterministic Home action execution for unambiguous direct Home mutations (e.g. "add milk to the shopping list", "add task: buy birthday cake")
+    if (!parsed && canUseHomeTools && hop === 0) {
+      const directAction = parseDirectHomeAction(currentText);
+      if (directAction) {
+        const execRes = await executeHomeAction(directAction, { wsDocs, wsTasks });
+        if (execRes) {
+          actionsExecuted.push(execRes);
+          usedModel = "openaw:home-tools";
+          parsed = {
+            response: execRes.summary,
+            actions: [execRes],
+            next_handoff: null,
+          };
+          rawOut = JSON.stringify(parsed);
+        }
+      }
+    }
 
     // 1. Prefer twin's configured BYOM/BYOA backend (owner's API key, local GPU, webhook, or external pull agent)
-    if (twinConn && twinConn.provider && twinConn.provider !== "openaw_cloud") {
+    if (!parsed && twinConn && twinConn.provider && twinConn.provider !== "openaw_cloud") {
       const ext = await invokeConnectedTwinBackend(twinConn, sysPrompt, userPrompt, taskRow);
       if (ext) {
         usedModel = ext.usedModel || twinConn.provider;
@@ -3407,74 +4122,153 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
       }
     }
 
-    // 2. Sovereign Fleet Tier 1 ($0 aitherzeal-35b via HMAC-signed os-edge)
-    if (!rawOut && !parsed && !isDeferredPull && env && env.AITHER_BROWSER_EDGE_URL && env.AWBEAM_EDGE_SIGNING_KEY) {
-      try {
-        const edgeRes = await callEdge(
-          env,
-          { id: String((wctx.user && wctx.user.id) || "openaw-a2a"), login: String((wctx.user && wctx.user.login) || "openaw") },
-          {
-            path: "/api/llm/chat",
-            caps: ["llm"],
-            scope: `s/${wctx.project.slug}`,
-            timeoutMs: 14000,
-            body: {
-              model: (env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b",
-              messages: [
-                { role: "system", content: sysPrompt },
-                { role: "user", content: userPrompt },
-              ],
-              max_tokens: 650,
-              temperature: 0.3,
-            },
-          }
-        );
-        if (edgeRes && edgeRes.status === 200 && edgeRes.data) {
-          const d = edgeRes.data;
-          const txt = String(
-            (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) ||
-            d.reply || d.content || ""
-          ).trim();
-          if (txt) {
-            rawOut = txt;
-            usedModel = `sovereign:${String(d.model || "aitherzeal-35b")}`;
-          }
-        }
-      } catch {}
-    }
+    // 2. Bounded retry once (max 2 attempts) across Sovereign Fleet Tier 1 + Sovereign Gateway + Workers AI overflow
+    const MAX_ATTEMPTS = 2;
+    const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    while (!rawOut && !parsed && !isDeferredPull && attempts < MAX_ATTEMPTS) {
+      attempts += 1;
+      if (attempts > 1) {
+        await sleepMs(180);
+      }
 
-    // 3. Overflow / last-resort fallback to Cloudflare Workers AI small models only if sovereign GPUs are unavailable
-    if (!rawOut && !parsed && !isDeferredPull && env && env.AI && typeof env.AI.run === "function") {
-      const models = ["@cf/meta/llama-3.2-3b-instruct", "@cf/meta/llama-3.1-8b-instruct"];
-      for (const model of models) {
+      // 2a. Sovereign Fleet Tier 1 ($0 aitherzeal-35b via HMAC-signed os-edge)
+      if (env && env.AITHER_BROWSER_EDGE_URL && env.AWBEAM_EDGE_SIGNING_KEY) {
         try {
-          const aiRes = await env.AI.run(model, {
-            messages: [
-              { role: "system", content: sysPrompt },
-              { role: "user", content: userPrompt },
-            ],
-            max_tokens: 650,
-            temperature: 0.3,
-          });
-          const respVal = aiRes && aiRes.response !== undefined
-            ? aiRes.response
-            : (aiRes && aiRes.choices && aiRes.choices[0] && aiRes.choices[0].message && aiRes.choices[0].message.content);
-          if (respVal && typeof respVal === "object") {
-            parsed = respVal;
-            rawOut = JSON.stringify(respVal);
-            usedModel = `cf-overflow:${model}`;
-            break;
-          }
-          const txt = String(respVal || "").trim();
-          if (txt) {
-            rawOut = txt;
-            usedModel = `cf-overflow:${model}`;
-            break;
+          const edgeRes = await callEdge(
+            env,
+            { id: String((wctx.user && wctx.user.id) || "openaw-a2a"), login: String((wctx.user && wctx.user.login) || "openaw") },
+            {
+              path: "/api/llm/chat",
+              caps: ["llm"],
+              scope: `s/${wctx.project.slug}`,
+              timeoutMs: 18000,
+              body: {
+                model: (env && env.OPENAW_SOVEREIGN_MODEL) || "aitherzeal-35b",
+                messages: llmMessages,
+                max_tokens: 700,
+                temperature: 0.3,
+              },
+            }
+          );
+          if (edgeRes && edgeRes.status === 200 && edgeRes.data) {
+            const d = edgeRes.data;
+            const txt = String(
+              (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) ||
+              d.reply || d.content || ""
+            ).trim();
+            if (txt) {
+              rawOut = txt;
+              usedModel = `sovereign:${String(d.model || "aitherzeal-35b")}`;
+              break;
+            }
           }
         } catch {}
       }
+
+      // 2b. Optional Sovereign Gateway / AWZEAL_EDGE_URL fallback
+      if (!rawOut && env && (env.AWZEAL_EDGE_URL || env.AITHER_PLATFORM_KEY)) {
+        const gwUrl = env.AWZEAL_EDGE_URL
+          ? String(env.AWZEAL_EDGE_URL).replace(/\/$/, "")
+          : String(env.GATEWAY_ORIGIN || "https://mcp.aitherium.com").replace(/\/$/, "");
+        try {
+          const hdrs = { "content-type": "application/json", accept: "application/json", "X-Priority": "critical" };
+          if (env.AITHER_PLATFORM_KEY) hdrs.authorization = `Bearer ${String(env.AITHER_PLATFORM_KEY).trim()}`;
+          const gwRes = await fetch(`${gwUrl}/v1/chat/completions`, {
+            method: "POST",
+            headers: hdrs,
+            body: JSON.stringify({
+              model: env.AWZEAL_EDGE_MODEL || env.OPENAW_SOVEREIGN_MODEL || "aitherzeal-35b",
+              messages: llmMessages,
+              max_tokens: 700,
+              temperature: 0.3,
+            }),
+            signal: AbortSignal.timeout(18000),
+          });
+          if (gwRes && gwRes.ok) {
+            const d = await gwRes.json().catch(() => null);
+            const txt = String((d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || "").trim();
+            if (txt) {
+              rawOut = txt;
+              usedModel = "sovereign:gateway";
+              break;
+            }
+          }
+        } catch {}
+      }
+
+      // 2c. Overflow / last-resort fallback to Cloudflare Workers AI small models
+      if (!rawOut && !parsed && env && env.AI && typeof env.AI.run === "function") {
+        const models = ["@cf/meta/llama-3.2-3b-instruct", "@cf/meta/llama-3.1-8b-instruct"];
+        for (const model of models) {
+          try {
+            const aiRes = await env.AI.run(model, {
+              messages: llmMessages,
+              max_tokens: 700,
+              temperature: 0.3,
+            });
+            const respVal = aiRes && aiRes.response !== undefined
+              ? aiRes.response
+              : (aiRes && aiRes.choices && aiRes.choices[0] && aiRes.choices[0].message && aiRes.choices[0].message.content);
+            if (respVal && typeof respVal === "object") {
+              parsed = respVal;
+              rawOut = JSON.stringify(respVal);
+              usedModel = `cf-overflow:${model}`;
+              break;
+            }
+            const txt = String(respVal || "").trim();
+            if (txt) {
+              rawOut = txt;
+              usedModel = `cf-overflow:${model}`;
+              break;
+            }
+          } catch {}
+        }
+        if (rawOut || parsed) break;
+      }
     }
-    if (!rawOut && !parsed) return [serializeA2ATaskRow(taskRow)];
+
+    // 2d. Read-only Home context fallback if upstream LLM is offline and the user asked specifically about open tasks or a Home page
+    if (!rawOut && !parsed && !isDeferredPull && canUseHomeTools && hop === 0) {
+      const lowQ = currentText.toLowerCase();
+      if (/\b(?:open\s+tasks?|what\s+tasks?|list\s+tasks?|to-?do\s+list|what\s+needs?\s+(?:to\s+be\s+done|doing))\b/i.test(lowQ)) {
+        const summary = openTasks.length
+          ? `Open tasks in ${wctx.project.name} (${openTasks.length}):\n` + openTasks.map((t) => `- ${t.title} [${t.status}${t.assignee_login ? `, @${t.assignee_login}` : ""}${t.due_date ? `, due ${t.due_date}` : ""}]`).join("\n")
+          : `There are currently no open tasks in ${wctx.project.name}.`;
+        usedModel = "openaw:home-context";
+        parsed = { response: summary, actions: [], next_handoff: null };
+        rawOut = JSON.stringify(parsed);
+      } else if (/\b(?:shopping\s+list|grocery\s+list|pages|docs)\b/i.test(lowQ) && /\b(?:what|show|list|read|see|on\s+the)\b/i.test(lowQ)) {
+        const targetDoc = wsDocs.find((d) => /shopping|grocer/i.test(`${d.title} ${d.slug}`)) || wsDocs[0] || null;
+        const summary = targetDoc
+          ? `${targetDoc.title} (v${targetDoc.version || 1}) in ${wctx.project.name}:\n${targetDoc.excerpt || "(empty page)"}`
+          : `There are no shared pages in ${wctx.project.name} yet.`;
+        usedModel = "openaw:home-context";
+        parsed = { response: summary, actions: [], next_handoff: null };
+        rawOut = JSON.stringify(parsed);
+      }
+    }
+
+    // 3. Explicit failure on exhausted retries / empty completion — NEVER silently return empty "Completed step."
+    if (!rawOut && !parsed && !isDeferredPull) {
+      const failNow = nowIso();
+      const failEv = `a2a_error:upstream_timeout_after_${attempts}_attempts`.slice(0, 380);
+      await run(
+        env,
+        "UPDATE workspace_a2a_tasks SET status = 'failed', output_text = '', evidence = ?, updated_at = ? WHERE id = ? AND workspace_id = ?",
+        failEv, failNow, taskRow.id, wsId
+      );
+      const failedRow = await one(env, "SELECT * FROM workspace_a2a_tasks WHERE id = ?", taskRow.id);
+      const failChain = [serializeA2ATaskRow(failedRow || { ...taskRow, status: "failed", output_text: "", evidence: failEv })];
+      failChain.failed = true;
+      failChain.attempts = attempts;
+      failChain.actions_executed = [];
+      failChain.error = {
+        code: "assistant_temporarily_unavailable",
+        message: "The assistant did not return a reply in time (retried once). Please try again.",
+        retryable: true,
+      };
+      return failChain;
+    }
 
     if (isDeferredPull) {
       const now = nowIso();
@@ -3494,35 +4288,78 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
         if (m) parsed = JSON.parse(m[0]);
       } catch {}
     }
-    const outputText = String((parsed && (parsed.response || parsed.output || parsed.summary)) || rawOut).trim().slice(0, 4000);
+
+    // Execute any LLM-proposed Home actions if no direct deterministic action already ran
+    if (canUseHomeTools && !actionsExecuted.length && parsed && Array.isArray(parsed.actions) && parsed.actions.length) {
+      for (const act of parsed.actions.slice(0, 3)) {
+        const execRes = await executeHomeAction(act, { wsDocs, wsTasks });
+        if (execRes) actionsExecuted.push(execRes);
+      }
+    }
+
+    let outputText = String((parsed && (parsed.response || parsed.output || parsed.summary)) || rawOut).trim().slice(0, 4000);
+    if (actionsExecuted.length && !actionsExecuted.every((a) => outputText.toLowerCase().includes(String(a.title || "").toLowerCase()))) {
+      const actionNotes = actionsExecuted.map((a) => a.summary).filter(Boolean).join(" ");
+      outputText = outputText ? `${outputText}\n\n${actionNotes}`.slice(0, 4000) : actionNotes.slice(0, 4000);
+    }
+    if (!outputText) {
+      const failNow = nowIso();
+      const failEv = `a2a_error:empty_completion_after_${attempts}_attempts`.slice(0, 380);
+      await run(
+        env,
+        "UPDATE workspace_a2a_tasks SET status = 'failed', output_text = '', evidence = ?, updated_at = ? WHERE id = ? AND workspace_id = ?",
+        failEv, failNow, taskRow.id, wsId
+      );
+      const failedRow = await one(env, "SELECT * FROM workspace_a2a_tasks WHERE id = ?", taskRow.id);
+      const failChain = [serializeA2ATaskRow(failedRow || { ...taskRow, status: "failed", output_text: "", evidence: failEv })];
+      failChain.failed = true;
+      failChain.attempts = attempts;
+      failChain.actions_executed = actionsExecuted;
+      failChain.error = {
+        code: "assistant_empty_reply",
+        message: "The assistant returned an empty reply after retrying. Please try again.",
+        retryable: true,
+      };
+      return failChain;
+    }
+
     const nextHandoff = canHandoff && parsed && parsed.next_handoff && typeof parsed.next_handoff === "object" ? parsed.next_handoff : null;
     const now = nowIso();
     const evidence = `a2a_live:${usedModel}:${taskRow.id}`.slice(0, 380);
 
-    await env.DB.batch([
+    const execStmts = [
       env.DB.prepare("UPDATE workspace_a2a_tasks SET status = 'completed', output_text = ?, evidence = ?, updated_at = ? WHERE id = ? AND workspace_id = ?")
         .bind(outputText, evidence, now, taskRow.id, wsId),
-      env.DB.prepare(
-        `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
-         VALUES (?, ?, ?, ?, ?, 'COMPLETED_A2A', 1.4, ?, ?)
-         ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
-      ).bind(newId("ge"), wsId, taskRow.swarm_id || "", `twin:${taskRow.to_agent}`, `twin:${taskRow.from_agent}`, evidence.slice(0, 200), now),
-      env.DB.prepare(
-        `INSERT INTO workspace_neurons
-         (id, workspace_id, neuron_type, anchor, activation, fire_count, positive_signals, pain_signals, last_summary, last_evidence, promoted_to_nexus, updated_at)
-         VALUES (?, ?, 'ops', ?, 0.88, 1, 1, 0, ?, ?, 0, ?)
-         ON CONFLICT(workspace_id, neuron_type, anchor) DO UPDATE SET
-           activation = MIN(1.0, activation + 0.18),
-           fire_count = fire_count + 1,
-           positive_signals = positive_signals + 1,
-           last_summary = excluded.last_summary,
-           last_evidence = excluded.last_evidence,
-           updated_at = excluded.updated_at`
-      ).bind(newId("neu"), wsId, `a2a:${taskRow.to_agent}`, `${taskRow.title}: ${outputText.slice(0, 140)}`, evidence, now),
-    ]);
+    ];
+    if (shouldProjectA2AToSharedGraph(taskRow, wctx)) {
+      execStmts.push(
+        env.DB.prepare(
+          `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
+           VALUES (?, ?, ?, ?, ?, 'COMPLETED_A2A', 1.4, ?, ?)
+           ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
+        ).bind(newId("ge"), wsId, taskRow.swarm_id || "", `twin:${taskRow.to_agent}`, `twin:${taskRow.from_agent}`, evidence.slice(0, 200), now),
+        env.DB.prepare(
+          `INSERT INTO workspace_neurons
+           (id, workspace_id, neuron_type, anchor, activation, fire_count, positive_signals, pain_signals, last_summary, last_evidence, promoted_to_nexus, updated_at)
+           VALUES (?, ?, 'ops', ?, 0.88, 1, 1, 0, ?, ?, 0, ?)
+           ON CONFLICT(workspace_id, neuron_type, anchor) DO UPDATE SET
+             activation = MIN(1.0, activation + 0.18),
+             fire_count = fire_count + 1,
+             positive_signals = positive_signals + 1,
+             last_summary = excluded.last_summary,
+             last_evidence = excluded.last_evidence,
+             updated_at = excluded.updated_at`
+        ).bind(newId("neu"), wsId, `a2a:${taskRow.to_agent}`, `${taskRow.title}: ${outputText.slice(0, 140)}`, evidence, now)
+      );
+    }
+    await env.DB.batch(execStmts);
 
     const updated = await one(env, "SELECT * FROM workspace_a2a_tasks WHERE id = ?", taskRow.id);
-    const chain = [serializeA2ATaskRow(updated)];
+    const serialized = serializeA2ATaskRow(updated);
+    if (actionsExecuted.length) serialized.actions_executed = actionsExecuted;
+    const chain = [serialized];
+    chain.actions_executed = actionsExecuted;
+    chain.attempts = Math.max(1, attempts);
 
     if (nextHandoff && nextHandoff.to_agent && nextHandoff.title) {
       const nextTo = normalizeTwinHandle(nextHandoff.to_agent);
@@ -3532,18 +4369,25 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
         const childTitle = String(nextHandoff.title).trim().slice(0, 160);
         const childInput = String(nextHandoff.input_text || outputText).trim().slice(0, 4000);
         const childNow = nowIso();
-        await env.DB.batch([
+        const childThreadId = String(taskRow.thread_id || "");
+        const childIsPrivate = Number(taskRow.is_private || 0);
+        const childStmts = [
           env.DB.prepare(
             `INSERT INTO workspace_a2a_tasks
-             (id, workspace_id, swarm_id, from_agent, from_owner_login, to_agent, title, input_text, brain_context_json, status, output_text, evidence, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', '', '', ?, ?)`
-          ).bind(childId, wsId, taskRow.swarm_id || "", targetHandle, wctx.user.login || wctx.user.id, nextTo, childTitle, childInput, taskRow.brain_context_json || "{}", childNow, childNow),
-          env.DB.prepare(
-            `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
-             VALUES (?, ?, ?, ?, ?, 'DELEGATES_A2A', 1.3, ?, ?)
-             ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
-          ).bind(newId("ge"), wsId, taskRow.swarm_id || "", `twin:${targetHandle}`, `twin:${nextTo}`, `${childId}: ${childTitle}`.slice(0, 200), childNow),
-        ]);
+             (id, workspace_id, swarm_id, from_agent, from_owner_login, to_agent, title, input_text, brain_context_json, status, output_text, evidence, thread_id, is_private, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', '', '', ?, ?, ?, ?)`
+          ).bind(childId, wsId, taskRow.swarm_id || "", targetHandle, taskRow.from_owner_login || (wctx.user && (wctx.user.login || wctx.user.id)) || "", nextTo, childTitle, childInput, taskRow.brain_context_json || "{}", childThreadId, childIsPrivate, childNow, childNow),
+        ];
+        if (shouldProjectA2AToSharedGraph({ swarm_id: taskRow.swarm_id, is_private: childIsPrivate }, wctx)) {
+          childStmts.push(
+            env.DB.prepare(
+              `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
+               VALUES (?, ?, ?, ?, ?, 'DELEGATES_A2A', 1.3, ?, ?)
+               ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
+            ).bind(newId("ge"), wsId, taskRow.swarm_id || "", `twin:${targetHandle}`, `twin:${nextTo}`, `${childId}: ${childTitle}`.slice(0, 200), childNow)
+          );
+        }
+        await env.DB.batch(childStmts);
         const childRow = await one(env, "SELECT * FROM workspace_a2a_tasks WHERE id = ?", childId);
         if (childRow) {
           const rest = await runA2ATwinExecution(childRow, { allowChain, maxHops, hop: hop + 1, visited, postToFeed: false });
@@ -3552,7 +4396,7 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
       }
     }
 
-    if (postToFeed && hop === 0) {
+    if (postToFeed && hop === 0 && Number(taskRow.is_private || 0) !== 1) {
       try {
         const updCh = await one(env, "SELECT id FROM channels WHERE project_id = ? AND slug = 'updates' LIMIT 1", wctx.project.id);
         if (updCh && updCh.id) {
@@ -3574,15 +4418,34 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
     return chain;
   }
 
-  // ----- GET/POST /api/workspaces/:slug/a2a/tasks -----
+  // ----- GET/POST/DELETE /api/workspaces/:slug/a2a/tasks -----
   if (mA2ATasksRoot && method === "GET") {
-    // Lock A2A task transcripts & delegations to authenticated workspace members (or scoped twin token)
+    // Lock A2A task transcripts & delegations to authenticated workspace members (or scoped twin token),
+    // and strictly isolate tasks per caller in public/shared workspaces (e.g. w/openaw) or private Assistant chats.
     if (!twinAuthConn) {
       const authErr = requireMember();
       if (authErr) return authErr;
     }
-    const rows = await all(env, "SELECT * FROM workspace_a2a_tasks WHERE workspace_id = ? ORDER BY updated_at DESC LIMIT 50", wsId);
-    return json({ ok: true, workspace_slug: wctx.project.slug, tasks: rows.map(serializeA2ATaskRow) });
+    const rowsRaw = await all(env, "SELECT * FROM workspace_a2a_tasks WHERE workspace_id = ? ORDER BY updated_at DESC LIMIT 200", wsId);
+    const callerTwins = twinAuthConn ? null : await loadCallerTwinHandles(env, all, wsId, wctx.user);
+    const rows = rowsRaw.filter((r) => isA2ATaskVisibleToCaller(r, wctx, twinAuthConn, callerTwins)).slice(0, 50);
+    return json({ ok: true, workspace_slug: wctx.project.slug, tasks: rows.map(serializeA2ATaskRow) }, 200, { "cache-control": "private, no-store" });
+  }
+  if (mA2ATasksRoot && method === "DELETE") {
+    const authErr = requireMember();
+    if (authErr) return authErr;
+    const threadIdFilter = String(url.searchParams.get("thread_id") || "").trim().slice(0, 96);
+    const allMine = url.searchParams.get("all_mine") === "1";
+    const ownerLogin = String(wctx.user.login || wctx.user.id || "").trim();
+    if (!threadIdFilter && !allMine) return errorResponse(400, "thread_id_required", "Provide thread_id (or all_mine=1) to delete associated A2A tasks.");
+    const res = allMine
+      ? await env.DB.prepare(
+          "DELETE FROM workspace_a2a_tasks WHERE workspace_id = ? AND (LOWER(from_owner_login) = LOWER(?) OR from_owner_login = ?)"
+        ).bind(wsId, ownerLogin, String(wctx.user.id || "")).run()
+      : await env.DB.prepare(
+          "DELETE FROM workspace_a2a_tasks WHERE workspace_id = ? AND thread_id = ? AND (LOWER(from_owner_login) = LOWER(?) OR from_owner_login = ?)"
+        ).bind(wsId, threadIdFilter, ownerLogin, String(wctx.user.id || "")).run();
+    return json({ ok: true, deleted: Number((res && res.meta && res.meta.changes) || 0), thread_id: threadIdFilter || null });
   }
   if (mA2ATasksRoot && method === "POST") {
     const authErr = requireMember();
@@ -3592,9 +4455,25 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
     const toAgent = normalizeTwinHandle(body.to_agent);
     const title = String(body.title || "").trim().slice(0, 160);
     if (!toAgent || !title) return errorResponse(422, "a2a_fields_required", "Target agent handle (to_agent) and task title are required.");
-    const fromAgent = normalizeTwinHandle(body.from_agent || wctx.user.login || "member") || "member";
-    const inputText = String(body.input_text || "").trim().slice(0, 4000);
+    const callerLogin = String(wctx.user.login || wctx.user.id || "member").trim();
+    const callerBaseHandle = normalizeTwinHandle(`${callerLogin}-twin`) || normalizeTwinHandle(callerLogin) || "member-twin";
+    const requestedFrom = normalizeTwinHandle(body.from_agent || "");
+    const callerIsAdmin = Boolean(deps.isSiteAdmin && deps.isSiteAdmin(wctx.user, env));
+    const fromAgent = requestedFrom && (callerIsAdmin || requestedFrom.startsWith(normalizeTwinHandle(callerLogin)))
+      ? requestedFrom
+      : callerBaseHandle;
+    const rawInputText = String(body.input_text || "").trim().slice(0, 4000);
+    const historyArr = Array.isArray(body.history) ? body.history.slice(-8) : [];
+    const historyPrefix = historyArr.length
+      ? "Earlier messages in this conversation:\n" + historyArr
+          .filter((h) => h && h.content)
+          .map((h) => `${h.role === "assistant" ? "Assistant" : "User"}: ${String(h.content).trim().slice(0, 400)}`)
+          .join("\n") + "\n\nCurrent request:\n"
+      : "";
+    const inputText = (historyPrefix + rawInputText).slice(0, 6000);
+    const threadId = String(body.thread_id || "").trim().slice(0, 96);
     const swarmId = String(body.swarm_id || "").trim();
+    const isPrivateTask = (body.private === true || (isPublicSharedWorkspace(wctx.project) && !swarmId)) ? 1 : 0;
     const shareBrain = body.share_brain_context !== false;
     const autoRun = body.auto_run === true;
     const allowChain = body.allow_chain !== false;
@@ -3614,15 +4493,19 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
     const stmts = [
       env.DB.prepare(
         `INSERT INTO workspace_a2a_tasks
-         (id, workspace_id, swarm_id, from_agent, from_owner_login, to_agent, title, input_text, brain_context_json, status, output_text, evidence, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', '', '', ?, ?)`
-      ).bind(taskId, wsId, swarmId, fromAgent, wctx.user.login || wctx.user.id, toAgent, title, inputText, JSON.stringify(brainCtx), now, now),
-      env.DB.prepare(
-        `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
-         VALUES (?, ?, ?, ?, ?, 'DELEGATES_A2A', 1.3, ?, ?)
-         ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
-      ).bind(newId("ge"), wsId, swarmId, `twin:${fromAgent}`, `twin:${toAgent}`, `${taskId}: ${title}`.slice(0, 200), now),
+         (id, workspace_id, swarm_id, from_agent, from_owner_login, to_agent, title, input_text, brain_context_json, status, output_text, evidence, thread_id, is_private, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', '', '', ?, ?, ?, ?)`
+      ).bind(taskId, wsId, swarmId, fromAgent, callerLogin, toAgent, title, inputText, JSON.stringify(brainCtx), threadId, isPrivateTask, now, now),
     ];
+    if (shouldProjectA2AToSharedGraph({ swarm_id: swarmId, is_private: isPrivateTask }, wctx)) {
+      stmts.push(
+        env.DB.prepare(
+          `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
+           VALUES (?, ?, ?, ?, ?, 'DELEGATES_A2A', 1.3, ?, ?)
+           ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
+        ).bind(newId("ge"), wsId, swarmId, `twin:${fromAgent}`, `twin:${toAgent}`, `${taskId}: ${title}`.slice(0, 200), now)
+      );
+    }
     if (swarmId) {
       const sw = await one(env, "SELECT id FROM workspace_swarms WHERE id = ? AND workspace_id = ?", swarmId, wsId);
       if (sw) {
@@ -3645,10 +4528,49 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
     await env.DB.batch(stmts);
     const created = await one(env, "SELECT * FROM workspace_a2a_tasks WHERE id = ?", taskId);
     if (autoRun && created) {
-      const chain = await runA2ATwinExecution(created, { allowChain, maxHops, hop: 0, visited: new Set([fromAgent]), postToFeed });
-      return json({ ok: true, task: chain[0], chain }, 201);
+      const chain = await runA2ATwinExecution(created, {
+        allowChain,
+        maxHops,
+        hop: 0,
+        visited: new Set([fromAgent]),
+        postToFeed,
+        rawRequestText: rawInputText || title,
+        historyMessages: historyArr,
+      });
+      if (chain && chain.failed) {
+        return json({
+          ok: false,
+          error: chain.error || { code: "assistant_temporarily_unavailable", message: "The assistant did not return a reply in time. Please try again.", retryable: true },
+          task: chain[0],
+          chain,
+          attempts: chain.attempts || 2,
+          actions_executed: chain.actions_executed || [],
+        }, 503);
+      }
+      return json({
+        ok: true,
+        task: chain[0],
+        chain,
+        attempts: chain.attempts || 1,
+        actions_executed: chain.actions_executed || [],
+      }, 201);
     }
     return json({ ok: true, task: serializeA2ATaskRow(created) }, 201);
+  }
+
+  // ----- DELETE /api/workspaces/:slug/a2a/tasks/:taskId -----
+  if (mA2ATaskOne && !mA2ATaskOne[3] && method === "DELETE") {
+    const authErr = requireMember();
+    if (authErr) return authErr;
+    const taskId = decodeURIComponent(mA2ATaskOne[2]);
+    const existing = await one(env, "SELECT * FROM workspace_a2a_tasks WHERE id = ? AND workspace_id = ?", taskId, wsId);
+    if (!existing) return errorResponse(404, "a2a_task_not_found", "A2A task not found.");
+    const callerIsAdmin = Boolean(deps.isSiteAdmin && deps.isSiteAdmin(wctx.user, env));
+    if (!isA2ATaskOwner(existing, wctx.user) && !callerIsAdmin && (isPublicSharedWorkspace(wctx.project) || !wctx.isLead)) {
+      return errorResponse(404, "a2a_task_not_found", "A2A task not found.");
+    }
+    await env.DB.prepare("DELETE FROM workspace_a2a_tasks WHERE id = ? AND workspace_id = ?").bind(taskId, wsId).run();
+    return json({ ok: true, deleted: taskId });
   }
 
   // ----- PATCH/POST /api/workspaces/:slug/a2a/tasks/:taskId(/respond|/execute) -----
@@ -3660,7 +4582,10 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
       if (authErr) return authErr;
     }
     const existing = await one(env, "SELECT * FROM workspace_a2a_tasks WHERE id = ? AND workspace_id = ?", taskId, wsId);
-    if (!existing) return errorResponse(404, "a2a_task_not_found", "A2A task not found.");
+    const callerTwins = twinAuthConn ? null : await loadCallerTwinHandles(env, all, wsId, wctx.user);
+    if (!existing || !isA2ATaskVisibleToCaller(existing, wctx, twinAuthConn, callerTwins)) {
+      return errorResponse(404, "a2a_task_not_found", "A2A task not found.");
+    }
     if (twinAuthConn && normalizeTwinHandle(twinAuthConn.twin_handle) !== normalizeTwinHandle(existing.to_agent)) {
       return errorResponse(403, "twin_token_mismatch", `This Twin Token is scoped to @${twinAuthConn.twin_handle} and cannot respond for @${existing.to_agent}.`);
     }
@@ -3673,8 +4598,19 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
         hop: 0,
         visited: new Set([normalizeTwinHandle(existing.from_agent)]),
         postToFeed: body.post_to_feed === true,
+        rawRequestText: String(existing.title || existing.input_text || ""),
       });
-      return json({ ok: true, task: chain[0], chain });
+      if (chain && chain.failed) {
+        return json({
+          ok: false,
+          error: chain.error || { code: "assistant_temporarily_unavailable", message: "The assistant did not return a reply in time. Please try again.", retryable: true },
+          task: chain[0],
+          chain,
+          attempts: chain.attempts || 2,
+          actions_executed: chain.actions_executed || [],
+        }, 503);
+      }
+      return json({ ok: true, task: chain[0], chain, attempts: chain.attempts || 1, actions_executed: chain.actions_executed || [] });
     }
     const nextStatus = VALID_A2A_STATUSES.has(String(body.status || "").toLowerCase())
       ? String(body.status).toLowerCase()
@@ -3687,29 +4623,33 @@ export async function handleWorkspaceSwarmsRoute(req, env, url, ctx, deps) {
       env.DB.prepare(
         "UPDATE workspace_a2a_tasks SET status = ?, output_text = ?, evidence = ?, updated_at = ? WHERE id = ? AND workspace_id = ?"
       ).bind(nextStatus, outputText, evidence, now, taskId, wsId),
-      env.DB.prepare(
-        `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 1.4, ?, ?)
-         ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
-      ).bind(newId("ge"), wsId, existing.swarm_id || "", `twin:${existing.to_agent}`, `twin:${existing.from_agent}`, isFail ? "FAILED_A2A" : "COMPLETED_A2A", evidence.slice(0, 200), now),
-      env.DB.prepare(
-        `INSERT INTO workspace_neurons
-         (id, workspace_id, neuron_type, anchor, activation, fire_count, positive_signals, pain_signals, last_summary, last_evidence, promoted_to_nexus, updated_at)
-         VALUES (?, ?, 'ops', ?, ?, 1, ?, ?, ?, ?, 0, ?)
-         ON CONFLICT(workspace_id, neuron_type, anchor) DO UPDATE SET
-           activation = MAX(0.05, MIN(1.0, activation + ?)),
-           fire_count = fire_count + 1,
-           positive_signals = positive_signals + ?,
-           pain_signals = pain_signals + ?,
-           last_summary = excluded.last_summary,
-           last_evidence = excluded.last_evidence,
-           updated_at = excluded.updated_at`
-      ).bind(
-        newId("neu"), wsId, `a2a:${existing.to_agent}`, isFail ? 0.3 : 0.85,
-        isFail ? 0 : 1, isFail ? 1 : 0, `${existing.title}: ${outputText.slice(0, 140)}`, evidence, now,
-        isFail ? -0.25 : 0.2, isFail ? 0 : 1, isFail ? 1 : 0
-      ),
     ];
+    if (shouldProjectA2AToSharedGraph(existing, wctx)) {
+      stmts.push(
+        env.DB.prepare(
+          `INSERT INTO workspace_graph_edges (id, workspace_id, swarm_id, src_key, dst_key, relation, weight, evidence, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 1.4, ?, ?)
+           ON CONFLICT(workspace_id, src_key, dst_key, relation) DO UPDATE SET weight = weight + 0.3, evidence = excluded.evidence`
+        ).bind(newId("ge"), wsId, existing.swarm_id || "", `twin:${existing.to_agent}`, `twin:${existing.from_agent}`, isFail ? "FAILED_A2A" : "COMPLETED_A2A", evidence.slice(0, 200), now),
+        env.DB.prepare(
+          `INSERT INTO workspace_neurons
+           (id, workspace_id, neuron_type, anchor, activation, fire_count, positive_signals, pain_signals, last_summary, last_evidence, promoted_to_nexus, updated_at)
+           VALUES (?, ?, 'ops', ?, ?, 1, ?, ?, ?, ?, 0, ?)
+           ON CONFLICT(workspace_id, neuron_type, anchor) DO UPDATE SET
+             activation = MAX(0.05, MIN(1.0, activation + ?)),
+             fire_count = fire_count + 1,
+             positive_signals = positive_signals + ?,
+             pain_signals = pain_signals + ?,
+             last_summary = excluded.last_summary,
+             last_evidence = excluded.last_evidence,
+             updated_at = excluded.updated_at`
+        ).bind(
+          newId("neu"), wsId, `a2a:${existing.to_agent}`, isFail ? 0.3 : 0.85,
+          isFail ? 0 : 1, isFail ? 1 : 0, `${existing.title}: ${outputText.slice(0, 140)}`, evidence, now,
+          isFail ? -0.25 : 0.2, isFail ? 0 : 1, isFail ? 1 : 0
+        )
+      );
+    }
     if (existing.swarm_id && (nextStatus === "completed" || nextStatus === "failed")) {
       const mx = await one(env, "SELECT COALESCE(MAX(seq), 0) AS mx FROM workspace_gists WHERE swarm_id = ?", existing.swarm_id);
       const seq = Number((mx && mx.mx) || 0) + 1;

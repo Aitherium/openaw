@@ -90,6 +90,8 @@
           return;
         }
         setStatus("join-status", "Grant accepted. Connect commands unlocked below.");
+        const shareUrl = window.location.href;
+        const adkJoinCmd = `adk join ${shareUrl}`;
         const guides = (data.connect_guides || [])
           .map((g) => `<div style="margin-bottom:10px"><div class="mini-head">${esc(g.title)}</div><pre class="code-box">${esc(g.command)}</pre></div>`)
           .join("");
@@ -97,15 +99,87 @@
           .map((d) => `<div class="meta-pill">${esc(d.display_name || d.hostname)} · <code>${esc(d.mesh_ip || d.hostname)}</code></div>`)
           .join("");
         box.innerHTML = `
-          <h2 class="section-label">1. Join AitherMesh (${esc(data.acl_tag)})</h2>
+          <h2 class="section-label">1. 1-Command Onboarding (Recommended)</h2>
+          <pre class="code-box">${esc(adkJoinCmd)}</pre>
+          <h2 class="section-label">2. Raw Fallback (${esc(data.acl_tag)})</h2>
           <pre class="code-box">${esc(data.client_join_command)}</pre>
-          <h2 class="section-label">2. Unlocked Devices</h2>
+          <h2 class="section-label">3. Unlocked Devices</h2>
           <div class="cap-list">${devRows}</div>
-          ${guides ? `<h2 class="section-label">3. Seamless Connect Commands</h2>${guides}` : ""}
+          ${guides ? `<h2 class="section-label">4. Seamless Connect Commands</h2>${guides}` : ""}
         `;
         box.hidden = false;
       });
     }
+    return;
+  }
+
+  // ── Mode C: Two-Sided Trust Invite Acceptance Page (/mesh/trust/:token) ──
+  const trustToken = document.body?.dataset?.meshTrustToken;
+  if (trustToken) {
+    const trustForm = document.getElementById("trust-accept-form");
+    const acceptBtn = document.getElementById("btn-accept-mesh-trust");
+    const resultBox = document.getElementById("trust-accept-result");
+    const handleTrustAccept = async (ev) => {
+      if (ev) ev.preventDefault();
+      if (acceptBtn) acceptBtn.disabled = true;
+      setStatus("trust-accept-status", "Accepting sovereign mesh trust invite…");
+      const slugInput = document.getElementById("trust-peer-plane-slug");
+      const mintInput = document.getElementById("trust-mint-join-key");
+      const payload = {
+        peer_plane_slug: slugInput ? String(slugInput.value || "").trim() || undefined : undefined,
+        mint_join_key: Boolean(mintInput && mintInput.checked)
+      };
+      const { ok, data } = await apiJson(`/api/mesh/trusts/invites/${encodeURIComponent(trustToken)}/accept`, {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      if (!ok) {
+        setStatus("trust-accept-status", data?.error?.message || "Could not accept trust invite", true);
+        if (acceptBtn) acceptBtn.disabled = false;
+        return;
+      }
+      setStatus("trust-accept-status", "Trust established! Either side can engage the kill-switch anytime.");
+      if (resultBox) {
+        const tr = data.trust || {};
+        const peerPlane = data.peer_plane || {};
+        const joinBundle = data.join_bundle || {};
+        const reconcile = data.policy_reconcile || {};
+        const adkCmd = `adk join ${window.location.href}`;
+        const frag = document.createDocumentFragment();
+        frag.appendChild(makeEl("h2", { className: "section-label", text: "1. 1-Command CLI Onboarding (Recommended)" }));
+        frag.appendChild(makeEl("pre", { className: "code-box", text: adkCmd }));
+        if (joinBundle.awtunnel_join_command) {
+          frag.appendChild(makeEl("h2", { className: "section-label", text: "2. Raw WireGuard / awtunnel Fallback" }));
+          frag.appendChild(makeEl("pre", { className: "code-box", text: joinBundle.awtunnel_join_command }));
+        }
+        frag.appendChild(makeEl("h2", { className: "section-label", text: "3. Bilateral Trust Details" }));
+        const pills = makeEl("div", { className: "cap-list" }, [
+          makeEl("span", { className: "meta-pill", text: `trust: ${tr.id || ""}` }),
+          makeEl("span", { className: "meta-pill", text: tr.direction === "mutual" ? "Mutual" : "One-Way" }),
+          peerPlane.cidr ? makeEl("span", { className: "meta-pill", text: `peer CIDR: ${peerPlane.cidr}` }) : null,
+          joinBundle.acl_tag ? makeEl("span", { className: "meta-pill", text: joinBundle.acl_tag }) : null,
+          reconcile.blocked_reason
+            ? makeEl("span", { className: "meta-pill", text: `policy: ${reconcile.blocked_reason}` })
+            : makeEl("span", { className: "meta-pill", text: reconcile.applied ? "policy applied" : "policy dry-run ready" })
+        ]);
+        frag.appendChild(pills);
+        resultBox.replaceChildren(frag);
+        resultBox.hidden = false;
+      }
+    };
+    if (trustForm) {
+      trustForm.addEventListener("submit", handleTrustAccept);
+    } else if (acceptBtn) {
+      acceptBtn.addEventListener("click", handleTrustAccept);
+    }
+    document.querySelectorAll("[data-copy-cmd]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cmd = btn.getAttribute("data-copy-cmd") || "";
+        if (cmd && navigator.clipboard) {
+          navigator.clipboard.writeText(cmd).then(() => showToast("Command copied to clipboard"), () => {});
+        }
+      });
+    });
     return;
   }
 
@@ -338,9 +412,28 @@
       const srcLabel = t.source_plane ? `${t.source_plane.name} (${t.source_plane.cidr})` : t.source_plane_id;
       const dstLabel = t.target_plane ? `${t.target_plane.name} (${t.target_plane.cidr})` : t.target_plane_id;
 
+      const isMutual = t.direction === "mutual";
+      const myRole = t.my_role === "peer" ? "Peer" : "Owner";
+      const peerHandle = t.my_role === "peer" ? (t.owner_login || "") : (t.peer_login || "");
+      const myKilled = typeof t.my_killswitch === "boolean" ? t.my_killswitch : isKilled;
+      const peerKilled = Boolean(t.peer_side_killswitch);
       const pillsWrap = makeEl("div", { className: "grant-pills" }, [
-        makeEl("span", { className: "meta-pill", text: "one-way fail-closed" }),
-        makeEl("span", { className: "meta-pill", text: `ports: ${(t.allowed_ports || []).join(", ") || "none"}` })
+        makeEl("span", { className: "meta-pill", text: myRole }),
+        makeEl("span", { className: "meta-pill", text: isMutual ? "Mutual" : "One-Way" }),
+        peerHandle ? makeEl("span", { className: "meta-pill", text: `@${peerHandle}` }) : null,
+        Array.isArray(t.scopes) && t.scopes.length
+          ? makeEl("span", { className: "meta-pill", text: `scopes: ${t.scopes.join(", ")}` })
+          : null,
+        makeEl("span", { className: "meta-pill", text: `ports: ${(t.allowed_ports || []).join(", ") || "none"}` }),
+        peerKilled
+          ? makeEl("span", { className: "meta-pill", text: `cut by @${peerHandle || "peer"} (only they can restore)` })
+          : null,
+        myKilled
+          ? makeEl("span", { className: "meta-pill", text: "your kill-switch is ON" })
+          : null,
+        isKilled && !peerKilled && !myKilled && t.killswitched_by
+          ? makeEl("span", { className: "meta-pill", text: `tripped by @${t.killswitched_by}` })
+          : null
       ]);
       if (t.expires_at) {
         pillsWrap.appendChild(makeEl("span", { className: "meta-pill", text: `expires: ${t.expires_at}` }));
@@ -348,29 +441,32 @@
 
       const ksBtn = makeEl("button", {
         type: "button",
-        className: isKilled ? "btn btn-sm btn-killswitch-release" : "btn btn-sm btn-killswitch-engage",
-        text: isKilled ? "Release Kill-Switch (Restore)" : "Engage Kill-Switch",
+        className: myKilled ? "btn btn-sm btn-killswitch-release" : "btn btn-sm btn-killswitch-engage",
+        text: myKilled
+          ? (peerKilled ? "Release My Switch (Peer Still Cut)" : "Release My Kill-Switch")
+          : (peerKilled ? "Engage My Kill-Switch Too" : "Engage Kill-Switch"),
         attrs: {
           "data-killswitch-trust": t.id,
-          "data-killswitch-active": isKilled ? "1" : "0"
+          "data-killswitch-active": myKilled ? "1" : "0"
         }
       });
       ksBtn.addEventListener("click", async () => {
         ksBtn.disabled = true;
         const { ok, data } = await apiJson(`/api/mesh/trusts/${encodeURIComponent(t.id)}/killswitch`, {
           method: "POST",
-          body: JSON.stringify({ active: !isKilled })
+          body: JSON.stringify({ active: !myKilled })
         });
         if (!ok) {
           ksBtn.disabled = false;
           showToast(data?.error?.message || "Failed to toggle kill-switch");
+          await refreshAll();
           return;
         }
         const nowKilled = Boolean(data.killswitch_active);
         showToast(
           nowKilled
             ? "Kill-switch ENGAGED — cross-plane traffic blocked"
-            : "Kill-switch RELEASED — one-way trust restored"
+            : "Kill-switch RELEASED — mesh trust restored"
         );
         const drawer = document.getElementById("trust-bundle-drawer");
         if (drawer && !drawer.hidden && activeBundleTrustId === t.id && data.bundle) {
@@ -610,12 +706,13 @@
           (node) => node.getAttribute("data-share-out") === id
         );
         if (out) {
-          out.innerHTML = `<strong>Share link (shown once):</strong> <a href="${esc(data.share_url)}" target="_blank" rel="noopener noreferrer">${esc(data.share_url)}</a>`;
+          const adkCmd = `adk join ${data.share_url}`;
+          out.innerHTML = `<div><strong>1-Command CLI:</strong> <code>${esc(adkCmd)}</code></div><div><strong>Share link (shown once):</strong> <a href="${esc(data.share_url)}" target="_blank" rel="noopener noreferrer">${esc(data.share_url)}</a></div>`;
           out.hidden = false;
         }
         if (navigator.clipboard && data.share_url) {
-          navigator.clipboard.writeText(data.share_url).catch(() => {});
-          showToast("Share link minted & copied to clipboard");
+          navigator.clipboard.writeText(`adk join ${data.share_url}`).catch(() => {});
+          showToast("Copied 1-command adk join to clipboard");
         } else {
           showToast("Share link minted");
         }

@@ -19,12 +19,14 @@ import {
   runSyntheticRoute
 } from "./workspace-browser.js";
 import { buildSensePromptBlock } from "./workspace-sense.js";
+import { isInternalDiagnosticSource } from "./a30-search-client.js";
 
 const CHAT_CONTEXT_MESSAGES = 20;
 const LLM_EDGE_TIMEOUT_MS = 95000;
 const MAX_TITLE = 200;
 const MAX_NOTE_BODY = 50000;
 const MAX_CHAT_CONTENT = 8000;
+const MAX_ASSISTANT_CONTENT = 32000;
 const MAX_VAULT_BODY = 20000;
 const ID_RE = /^[A-Za-z0-9_-]{4,80}$/;
 
@@ -83,6 +85,7 @@ async function ensureOsTables(db) {
       role TEXT NOT NULL,
       content TEXT NOT NULL,
       model TEXT NOT NULL DEFAULT '',
+      sources_json TEXT NOT NULL DEFAULT '[]',
       seq INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     )`,
@@ -103,6 +106,10 @@ async function ensureOsTables(db) {
   // Safe additive migration for pre-existing D1 tables created before per-owner thread privacy
   try {
     await db.prepare("ALTER TABLE workspace_os_chat_threads ADD COLUMN is_shared INTEGER NOT NULL DEFAULT 0").run();
+  } catch {}
+  // Safe additive migration for pre-existing D1 tables created before persisted Ask/Research sources
+  try {
+    await db.prepare("ALTER TABLE workspace_os_chat_messages ADD COLUMN sources_json TEXT NOT NULL DEFAULT '[]'").run();
   } catch {}
   osTablesReady.add(db);
 }
@@ -146,9 +153,62 @@ function formatThread(r) {
   };
 }
 
+const MAX_CHAT_SOURCES = 25;
+
+function normalizeChatSources(input) {
+  if (!Array.isArray(input)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const rawItem of input) {
+    let item = rawItem;
+    if (typeof rawItem === "string") {
+      const s = rawItem.trim();
+      if (!s) continue;
+      item = { url: s, title: s };
+    }
+    if (!item || typeof item !== "object") continue;
+    if (isInternalDiagnosticSource(item)) continue;
+    const rawUrl = String(item.url || item.href || "").trim().slice(0, 1000);
+    const url = rawUrl && isHttpUrl(rawUrl) ? rawUrl : "";
+    let domain = String(item.domain || "").trim().toLowerCase().replace(/^www\./, "").slice(0, 120);
+    if (!domain && url) {
+      try {
+        domain = new URL(url).hostname.toLowerCase().replace(/^www\./, "").slice(0, 120);
+      } catch {}
+    }
+    const title = String(item.title || domain || url || "").trim().slice(0, 200);
+    const snippet = String(item.snippet || item.description || item.summary || "").trim().slice(0, 400);
+    if (!url && !title) continue;
+    const dedupeKey = (url || title).toLowerCase().replace(/\/+$/, "");
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    const entry = { url, title, domain, snippet };
+    if (item.published_date) entry.published_date = String(item.published_date).trim().slice(0, 40);
+    out.push(entry);
+    if (out.length >= MAX_CHAT_SOURCES) break;
+  }
+  return out;
+}
+
+function parseChatSources(raw) {
+  try {
+    const v = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return normalizeChatSources(v);
+  } catch {
+    return [];
+  }
+}
+
 function formatMessage(r) {
   const out = { id: r.id, role: r.role, content: r.content, created_at: r.created_at };
   if (r.model) out.model = r.model;
+  const sources = parseChatSources(r.sources_json);
+  if (r.role === "assistant" || sources.length > 0) {
+    out.sources = sources;
+    if (sources.length > 0) {
+      out.citations = sources.map((s) => s.url).filter(Boolean);
+    }
+  }
   return out;
 }
 
@@ -352,6 +412,13 @@ async function handleOsRoute(req, env, ctx, url, deps) {
         if (!isOwner) return errorResponse(403, "owner_required", "Only the thread owner can delete this conversation");
         await env.DB.prepare("DELETE FROM workspace_os_chat_messages WHERE thread_id = ?").bind(id).run();
         await env.DB.prepare("DELETE FROM workspace_os_chat_threads WHERE id = ?").bind(id).run();
+        // Cascade-delete any Assistant / A2A task transcripts linked to this conversation for the thread owner
+        try {
+          const ownerLogin = String(user.login || user.id || "").trim();
+          await env.DB.prepare(
+            "DELETE FROM workspace_a2a_tasks WHERE thread_id = ? AND (LOWER(from_owner_login) = LOWER(?) OR from_owner_login = ?)"
+          ).bind(id, ownerLogin, String(user.id || "")).run();
+        } catch {}
         return json({ ok: true });
       }
       return errorResponse(405, "method_not_allowed", "Use GET, PATCH or DELETE");
@@ -377,10 +444,10 @@ async function handleOsRoute(req, env, ctx, url, deps) {
 
     const maxSeqRow = await env.DB.prepare("SELECT COALESCE(MAX(seq), 0) AS s FROM workspace_os_chat_messages WHERE thread_id = ?").bind(id).first();
     let seq = Number(maxSeqRow?.s || 0);
-    const userMsg = { id: newId("msg"), thread_id: id, user_id: uid, role: "user", content, model: "", seq: ++seq, created_at: nowIso() };
+    const userMsg = { id: newId("msg"), thread_id: id, user_id: uid, role: "user", content, model: "", sources_json: "[]", seq: ++seq, created_at: nowIso() };
     await env.DB.prepare(
-      "INSERT INTO workspace_os_chat_messages (id, thread_id, user_id, role, content, model, seq, created_at) VALUES (?,?,?,?,?,?,?,?)"
-    ).bind(userMsg.id, userMsg.thread_id, userMsg.user_id, userMsg.role, userMsg.content, userMsg.model, userMsg.seq, userMsg.created_at).run();
+      "INSERT INTO workspace_os_chat_messages (id, thread_id, user_id, role, content, model, sources_json, seq, created_at) VALUES (?,?,?,?,?,?,?,?,?)"
+    ).bind(userMsg.id, userMsg.thread_id, userMsg.user_id, userMsg.role, userMsg.content, userMsg.model, userMsg.sources_json, userMsg.seq, userMsg.created_at).run();
     let threadTitle = thread.title;
     if ((!threadTitle || threadTitle === "New chat") && seq <= 2) threadTitle = content.slice(0, 60);
     await env.DB.prepare("UPDATE workspace_os_chat_threads SET title = ?, updated_at = ? WHERE id = ?").bind(threadTitle, userMsg.created_at, id).run();
@@ -390,19 +457,24 @@ async function handleOsRoute(req, env, ctx, url, deps) {
       let savedAsst = null;
       const asstText = String(body.assistant_content || "").trim();
       if (asstText) {
+        const rawSources = body.sources !== undefined
+          ? body.sources
+          : (body.assistant_sources !== undefined ? body.assistant_sources : body.citations);
+        const sanitizedSources = normalizeChatSources(rawSources);
         savedAsst = {
           id: newId("msg"),
           thread_id: id,
           user_id: uid,
           role: "assistant",
-          content: asstText.slice(0, MAX_CHAT_CONTENT),
+          content: asstText.slice(0, MAX_ASSISTANT_CONTENT),
           model: String(body.model || "").trim().slice(0, 128),
+          sources_json: JSON.stringify(sanitizedSources),
           seq: ++seq,
           created_at: nowIso()
         };
         await env.DB.prepare(
-          "INSERT INTO workspace_os_chat_messages (id, thread_id, user_id, role, content, model, seq, created_at) VALUES (?,?,?,?,?,?,?,?)"
-        ).bind(savedAsst.id, savedAsst.thread_id, savedAsst.user_id, savedAsst.role, savedAsst.content, savedAsst.model, savedAsst.seq, savedAsst.created_at).run();
+          "INSERT INTO workspace_os_chat_messages (id, thread_id, user_id, role, content, model, sources_json, seq, created_at) VALUES (?,?,?,?,?,?,?,?,?)"
+        ).bind(savedAsst.id, savedAsst.thread_id, savedAsst.user_id, savedAsst.role, savedAsst.content, savedAsst.model, savedAsst.sources_json, savedAsst.seq, savedAsst.created_at).run();
         await env.DB.prepare("UPDATE workspace_os_chat_threads SET updated_at = ? WHERE id = ?").bind(savedAsst.created_at, id).run();
       }
       return json({
@@ -487,15 +559,16 @@ async function handleOsRoute(req, env, ctx, url, deps) {
     const reply = extractReply(edgeRes.data);
     if (!reply.content) return failed(502, "edge_unavailable", "The AitherOS edge LLM returned an empty reply");
 
-    const asstMsg = { id: newId("msg"), thread_id: id, user_id: uid, role: "assistant", content: reply.content, model: reply.model, seq: ++seq, created_at: nowIso() };
+    const normCitations = normalizeChatSources(citations);
+    const asstMsg = { id: newId("msg"), thread_id: id, user_id: uid, role: "assistant", content: reply.content, model: reply.model, sources_json: JSON.stringify(normCitations), seq: ++seq, created_at: nowIso() };
     await env.DB.prepare(
-      "INSERT INTO workspace_os_chat_messages (id, thread_id, user_id, role, content, model, seq, created_at) VALUES (?,?,?,?,?,?,?,?)"
-    ).bind(asstMsg.id, asstMsg.thread_id, asstMsg.user_id, asstMsg.role, asstMsg.content, asstMsg.model, asstMsg.seq, asstMsg.created_at).run();
+      "INSERT INTO workspace_os_chat_messages (id, thread_id, user_id, role, content, model, sources_json, seq, created_at) VALUES (?,?,?,?,?,?,?,?,?)"
+    ).bind(asstMsg.id, asstMsg.thread_id, asstMsg.user_id, asstMsg.role, asstMsg.content, asstMsg.model, asstMsg.sources_json, asstMsg.seq, asstMsg.created_at).run();
     if ((!threadTitle || threadTitle === "New chat") && seq <= 2) threadTitle = content.slice(0, 60);
     await env.DB.prepare("UPDATE workspace_os_chat_threads SET title = ?, updated_at = ? WHERE id = ?").bind(threadTitle, asstMsg.created_at, id).run();
     return json({
       ok: true,
-      message: { id: asstMsg.id, role: "assistant", content: asstMsg.content, model: asstMsg.model, citations, sense_applied: senseApplied, created_at: asstMsg.created_at },
+      message: { id: asstMsg.id, role: "assistant", content: asstMsg.content, model: asstMsg.model, sources: normCitations, citations, sense_applied: senseApplied, created_at: asstMsg.created_at },
       citations,
       sense_applied: senseApplied,
       user_message: formatMessage(userMsg),

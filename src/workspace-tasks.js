@@ -1,6 +1,8 @@
 // src/workspace-tasks.js — Structured Workspace Tasks, To-Do Checklists & Milestone Roadmap
 // Modular D1 + REST + MCP backend for openAW workspaces (Linear/Trello/Roadmap parity).
 import { emitWorkspaceEvent } from "./workspace-realtime.js";
+import { formatSourcesMarkdown } from "./workspace-docs.js";
+import { ensureSocialTables } from "./social/social-api.js";
 
 const VALID_STATUSES = new Set(["backlog", "todo", "in_progress", "review", "done"]);
 const VALID_LANES = new Set(["now", "next", "later"]);
@@ -571,8 +573,47 @@ export function createTaskRoutes(deps) {
     };
   }
 
+  async function notifyTaskAssignee(env, { project, actor, taskId, taskTitle, assigneeLogin, dueDate }) {
+    const cleanTarget = cleanLogin(assigneeLogin);
+    if (!cleanTarget || !env || !env.DB || !project || !actor) return null;
+    try {
+      const target = await one(
+        env,
+        "SELECT id, login FROM users WHERE LOWER(login) = LOWER(?) AND banned_at IS NULL LIMIT 1",
+        cleanTarget
+      );
+      if (!target || String(target.id) === String(actor.id)) return null;
+      if (project.visibility === "private" || project.group_kind === "family") {
+        const mem = await membershipOf(env, project.id, target.id);
+        if (!mem || mem.banned_at) return null;
+      }
+      await ensureSocialTables(env);
+      const actorLogin = String(actor.login || actor.id || "member").slice(0, 64);
+      const routePrefix = project.group_kind === "family" ? "/h/" : "/s/";
+      const targetUrl = `${routePrefix}${encodeURIComponent(project.slug)}#tasks`;
+      const title = `@${actorLogin} assigned you a task in ${project.name}`.slice(0, 160);
+      const bodyText = `${String(taskTitle || "New task").trim()}${dueDate ? ` (due ${dueDate})` : ""}`.slice(0, 300);
+      await run(
+        env,
+        `INSERT INTO notifications (id, user_id, kind, actor_login, title, body, target_url, created_at)
+         VALUES (?,?,?,?,?,?,?,?)`,
+        newId("ntf"),
+        target.id,
+        "task_assigned",
+        actorLogin,
+        title,
+        bodyText,
+        targetUrl.slice(0, 300),
+        nowIso()
+      );
+      return target.login;
+    } catch {
+      return null;
+    }
+  }
+
   return [
-    ["GET", /^\/api\/projects\/([\w-]+)\/tasks$/, async ({ env, url, user }, slug) => {
+    ["GET", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/tasks$/, async ({ env, url, user }, slug) => {
       const { project, membership } = await requireRead(env, user, slug);
       await ensureTasksTables(env);
 
@@ -598,7 +639,7 @@ export function createTaskRoutes(deps) {
       return json(payload);
     }],
 
-    ["POST", /^\/api\/projects\/([\w-]+)\/tasks\/sync-github$/, async ({ env, url, user }, slug) => {
+    ["POST", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/tasks\/sync-github$/, async ({ env, url, user }, slug) => {
       if (!user) fail(401, "auth_required", "Sign in to sync GitHub issues and milestones");
       const { project, membership } = await requireRead(env, user, slug);
       if (project.visibility !== "public" && !canEditWorkspaceTasks({ user, membership, project, can, isSiteAdmin, env })) {
@@ -626,14 +667,16 @@ export function createTaskRoutes(deps) {
       return json({ ...syncResult, ...payload });
     }],
 
-    ["POST", /^\/api\/projects\/([\w-]+)\/tasks$/, async ({ req, env, user }, slug) => {
+    ["POST", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/tasks$/, async ({ req, env, user }, slug) => {
       const { project } = await requireEdit(env, user, slug);
       await ensureTasksTables(env);
       const body = await readJson(req);
       const title = String(body.title || "").trim().slice(0, 200);
       if (!title) fail(400, "invalid", "Task title is required");
 
-      const description = String(body.description || "").trim().slice(0, 8000);
+      const rawDesc = String(body.description ?? body.body ?? body.markdown ?? "").trim();
+      const formattedSources = formatSourcesMarkdown(body.sources ?? body.citations, rawDesc);
+      const description = formattedSources.markdown.trim().slice(0, 8000);
       const status = VALID_STATUSES.has(String(body.status || "").toLowerCase())
         ? String(body.status).toLowerCase()
         : "todo";
@@ -643,7 +686,7 @@ export function createTaskRoutes(deps) {
       const priority = VALID_PRIORITIES.has(String(body.priority || "").toLowerCase())
         ? String(body.priority).toLowerCase()
         : "p2";
-      const assignee_login = cleanLogin(body.assignee_login);
+      const assignee_login = cleanLogin(body.assignee_login !== void 0 ? body.assignee_login : body.assignee);
       const due_date = cleanDate(body.due_date);
       const labels = cleanLabels(body.labels);
       const github_issue_url = cleanUrl(body.github_issue_url);
@@ -688,6 +731,16 @@ export function createTaskRoutes(deps) {
       const row = await one(env, "SELECT * FROM workspace_tasks WHERE id = ?", id);
       await audit(env, { projectId: project.id, actorId: user.id, action: "task.create", targetId: id });
       const formatted = formatTask(row, checks);
+      const notifiedAssignee = assignee_login
+        ? await notifyTaskAssignee(env, {
+            project,
+            actor: user,
+            taskId: id,
+            taskTitle: formatted.title,
+            assigneeLogin: assignee_login,
+            dueDate: formatted.due_date
+          })
+        : null;
       await emitWorkspaceEvent(env, {
         projectId: project.id,
         projectSlug: project.slug,
@@ -696,12 +749,17 @@ export function createTaskRoutes(deps) {
         entityKind: "task",
         entityId: id,
         actor: user,
-        payload: { task_id: id, title: formatted.title, status: formatted.status, lane: formatted.lane, priority: formatted.priority }
+        payload: { task_id: id, title: formatted.title, status: formatted.status, lane: formatted.lane, priority: formatted.priority, assignee_login: formatted.assignee_login }
       });
-      return json({ ok: true, task: formatted }, 201);
+      return json({
+        ok: true,
+        task: formatted,
+        sources_saved: formattedSources.sources_saved,
+        notified_assignee: notifiedAssignee
+      }, 201);
     }],
 
-    ["PATCH", /^\/api\/projects\/([\w-]+)\/tasks\/([\w-]+)$/, async ({ req, env, user }, slug, taskId) => {
+    ["PATCH", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/tasks\/([\w-]+)$/, async ({ req, env, user }, slug, taskId) => {
       const { project } = await requireEdit(env, user, slug);
       await ensureTasksTables(env);
       const existing = await one(env, "SELECT * FROM workspace_tasks WHERE id = ? AND project_id = ?", taskId, project.id);
@@ -710,6 +768,7 @@ export function createTaskRoutes(deps) {
       const body = await readJson(req);
       const sets = [];
       const vals = [];
+      let nextAssigneeForNotify = null;
 
       if (body.title !== void 0) {
         const title = String(body.title || "").trim().slice(0, 200);
@@ -717,9 +776,11 @@ export function createTaskRoutes(deps) {
         sets.push("title = ?");
         vals.push(title);
       }
-      if (body.description !== void 0) {
+      if (body.description !== void 0 || body.body !== void 0 || body.markdown !== void 0) {
+        const rawDesc = String(body.description ?? body.body ?? body.markdown ?? "").trim();
+        const fmt = formatSourcesMarkdown(body.sources ?? body.citations, rawDesc);
         sets.push("description = ?");
-        vals.push(String(body.description || "").trim().slice(0, 8000));
+        vals.push(fmt.markdown.trim().slice(0, 8000));
       }
       if (body.status !== void 0) {
         const st = String(body.status || "").toLowerCase();
@@ -739,9 +800,14 @@ export function createTaskRoutes(deps) {
         sets.push("priority = ?");
         vals.push(pr);
       }
-      if (body.assignee_login !== void 0) {
+      if (body.assignee_login !== void 0 || body.assignee !== void 0) {
+        const nextAsg = cleanLogin(body.assignee_login !== void 0 ? body.assignee_login : body.assignee);
         sets.push("assignee_login = ?");
-        vals.push(cleanLogin(body.assignee_login));
+        vals.push(nextAsg);
+        const prevAsg = String(existing.assignee_login || "").trim().toLowerCase();
+        if (nextAsg && nextAsg.toLowerCase() !== prevAsg) {
+          nextAssigneeForNotify = nextAsg;
+        }
       }
       if (body.due_date !== void 0) {
         sets.push("due_date = ?");
@@ -779,6 +845,16 @@ export function createTaskRoutes(deps) {
       const row = await one(env, "SELECT * FROM workspace_tasks WHERE id = ?", taskId);
       const checks = await all(env, "SELECT * FROM workspace_task_checks WHERE task_id = ? ORDER BY position ASC, created_at ASC", taskId);
       const formatted = formatTask(row, checks);
+      const notifiedAssignee = nextAssigneeForNotify
+        ? await notifyTaskAssignee(env, {
+            project,
+            actor: user,
+            taskId,
+            taskTitle: formatted.title,
+            assigneeLogin: nextAssigneeForNotify,
+            dueDate: formatted.due_date
+          })
+        : null;
       if (sets.length) {
         await emitWorkspaceEvent(env, {
           projectId: project.id,
@@ -788,13 +864,13 @@ export function createTaskRoutes(deps) {
           entityKind: "task",
           entityId: taskId,
           actor: user,
-          payload: { task_id: taskId, title: formatted.title, status: formatted.status, lane: formatted.lane, priority: formatted.priority }
+          payload: { task_id: taskId, title: formatted.title, status: formatted.status, lane: formatted.lane, priority: formatted.priority, assignee_login: formatted.assignee_login }
         });
       }
-      return json({ ok: true, task: formatted });
+      return json({ ok: true, task: formatted, notified_assignee: notifiedAssignee });
     }],
 
-    ["DELETE", /^\/api\/projects\/([\w-]+)\/tasks\/([\w-]+)$/, async ({ env, user }, slug, taskId) => {
+    ["DELETE", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/tasks\/([\w-]+)$/, async ({ env, user }, slug, taskId) => {
       const { project, membership } = await requireEdit(env, user, slug);
       await ensureTasksTables(env);
       const existing = await one(env, "SELECT * FROM workspace_tasks WHERE id = ? AND project_id = ?", taskId, project.id);
@@ -819,7 +895,7 @@ export function createTaskRoutes(deps) {
       return json({ ok: true, deleted: taskId });
     }],
 
-    ["POST", /^\/api\/projects\/([\w-]+)\/tasks\/([\w-]+)\/checks$/, async ({ req, env, user }, slug, taskId) => {
+    ["POST", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/tasks\/([\w-]+)\/checks$/, async ({ req, env, user }, slug, taskId) => {
       const { project } = await requireEdit(env, user, slug);
       await ensureTasksTables(env);
       const existing = await one(env, "SELECT id FROM workspace_tasks WHERE id = ? AND project_id = ?", taskId, project.id);
@@ -852,7 +928,7 @@ export function createTaskRoutes(deps) {
       return json({ ok: true, check: { id: cid, task_id: taskId, label, done: Boolean(done), position: pos, created_at: now, updated_at: now } }, 201);
     }],
 
-    ["PATCH", /^\/api\/projects\/([\w-]+)\/tasks\/([\w-]+)\/checks\/([\w-]+)$/, async ({ req, env, user }, slug, taskId, checkId) => {
+    ["PATCH", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/tasks\/([\w-]+)\/checks\/([\w-]+)$/, async ({ req, env, user }, slug, taskId, checkId) => {
       const { project } = await requireEdit(env, user, slug);
       await ensureTasksTables(env);
       const existing = await one(
@@ -903,7 +979,7 @@ export function createTaskRoutes(deps) {
       });
     }],
 
-    ["DELETE", /^\/api\/projects\/([\w-]+)\/tasks\/([\w-]+)\/checks\/([\w-]+)$/, async ({ env, user }, slug, taskId, checkId) => {
+    ["DELETE", /^\/api\/(?:projects|workspaces)\/([\w-]+)\/tasks\/([\w-]+)\/checks\/([\w-]+)$/, async ({ env, user }, slug, taskId, checkId) => {
       const { project } = await requireEdit(env, user, slug);
       await ensureTasksTables(env);
       const existing = await one(

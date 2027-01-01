@@ -43,10 +43,10 @@ const DEMOS = {
     title: "awnix — immutable bootc OS & LAN PXE bare-metal kernel",
     caption: "Boots bare metal over LAN via awboot or imports into WSL2 in one line — zero cloud dependency.",
     lines: [
-      "$ awboot host pxe-once 9c:bf:0d:02:47:dd --image awnix-hypr",
-      "  ✓ armed awnix0 (x86_64) -> http://192.168.1.112:8141/boot/9c:bf:0d:02:47:dd.ipxe",
+      "$ awboot host pxe-once 02:00:00:00:00:42 --image awnix-hypr",
+      "  ✓ armed awnix0 (x86_64) -> http://192.0.2.10:8141/boot/02:00:00:00:00:42.ipxe",
       "$ # Plug laptop into Gigabit LAN -> UEFI PXE -> iPXE -> OCI bootc stream",
-      "  [proxydhcp] mac=9c:bf:0d:02:47:dd ipxe=True -> awnix-hypr (6.19.14-fc42)",
+      "  [proxydhcp] mac=02:00:00:00:00:42 ipxe=True -> awnix-hypr (6.19.14-fc42)",
       "  [http] streaming container.tar 2087M @ 105 MB/s (19s) -> /tmp/awnix-container",
       "  [bootc] switched to localhost/awnix-hypr:latest · Hyprland + awnode + awsh ready",
       "$ uname -sr && systemctl is-active awnode.service awsh.service",

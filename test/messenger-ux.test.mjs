@@ -100,11 +100,12 @@ test("Dedicated /messages route, default aither Obsidian theme, strict CSP, and 
     assert.doesNotMatch(appJs, /snav-tools-fold/, "crammed sidebar tools fold must be moved to Messenger dock");
     assert.match(appJs, /openpeoplehub/);
     assert.match(appJs, /openbuildhub/);
-    assert.match(appJs, /data-tab="agents"/, "Left sidebar must include top-level Agents tab");
-    assert.match(socJs, /oaw-dock-theme-pop/, "Theme Picker popover must be restored inside Messenger dock");
-    assert.match(socJs, /data-tab="tools"/, "AitherOS Tools & Account must live in Messenger dock Tools tab");
+    assert.match(appJs, /snav-ws-tree/, "Left sidebar must render Notion x Slack active workspace tree");
+    assert.match(appJs, /snav-footer/, "Left sidebar footer must anchor Account, PAT, and Theme");
+    assert.match(socJs, /oaw-feed-shell/, "Home Feed must render centered LinkedIn x Reddit stream + discovery rail");
+    assert.match(socJs, /data-tab="agents"/, "Messenger must include live Agents (A2A) threads tab");
     assert.match(appJs, /getMessengerRealtimeMeta/, "Realtime Flux/Alerts/Relay status must be passed to Messenger");
-    assert.match(socJs, /oaw-dock-rt-bar/, "Flux/Alerts/Relay status bar must render in Messenger dock");
+    assert.match(appCss, /body\.oaw-view-messenger \.oaw-dock-wrap/, "Floating dock must hide automatically on full-page Messenger");
     assert.match(socJs, /data-tab="rooms"/, "Company Rooms & Meetings tab must live in Messenger dock");
     assert.match(socJs, /oawMsgrRoomMount/, "Company Rooms & Meetings must mount live inside Messenger");
     assert.match(appJs, /data-memrole=/, "Members list must have inline role selector for post-invite RBAC");

@@ -102,6 +102,7 @@
       messages: [],
       selectedId: "",
       isLead: Boolean(o.isLead),
+      outboundDeliveryLive: false,
       personalBridge: null,
       dnsSetup: null,
       compose: { to: "", subject: "", body: "", inReplyTo: "" },
@@ -126,6 +127,14 @@
         state.counts = data.counts || state.counts;
         state.messages = Array.isArray(data.messages) ? data.messages : [];
         state.isLead = Boolean(data.is_lead);
+        var modeLow = String(data.outbound_delivery_mode || "").toLowerCase();
+        var explicitCompose = typeof data.compose_enabled === "boolean" ? data.compose_enabled : null;
+        var explicitOut = typeof data.outbound_delivery_enabled === "boolean" ? data.outbound_delivery_enabled : null;
+        state.outboundDeliveryLive = modeLow === "recorded_outbound"
+          ? false
+          : (explicitCompose !== null
+              ? explicitCompose
+              : (explicitOut !== null ? explicitOut : Boolean(data.outbound_delivery_live)));
         state.personalBridge = data.personal_bridge || null;
         state.dnsSetup = data.dns_setup || null;
         if (!state.selectedId || !state.messages.some(function (m) { return m.id === state.selectedId; })) {
@@ -141,6 +150,11 @@
 
     async function sendCompose(asDraft) {
       if (state.busy) return;
+      if (!asDraft && !state.outboundDeliveryLive) {
+        notify("Outbound email delivery is not configured on this workspace");
+        render();
+        return;
+      }
       state.busy = true;
       render();
       try {
@@ -155,7 +169,7 @@
           }),
         });
         state.compose = { to: "", subject: "", body: "", inReplyTo: "" };
-        notify(asDraft ? "Saved draft" : ("Sent (" + (res.delivery_status || "ok") + ")"));
+        notify(asDraft ? "Saved draft" : (res.delivery_status === "recorded_outbound" ? "Queued (not delivered yet — SMTP relay pending)" : ("Sent (" + (res.delivery_status || "ok") + ")")));
         state.view = asDraft ? "drafts" : "sent";
         await load();
       } catch (err) {
@@ -167,6 +181,17 @@
     }
 
     function renderCompose() {
+      if (!state.outboundDeliveryLive) {
+        return el("div", { className: "oaw-mail-pane" }, [
+          el("div", { className: "oaw-mail-card", style: "max-width:760px" }, [
+            el("h3", { style: "margin:0;font-size:15.5px", text: "Outbound Email Delivery Not Configured" }),
+            el("p", { style: "margin:0;font-size:13px;color:var(--muted)", text: "Outbound email delivery is not configured on this workspace. Inbound messages still arrive at " + ((state.mailbox && state.mailbox.address) || (slug + "@openaw.org")) + "." }),
+            el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [
+              el("button", { type: "button", className: "oaw-btn", text: "Back to Inbox", onClick: function () { state.view = "inbox"; render(); } }),
+            ]),
+          ]),
+        ]);
+      }
       var toIn = el("input", { className: "oaw-mail-in", placeholder: "To (e.g. partner@company.com)", value: state.compose.to });
       toIn.addEventListener("input", function () { state.compose.to = toIn.value; });
       var subIn = el("input", { className: "oaw-mail-in", placeholder: "Subject", value: state.compose.subject });
@@ -302,8 +327,10 @@
           el("span", { className: "oaw-mail-addr", text: addr }),
           state.statusMsg ? el("span", { style: "font-size:12px;color:var(--muted)", text: state.statusMsg }) : null,
         ]),
-        el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, [
-          el("button", { type: "button", className: "oaw-btn oaw-btn-pri oaw-btn-sm", text: "+ Compose", onClick: function () { state.view = "compose"; render(); } }),
+        el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;align-items:center" }, [
+          state.outboundDeliveryLive
+            ? el("button", { type: "button", className: "oaw-btn oaw-btn-pri oaw-btn-sm", text: "+ Compose", onClick: function () { state.view = "compose"; render(); } })
+            : el("span", { className: "oaw-mail-outbound-notice", style: "font-size:11.5px;color:var(--muted);padding:4px 8px;border:1px solid var(--line);border-radius:6px", text: "Outbound email delivery is not configured on this workspace" }),
           el("button", { type: "button", className: "oaw-btn oaw-btn-sm", text: "Copy Address", onClick: function () { copyText(addr); notify("Copied " + addr); } }),
           el("button", { type: "button", className: "oaw-btn oaw-btn-sm", text: "↻ Sync", onClick: load }),
         ]),
@@ -415,7 +442,12 @@
       var sel = state.messages.find(function (m) { return m.id === state.selectedId; }) || null;
       var paneEl = el("div", { className: "oaw-mail-pane" });
       if (!sel) {
-        paneEl.appendChild(el("div", { className: "oaw-mail-empty", text: "Select an email thread on the left, or click + Compose to send from " + addr + "." }));
+        paneEl.appendChild(el("div", {
+          className: "oaw-mail-empty",
+          text: state.outboundDeliveryLive
+            ? ("Select an email thread on the left, or click + Compose to send from " + addr + ".")
+            : "Select an email thread on the left. Outbound email delivery is not configured on this workspace.",
+        }));
       } else {
         var cardKids = [];
         if (sel.triage_status === "awaiting_awdecide") {
@@ -424,8 +456,8 @@
               el("b", { style: "font-size:13px", text: "awdecide Human Approval Gate" }),
               el("div", { style: "font-size:12px;color:var(--muted)", text: sel.triage_summary || "Agent-drafted outbound email waiting for human approval before send." }),
             ]),
-            el("div", { style: "display:flex;gap:6px" }, [
-              el("button", {
+            el("div", { style: "display:flex;gap:6px;align-items:center" }, [
+              state.outboundDeliveryLive ? el("button", {
                 type: "button",
                 className: "oaw-btn oaw-btn-pri oaw-btn-sm",
                 text: "✓ Approve & Send",
@@ -436,7 +468,7 @@
                     await load();
                   } catch (err) { notify(err.message || "Approval failed"); }
                 },
-              }),
+              }) : el("span", { style: "font-size:11.5px;color:var(--muted)", text: "Outbound delivery not configured" }),
               el("button", {
                 type: "button",
                 className: "oaw-btn oaw-btn-sm",
@@ -457,10 +489,10 @@
         cardKids.push(el("div", { style: "display:grid;gap:3px;font-size:12.5px;color:var(--muted)" }, [
           el("div", { text: "From: " + sel.from_addr }),
           el("div", { text: "To: " + sel.to_addrs + (sel.cc_addrs ? (" · CC: " + sel.cc_addrs) : "") }),
-          el("div", { text: "Status: " + sel.delivery_status + (sel.linked_task_id ? (" · Task: " + sel.linked_task_id) : "") + (sel.linked_gist_id ? (" · Gist: " + sel.linked_gist_id) : "") }),
+          el("div", { text: "Status: " + (sel.delivery_status === "recorded_outbound" ? "Queued (not delivered yet)" : sel.delivery_status) + (sel.linked_task_id ? (" · Task: " + sel.linked_task_id) : "") + (sel.linked_gist_id ? (" · Gist: " + sel.linked_gist_id) : "") }),
         ]));
         cardKids.push(el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, [
-          el("button", {
+          state.outboundDeliveryLive ? el("button", {
             type: "button",
             className: "oaw-btn oaw-btn-pri oaw-btn-sm",
             text: "Reply",
@@ -474,7 +506,7 @@
               state.view = "compose";
               render();
             },
-          }),
+          }) : null,
           el("button", {
             type: "button",
             className: "oaw-btn oaw-btn-sm",

@@ -40,7 +40,7 @@ test("Audit #1 & #2 & #4 & #5 & #6 + Guided Workspace Journey + Dev Docs source 
   // Audit #5: home-entry.js imports match index.html versioned preloads + immutable cache header
   assert.match(indexHtml, /\/search-core\.js\?v=350f34be/);
   assert.match(homeEntry, /\.\/search-core\.js\?v=350f34be/);
-  assert.match(homeEntry, /\.\/ecosystem-catalog\.js\?v=4cf2d62a/);
+  assert.match(homeEntry, /\.\/ecosystem-catalog\.js\?v=7cbe35ae/);
   assert.match(worker, /public, max-age=31536000, immutable/);
 
   // Audit #6: awnix second tab warns explicitly in Read-only mode
@@ -64,11 +64,12 @@ test("Audit #1 & #2 & #4 & #5 & #6 + Guided Workspace Journey + Dev Docs source 
   assert.match(socialUi, /Sign in to post/);
   assert.match(socialApi, /seenFeedKeys/);
   assert.match(socialApi, /upcomingOnly === "1"/);
-  assert.match(socialApi, /private=1/);
+  assert.match(socialApi, /project\.visibility !== "public" \|\| project\.group_kind === "family"/);
+  assert.doesNotMatch(socialApi, /private=1/);
   assert.match(appJs, /type === "privatews"/);
 
-  // Guided 4-Step Create World / Space / Project / Home -> Customize -> Invite Journey
-  assert.match(appJs, /Create a (Home, )?World, Space, or Project/);
+  // Guided 4-Step Create Home / Space / World / Project -> Customize -> Invite Journey
+  assert.match(appJs, /Create a Home, Space, or Workspace/);
   assert.match(appJs, /data-kind="world"/);
   assert.match(appJs, /data-kind="space"/);
   assert.match(appJs, /data-kind="project"/);
@@ -81,9 +82,9 @@ test("Audit #1 & #2 & #4 & #5 & #6 + Guided Workspace Journey + Dev Docs source 
   assert.match(appJs, /data-act="copyreadymsg"/);
   assert.match(appJs, /\/api\/store\/install/);
 
-  // Easy Developer Docs Discovery across sidebar, top bar, + menu, and Docs view
-  assert.match(appJs, /href="\/developers"[^>]*>.*Dev Docs/);
-  assert.match(paneJs, /class="oaw3-ib oaw3-devdocs-link oaw3-hide-mob" href="\/developers"/);
+  // Easy Developer Docs Discovery across top bar, + menu, and Docs view
+  assert.match(appJs, /href="\/developers"[^>]*>.*Developers/);
+  assert.match(paneJs, /href="\/developers"/);
   assert.match(paneJs, /Developer Docs &amp; API/);
   assert.match(paneJs, /if \(tab === "DevDocs"\)/);
   assert.match(worker, /X-Requested-With/, "CORS preflight must allow X-Requested-With for uprize.aitherium.com Store sync");

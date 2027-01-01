@@ -229,7 +229,7 @@ test("Agent Portal: public templates, /docs/agents docs page, /create-agent -> c
     assert.match(ws3Js, /data-3agspacesel="1"/);
     assert.match(ws3Js, /href="\/docs\/agents"/);
     assert.match(appJs, /data-act="createagent"/);
-    assert.match(appJs, /data-act="openplatformdocs"/);
+    assert.match(appJs, /href="\/developers"/);
     const devHtml = readFileSync(join(PUBLIC_DIR, "developers.html"), "utf8");
     assert.match(docsHtml, /href="\/#p=openaw&amp;c=__docs__"/);
     assert.match(devHtml, /href="\/docs\/agents"/);

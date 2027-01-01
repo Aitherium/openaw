@@ -131,6 +131,30 @@ test("#1 & #4 (Real SQLite D1): space:openaw Ask threads are strictly private pe
     assert.equal(r.status, 404, `wesyntest ${method} on David's thread must be 404`);
   }
 
+  // Shared thread in a team space: another member may GET (200), but PATCH (rename) & DELETE MUST return 403 owner_required
+  await db.prepare("INSERT INTO projects (id, slug, name, visibility) VALUES (?,?,?,?)").bind("p_team", "team-space", "Team Space", "private").run();
+  await db.prepare("INSERT INTO memberships (project_id, user_id, role) VALUES (?,?,?)").bind("p_team", "u_david", "owner").run();
+  await db.prepare("INSERT INTO memberships (project_id, user_id, role) VALUES (?,?,?)").bind("p_team", "u_wesyn", "member").run();
+  const sharedMk = await worker.fetch(new Request("https://www.openaw.org/api/os/chat/threads", {
+    method: "POST",
+    headers: { cookie: davidCookie, "content-type": "application/json", "x-openaw-csrf": "1" },
+    body: JSON.stringify({ scope: "space:team-space", title: "Shared team planning", shared: true }),
+  }), env, ctx);
+  assert.equal(sharedMk.status, 201);
+  const sharedTid = (await sharedMk.json()).thread.id;
+  const sharedGet = await worker.fetch(new Request(`https://www.openaw.org/api/os/chat/threads/${sharedTid}`, {
+    headers: { cookie: newCookie },
+  }), env, ctx);
+  assert.equal(sharedGet.status, 200, "Team member may read explicitly shared space thread");
+  for (const method of ["PATCH", "DELETE"]) {
+    const r = await worker.fetch(new Request(`https://www.openaw.org/api/os/chat/threads/${sharedTid}`, {
+      method,
+      headers: { cookie: newCookie, "content-type": "application/json", "x-openaw-csrf": "1" },
+      body: method === "PATCH" ? JSON.stringify({ title: "hijacked shared" }) : undefined,
+    }), env, ctx);
+    assert.equal(r.status, 403, `Non-owner ${method} on shared Ask thread must be 403 owner_required`);
+  }
+
   // #4: wesyntest creates a thread in private Home, then tries posting with space:openaw scope -> 409 scope_mismatch
   const homeMk = await worker.fetch(new Request("https://www.openaw.org/api/os/chat/threads", {
     method: "POST",

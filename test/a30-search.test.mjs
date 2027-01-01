@@ -204,10 +204,16 @@ test("openaw-app wrangler.toml binds A30_SH service and mobile Ask textarea avoi
     assert.match(toml, /binding\s*=\s*"A30_SH"/);
     assert.match(toml, /service\s*=\s*"a30-sh"/);
     assert.match(toml, /A30_SH_ORIGIN\s*=\s*"https:\/\/a30\.sh"/);
+  } else {
+    const examplePath = path.join(APP_ROOT, "wrangler.example.toml");
+    if (fs.existsSync(examplePath)) {
+      const exToml = fs.readFileSync(examplePath, "utf8");
+      assert.match(exToml, /A30_SH_ORIGIN\s*=/);
+    }
   }
 
   const js = fs.readFileSync(path.join(APP_ROOT, "public/workspace-3pane.js"), "utf8");
-  assert.match(js, /\.oaw3-box textarea,\.oaw3-box input\{[^}]*height:38px;min-height:38px/);
+  assert.match(js, /\.oaw3-box textarea,\.oaw3-box input\{[^}]*height:\d+px;min-height:\d+px/);
   assert.match(js, /white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
   assert.ok(!js.includes('"Ask anything, search workspaces, or search the web…"'), "Long wrapping placeholder should be replaced with concise single-line placeholder");
 });

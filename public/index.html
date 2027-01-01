@@ -9,6 +9,7 @@
 <link rel="related" href="https://a30.sh/" title="a30.sh - Sovereign AI Search and Research">
 <link rel="related" href="https://eusyra.com/" title="Eusyra - Sovereign Creative and World Studio">
 <link rel="related" href="https://aitherium.org/" title="Aitherium Foundation - Open Ecosystem and Standards">
+<link rel="related" href="https://a30.sh/" title="a30.sh - Sovereign AI Search and Research">
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
 <meta property="og:site_name" content="openAW — Open Access World">
 <meta property="og:type" content="website">
@@ -32,24 +33,25 @@
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="stylesheet" href="/app.css?v=232f1672">
+<link rel="stylesheet" href="/app.css?v=83b2b775">
 <link rel="stylesheet" href="/markdown-core.css?v=800dd148">
-<link rel="stylesheet" href="/social-ui.css?v=9a1a61ee">
+<link rel="stylesheet" href="/social-ui.css?v=67b6493a">
 <link rel="stylesheet" href="/files-vault.css?v=07bdbedc">
-<link rel="stylesheet" href="/openaw-themes.css?v=c888290d">
+<link rel="stylesheet" href="/openaw-themes.css?v=f78dcabc">
 <link rel="modulepreload" href="/search-core.js?v=350f34be">
-<link rel="modulepreload" href="/ecosystem-catalog.js?v=4cf2d62a">
+<link rel="modulepreload" href="/ecosystem-catalog.js?v=7cbe35ae">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://www.openaw.org/#website","name":"openAW","alternateName":"Open Access World","url":"https://www.openaw.org/","relatedLink":"https://a30.sh/","description":"Open Access World — open web search, Deep Research, installable apps, and open-source communities.","publisher":{"@id":"https://www.openaw.org/#org"}},{"@type":"Organization","@id":"https://www.openaw.org/#org","name":"openAW","alternateName":"Open Access World","url":"https://www.openaw.org/","sameAs":["https://a30.sh/","https://eusyra.com/","https://aitherium.org/"],"logo":"https://www.openaw.org/icon-512.png"}]}</script>
-<meta name="openaw-lazy-scripts" content='{"gtm":"/gtm-panel.js?v=4864d8d0","dev":"/dev-panel.js?v=9e5d6f70","workloads":"/workloads-panel.js?v=0166e115","os":"/os-workstation.js?v=a857f56c","hub":"/workspace-hub.js?v=4cd57b28","mail":"/workspace-mail.js?v=88991839","swarms":"/workspace-swarms.js?v=1589d560","files":"/files-vault.js?v=5d000f2d"}'>
-<script type="module" src="/home-entry.js?v=0974f4f7"></script>
-<script src="/openaw-themes.js?v=f513595f" defer></script>
+<meta name="openaw-lazy-scripts" content='{"gtm":"/gtm-panel.js?v=4864d8d0","dev":"/dev-panel.js?v=f89370e3","workloads":"/workloads-panel.js?v=0166e115","os":"/os-workstation.js?v=20014d39","hub":"/workspace-hub.js?v=873b5ed7","mail":"/workspace-mail.js?v=68eb3a1c","swarms":"/workspace-swarms.js?v=4af7345a","files":"/files-vault.js?v=5d000f2d"}'>
+<script type="module" src="/home-entry.js?v=0dc1ac92"></script>
+<script src="/openaw-themes.js?v=30da257d" defer></script>
 <script src="/markdown-core.js?v=82efb224" defer></script>
-<script src="/social-ui.js?v=d7ba347f" defer></script>
+<script src="/social-ui.js?v=c1030b47" defer></script>
+<script src="/workspace-3pane.js?v=bbb8eff0" defer></script>
+<script src="/workbench.js?v=125b49c3" defer></script>
 <script src="/shared-engine.js?v=42dd86c8" defer></script>
-<script src="/workspace-3pane.js?v=9620adfb" defer></script>
 <script src="/workspace-rbac.js?v=33ce16d3" defer></script>
-<script src="/app.js?v=55d5da9e" defer></script>
-<script src="/webmcp.js?v=29afa6aa" defer></script>
+<script src="/app.js?v=efa9ec01" defer></script>
+<script src="/webmcp.js?v=d5ceba5a" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -58,6 +60,7 @@
   <h1 class="sr-only">openAW</h1>
   <div class="drawer" id="drawer"><nav class="rail" id="rail" aria-label="Projects"></nav><nav class="side" id="side" aria-label="Channels"></nav></div>
   <main class="main" id="main" tabindex="-1"></main>
+  <aside class="oaw-wb" id="oawWorkbench" aria-label="Workbench" hidden></aside>
   <aside class="members" id="members" aria-label="People"></aside>
 </div>
 <nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
@@ -73,7 +76,7 @@
       </div>
       <img class="lg-img" src="/logos/openaw.svg" alt="openAW" width="52" height="52">
       <h2 id="si-title" style="margin:0;font-size:24px;letter-spacing:-.02em;font-weight:800">SaaS &amp; AI workspaces you actually own.</h2>
-      <p id="si-sub">Open-source AI workspaces (openAW, AGPL-3.0) &amp; local-first HomeOS (free for personal use, BSL 1.1) — 18+ adult accounts via Aionyn passkey.</p>
+      <p id="si-sub">Open-source AI workspaces, docs, search, and local-first agents — free to start with one Aionyn passkey or self-hosted on your own servers.</p>
       <div class="si-tabs" role="tablist" aria-label="Create account or sign in">
         <button class="si-tab on" id="si-tab-signup" type="button" role="tab" aria-selected="true" data-act="authmode" data-mode="signup">Create free account</button>
         <button class="si-tab" id="si-tab-signin" type="button" role="tab" aria-selected="false" data-act="authmode" data-mode="signin">Sign in</button>

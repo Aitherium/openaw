@@ -302,7 +302,7 @@ test("Workspace Control Plane (Real SQLite D1): install app -> activate agent ->
 
 test("Responsive Space tabs & unified Workspace UI hygiene", () => {
   const css = readFileSync(resolve(APP_ROOT, "public/app.css"), "utf8");
-  assert.match(css, /\.space-tabs\{[^}]*flex-wrap:wrap/, "space-tabs must wrap cleanly and never clip mid-word");
+  assert.match(css, /\.space-tabs\{[^}]*overflow-x:auto/, "space-tabs must scroll cleanly and never clip mid-word");
   assert.ok(!css.includes(".space-tabs-more-desk-hide{display:none"), "More dropdown must never be hidden on desktop");
   assert.equal(validateSecureMcpUrl("http://127.0.0.1:8088/mcp").ok, true);
   assert.equal(validateSecureMcpUrl("http://10.0.0.5/mcp").ok, false);
