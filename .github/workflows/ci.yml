@@ -16,6 +16,7 @@ jobs:
   test:
     name: SQLite D1 Test Suite (Node 22)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,7 +30,7 @@ jobs:
       - name: Install runtime dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Verify public hygiene, syntax & license headers
+      - name: Verify public hygiene, syntax, compose profiles & license headers
         run: |
           set -euo pipefail
           test ! -e wrangler.toml
@@ -39,6 +40,7 @@ jobs:
           test -f README.md
           test -f SECURITY.md
           test -f CONTRIBUTING.md
+          test -f .gitleaks.toml
           test -f wrangler.example.toml
           test -f Dockerfile.enterprise
           test -f docker-compose.enterprise.yml
@@ -48,6 +50,54 @@ jobs:
           python3 -c "import sqlite3; print('sqlite3', sqlite3.sqlite_version)"
           python3 -m py_compile scripts/sync-catalog.py tools/build-og-assets.py
           bash -n scripts/deploy-preview.sh
+          for f in src/*.js src/*.mjs src/social/*.js public/*.js; do
+            node --check "$f"
+          done
+          docker compose -f docker-compose.enterprise.yml --env-file .env.enterprise.example config --quiet
+          docker compose -f docker-compose.enterprise.yml --env-file .env.enterprise.example --profile embedded-db config --quiet
+          docker compose -f docker-compose.enterprise.yml --env-file .env.enterprise.example --profile company-brain config --quiet
+          docker compose -f docker-compose.enterprise.yml --env-file .env.enterprise.example --profile embedded-db --profile company-brain config --quiet
+
+      - name: Verify self-hosted server boot, health endpoints & clean SIGTERM shutdown
+        run: |
+          node - <<'JS'
+          import { spawn } from "node:child_process";
+          import { mkdtempSync, rmSync } from "node:fs";
+          import os from "node:os";
+          import path from "node:path";
+
+          const tmp = mkdtempSync(path.join(os.tmpdir(), "openaw-ci-smoke-"));
+          const port = 18787;
+          const child = spawn(process.execPath, ["src/selfhost-server.mjs"], {
+            env: { ...process.env, HOST: "127.0.0.1", PORT: String(port), OPENAW_PRIVATE_INSTANCE: "0", OPENAW_DATA_DIR: tmp },
+            stdio: ["ignore", "pipe", "pipe"],
+          });
+
+          let output = "";
+          await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error(`Server boot timed out: ${output}`)), 10000);
+            child.stdout.on("data", (d) => {
+              output += d.toString();
+              if (output.includes("listening on")) { clearTimeout(timer); resolve(); }
+            });
+            child.stderr.on("data", (d) => { output += d.toString(); });
+            child.on("exit", (c) => { clearTimeout(timer); reject(new Error(`Server exited early (${c}): ${output}`)); });
+          });
+
+          try {
+            for (const p of ["/healthz", "/", "/developers", "/enterprise", "/api/health", "/api/enterprise/status", "/.well-known/mcp.json"]) {
+              const r = await fetch(`http://127.0.0.1:${port}${p}`);
+              if (r.status !== 200) throw new Error(`${p} returned HTTP ${r.status}`);
+            }
+            child.kill("SIGTERM");
+            const code = await new Promise((res) => child.on("exit", res));
+            if (code !== 0) throw new Error(`Expected clean SIGTERM exit 0, got ${code}`);
+            console.log("Self-hosted CI smoke test passed (7 endpoints 200 + SIGTERM exit 0)");
+          } finally {
+            try { child.kill("SIGKILL"); } catch {}
+            rmSync(tmp, { recursive: true, force: true });
+          }
+          JS
 
       - name: Run real-SQLite D1 test suite
         run: npm test

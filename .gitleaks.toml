@@ -32,7 +32,8 @@ useDefault = true
     regexes = ['''oaw_pat_your_token_here''', '''oaw_pat_enterprise_''']
 
 [allowlist]
-  description = "Allowlist synthetic test fixtures, non-secret identifiers, and scrubbed placeholders"
+  description = "Allowlist synthetic test fixtures, exact non-secret lines, and scrubbed placeholders"
+  regexTarget = "line"
   paths = [
     '''(^|/)test/.*\.test\.mjs$''',
     '''(^|/)\.env\.enterprise\.example$''',
@@ -40,7 +41,10 @@ useDefault = true
     '''(^|/)docs/''',
   ]
   regexes = [
-    '''servidora_w1_it''',
+    # Non-secret checklist key in src/workspace-serenehr.js (exact full-line match only)
+    '''^\s*key:\s*"servidora_w1_it",\s*$''',
+    # IANA timezone entry in src/worker.js ("Turkey" + "Europe/Istanbul" trips generic-api-key; exact full-line match only)
+    '''^\s*"istanbul":\s*\["Istanbul, Turkey",\s*"Europe/Istanbul"\],?\s*$''',
     '''REPLACE_WITH_''',
     '''YOUR_[A-Z0-9_]+''',
     '''00000000-0000-0000-0000-000000000000''',
