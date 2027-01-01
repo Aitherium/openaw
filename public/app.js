@@ -2736,6 +2736,7 @@ function worldAppsFor(slug) {
       { kind: "act", id: "business-desk", name: "Aither Workspace Desk", ab: "WD", desc: "Self-hosted local AI staff, AitherOne Office Suite, and open-source workspace workflows.", badge: "Launch →", act: "openappshub", attrs: "" },
       { kind: "href", id: "aitherone", name: "AitherOne Office Suite", ab: "1", desc: "Unified Docs, Sheets, Slides, Databases & collaborative proposals for your workspace.", badge: "Free · openAW", href: "/one", external: false },
       { kind: "href", id: "salescompel", name: "SalesCompel CRM", ab: "SC", desc: "Apache-2.0 self-hosted CRM for deals, leads, pipelines & automated follow-up.", badge: "CRM ↗", href: "https://crm.aitherium.com/", external: true },
+      { kind: "href", id: "purchases", name: "Purchases & Licenses", ab: "PL", desc: "View your books, tool packs, subscriptions, fresh 7-day download links & offline Ed25519 keys.", badge: "Billing ↗", href: "https://app.aitherium.com/billing", external: true },
       { kind: "act", id: "hydra-ops", name: "Ops Autopilot · Morning Brief", ab: "HA", desc: "60-second digest with T0/T1/T2 Decision Cards, Earned Autonomy & rollback receipts.", badge: "Autopilot →", act: "channel", attrs: 'data-c="__hydra_ops__"' },
       { kind: "act", id: "servidora", name: "Servidora ITSM", ab: "SV", desc: "ServiceNow-compatible Help Desk, Service Catalog, SLAs, W1 Flows & AI triage.", badge: "ITSM →", act: "channel", attrs: 'data-c="__servidora__"' },
       { kind: "act", id: "sophidora", name: "Sophidora Knowledge", ab: "SP", desc: "Team Wiki & KB spaces with SHA-256 revisions, ranked search & S6 incident links.", badge: "Wiki →", act: "channel", attrs: 'data-c="__sophidora__"' },
@@ -16471,15 +16472,30 @@ async function mountHydraOpsWorkspacePane(mountEl, slug) {
   const lead = isLead();
   let brief = null;
   let briefErr = "";
+  let triage = null;
   try {
     brief = await apiFetch("GET", "/api/projects/" + encodeURIComponent(sl) + "/hydra-ops/brief");
   } catch (err) {
     briefErr = (err && err.message) || "Ops Autopilot brief endpoint pending activation.";
   }
+  try {
+    triage = await apiFetch("GET", "/api/workspaces/" + encodeURIComponent(sl) + "/hydra/triage");
+  } catch {
+    triage = null;
+  }
   const t1 = (brief && Array.isArray(brief.pending_t1_batch)) ? brief.pending_t1_batch : [];
   const t2 = (brief && Array.isArray(brief.urgent_t2_cards)) ? brief.urgent_t2_cards : [];
   const t0 = (brief && Array.isArray(brief.overnight_t0_receipts)) ? brief.overnight_t0_receipts : [];
   const promos = (brief && Array.isArray(brief.earned_autonomy_prompts)) ? brief.earned_autonomy_prompts : [];
+  const triageRuns = (triage && Array.isArray(triage.runs)) ? triage.runs : [];
+  const triageRepos = (triage && Array.isArray(triage.allowed_repos)) ? triage.allowed_repos : ["Aitherium/AitherOS"];
+  const safeHref = (raw) => {
+    try {
+      const u = new URL(String(raw || ""));
+      return u.protocol === "https:" ? u.toString() : "";
+    } catch { return ""; }
+  };
+  const stagePillClass = (st) => st === "completed" ? "ok" : (st === "blocked" || st === "rejected" ? "err" : (st === "ready" || st === "active" ? "warn" : ""));
 
   mountEl.innerHTML =
     '<div class="biz-modal-body" style="padding:16px 18px 36px;max-width:1080px;margin:0 auto">' +
@@ -16527,6 +16543,49 @@ async function mountHydraOpsWorkspacePane(mountEl, slug) {
               '</div><div class="biz-muted">' + esc(c.summary || "") + '</div></div>'
             ).join("") + '</div>'
           : '<div class="biz-muted">No urgent T2 Decision Cards pending.</div>') +
+      '</section>' +
+      '<section class="biz-sec" data-hydra-triage-panel>' +
+        '<div class="biz-sec-head">' +
+          '<div><h4>Autonomous Triage Loop (' + triageRuns.length + ')</h4>' +
+          '<span class="biz-muted">Servidora security@ · Greetwell support@ → Gidora → Fusion PR → MicroSec Gate → Owner Decision Card</span></div>' +
+          '<div class="row">' +
+            '<button type="button" class="btn sm" data-act="hydratriagetrigger" data-slug="' + esc(sl) + '" data-source="servidora" data-repo="' + esc(triageRepos[0] || "Aitherium/AitherOS") + '">+ Servidora security@</button>' +
+            '<button type="button" class="btn sm" data-act="hydratriagetrigger" data-slug="' + esc(sl) + '" data-source="greetwell" data-repo="' + esc(triageRepos[0] || "Aitherium/AitherOS") + '">+ Greetwell support@</button>' +
+          '</div>' +
+        '</div>' +
+        (triageRuns.length
+          ? '<div class="biz-list">' + triageRuns.slice(0, 12).map((tr) => {
+              const gHref = safeHref(tr.gidora_issue_url);
+              const prHref = safeHref(tr.fusion_pr_url);
+              const canApprove = tr.microsec_verdict === "ALLOW" && Number(tr.microsec_findings || 0) === 0;
+              const isOpen = tr.decision_status !== "approved" && tr.decision_status !== "rejected";
+              const msClass = tr.microsec_verdict === "ALLOW" ? "ok" : (tr.microsec_verdict === "PENDING" ? "warn" : "err");
+              return '<div class="biz-row" data-triage-id="' + esc(tr.id) + '">' +
+                '<div class="biz-row-top">' +
+                  '<div class="biz-embed-tags">' +
+                    '<span class="biz-pill ' + (tr.source_head === "servidora" ? "err" : "warn") + '">' + esc(tr.source_head) + ' · ' + esc(tr.source_channel || "") + '</span>' +
+                    (tr.untrusted_source ? '<span class="biz-pill warn">untrusted_source</span>' : '') +
+                    '<b>' + esc(tr.subject || tr.id) + '</b>' +
+                    '<code class="ic">' + esc(tr.target_repo || "") + '</code>' +
+                    '<span class="biz-pill ' + msClass + '">MicroSec: ' + esc(tr.microsec_verdict || "PENDING") + '</span>' +
+                  '</div>' +
+                  (isOpen
+                    ? '<div class="row">' +
+                        '<button type="button" class="btn sm primary" data-act="hydratriagedecide" data-slug="' + esc(sl) + '" data-id="' + esc(tr.id) + '" data-decision="approve"' + (canApprove ? '' : ' disabled title="Fail-closed: requires MicroSec ALLOW"') + '>Approve</button>' +
+                        '<button type="button" class="btn sm" data-act="hydratriagedecide" data-slug="' + esc(sl) + '" data-id="' + esc(tr.id) + '" data-decision="reject">Reject</button>' +
+                      '</div>'
+                    : '<span class="biz-pill ' + (tr.decision_status === "approved" ? "ok" : "err") + '">' + esc(tr.decision_status) + '</span>') +
+                '</div>' +
+                '<div class="biz-embed-tags" style="margin-top:6px;flex-wrap:wrap">' +
+                  (Array.isArray(tr.stages) ? tr.stages.map((st) =>
+                    '<span class="biz-pill ' + stagePillClass(st.status) + '" title="' + esc(st.detail || "") + '">' + esc(st.stage) + '</span>'
+                  ).join("") : '') +
+                  (gHref ? '<a class="btn sm" href="' + esc(gHref) + '" target="_blank" rel="noopener noreferrer">Gidora ' + esc(tr.gidora_issue_key || "Issue") + '</a>' : (tr.gidora_issue_key ? '<code class="ic">' + esc(tr.gidora_issue_key) + '</code>' : '')) +
+                  (prHref ? '<a class="btn sm" href="' + esc(prHref) + '" target="_blank" rel="noopener noreferrer">Fusion PR ↗</a>' : '') +
+                '</div>' +
+              '</div>';
+            }).join("") + '</div>'
+          : '<div class="biz-muted">No autonomous triage runs yet. External Servidora &amp; Greetwell reports stay tainted until MicroSec ALLOW + Owner Decision Card approval.</div>') +
       '</section>' +
       '<section class="biz-sec">' +
         '<div class="biz-sec-head"><h4>Tamper-Evident SHA-256 Receipts (' + t0.length + ')</h4></div>' +
@@ -17361,6 +17420,31 @@ document.addEventListener("click", function (ev) {
     const rid = el.getAttribute("data-id") || "";
     apiFetch("POST", "/api/projects/" + encodeURIComponent(s) + "/hydra-ops/receipts/" + encodeURIComponent(rid) + "/rollback", {})
       .then(() => { toast("Receipt rolled back"); mountHydraOpsWorkspacePane($("#hydraOpsWorkspaceMount"), s); })
+      .catch(errToast);
+  } else if (act === "hydratriagetrigger") {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    const s = el.getAttribute("data-slug") || slugOf(state.project);
+    const src = el.getAttribute("data-source") || "servidora";
+    const repo = el.getAttribute("data-repo") || "Aitherium/AitherOS";
+    const subject = window.prompt("Triage subject (" + src + "):", src === "servidora" ? "Security report intake" : "Customer bug escalation");
+    if (!subject || !subject.trim()) return;
+    apiFetch("POST", "/api/workspaces/" + encodeURIComponent(s) + "/hydra/triage", {
+      source_head: src,
+      source_channel: src === "servidora" ? "security@" : "support@",
+      target_repo: repo,
+      subject: subject.trim()
+    })
+      .then(() => { toast("Recorded tainted " + src + " triage run"); mountHydraOpsWorkspacePane($("#hydraOpsWorkspaceMount"), s); })
+      .catch(errToast);
+  } else if (act === "hydratriagedecide") {
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    const s = el.getAttribute("data-slug") || slugOf(state.project);
+    const tid = el.getAttribute("data-id") || "";
+    const decision = el.getAttribute("data-decision") || "reject";
+    apiFetch("POST", "/api/workspaces/" + encodeURIComponent(s) + "/hydra/triage/" + encodeURIComponent(tid) + "/decide", { action: decision })
+      .then(() => { toast("Triage Decision Card " + (decision === "approve" ? "approved" : "rejected")); mountHydraOpsWorkspacePane($("#hydraOpsWorkspaceMount"), s); })
       .catch(errToast);
   } else if (act === "refreshuprizeroles") {
     ev.preventDefault();

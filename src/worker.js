@@ -52,6 +52,7 @@ import { ensureSophidoraTables, createSophidoraRoutes, SOPHIDORA_MCP_TOOLS, hand
 import { ensureWhisperwellTables, createWhisperwellRoutes, WHISPERWELL_OPENAPI_PATHS } from "./workspace-whisperwell.js";
 import { ensureSereneHrTables, createSereneHrRoutes, SERENEHR_MCP_TOOLS, handleSereneHrMcpTool, SERENEHR_OPENAPI_PATHS } from "./workspace-serenehr.js";
 import { ensureHydraOpsTables, createHydraOpsRoutes, HYDRA_OPS_MCP_TOOLS, handleHydraOpsMcpTool, HYDRA_OPS_OPENAPI_PATHS } from "./workspace-hydra-ops.js";
+import { createHydraTriageRoutes, HYDRA_TRIAGE_MCP_TOOLS, handleHydraTriageMcpTool, HYDRA_TRIAGE_OPENAPI_PATHS } from "./workspace-hydra-triage.js";
 import { ensureUprizeRolesTables, createUprizeRolesRoutes, UPRIZE_ROLES_OPENAPI_PATHS } from "./workspace-uprize-roles.js";
 import {
   ensureWorkspaceRbacTables,
@@ -6280,6 +6281,7 @@ ROUTES.push(
   ["GET", /^\/api\/projects\/([\w-]+)\/serenehr\/summary$/, (c, slug) => sereneHrHandlers.getSummary({ ...c, params: { slug } })]
 );
 ROUTES.push(...createHydraOpsRoutes({ ...crosslinkDeps, isSiteAdmin }));
+ROUTES.push(...createHydraTriageRoutes({ ...crosslinkDeps, isSiteAdmin }));
 ROUTES.push(...createUprizeRolesRoutes({ ...crosslinkDeps, isSiteAdmin }));
 ROUTES.push(...createWorkspaceRbacRoutes({ ...crosslinkDeps, isSiteAdmin, appOrigin, seedAitheriumWorkspace }));
 ROUTES.push(...createGreetwellRoutes({ ...crosslinkDeps, isSiteAdmin }));
@@ -6656,6 +6658,7 @@ var TOOLS = [
   ...SOPHIDORA_MCP_TOOLS,
   ...SERENEHR_MCP_TOOLS,
   ...HYDRA_OPS_MCP_TOOLS,
+  ...HYDRA_TRIAGE_MCP_TOOLS,
   ...GREETWELL_MCP_TOOLS,
   ...DATAWELL_MCP_TOOLS,
   ...DEV_MCP_TOOLS,
@@ -7143,6 +7146,15 @@ async function callTool(name, args, { env, ctx, user, bearerToken = null, exaByo
     };
     const hydraOpsMcpOut = await handleHydraOpsMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need: scopeNeed, ToolError });
     if (hydraOpsMcpOut !== null) return hydraOpsMcpOut;
+  }
+  if (HYDRA_TRIAGE_MCP_TOOLS.some((t) => t.name === name)) {
+    const scopeNeed = (scope) => {
+      if (scope === "write" && !(user && Array.isArray(user.scopes) && user.scopes.includes("write"))) {
+        throw new ToolError("This token is read-only. Create a token with the write scope to execute Hydra Triage mutations.");
+      }
+    };
+    const hydraTriageMcpOut = await handleHydraTriageMcpTool(name, args, { env, ctx, user, handleApi, appOrigin, need: scopeNeed, ToolError });
+    if (hydraTriageMcpOut !== null) return hydraTriageMcpOut;
   }
   if (GREETWELL_MCP_TOOLS.some((t) => t.name === name)) {
     const scopeNeed = (scope) => {
@@ -15475,6 +15487,7 @@ function buildOpenApiSpec(origin) {
       ...WHISPERWELL_OPENAPI_PATHS,
       ...SERENEHR_OPENAPI_PATHS,
       ...HYDRA_OPS_OPENAPI_PATHS,
+      ...HYDRA_TRIAGE_OPENAPI_PATHS,
       ...UPRIZE_ROLES_OPENAPI_PATHS,
       ...WORKSPACE_RBAC_OPENAPI_PATHS,
       ...GREETWELL_OPENAPI_PATHS,
@@ -17504,6 +17517,72 @@ async function handleUniverseHealth(req, env) {
   }
   if (p === "/api/taxdesk" || p.startsWith("/api/taxdesk/")) {
     return movedToAitherium("https://shop.aitherium.com/store", "TaxDesk");
+  }
+  if (p === "/api/me/purchases" && req.method === "GET") {
+    const user = (await sessionUser(req, env)) || (await tokenUser(req, env));
+    if (!user) return errorResponse(401, "unauthorized", "Sign in to view your purchases and licenses.");
+    const apiBase = String((env && env.API_ORIGIN) || "https://api.aitherium.com").replace(/\/+$/, "");
+    const headers = {
+      Accept: "application/json",
+      "User-Agent": "openaw-worker/1.0",
+    };
+    const authHeader = req.headers.get("authorization");
+    if (authHeader) {
+      headers["Authorization"] = authHeader;
+    } else if (env && env.AITHER_INTERNAL_SECRET) {
+      headers["X-Internal-Key"] = String(env.AITHER_INTERNAL_SECRET).trim();
+      headers["X-Buyer-User-ID"] = String(user.username || user.id || "");
+      if (user.email) {
+        headers["X-Buyer-Email"] = String(user.email).trim().toLowerCase();
+        headers["X-Buyer-Email-Verified"] = user.email_verified === false ? "false" : "true";
+      }
+    }
+    try {
+      const upstream = await fetch(`${apiBase}/api/me/purchases`, { method: "GET", headers });
+      const data = await upstream.json().catch(() => ({ orders: [], count: 0 }));
+      return json({
+        orders: Array.isArray(data.orders) ? data.orders : [],
+        count: Number(data.count || 0),
+        portal_url: "https://app.aitherium.com/billing",
+      }, upstream.ok ? 200 : upstream.status);
+    } catch {
+      return json({
+        orders: [],
+        count: 0,
+        portal_url: "https://app.aitherium.com/billing",
+        error: "Purchases service temporarily unavailable.",
+      }, 503);
+    }
+  }
+  const resendMatch = req.method === "POST" && p.match(/^\/api\/me\/purchases\/(cs_[A-Za-z0-9_]+)\/resend$/);
+  if (resendMatch) {
+    const user = (await sessionUser(req, env)) || (await tokenUser(req, env));
+    if (!user) return errorResponse(401, "unauthorized", "Sign in to resend your purchase receipt.");
+    const sid = resendMatch[1];
+    const apiBase = String((env && env.API_ORIGIN) || "https://api.aitherium.com").replace(/\/+$/, "");
+    const headers = {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "User-Agent": "openaw-worker/1.0",
+    };
+    const authHeader = req.headers.get("authorization");
+    if (authHeader) {
+      headers["Authorization"] = authHeader;
+    } else if (env && env.AITHER_INTERNAL_SECRET) {
+      headers["X-Internal-Key"] = String(env.AITHER_INTERNAL_SECRET).trim();
+      headers["X-Buyer-User-ID"] = String(user.username || user.id || "");
+      if (user.email) {
+        headers["X-Buyer-Email"] = String(user.email).trim().toLowerCase();
+        headers["X-Buyer-Email-Verified"] = user.email_verified === false ? "false" : "true";
+      }
+    }
+    try {
+      const upstream = await fetch(`${apiBase}/api/me/purchases/${encodeURIComponent(sid)}/resend`, { method: "POST", headers, body: "{}" });
+      const data = await upstream.json().catch(() => ({ accepted: upstream.ok }));
+      return json(data, upstream.status);
+    } catch {
+      return errorResponse(503, "upstream_unavailable", "Purchases resend service temporarily unavailable.");
+    }
   }
   if (p === "/integrations/gidora/webhook" || p === "/integrations/servidora/webhook" || p === "/integrations/sophidora/webhook") return handleApi(req, env, ctx, url);
   if (p.startsWith("/api/")) return handleApi(req, env, ctx, url);
