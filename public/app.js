@@ -13,13 +13,13 @@ function readLazyManifest() {
     if (meta && meta.getAttribute("content")) return JSON.parse(meta.getAttribute("content"));
   } catch (_) {}
   return {
-    gtm: "/gtm-panel.js?v=4864d8d0",
+    gtm: "/gtm-panel.js?v=45d5e092",
     dev: "/dev-panel.js?v=f89370e3",
     workloads: "/workloads-panel.js?v=0166e115",
     os: "/os-workstation.js?v=20014d39",
-    hub: "/workspace-hub.js?v=261f8c2e",
-    mail: "/workspace-mail.js?v=08b138aa",
-    swarms: "/workspace-swarms.js?v=4af7345a",
+    hub: "/workspace-hub.js?v=873b5ed7",
+    mail: "/workspace-mail.js?v=68eb3a1c",
+    swarms: "/workspace-swarms.js?v=1589d560",
     files: "/files-vault.js?v=5d000f2d"
   };
 }
@@ -5822,10 +5822,10 @@ renderModal = function () {
             (!isHome ? '<div class="fld" style="margin:0"><label for="cpRelayChan">AitherRelay channel (optional)</label><input type="text" id="cpRelayChan" data-k="relay_channel" value="' + esc(m.relay_channel || "") + '" placeholder="e.g. #team-ops"></div>' : '') +
           '</div>' +
         '</details>' +
-        '</div><div class="mf"><button class="btn" data-act="wizback">← Back</button>' +
+        '</div><div class="mf"><button type="button" class="btn" data-act="wizback">← Back</button>' +
         (isHome
-          ? '<button class="btn primary" data-act="createproject"' + (m.creating ? ' disabled' : '') + '>' + (m.creating ? 'Creating Home…' : 'Create Private Home →') + '</button>'
-          : '<button class="btn primary" data-act="wizstep3">Next: Customize Workspace →</button>') +
+          ? '<button class="btn primary" data-act="createproject" type="button"' + (m.creating ? ' disabled' : '') + '>' + (m.creating ? 'Creating Home…' : 'Create Private Home →') + '</button>'
+          : '<button type="button" class="btn primary" data-act="wizstep3">Next: Customize Workspace →</button>') +
         '</div>';
       }
     } else {
@@ -5871,7 +5871,7 @@ renderModal = function () {
             ["__room__", "Company Room"],
             ["__wiki__", "📖 Wiki"],
           ];
-      box.innerHTML = '<header><h3 id="mt">⚙ Customize ' + esc(m.name || (isHome ? "Your Home" : "Your Workspace")) + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
+      box.innerHTML = '<header><h3 id="mt">⚙ Customize ' + esc(m.name || (isHome ? "Your Home" : "Your Workspace")) + '</h3><button type="button" class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
         stepBar(3) +
         '<div class="fld"><label>Default OS Desktop Edition</label><div class="row" style="gap:6px;flex-wrap:wrap">' +
           '<button type="button" class="btn sm' + (osTier === "hearth" ? " primary" : "") + '" data-act="wiztier" data-tier="hearth">✿ HomeOS</button>' +
@@ -5886,7 +5886,7 @@ renderModal = function () {
           TAB_CHOICES.map(([tid, lbl]) => '<button type="button" class="btn sm' + (selTabs.has(tid) ? " primary" : "") + '" data-act="wiztab" data-tid="' + esc(tid) + '">' + (selTabs.has(tid) ? "✓ " : "") + esc(lbl) + '</button>').join("") +
         '</div></div>' +
         '<div class="gate"><div><b>Next step:</b> We will create <code class="ic">' + esc(kindPrefix + "/" + previewSlug) + '</code>, install your chosen apps, apply your tab layout, and generate a shareable invite link so you can invite ' + (isHome ? 'family or friends' : 'teammates') + ' right away.</div></div>' +
-        '</div><div class="mf"><button class="btn" data-act="wizback">← Back</button><button class="btn primary" data-act="createproject"' + (m.creating ? " disabled" : "") + '>' + (m.creating ? ((isHome || m.group_kind === "family") ? "Creating Home…" : "Creating Workspace…") : ((isHome || m.group_kind === "family") ? "Create Private Home →" : "Create & Invite Team →")) + '</button></div>';
+        '</div><div class="mf"><button type="button" class="btn" data-act="wizback">← Back</button><button type="button" class="btn primary" data-act="createproject"' + (m.creating ? " disabled" : "") + '>' + (m.creating ? ((isHome || m.group_kind === "family") ? "Creating Home…" : "Creating Workspace…") : ((isHome || m.group_kind === "family") ? "Create Private Home →" : "Create & Invite Team →")) + '</button></div>';
     }
   } else if (m && m.type === "newwsready") {
     const rStep = Number(m.step || 1);
@@ -5900,7 +5900,7 @@ renderModal = function () {
       : "";
     const isHomeReady = String(m.entityPrefix || "") === "h";
     if (rStep === 1) {
-      box.innerHTML = '<header><h3 id="mt">' + (isHomeReady ? ('✓ Invite family to ' + esc(pName)) : ('✓ Step 4 of 4 · Invite People to ' + esc(pName))) + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
+      box.innerHTML = '<header><h3 id="mt">' + (isHomeReady ? ('✓ Invite family to ' + esc(pName)) : ('✓ Step 4 of 4 · Invite People to ' + esc(pName))) + '</h3><button type="button" class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
         (isHomeReady
           ? '<div class="oaw-wiz-steps"><span class="oaw-wiz-step">1. Name</span><span class="oaw-wiz-step on">2. Invite family</span></div>'
           : '<div class="oaw-wiz-steps"><span class="oaw-wiz-step">1. Kind</span><span class="oaw-wiz-step">2. Name</span><span class="oaw-wiz-step">3. Customize</span><span class="oaw-wiz-step on">4. Invite</span></div>') +
@@ -5912,15 +5912,15 @@ renderModal = function () {
           '<button type="button" class="btn sm" data-act="readymintinv">↻ Generate Link</button>' +
         '</div></div>' +
         (m.inviteUrl
-          ? '<div class="fld"><label>Shareable invite link (valid 7 days)</label><div class="code"><pre><code>' + esc(m.inviteUrl) + '</code></pre></div>' +
+          ? '<div class="fld"><label>Shareable invite link (valid 7 days)</label><div class="code"><pre tabindex="0"><code>' + esc(m.inviteUrl) + '</code></pre></div>' +
             '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn sm primary" data-act="copyreadyinv">📋 Copy Invite Link</button><button type="button" class="btn sm" data-act="copyreadymsg">✉ Copy Invite Message</button></div></div>'
           : '') +
         '<div class="fld"><label for="readyAddLogin">' + (isHomeReady ? 'Or add a family member by @username' : 'Add an existing openAW teammate now') + '</label><div class="row" style="gap:6px"><input type="text" id="readyAddLogin" data-k="addLogin" value="' + esc(m.addLogin || "") + '" placeholder="e.g. @alex"><select id="readyAddRole" data-k="addRole" style="max-width:140px"><option value="contributor"' + ((m.addRole || "contributor") === "contributor" ? " selected" : "") + '>' + (isHomeReady ? 'Family Member' : 'Contributor') + '</option><option value="member"' + (m.addRole === "member" ? " selected" : "") + '>Member</option><option value="lead"' + (m.addRole === "lead" ? " selected" : "") + '>Lead</option></select><button type="button" class="btn sm" data-act="readyaddmem">Add</button></div></div>' +
         (Array.isArray(m.addedLogins) && m.addedLogins.length ? '<div class="row" style="gap:6px;flex-wrap:wrap">' + m.addedLogins.map((l) => '<span class="chip g">✓ Added @' + esc(l) + '</span>').join("") + '</div>' : '') +
         '</div><div class="mf">' +
         (isHomeReady
-          ? '<button class="btn" data-act="readygo" data-dest="homeos">✿ Open HomeOS</button><button class="btn primary" data-act="readygo" data-dest="homeweek">Open ' + esc(pName) + ' →</button>'
-          : '<button class="btn" data-act="opentabconfig">⚙ Customize RBAC</button><button class="btn" data-act="readynext">Next Actions →</button><button class="btn primary" data-act="readygo" data-dest="">Open ' + esc(pName) + ' →</button>') +
+          ? '<button type="button" class="btn" data-act="readygo" data-dest="homeos">✿ Open HomeOS</button><button type="button" class="btn primary" data-act="readygo" data-dest="homeweek">Open ' + esc(pName) + ' →</button>'
+          : '<button type="button" class="btn" data-act="opentabconfig">⚙ Customize RBAC</button><button type="button" class="btn" data-act="readynext">Next Actions →</button><button type="button" class="btn primary" data-act="readygo" data-dest="">Open ' + esc(pName) + ' →</button>') +
         '</div>';
     } else {
       box.innerHTML = '<header><h3 id="mt">✦ Ready to Roll · ' + esc(pName) + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
@@ -6190,14 +6190,14 @@ renderModal = function () {
       ? '<div class="fld"><label>' + (isHomeSettings ? 'Invite family' : 'Create shareable invite link') + '</label>' +
         '<div class="row"><select id="invRole" data-k="invRole"><option value="contributor"' + ((m.invRole || "contributor") === "contributor" ? " selected" : "") + '>' + (isHomeSettings ? 'Family Member (chat, pages &amp; tasks)' : 'Contributor (can chat + post updates/RFCs)') + '</option><option value="member"' + (m.invRole === "member" ? " selected" : "") + '>Member (chat + discuss)</option>' + (isOwner ? '<option value="lead"' + (m.invRole === "lead" ? " selected" : "") + '>Lead (manage channels + invites)</option>' : '') + '</select>' +
         '<select id="invUses" data-k="invUses" style="max-width:165px"><option value="1"' + ((m.invUses || "5") === "1" ? " selected" : "") + '>1 use (one-time)</option><option value="5"' + ((m.invUses || "5") === "5" ? " selected" : "") + '>5 uses (recommended)</option><option value="25"' + (m.invUses === "25" ? " selected" : "") + '>25 uses</option><option value="unlimited"' + (m.invUses === "unlimited" ? " selected" : "") + '>Unlimited (7d)</option></select>' +
-        '<button class="btn primary sm" data-act="invcreate">Generate link</button></div></div>' +
+        '<button type="button" class="btn primary sm" data-act="invcreate">Generate link</button></div></div>' +
         freshInv + invRows +
         '<div class="fld" style="margin-top:6px"><label for="addLogin">' + (isHomeSettings ? 'Add family member by @login or name' : 'Add existing openAW user by @login or name') + '</label><div class="row" style="gap:6px;flex-wrap:wrap"><input type="text" id="addLogin" data-k="addLogin" list="addLoginList" value="' + esc(m.addLogin || "") + '" placeholder="Type @login or name" style="flex:1;min-width:160px"><datalist id="addLoginList">' + profileOpts + '</datalist><select id="addRole" data-k="addRole" style="max-width:145px"><option value="contributor"' + ((m.addRole || "contributor") === "contributor" ? " selected" : "") + '>' + (isHomeSettings ? 'Family Member' : 'Contributor') + '</option><option value="member"' + (m.addRole === "member" ? " selected" : "") + '>Member</option>' + (isOwner ? '<option value="lead"' + (m.addRole === "lead" ? " selected" : "") + '>Lead</option>' : '') + '</select><button type="button" class="btn sm primary" data-act="memadd">Add</button></div></div>'
       : '';
     const leaveSectionHtml = canLeaveThis
       ? '<div class="fld" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><label>' + (isHomeSettings ? 'Leave this Home' : 'Leave this Space') + '</label><p class="fine" style="margin:0 0 8px">Leaving immediately removes your access to ' + esc(pm.n) + '. You can rejoin later with a new invite link.</p><button type="button" class="btn sm" data-act="projleave" style="border-color:var(--err,var(--danger));color:var(--err,var(--danger))">⎋ Leave this ' + (isHomeSettings ? 'Home' : 'Space') + '</button></div>'
       : '';
-    box.innerHTML = '<header><h3 id="mt">' + esc(pm.n) + ' · ' + (isHomeSettings ? 'Invite &amp; Home Settings' : 'Invite &amp; Settings') + '</h3><button class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
+    box.innerHTML = '<header><h3 id="mt">' + esc(pm.n) + ' · ' + (isHomeSettings ? 'Invite &amp; Home Settings' : 'Invite &amp; Settings') + '</h3><button type="button" class="ibtn" data-act="closemodal" aria-label="Close">✕</button></header><div class="mb">' +
       (pm.group_kind === "family"
         ? '<div class="row"><span class="chip y">🏡 Private Family Home</span><span class="fine">Strictly private &amp; invite-only — never listed publicly.</span></div>'
         : (isOwner ? '<div class="fld"><label for="psVis">Project visibility</label><select id="psVis">' +
@@ -6213,8 +6213,8 @@ renderModal = function () {
           inviteSectionHtml +
           '<div><div class="row" style="margin-bottom:6px;align-items:center"><p class="entry-sec-label" style="margin:0">Members &amp; AitherRBAC' + (m.members ? ' (' + m.members.length + ')' : '') + '</p><span class="sp"></span>' + (canManageInvites ? '<button type="button" class="btn sm" data-act="opentabconfig">Tab Role Matrix →</button>' : '') + '</div><div style="display:grid;gap:6px">' + memRows + '</div></div>') +
       leaveSectionHtml +
-      (isOwner && slugOf(pm.n) !== "openaw" ? '<div class="fld" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><label for="delConfirm" style="color:#c93b3b">Danger zone · Delete ' + (isHomeSettings ? 'Home' : 'project') + '</label><p class="fine" style="margin:0 0 6px">Permanently deletes this ' + (isHomeSettings ? 'Home' : 'project') + ', its channels, pages, tasks, messages, and invites. Type <code class="ic">' + esc(slugOf(pm.n)) + '</code> to confirm.</p><div class="row"><input type="text" id="delConfirm" data-k="delConfirm" value="' + esc(m.delConfirm || "") + '" placeholder="' + esc(slugOf(pm.n)) + '"><button class="btn sm" data-act="projdelete" style="background:#b42318;border-color:#b42318;color:#fff">Delete ' + (isHomeSettings ? 'Home' : 'project') + '</button></div></div>' : '') +
-      '</div><div class="mf"><button class="btn" data-act="closemodal">Done</button></div>';
+      (isOwner && slugOf(pm.n) !== "openaw" ? '<div class="fld" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><label for="delConfirm" style="color:#c93b3b">Danger zone · Delete ' + (isHomeSettings ? 'Home' : 'project') + '</label><p class="fine" style="margin:0 0 6px">Permanently deletes this ' + (isHomeSettings ? 'Home' : 'project') + ', its channels, pages, tasks, messages, and invites. Type <code class="ic">' + esc(slugOf(pm.n)) + '</code> to confirm.</p><div class="row"><input type="text" id="delConfirm" data-k="delConfirm" value="' + esc(m.delConfirm || "") + '" placeholder="' + esc(slugOf(pm.n)) + '"><button type="button" class="btn sm" data-act="projdelete" style="background:#b42318;border-color:#b42318;color:#fff">Delete ' + (isHomeSettings ? 'Home' : 'project') + '</button></div></div>' : '') +
+      '</div><div class="mf"><button type="button" class="btn" data-act="closemodal">Done</button></div>';
   } else if (m && m.type === "spaces") {
     const q = String(m.q || "").trim().toLowerCase();
     const list = (m.spaces || []).filter((sp) => !q || `${sp.handle} ${sp.display_name || ""} ${sp.entity_type || ""} ${(sp.mood && sp.mood.text) || ""}`.toLowerCase().includes(q));
@@ -6483,19 +6483,19 @@ renderModal = function () {
     const invBy = (pv && pv.invited_by) || (pvInv && pvInv.created_by) || "";
     const alreadyMem = Boolean((pv && pv.already_member) || (pvInv && pvInv.already_member));
     if (m.loading) {
-      box.innerHTML = '<header><h3 id="mt">Checking invite…</h3><button class="ibtn" data-act="invdecline" aria-label="Close">✕</button></header><div class="mb"><p class="fine" style="margin:0">Loading invitation details…</p></div>';
+      box.innerHTML = '<header><h3 id="mt">Checking invite…</h3><button type="button" class="ibtn" data-act="invdecline" aria-label="Close">✕</button></header><div class="mb"><p class="fine" style="margin:0">Loading invitation details…</p></div>';
     } else if (m.error) {
-      box.innerHTML = '<header><h3 id="mt">This invite link no longer works</h3><button class="ibtn" data-act="invdecline" aria-label="Close">✕</button></header><div class="mb">' +
+      box.innerHTML = '<header><h3 id="mt">This invite link no longer works</h3><button type="button" class="ibtn" data-act="invdecline" aria-label="Close">✕</button></header><div class="mb">' +
         '<p class="fine" style="margin:0">' + esc(m.error) + ' Ask the person who sent it for a new link.</p>' +
         '</div><div class="mf"><button type="button" class="btn primary" data-act="invdecline">Go to front page</button></div>';
     } else if (alreadyMem && pvProj && pvProj.slug) {
-      box.innerHTML = '<header><h3 id="mt">You\'re already in ' + esc(invName) + '</h3><button class="ibtn" data-act="invdecline" aria-label="Close">✕</button></header><div class="mb">' +
+      box.innerHTML = '<header><h3 id="mt">You\'re already in ' + esc(invName) + '</h3><button type="button" class="ibtn" data-act="invdecline" aria-label="Close">✕</button></header><div class="mb">' +
         '<p class="fine" style="margin:0">Your account (<b>@' + esc((ME && ME.login) || "") + '</b>) is already a member of <b>' + esc(invName) + '</b>.</p>' +
         '</div><div class="mf"><button type="button" class="btn" data-act="invdecline">Cancel</button><button type="button" class="btn primary" data-act="invopenexisting" data-slug="' + esc(pvProj.slug) + '">Open ' + esc(invName) + ' →</button></div>';
     } else {
       const heading = pvProj ? ('Join “' + esc(invName) + '”?') : (isHomeInv ? 'Join this Home?' : 'Join this openAW Space?');
       const whoLine = invBy ? ('<b>@' + esc(invBy) + '</b> invited you to join <b>' + esc(invName) + '</b>. ') : ('You were invited to join <b>' + esc(invName) + '</b>. ');
-      box.innerHTML = '<header><h3 id="mt">' + heading + '</h3><button class="ibtn" data-act="invdecline" aria-label="Close">✕</button></header><div class="mb">' +
+      box.innerHTML = '<header><h3 id="mt">' + heading + '</h3><button type="button" class="ibtn" data-act="invdecline" aria-label="Close">✕</button></header><div class="mb">' +
         (ME
           ? '<p class="fine" style="margin:0 0 8px">' + whoLine + (isHomeInv ? 'People in this private Home will see your name and what you post there.' : 'You will join as <b>@' + esc(ME.login) + '</b>.') + '</p>' +
             (pvProj && pvProj.description ? '<div class="qi" style="margin-top:6px"><span class="fine" style="margin:0">' + esc(pvProj.description) + '</span></div>' : '') +
@@ -9528,6 +9528,7 @@ function formatHomeNixCountdown(targetMs, nowMs) {
 function computeHomeNixmasSnapshot() {
   const nowMs = Date.now() + HOME_NIXMAS.clockOffsetMs;
   const launchMs = Date.parse((HOME_NIXMAS.data && HOME_NIXMAS.data.launch && HOME_NIXMAS.data.launch.starts_at) || "2027-01-01T16:00:00Z");
+  const isLaunched = Boolean((HOME_NIXMAS.data && HOME_NIXMAS.data.launch && HOME_NIXMAS.data.launch.launched) || (Number.isFinite(launchMs) && nowMs >= launchMs));
   const total = Number((HOME_NIXMAS.data && HOME_NIXMAS.data.total_days) || 25);
   let unlockedCount = 0;
   let nextMs = NaN;
@@ -9545,7 +9546,9 @@ function computeHomeNixmasSnapshot() {
       nextSubLabel = "Next: Day " + String(lockedNext.day).padStart(2, "0") + " (" + (lockedNext.category || "Drop") + ") — " + (lockedNext.date_label || "");
     } else {
       nextDateLabel = "Complete";
-      nextSubLabel = "All 25 daily drops unlocked — Jan 1 launch up next";
+      nextSubLabel = isLaunched
+        ? "All 25 daily drops unlocked — HomeOS Public Beta is live now"
+        : "All 25 daily drops unlocked — HomeOS launches Jan 1, 16:00 UTC";
     }
     const unlockedDays = HOME_NIXMAS.data.days.filter((d) => d.unlocked);
     if (unlockedDays.length) latestDay = unlockedDays[unlockedDays.length - 1];
@@ -9567,14 +9570,16 @@ function computeHomeNixmasSnapshot() {
         nextSubLabel = "Next: Day " + String(nextNum).padStart(2, "0") + " — Dec " + (6 + nextNum);
       } else {
         nextDateLabel = "Complete";
-        nextSubLabel = "All 25 daily drops unlocked — Jan 1 launch up next";
+        nextSubLabel = isLaunched
+          ? "All 25 daily drops unlocked — HomeOS Public Beta is live now"
+          : "All 25 daily drops unlocked — HomeOS launches Jan 1, 16:00 UTC";
       }
     }
   }
   const nextCountdown = Number.isFinite(nextMs) && nextMs > nowMs
     ? formatHomeNixCountdown(nextMs, nowMs)
     : (unlockedCount >= total ? "ALL 25 DOORS OPEN" : "UNLOCKING NOW");
-  const launchCountdown = launchMs > nowMs
+  const launchCountdown = !isLaunched && launchMs > nowMs
     ? formatHomeNixCountdown(launchMs, nowMs)
     : "LAUNCHED · LIVE NOW";
   const pct = total > 0 ? Math.min(100, Math.max(unlockedCount > 0 ? 4 : 0, Math.round((unlockedCount / total) * 100))) : 0;
@@ -9590,6 +9595,7 @@ function computeHomeNixmasSnapshot() {
     ? ("Open Day " + latestDay.day + " Drop →")
     : (unlockedCount > 0 ? ("Open Day " + unlockedCount + " Drop →") : "Preview Schedule →");
   return {
+    isLaunched,
     unlockedCount,
     total,
     pct,
@@ -9635,10 +9641,15 @@ function updateHomeNixmasDom() {
     todayBtn.setAttribute("href", snap.latestHref);
     todayBtn.textContent = snap.todayBtnLabel;
   }
+  if (snap.isLaunched && snap.unlockedCount >= snap.total && HOME_NIXMAS.timerId) {
+    clearInterval(HOME_NIXMAS.timerId);
+    HOME_NIXMAS.timerId = null;
+  }
 }
 function mountHomeNixmasCountdown() {
   updateHomeNixmasDom();
-  if (!HOME_NIXMAS.timerId) {
+  const snap = computeHomeNixmasSnapshot();
+  if (!HOME_NIXMAS.timerId && !(snap.isLaunched && snap.unlockedCount >= snap.total)) {
     HOME_NIXMAS.timerId = setInterval(updateHomeNixmasDom, 1000);
   }
   const stale = Date.now() - HOME_NIXMAS.lastFetchAt > 60000;

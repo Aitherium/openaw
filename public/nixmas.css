@@ -1646,3 +1646,50 @@ code {
   line-height: 1.5;
   overflow-x: auto;
 }
+
+/* Mobile 390px zero-overflow guards for #beta-feedback / #nixmas-beta-issue-form & a11y polish */
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+.special-day-banner,
+.special-day-main,
+.eyebrow-row,
+.special-day-title,
+.special-day-desc,
+#nixmas-beta-issue-form,
+#nixmas-beta-issue-form > div {
+  min-width: 0;
+  max-width: 100%;
+}
+#nixmas-beta-issue-form {
+  width: 100%;
+}
+#nixmas-beta-issue-form input,
+#nixmas-beta-issue-form textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#nixmas-beta-issue-form input:focus-visible,
+#nixmas-beta-issue-form textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent, #38BDF8);
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .special-day-banner {
+    padding: 14px;
+  }
+  .special-day-main {
+    min-width: 0 !important;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .door-card, .topnav > a {
+    transition: none !important;
+    transform: none !important;
+  }
+}

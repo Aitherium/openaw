@@ -377,7 +377,7 @@ const FALLBACK_MODES = [
     description: 'Run awdiscord directly on your own GPU or workstation with built-in /selfhost and /model setup wizards — $0/mo inference cost and 100% opt-out of ratings.',
     highlights: [
       '$0/mo inference on your hardware',
-      'Works with awzeal, Bonsai-27B, Ollama, LM Studio, vLLM',
+      'Works with awzeal, Bonsai 2.5 27B, Ollama, LM Studio, vLLM',
       'Opt out of ratings 100% (AWDISCORD_FEEDBACK_RATINGS=off)',
     ],
   },

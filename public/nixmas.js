@@ -193,9 +193,9 @@ export function computeNixmasPhase(data, nowMs = serverNowMs()) {
         : "DEC 7 – DEC 31, 2026 · LAUNCH JAN 1, 2027";
 
   const heroLedeText = isLaunched
-    ? "All 25 daily drops across AitherZeal 35B v2, awnix, and awzeal are unlocked — HomeOS ($0 Free) is now live."
+    ? "All 25 daily drops across AitherZeal 35B v3, awnix, and awzeal are unlocked — HomeOS ($0 Free) Public Beta Access + 10-Headed Hydra preview are now live."
     : isLaunchDayCountdown
-      ? "All 25 daily drops across AitherZeal 35B v2, awnix, and awzeal are unlocked — HomeOS ($0 Free) launches today at 16:00 UTC."
+      ? "All 25 daily drops across AitherZeal 35B v3, awnix, and awzeal are unlocked — HomeOS ($0 Free) Public Beta Access launches today at 16:00 UTC."
       : null;
 
   const heroLaunchCtaLabel = isLaunched
@@ -288,7 +288,11 @@ export function applyNixmasPhaseToDom(doc, data, nowMs = serverNowMs()) {
 
   const launchHeroCta = byId("launch-hero-cta");
   if (launchHeroCta) {
-    launchHeroCta.textContent = p.heroLaunchCtaLabel;
+    const ctaHref = typeof launchHeroCta.getAttribute === "function" ? String(launchHeroCta.getAttribute("href") || "") : "";
+    const isExternalCta = /^https?:\/\//i.test(ctaHref);
+    launchHeroCta.textContent = (p.isLaunched && isExternalCta)
+      ? "Enter HomeOS Beta ($0 Free) →"
+      : p.heroLaunchCtaLabel;
     if (launchHeroCta.classList && typeof launchHeroCta.classList.toggle === "function") {
       launchHeroCta.classList.toggle("btn-emerald", p.isLaunched);
     }

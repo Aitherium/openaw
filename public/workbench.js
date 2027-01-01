@@ -2398,7 +2398,7 @@
         if (cfg.welcome_md) {
           const wHtml = (global.OpenAWMarkdown && typeof global.OpenAWMarkdown.render === "function")
             ? global.OpenAWMarkdown.render(String(cfg.welcome_md))
-            : ('<pre style="white-space:pre-wrap;font:12.5px/1.6 var(--font)">' + esc(String(cfg.welcome_md)) + '</pre>');
+            : ('<pre tabindex="0" style="white-space:pre-wrap;font:12.5px/1.6 var(--font)">' + esc(String(cfg.welcome_md)) + '</pre>');
           h += '<div style="padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2,var(--side));margin-bottom:12px"><div class="md-body">' + wHtml + '</div></div>';
         }
         if (packs.length) {
@@ -2410,14 +2410,14 @@
             '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">' +
               packs.map(function (pk) { return '<span class="wb-cnt" style="font-family:var(--mono,monospace);text-transform:uppercase">' + esc(pk) + '</span>'; }).join("") +
             '</div>' +
-            (installCmd ? '<pre style="margin:0;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font:11.5px/1.5 var(--mono,monospace);overflow-x:auto;white-space:pre-wrap;word-break:break-all">' + esc(installCmd) + '</pre>' : '') +
+            (installCmd ? '<pre tabindex="0" style="margin:0;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font:11.5px/1.5 var(--mono,monospace);overflow-x:auto;white-space:pre-wrap;word-break:break-all">' + esc(installCmd) + '</pre>' : '') +
           '</div>';
         }
         if (resources.length) {
           h += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' +
             resources.map(function (r) {
               const u = String((r && r.url) || "").trim();
-              if (!/^https?:\/\//i.test(u) && !u.startsWith("/")) return "";
+              if (!/^https?:\/\//i.test(u) && !(u.startsWith("/") && !u.startsWith("//"))) return "";
               return '<a class="wb-term-btn" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none">' + esc((r && r.label) || u) + ' ↗</a>';
             }).join("") +
           '</div>';
@@ -2691,7 +2691,7 @@
         const doc = dState.activeDoc;
         const bodyHtml = (global.OpenAWMarkdown && typeof global.OpenAWMarkdown.render === "function")
           ? global.OpenAWMarkdown.render(doc.content_md || "_Empty doc._")
-          : ('<pre style="white-space:pre-wrap;font:12.5px/1.6 var(--font)">' + esc(doc.content_md || "") + '</pre>');
+          : ('<pre tabindex="0" style="white-space:pre-wrap;font:12.5px/1.6 var(--font)">' + esc(doc.content_md || "") + '</pre>');
         h += '<article class="wb-doc-read">' +
           '<h3>' + esc(doc.title || doc.slug) + '</h3>' +
           '<div class="wb-doc-meta">v' + Number(doc.version || 1) + ' · w/' + esc(slug) + (doc.updated_by ? (' · @' + esc(doc.updated_by)) : '') + '</div>' +
@@ -3555,12 +3555,12 @@
       } else if (curDoc) {
         const mdHtml = (global.OpenAWMarkdown && typeof global.OpenAWMarkdown.render === "function")
           ? global.OpenAWMarkdown.render(curDoc.content_md || "_Empty doc._")
-          : ('<pre style="white-space:pre-wrap">' + esc(curDoc.content_md || "") + '</pre>');
+          : ('<pre tabindex="0" style="white-space:pre-wrap">' + esc(curDoc.content_md || "") + '</pre>');
         leftHtml = '<article class="wb-doc-read"><h3>' + esc(curDoc.title || curDoc.slug) + '</h3><div class="wb-doc-meta">Workspace Doc · w/' + esc(slug) + ' · v' + Number(curDoc.version || 1) + '</div><div class="md-body">' + mdHtml + '</div></article>';
       } else if (cur) {
         const mdHtml = (global.OpenAWMarkdown && typeof global.OpenAWMarkdown.render === "function")
           ? global.OpenAWMarkdown.render(cur.content_md || "_Empty artifact._")
-          : ('<pre style="white-space:pre-wrap">' + esc(cur.content_md || "") + '</pre>');
+          : ('<pre tabindex="0" style="white-space:pre-wrap">' + esc(cur.content_md || "") + '</pre>');
         leftHtml = '<article class="wb-doc-read">' +
           '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px">' +
             '<button type="button" class="wb-term-btn" data-aract="edit">✎ Edit</button>' +
@@ -3579,7 +3579,7 @@
       }
 
       const rightRail =
-        '<div style="width:186px;flex:none;border-left:1px solid var(--line);padding:10px 8px;overflow-y:auto;display:flex;flex-direction:column;gap:4px">' +
+        '<div class="wb-art-rail">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px 4px"><span style="font-size:11px;font-weight:700;color:var(--muted)">Artifacts</span>' + (signedIn ? '<button type="button" class="wb-term-btn" style="padding:2px 6px;font-size:11px" data-aract="new">+ New</button>' : '') + '</div>' +
           arState.artifacts.map(function (a) {
             const on = !arState.selectedDocSlug && cur && cur.id === a.id;
@@ -3602,7 +3602,7 @@
           '</div>' +
           (arState.notice ? '<div class="wb-term-muted" style="margin:8px 12px 0;padding:7px 10px;border-radius:8px;border:1px solid var(--line)">' + esc(arState.notice) + '</div>' : '') +
           (arState.err ? '<div class="wb-term-err" style="margin:8px 12px 0">' + esc(arState.err) + '</div>' : '') +
-          '<div style="display:flex;flex:1;min-height:0;overflow:hidden">' +
+          '<div class="wb-art-split">' +
             '<div class="wb-pane-scroll" style="flex:1;min-width:0">' + leftHtml + '</div>' +
             rightRail +
           '</div>' +

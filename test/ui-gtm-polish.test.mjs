@@ -325,3 +325,66 @@ test("openaw-themes.js openPicker/closePicker sync aria-expanded on anchored tri
   assert.equal(anchor.getAttribute("aria-expanded"), "false");
   assert.equal(anchor.focused, true);
 });
+
+test("Post-launch Jan 1 audit: zero stale ?v= SHA-256 hashes across all public/*.html and app.js lazy-script fallback", async () => {
+  const { createHash } = await import("node:crypto");
+  const hashOf = (rel) => createHash("sha256").update(fs.readFileSync(path.join(PUBLIC_DIR, rel))).digest("hex").slice(0, 8);
+
+  const htmlFiles = fs.readdirSync(PUBLIC_DIR).filter((f) => f.endsWith(".html")).sort();
+  assert.ok(htmlFiles.length >= 24);
+  for (const f of htmlFiles) {
+    const html = readPub(f);
+    for (const m of html.matchAll(/(\/[a-zA-Z0-9._/-]+\.(?:css|js))\?v=([0-9a-zA-Z_-]+)/g)) {
+      const asset = m[1].slice(1);
+      const have = m[2];
+      assert.match(have, /^[0-9a-f]{8}$/, `${f} /${asset}?v=${have} must use 8-char SHA-256 hash (not date tag)`);
+      assert.equal(have, hashOf(asset), `${f} has stale hash /${asset}?v=${have} (expected ${hashOf(asset)})`);
+    }
+  }
+
+  // app.js hardcoded fallback lazy-script map stays in lockstep with actual file hashes
+  const appJs = readPub("app.js");
+  const fallbackBlock = appJs.slice(0, 900);
+  for (const m of fallbackBlock.matchAll(/(\/[a-zA-Z0-9._-]+\.js)\?v=([0-9a-f]{8})/g)) {
+    const asset = m[1].slice(1);
+    assert.equal(m[2], hashOf(asset), `app.js fallback map has stale /${asset}?v=${m[2]} (expected ${hashOf(asset)})`);
+  }
+});
+
+test("Post-launch Jan 1 audit: nixmas 390px form overflow guard, AitherZeal 35B v3 copy, discord Bonsai 2.5 27B, workbench URL/a11y/mobile guards, and 3pane modal Escape", () => {
+  const nixHtml = readPub("nixmas.html");
+  const nixCss = readPub("nixmas.css");
+  const nixJs = readPub("nixmas.js");
+  assert.doesNotMatch(nixHtml, /grid-template-columns\s*:\s*1fr\s+1fr/, "nixmas.html beta form must not use rigid 1fr 1fr grid that overflows 390px");
+  assert.doesNotMatch(nixHtml, /min-width\s*:\s*260px/, "nixmas.html #beta-feedback .special-day-main must use min-width:0");
+  assert.match(nixHtml, /id="beta-issue-status"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(nixHtml, /AitherZeal 35B v3/);
+  assert.doesNotMatch(nixJs, /AitherZeal 35B v2/);
+  assert.match(nixJs, /Enter HomeOS Beta \(\$0 Free\) →/);
+  assert.match(nixCss, /#nixmas-beta-issue-form input,\s*#nixmas-beta-issue-form textarea/);
+
+  // discord.html & discord.js use Bonsai 2.5 27B (no retired Bonsai-27B)
+  assert.doesNotMatch(readPub("discord.html"), /\bBonsai-27B\b/i);
+  assert.doesNotMatch(readPub("discord.js"), /\bBonsai-27B\b/i);
+
+  // app.js post-launch Nixmas copy flips past launchMs & stops timer
+  const appJs = readPub("app.js");
+  assert.doesNotMatch(appJs, /Jan 1 launch up next/);
+  assert.match(appJs, /HomeOS Public Beta is live now/);
+  assert.match(appJs, /clearInterval\(HOME_NIXMAS\.timerId\)/);
+
+  // workbench.js blocks protocol-relative // URLs, uses responsive .wb-art-split, and makes fallback <pre> focusable
+  const wbJs = readPub("workbench.js");
+  assert.match(wbJs, /!u\.startsWith\("\/\/"\)/);
+  assert.match(wbJs, /class="wb-art-split"/);
+  assert.match(wbJs, /class="wb-art-rail"/);
+  assert.doesNotMatch(wbJs, /<pre style=/);
+  assert.match(readPub("app.css"), /\.wb-art-split\{/);
+
+  // workspace-3pane.js feedback modal stacks above menus (z-index >= 460) and both new modals support Escape dismissal
+  const paneJs = readPub("workspace-3pane.js");
+  assert.match(paneJs, /id = "oaw3FeedbackModal"[\s\S]{0,400}z-index:460/);
+  assert.match(paneJs, /onFbKey/);
+  assert.match(paneJs, /onShKey/);
+});
+

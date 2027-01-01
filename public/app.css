@@ -3013,3 +3013,9 @@ html[data-theme="light"] .za-signin-btn:hover{
 .wb-hw-crow:first-child{border-top:0;padding-top:0}
 .wb-hw-crow b{color:var(--ink);font-size:12px}
 .wb-hw-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--muted);margin-top:4px;flex:none}
+.wb-art-split{display:flex;flex:1;min-height:0;overflow:hidden}
+.wb-art-rail{width:186px;flex:none;border-left:1px solid var(--line);padding:10px 8px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+@media (max-width:640px){
+  .wb-art-split{flex-direction:column}
+  .wb-art-rail{width:100%;max-height:160px;border-left:0;border-top:1px solid var(--line)}
+}

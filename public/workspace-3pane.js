@@ -7949,7 +7949,7 @@
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-modal", "true");
     ov.setAttribute("aria-label", "Send feedback");
-    ov.style.cssText = "position:fixed;inset:0;z-index:260;background:rgba(4,5,8,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px";
+    ov.style.cssText = "position:fixed;inset:0;z-index:460;background:rgba(4,5,8,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px";
     ov.innerHTML =
       '<form id="oaw3FbForm" style="width:min(440px,100%);background:var(--sheet,var(--side));border:1px solid var(--line-strong,var(--line));border-radius:16px;padding:20px;box-shadow:0 24px 64px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px;color:var(--ink)">' +
         '<h3 style="margin:0;font-size:18px;font-weight:700">Send feedback</h3>' +
@@ -7962,18 +7962,26 @@
           '<option value="privacy">Privacy or permissions</option>' +
           '<option value="feature">Feature request</option>' +
         '</select>' +
-        '<textarea name="fb_details" rows="5" required maxlength="4000" placeholder="Tell us more" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;resize:vertical"></textarea>' +
+        '<textarea name="fb_details" rows="5" required maxlength="4000" aria-label="Feedback details" placeholder="Tell us more" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;resize:vertical"></textarea>' +
         '<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer"><input type="checkbox" name="fb_email"><span>We may email you for more information or updates</span></label>' +
         '<div style="padding:10px 12px;border-radius:10px;background:var(--hover);font-size:11.5px;color:var(--muted);line-height:1.45">Details of this conversation (workspace w/' + esc(state.slug || "openaw") + ', mode ' + esc(state.mode || "ask") + ', route ' + esc(location.pathname || "/") + ') will be included in the report.</div>' +
-        '<div id="oaw3FbStatus" style="font-size:12px;color:var(--muted);min-height:16px"></div>' +
+        '<div id="oaw3FbStatus" role="status" aria-live="polite" style="font-size:12px;color:var(--muted);min-height:16px"></div>' +
         '<div style="display:flex;justify-content:flex-end;gap:8px">' +
           '<button type="button" class="oaw3-btn" data-fbclose="1">Cancel</button>' +
           '<button type="submit" class="oaw3-btn pri">Send</button>' +
         '</div>' +
       '</form>';
     document.body.appendChild(ov);
+    var closeFb = function () {
+      document.removeEventListener("keydown", onFbKey);
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    };
+    var onFbKey = function (ev) {
+      if (ev.key === "Escape") closeFb();
+    };
+    document.addEventListener("keydown", onFbKey);
     ov.addEventListener("click", function (ev) {
-      if (ev.target === ov || ev.target.closest("[data-fbclose]")) ov.remove();
+      if (ev.target === ov || ev.target.closest("[data-fbclose]")) closeFb();
     });
     var form = ov.querySelector("#oaw3FbForm");
     if (form) {
@@ -9084,7 +9092,12 @@
       err: "",
       saved: null
     };
-    var closeModal = function () { if (bd.parentNode) bd.parentNode.removeChild(bd); };
+    var onShKey = function (ev) { if (ev.key === "Escape") closeModal(); };
+    var closeModal = function () {
+      document.removeEventListener("keydown", onShKey);
+      if (bd.parentNode) bd.parentNode.removeChild(bd);
+    };
+    document.addEventListener("keydown", onShKey);
     var renderModal = function () {
       var optsHtml = allWs.length
         ? allWs.map(function (w) {
