@@ -563,3 +563,22 @@ test("10. Retired model purge & self-hosted Enterprise packaging contracts", () 
   assert.ok(compose.includes("EXA_API_KEY:"));
   assert.equal(compose.includes("@postgres:5432/postgres?sslmode=disable"), false);
 });
+
+test("11. a30.report and www.a30.report serve JSON 200 on /health (GET + RFC 9110 empty HEAD)", async () => {
+  const env = makeEnv({ APP_ORIGIN: "https://www.openaw.org", APP_VERSION: "2027.1" });
+  for (const host of ["https://a30.report", "https://www.a30.report"]) {
+    const getRes = await worker.fetch(new Request(`${host}/health`, { method: "GET" }), env, CTX);
+    assert.equal(getRes.status, 200);
+    assert.match(getRes.headers.get("content-type") || "", /application\/json/);
+    assert.equal(getRes.headers.get("cache-control"), "no-store");
+    const data = await getRes.json();
+    assert.equal(data.ok, true);
+    assert.equal(data.service, "a30-report");
+    assert.equal(data.host, new URL(host).hostname);
+
+    const headRes = await worker.fetch(new Request(`${host}/health`, { method: "HEAD" }), env, CTX);
+    assert.equal(headRes.status, 200);
+    assert.match(headRes.headers.get("content-type") || "", /application\/json/);
+    assert.equal(await headRes.text(), "");
+  }
+});

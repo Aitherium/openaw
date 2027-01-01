@@ -16148,6 +16148,24 @@ async function route(req, env, ctx) {
   if (onReportHost && p === "/" && (m === "GET" || m === "HEAD")) {
     return handleA30ReportPage(req, env, url);
   }
+  if (onReportHost && (p === "/health" || p === "/health/") && (m === "GET" || m === "HEAD")) {
+    const buildSha = (env && env.OPENAW_BUILD_SHA) || (typeof OPENAW_BUILD_META !== "undefined" && OPENAW_BUILD_META.commit) || "develop";
+    const body = JSON.stringify({
+      ok: true,
+      service: "a30-report",
+      host: hostLower,
+      version: (env && env.APP_VERSION) || "1.0",
+      commit: buildSha,
+      ts: new Date().toISOString()
+    });
+    return new Response(m === "HEAD" ? null : body, {
+      status: 200,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "no-store"
+      }
+    });
+  }
   if (onCopilotHost && (p === "/" || p === "/copilot" || p === "/copilot/") && (m === "GET" || m === "HEAD")) {
     return handleCopilotPage(req, env, url);
   }
