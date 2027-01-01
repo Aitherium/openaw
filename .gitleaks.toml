@@ -41,6 +41,7 @@ useDefault = true
   ]
   regexes = [
     '''servidora_w1_it''',
+    '''Europe/Istanbul''',
     '''REPLACE_WITH_''',
     '''YOUR_[A-Z0-9_]+''',
     '''00000000-0000-0000-0000-000000000000''',
